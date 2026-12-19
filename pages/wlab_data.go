@@ -228,8 +228,8 @@ func panelLab() *lab {
 		choose("padding", "Padding", "md", "none", "sm", "md", "lg"),
 		toneParam("neutral"),
 		choose("headingLevel", "HeadingLevel", "3", "2", "3", "4"),
-		toggle("header", "Header actions", true),
-		toggle("footer", "Footer actions", true),
+		toggle("headerActions", "HeaderActions", true),
+		toggle("actions", "Actions", true),
 		toggle("scroll", "Scroll", false),
 		flagParam("collapsible", "Collapsible", true, true).in("behaviour"),
 		flagParam("busy", "Busy", false, false).in("states"),
@@ -247,11 +247,11 @@ func panelLab() *lab {
 			if v := l.s("padding"); v != "md" {
 				o.Padding = widgets.Padding(v)
 			}
-			if l.b("header") {
-				o.Header = []widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}
+			if l.b("headerActions") {
+				o.HeaderActions = []widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}
 			}
-			if l.b("footer") {
-				o.Footer = []widgets.Action{{ID: "record", Label: kit.Lit("Record")}}
+			if l.b("actions") {
+				o.Actions = []widgets.Action{{ID: "record", Label: kit.Lit("Record")}}
 			}
 			if l.b("onToggle") {
 				o.OnToggle = l.logBool("OnToggle")
@@ -268,12 +268,12 @@ func panelLab() *lab {
 			g.plain("icon", "Icon")
 			g.str("badge", "Badge")
 			g.number("headingLevel", "HeadingLevel", "3")
-			if g.has("header") {
-				g.add("Header", `[]widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}`)
+			if g.has("headerActions") {
+				g.add("HeaderActions", `[]widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}`)
 			}
 			g.add("Body", "func(ctx context.Context) h.Node { return h.P(h.T("+strconv.Quote(g.val("body"))+")) }")
-			if g.has("footer") {
-				g.add("Footer", `[]widgets.Action{{ID: "record", Label: kit.Lit("Record")}}`)
+			if g.has("actions") {
+				g.add("Actions", `[]widgets.Action{{ID: "record", Label: kit.Lit("Record")}}`)
 			}
 			g.from("variant", "Variant", map[string]string{"raised": "widgets.PanelRaised", "filled": "widgets.PanelFilled", "plain": "widgets.PanelPlain"})
 			g.from("padding", "Padding", map[string]string{"none": "widgets.PaddingNone", "sm": "widgets.PaddingSm", "lg": "widgets.PaddingLg"})

@@ -119,7 +119,7 @@ func cardLab() *lab {
 		content("href", "Href", ""),
 		toggle("media", "Media", false),
 		toggle("body", "Body", false),
-		toggle("footer", "Footer", true),
+		toggle("actions", "Actions", true),
 		toggle("flat", "Flat", false),
 		toggle("horizontal", "Horizontal", false),
 	}
@@ -142,12 +142,12 @@ func cardLab() *lab {
 			if g.has("body") {
 				g.add("Body", "func(ctx context.Context) h.Node { return details(ctx) }")
 			}
-			if g.has("footer") {
-				g.add("Footer", "[]widgets.Action{{ID: \"open\", Label: kit.Lit(\"Open\"), Variant: kit.Secondary}}")
+			if g.has("actions") {
+				g.add("Actions", "[]widgets.Action{{ID: \"open\", Label: kit.Lit(\"Open\"), Variant: kit.Secondary}}")
 			}
 			g.yes("flat", "Flat")
 			g.yes("horizontal", "Horizontal")
-			g.on("OnAction", "func(id string) { /* a footer button ran */ }")
+			g.on("OnAction", "func(id string) { /* a button ran */ }")
 			return g.call("Card", "CardOpts")
 		})
 }
@@ -166,8 +166,8 @@ func cardOpts(l *lab, c kit.Common) widgets.CardOpts {
 			return widgets.Badge(ctx, widgets.BadgeOpts{Common: kit.Common{ID: "demo-card-badge", Size: kit.SizeSm}, Label: kit.Lit("In tolerance"), Tone: widgets.ToneSuccess})
 		}
 	}
-	if l.b("footer") {
-		o.Footer = []widgets.Action{{ID: "open", Label: kit.Lit("Open"), Variant: kit.Secondary}}
+	if l.b("actions") {
+		o.Actions = []widgets.Action{{ID: "open", Label: kit.Lit("Open"), Variant: kit.Secondary}}
 	}
 	if l.has("onAction") && l.b("onAction") {
 		o.OnAction = l.logValue("OnAction")

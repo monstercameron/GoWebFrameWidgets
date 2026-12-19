@@ -264,11 +264,11 @@ func headLevel(level, def int) int {
 // PageHeaderOpts parameterises PageHeader.
 type PageHeaderOpts struct {
 	kit.Common
-	Title   kit.Text
-	Lead    kit.Text
-	Eyebrow kit.Text
-	Level   int // heading level, 1 when unset
-	Actions func(context.Context) h.Node
+	Title    kit.Text
+	Lead     kit.Text
+	Eyebrow  kit.Text
+	Level    int // heading level, 1 when unset
+	Trailing func(context.Context) h.Node
 }
 
 var (
@@ -299,8 +299,8 @@ func PageHeader(ctx context.Context, o PageHeaderOpts) h.Node {
 	id := o.ElementID(ctx, "pagehead")
 	items := append(box(ctx, o.Common, id, pageHead.Sheet()), text(ctx, o.Eyebrow, "p", pageKick.Sheet()),
 		heading(headLevel(o.Level, 1), pageTitle.Sheet(), o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead.Sheet()))
-	if o.Actions != nil {
-		items = append(items, h.Div(rowWrap.Sheet(), o.Actions(ctx)))
+	if o.Trailing != nil {
+		items = append(items, h.Div(rowWrap.Sheet(), o.Trailing(ctx)))
 	}
 	return o.Themed(h.Header(items...), true)
 }

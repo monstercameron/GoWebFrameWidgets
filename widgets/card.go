@@ -26,7 +26,7 @@ type CardOpts struct {
 	Level      int                          // heading level of the title, 3 when unset
 	Media      func(context.Context) h.Node // a picture or figure above the text
 	Body       func(context.Context) h.Node
-	Footer     []Action
+	Actions    []Action
 	Href       string // the whole card links here
 	Tone       Tone   // a coloured edge
 	Flat       bool   // no box, only the content
@@ -76,8 +76,8 @@ func Card(ctx context.Context, o CardOpts) h.Node {
 		if o.Href != "" && o.Title.Zero() {
 			p = append(p, "Href needs a Title, which becomes the link's text")
 		}
-		if o.Href != "" && len(o.Footer) > 0 {
-			p = append(p, "Footer buttons sit above the link and still work, but a card with a link and buttons is hard to use; pick one")
+		if o.Href != "" && len(o.Actions) > 0 {
+			p = append(p, "Actions sit above the link and still work, but a card with a link and buttons is hard to use; pick one")
 		}
 		warn("Card", o.Common, p)
 	}
@@ -106,8 +106,8 @@ func Card(ctx context.Context, o CardOpts) h.Node {
 		main = append(main, heading(headLevel(o.Level, 3), append(head, title)...))
 	}
 	main = append(main, text(ctx, o.Text, "p", bodyStyle.Sheet()), content(ctx, o.Body), hint(ctx, o.Common, id))
-	if len(o.Footer) > 0 {
-		main = append(main, h.Div(append([]h.Item{cardFoot.Sheet()}, actions(ctx, o.Footer, o.Common, nil, o.OnAction)...)...))
+	if len(o.Actions) > 0 {
+		main = append(main, h.Div(append([]h.Item{cardFoot.Sheet()}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
 	}
 	return o.Themed(h.Div(append(items, h.Div(main...))...), true)
 }

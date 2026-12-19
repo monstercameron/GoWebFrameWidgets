@@ -12,11 +12,11 @@ import (
 // DisclosureOpts parameterises Disclosure.
 type DisclosureOpts struct {
 	Common
-	Summary  Text            // always visible; toggles the body
-	Open     bool            // initially open
-	Group    string          // disclosures sharing a group name open one at a time
-	Body     []h.Item        // the content revealed
-	OnToggle func(open bool) // the body was shown or hidden
+	Summary  Text                         // always visible; toggles the body
+	Open     bool                         // initially open
+	Group    string                       // disclosures sharing a group name open one at a time
+	Body     func(context.Context) h.Node // the content revealed
+	OnToggle func(open bool)              // the body was shown or hidden
 }
 
 // Disclosure renders the browser's own details and summary: keyboard and
@@ -49,7 +49,7 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 		}))
 	}
 	items = append(items, o.Attrs...)
-	items = append(items, h.Summary(discSummary.Sheet(), o.Summary.Node(ctx)), h.Div(append([]h.Item{discBody.Sheet()}, o.Body...)...))
+	items = append(items, h.Summary(discSummary.Sheet(), o.Summary.Node(ctx)), h.Div(discBody.Sheet(), slot(ctx, o.Body)))
 	return o.Themed(h.Details(items...), true)
 }
 

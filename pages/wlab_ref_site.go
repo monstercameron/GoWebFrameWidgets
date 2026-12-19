@@ -14,7 +14,7 @@ var siteRef = map[string][]refRow{
 		{"Version", "kit.Text", "none", "A small version label after the brand.", ""},
 		{"Label", "kit.Text", `"Primary"`, "Names the navigation landmark.", ""},
 		{"Links", "[]widgets.NavLink", "none", "ID, Label, Route, Href, Current, External, OnClick.", ""},
-		{"Actions", bodyFn, "nil", "What sits at the end, such as a ModeToggle.", ""},
+		{"Trailing", bodyFn, "nil", "What sits at the end, such as a ModeToggle.", "trailing"},
 		{"Sticky", "bool", "false", "Stays at the top while the page scrolls.", ""},
 	},
 	"modetoggle": {
@@ -68,7 +68,7 @@ var siteRef = map[string][]refRow{
 		{"Lead", "kit.Text", "none", "A sentence under it.", ""},
 		{"Eyebrow", "kit.Text", "none", "A small line above it.", ""},
 		{"Level", "int", "1", "Heading level.", ""},
-		{"Actions", bodyFn, "nil", "Buttons at the end.", ""},
+		{"Trailing", bodyFn, "nil", "Buttons at the end.", "trailing"},
 	},
 	"specsection": {
 		{"Title", "kit.Text", "none", "The heading, in the narrow column.", ""},
@@ -105,7 +105,7 @@ var siteRef = map[string][]refRow{
 		{"Level", "int", "3", "Heading level of the title.", ""},
 		{"Media", bodyFn, "nil", "A picture above the text.", "media"},
 		{"Body", bodyFn, "nil", "More content.", "body"},
-		{"Footer", "[]widgets.Action", "none", "Buttons along the bottom.", "footer"},
+		{"Actions", "[]widgets.Action", "none", "Buttons along the bottom.", "actions"},
 		{"Href", "string", `""`, "The whole card links here.", ""},
 		{"Tone", "widgets.Tone", "ToneNeutral", "A coloured edge.", ""},
 		{"Flat", "bool", "false", "No box, only the content.", ""},

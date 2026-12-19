@@ -19,14 +19,14 @@ var surfaceRef = []refRow{
 	{"Title", "kit.Text", "required", "Heading and accessible name.", ""},
 	{"Text", "kit.Text", "none", "Summary under the title, read out on opening.", ""},
 	{"Body", "func(context.Context) h.Node", "nil", "The content, built each time it opens.", ""},
-	{"Footer", "[]widgets.Action", "none", "Buttons: ID, Label, Icon, Variant, Disabled, Busy, Keep, OnClick.", ""},
+	{"Actions", "[]widgets.Action", "none", "Buttons: ID, Label, Icon, Variant, Disabled, Busy, Keep, OnClick.", "actions"},
 	{"Width", "widgets.Width", "WidthMd", "WidthSm, WidthMd, WidthLg or WidthFull.", ""},
 	{"Dismissible", "bool", "false", "Close button beside the title.", ""},
 	{"CloseOnOutside", "bool", "false", "A press on the backdrop closes it.", ""},
 	{"KeepOnEscape", "bool", "false", "Escape does not close it.", ""},
 	{"Portal", "string", `"#modal-root"`, "Where it renders.", ""},
 	{"OnOpenChange", "func(bool)", "nil", "Opened (true) or closed (false).", ""},
-	{"OnAction", "func(string)", "nil", "A footer action ran, by ID.", ""},
+	{"OnAction", "func(string)", "nil", "An action ran, by ID.", ""},
 }
 
 func surfaceRows(own ...refRow) []refRow { return append(append([]refRow{}, surfaceRef...), own...) }
@@ -37,7 +37,7 @@ var widgetRef = map[string][]refRow{
 		refRow{"Top", "bool", "false", "Near the top of the window instead of centred.", ""},
 		refRow{"Alert", "bool", "false", "An alertdialog: the backdrop never closes it.", ""}),
 	"drawer": surfaceRows(
-		refRow{"Side", "widgets.Side", "SideEnd", "SideEnd, SideStart, SideBottom or SideTop. Start and end follow the reading direction.", ""}),
+		refRow{"Edge", "widgets.Edge", "EdgeEnd", "EdgeEnd, EdgeStart, EdgeBottom or EdgeTop. Start and end follow the reading direction.", ""}),
 	"popover": {
 		{"Open", "*rx.Signal[bool]", "nil (kept inside)", "Set it to open or close from code.", ""},
 		{"Label", "kit.Text", "none", "The trigger button.", ""},
@@ -45,12 +45,12 @@ var widgetRef = map[string][]refRow{
 		{"Variant", "kit.Variant", "Primary", "How the trigger looks.", ""},
 		{"Title", "kit.Text", "none", "Heading of the panel.", ""},
 		{"Body", "func(context.Context) h.Node", "nil", "The content.", ""},
-		{"Footer", "[]widgets.Action", "none", "Buttons under the content.", ""},
+		{"Actions", "[]widgets.Action", "none", "Buttons under the content.", "actions"},
 		{"Placement", "a11y.Placement", "a11y.BottomStart", "Preferred side; it flips to stay on screen.", ""},
 		{"MatchWidth", "bool", "false", "At least as wide as the trigger.", ""},
 		{"KeepOnOutside", "bool", "false", "Only Escape and the trigger close it.", ""},
 		{"OnOpenChange", "func(bool)", "nil", "Opened or closed.", ""},
-		{"OnAction", "func(string)", "nil", "A footer action ran.", ""},
+		{"OnAction", "func(string)", "nil", "An action ran, by ID.", ""},
 	},
 	"tooltip": {
 		{"Text", "kit.Text", "required", "What the tooltip says.", ""},
@@ -318,9 +318,9 @@ var widgetRef = map[string][]refRow{
 		{"Icon", "string", `""`, "Glyph before the title.", ""},
 		{"Badge", "kit.Text", "none", "Small tag after the title.", ""},
 		{"HeadingLevel", "int", "3", "2 to 6, to fit the page outline.", ""},
-		{"Header", "[]widgets.Action", "none", "Buttons in the header.", ""},
+		{"HeaderActions", "[]widgets.Action", "none", "Buttons in the header.", "headerActions"},
 		{"Body", "func(context.Context) h.Node", "nil", "The content.", ""},
-		{"Footer", "[]widgets.Action", "none", "Buttons under the content.", ""},
+		{"Actions", "[]widgets.Action", "none", "Buttons under the content.", "actions"},
 		{"Variant", "widgets.PanelVariant", "PanelOutlined", "PanelOutlined, PanelRaised, PanelFilled or PanelPlain.", ""},
 		{"Padding", "widgets.Padding", "PaddingMd", "PaddingNone, PaddingSm, PaddingMd or PaddingLg.", ""},
 		{"Tone", "widgets.Tone", "ToneNeutral", "A coloured top edge.", ""},
@@ -329,7 +329,7 @@ var widgetRef = map[string][]refRow{
 		{"Scroll", "bool", "false", "Cap the body's height and scroll it.", ""},
 		{"Busy", "rx.Getter[bool]", "nil", "Placeholders over the body.", ""},
 		{"OnToggle", "func(bool)", "nil", "Folded or unfolded.", ""},
-		{"OnAction", "func(string)", "nil", "A header or footer action ran.", ""},
+		{"OnAction", "func(string)", "nil", "A header or other action ran, by ID.", ""},
 	},
 	"splitpane": {
 		{"Label", "kit.Text", `"Resize panes"`, "Names the divider.", ""},

@@ -126,3 +126,11 @@ func (c Common) Themed(n h.Node, block bool) h.Node {
 	}
 	return h.Div(stage, h.BindAttr("data-theme", c.Mode), n)
 }
+
+// slot runs a content builder, which may be nil.
+func slot(ctx context.Context, body func(context.Context) h.Node) h.Node {
+	if body == nil {
+		return h.Fragment()
+	}
+	return body(ctx)
+}

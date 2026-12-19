@@ -42,7 +42,7 @@ type NavBarOpts struct {
 	Version    kit.Text
 	Label      kit.Text // the name of the navigation landmark; "Primary" when unset
 	Links      []NavLink
-	Actions    func(context.Context) h.Node // what sits at the end, such as a ModeToggle
+	Trailing   func(context.Context) h.Node // what sits at the end, such as a ModeToggle
 	Sticky     bool                         // stays at the top while the page scrolls
 }
 
@@ -174,8 +174,8 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 		}
 	}
 	inner := []h.Item{navBarInner.Sheet(), logo, h.Span(navBarGap.Sheet(), h.Aria("hidden", "true")), h.Nav(links...)}
-	if o.Actions != nil {
-		inner = append(inner, h.Div(navBarActions.Sheet(), o.Actions(ctx)))
+	if o.Trailing != nil {
+		inner = append(inner, h.Div(navBarActions.Sheet(), o.Trailing(ctx)))
 	}
 	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, navBarStyle.Sheet()),
 		h.Attr("data-sticky", strconv.FormatBool(o.Sticky)), h.Div(inner...))

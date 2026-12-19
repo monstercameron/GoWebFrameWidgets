@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -118,7 +119,7 @@ func TestProblems(t *testing.T) {
 		{"link url not external", LinkOpts{Label: label, Href: "https://example.com"}.problems(), []string{"External is off"}},
 		{"link path external", LinkOpts{Label: label, Href: "/docs", External: true}.problems(), []string{"External is set"}},
 
-		{"fieldset ok", FieldsetOpts{Legend: label, Body: []h.Item{h.T("x")}}.problems(), nil},
+		{"fieldset ok", FieldsetOpts{Legend: label, Body: func(context.Context) h.Node { return h.T("x") }}.problems(), nil},
 		{"fieldset empty", FieldsetOpts{Layout: "wide", Error: label}.problems(), []string{"no accessible name", `Layout "wide"`, "Body is empty", "without Invalid"}},
 
 		{"kbd ok", KbdOpts{Keys: "Ctrl+K"}.problems(), nil},

@@ -26,7 +26,7 @@ func navBarLab() *lab {
 		content("label", "Label", "Primary"),
 		toggle("noMark", "NoMark", false),
 		toggle("sticky", "Sticky", false),
-		toggle("actions", "Actions", true),
+		toggle("trailing", "Trailing", true),
 		choose("links", "Links", "5", "0", "2", "5"),
 	}
 	return widgetLab("navigation", "navbar", "NavBar", events(params),
@@ -42,8 +42,8 @@ func navBarLab() *lab {
 					}})
 			}
 			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), Links: links}
-			if l.b("actions") {
-				o.Actions = func(ctx context.Context) h.Node {
+			if l.b("trailing") {
+				o.Trailing = func(ctx context.Context) h.Node {
 					return widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Common: kit.Common{ID: "demo-navbar-mode", Size: kit.SizeSm}, StorageKey: "gwfw.lab.navbar", IconOnly: true}).Node(ctx)
 				}
 			}
@@ -59,8 +59,8 @@ func navBarLab() *lab {
 			if n, _ := strconv.Atoi(g.val("links")); n > 0 {
 				g.add("Links", "[]widgets.NavLink{\n\t\t{ID: \"overview\", Label: kit.Lit(\"Overview\"), Route: \"/\"},\n\t\t{ID: \"widgets\", Label: kit.Lit(\"Widgets\"), Route: \"/widgets\"},\n\t}")
 			}
-			if g.has("actions") {
-				g.add("Actions", "func(ctx context.Context) h.Node { return modeToggle.Node(ctx) }")
+			if g.has("trailing") {
+				g.add("Trailing", "func(ctx context.Context) h.Node { return modeToggle.Node(ctx) }")
 			}
 			return g.call("NavBar", "NavBarOpts")
 		})
@@ -300,13 +300,13 @@ func pageHeaderLab() *lab {
 		content("lead", "Lead", "Whole pieces of an interface."),
 		content("eyebrow", "Eyebrow", "GoWebFrame Widgets"),
 		choose("level", "Level", "1", "1", "2", "3"),
-		toggle("actions", "Actions", true),
+		toggle("trailing", "Trailing", true),
 	}
 	return widgetLab("layout", "pageheader", "PageHeader", events(params),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.PageHeaderOpts{Common: demo(l), Title: l.text("title"), Lead: l.text("lead"), Eyebrow: l.text("eyebrow"), Level: l.num("level")}
-			if l.b("actions") {
-				o.Actions = func(ctx context.Context) h.Node {
+			if l.b("trailing") {
+				o.Trailing = func(ctx context.Context) h.Node {
 					return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-header-act", Size: kit.SizeSm}, Variant: kit.Secondary, Label: kit.Lit("Export")})
 				}
 			}
@@ -318,8 +318,8 @@ func pageHeaderLab() *lab {
 			g.str("lead", "Lead")
 			g.str("eyebrow", "Eyebrow")
 			g.number("level", "Level", "1")
-			if g.has("actions") {
-				g.add("Actions", "func(ctx context.Context) h.Node { return buttons(ctx) }")
+			if g.has("trailing") {
+				g.add("Trailing", "func(ctx context.Context) h.Node { return buttons(ctx) }")
 			}
 			return g.call("PageHeader", "PageHeaderOpts")
 		})

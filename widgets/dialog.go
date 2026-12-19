@@ -24,16 +24,16 @@ const (
 	WidthFull Width = "full"
 )
 
-// Side is the edge a drawer comes from. Start and end follow the reading
+// Edge is the edge a drawer comes from. Start and end follow the reading
 // direction.
-type Side string
+type Edge string
 
-// The sides.
+// The edges.
 const (
-	SideEnd    Side = ""
-	SideStart  Side = "start"
-	SideBottom Side = "bottom"
-	SideTop    Side = "top"
+	EdgeEnd    Edge = ""
+	EdgeStart  Edge = "start"
+	EdgeBottom Edge = "bottom"
+	EdgeTop    Edge = "top"
 )
 
 // SurfaceOpts is what a dialog and a drawer share.
@@ -45,7 +45,7 @@ type SurfaceOpts struct {
 	Title          kit.Text
 	Text           kit.Text                     // summary under the title, read out on opening
 	Body           func(context.Context) h.Node // built each time it opens
-	Footer         []Action
+	Actions        []Action
 	Width          Width
 	Dismissible    bool   // close button beside the title
 	CloseOnOutside bool   // a press on the backdrop closes it
@@ -65,7 +65,7 @@ type DialogOpts struct {
 // DrawerOpts parameterises Drawer.
 type DrawerOpts struct {
 	SurfaceOpts
-	Side Side
+	Edge Edge
 }
 
 var (
@@ -127,16 +127,16 @@ func Dialog(ctx context.Context, o DialogOpts) h.Node {
 // Drawer is a modal panel that slides in from an edge.
 func Drawer(ctx context.Context, o DrawerOpts) h.Node {
 	if ds.Dev {
-		warn("Drawer", o.Common, append(o.SurfaceOpts.problems(), unknownValue("Side", o.Side, SideEnd, SideStart, SideBottom, SideTop)...))
+		warn("Drawer", o.Common, append(o.SurfaceOpts.problems(), unknownValue("Edge", o.Edge, EdgeEnd, EdgeStart, EdgeBottom, EdgeTop)...))
 	}
-	side := o.Side
-	if side == SideEnd {
+	side := o.Edge
+	if side == EdgeEnd {
 		side = "end"
 	}
 	// The panel enters moving away from its edge.
-	dir := map[Side]anim.SlideDirection{"end": anim.SlideLeft, SideStart: anim.SlideRight, SideTop: anim.SlideDown, SideBottom: anim.SlideUp}[side]
-	if rtl(ctx) && (side == "end" || side == SideStart) {
-		dir = map[Side]anim.SlideDirection{"end": anim.SlideRight, SideStart: anim.SlideLeft}[side]
+	dir := map[Edge]anim.SlideDirection{"end": anim.SlideLeft, EdgeStart: anim.SlideRight, EdgeTop: anim.SlideDown, EdgeBottom: anim.SlideUp}[side]
+	if rtl(ctx) && (side == "end" || side == EdgeStart) {
+		dir = map[Edge]anim.SlideDirection{"end": anim.SlideRight, EdgeStart: anim.SlideLeft}[side]
 	}
 	trans := anim.Slide(dir, anim.WithDistance(int(ds.Pixels("--fw-motion-slide-md"))), anim.WithDuration(ds.Duration("--fw-duration-slow")))
 	return o.render(ctx, "drw", func(ctx context.Context, attrs []h.Item, body []h.Item, open rx.Getter[bool]) h.Node {
@@ -191,8 +191,8 @@ func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx c
 			h.P(bodyStyle.Sheet(), dlg.Desc(), o.Text.Node(ctx)),
 			hint(ctx, o.Common, id),
 			content(ctx, o.Body))}
-		if len(o.Footer) > 0 {
-			body = append(body, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Footer, o.Common, dlg.Close, o.OnAction)...)...))
+		if len(o.Actions) > 0 {
+			body = append(body, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Actions, o.Common, dlg.Close, o.OnAction)...)...))
 		}
 		return h.Div(mode,
 			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),

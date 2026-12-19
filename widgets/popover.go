@@ -23,7 +23,7 @@ type PopoverOpts struct {
 	Variant       kit.Variant
 	Title         kit.Text
 	Body          func(context.Context) h.Node
-	Footer        []Action
+	Actions       []Action
 	Placement     a11y.Placement // a11y.BottomStart by default; Start follows the reading direction
 	MatchWidth    bool           // at least as wide as the trigger
 	KeepOnOutside bool           // only Escape and the trigger close it
@@ -77,8 +77,8 @@ func Popover(ctx context.Context, o PopoverOpts) h.Node {
 			items = append(items, h.Aria("labelledby", id+"-title"), h.P(titleStyle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)))
 		}
 		items = append(items, hint(ctx, o.Common, id), content(ctx, o.Body))
-		if len(o.Footer) > 0 {
-			items = append(items, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Footer, o.Common, func() { set(false) }, o.OnAction)...)...))
+		if len(o.Actions) > 0 {
+			items = append(items, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Actions, o.Common, func() { set(false) }, o.OnAction)...)...))
 		}
 		return h.Div(items...)
 	})

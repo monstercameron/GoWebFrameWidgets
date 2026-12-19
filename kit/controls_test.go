@@ -305,7 +305,7 @@ func TestLinkExternalAndDisabled(t *testing.T) {
 func TestFieldsetDisablesItsControls(t *testing.T) {
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
 		return Fieldset(ctx, FieldsetOpts{Common: Common{ID: "fs", Disabled: func(*rx.Track) bool { return true }}, Legend: Lit("Contact"),
-			Body: []h.Item{TextField(ctx, TextFieldOpts{Label: Lit("Email")})}})
+			Body: func(ctx context.Context) h.Node { return TextField(ctx, TextFieldOpts{Label: Lit("Email")}) }})
 	})
 	if _, ok := dom.QueryAll("fieldset")[0].Attr("disabled"); !ok {
 		t.Error("the fieldset is not disabled")

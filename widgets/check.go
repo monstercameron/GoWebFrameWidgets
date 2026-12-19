@@ -54,8 +54,8 @@ func (o SurfaceOpts) problems() []string {
 	if o.TriggerLabel.Zero() && o.Open == nil {
 		p = append(p, "nothing can open it; set TriggerLabel or Open")
 	}
-	if o.KeepOnEscape && !o.Dismissible && len(o.Footer) == 0 && !o.CloseOnOutside {
-		p = append(p, "there is no way to close it; set Dismissible or a Footer action")
+	if o.KeepOnEscape && !o.Dismissible && len(o.Actions) == 0 && !o.CloseOnOutside {
+		p = append(p, "there is no way to close it; set Dismissible or an Actions button")
 	}
 	return p
 }

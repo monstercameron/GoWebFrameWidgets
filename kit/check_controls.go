@@ -330,7 +330,7 @@ func (o MeterOpts) problems() []string {
 
 func (o DisclosureOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Summary", o.Summary, o.AriaLabel)...)
-	if len(o.Body) == 0 {
+	if o.Body == nil {
 		p = append(p, "Body is empty, so opening it shows nothing")
 	}
 	if !o.Description.Zero() {
@@ -566,7 +566,7 @@ func (o LinkOpts) problems() []string {
 func (o FieldsetOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
 	p = append(p, unknown("Layout", o.Layout, FieldsetStack, FieldsetInline, FieldsetGrid)...)
-	if len(o.Body) == 0 {
+	if o.Body == nil {
 		p = append(p, "Body is empty, so the group has nothing in it")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
