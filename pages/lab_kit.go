@@ -519,8 +519,8 @@ func fieldsetLab() *lab {
 		}
 		o := kit.FieldsetOpts{Common: l.common(), Legend: l.text("legend"), Layout: layout, Required: l.b("required"), Invalid: l.bFn("invalid"), Error: l.text("error"),
 			Body: []h.Item{
-				kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: "lab-fieldset-email"}, Label: kit.Lit("Email"), Kind: kit.KindEmail}),
-				kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: "lab-fieldset-phone"}, Label: kit.Lit("Phone"), Kind: kit.KindTel}),
+				kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: "lab-fieldset-email"}, Label: kit.Lit("Email"), Kind: kit.KindEmail, Value: rx.New("")}),
+				kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: "lab-fieldset-phone"}, Label: kit.Lit("Phone"), Kind: kit.KindTel, Value: rx.New("")}),
 				kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: "lab-fieldset-sms"}, Label: kit.Lit("Text me"), On: rx.New(false)})}}
 		return kit.Fieldset(ctx, o)
 	}, func(t *rx.Track, l *lab) string {
