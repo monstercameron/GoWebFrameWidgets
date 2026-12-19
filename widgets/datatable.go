@@ -122,7 +122,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 			return out
 		}
 		bar = append(bar, h.Div(dtField, h.ForSlice(func(t *rx.Track) []string {
-			return []string{scopeKey(strings.Join(values(t), "\x00") + "|" + locale(t))}
+			return []string{strings.Join(values(t), "\x00") + "|" + locale(t)}
 		},
 			func(s string) string { return s }, func(a, b string) bool { return a == b },
 			func(ctx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node {
