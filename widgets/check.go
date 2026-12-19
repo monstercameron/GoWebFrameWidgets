@@ -264,3 +264,121 @@ func (o FormOpts) problems() []string {
 	}
 	return p
 }
+
+func (o ListOpts) problems() []string {
+	p := unknownValue("Selection", o.Selection, SelectNone, SelectSingle, SelectMultiple)
+	interactive := o.Selection != SelectNone || o.OnActivate != nil
+	if interactive {
+		p = append(p, named(o.Label, o.AriaLabel)...)
+	}
+	if len(o.Items) == 0 {
+		return append(p, "Items is empty")
+	}
+	ids := make([]string, len(o.Items))
+	for i, it := range o.Items {
+		ids[i] = it.ID
+		if it.Label.Zero() {
+			p = append(p, "Items["+strconv.Itoa(i)+"] has no Label")
+		}
+	}
+	if o.Selected != nil && o.Selection == SelectNone {
+		p = append(p, "Selected is set but Selection is none")
+	}
+	if o.Selection == SelectSingle && o.Selected != nil && len(o.Selected.Peek()) > 1 {
+		p = append(p, "Selected holds several items but Selection is single")
+	}
+	return append(p, duplicated("ListItem", ids)...)
+}
+
+func (o CarouselOpts) problems() []string {
+	p := named(o.Label, o.AriaLabel)
+	if len(o.Slides) == 0 {
+		return append(p, "Slides is empty")
+	}
+	for i, s := range o.Slides {
+		if s.Body == nil {
+			p = append(p, "Slides["+strconv.Itoa(i)+"] has no Body")
+		}
+	}
+	if o.Value != nil && (o.Value.Peek() < 0 || o.Value.Peek() >= len(o.Slides)) {
+		p = append(p, "Value is outside the slides")
+	}
+	if o.Interval != 0 && !o.Autoplay {
+		p = append(p, "Interval needs Autoplay")
+	}
+	if o.NoArrows && o.NoDots && !o.Autoplay {
+		p = append(p, "NoArrows and NoDots leave no way to change slide")
+	}
+	return p
+}
+
+func (o NavRailOpts) problems() []string {
+	var p, ids []string
+	if len(o.Groups) == 0 {
+		return []string{"Groups is empty"}
+	}
+	for gi, g := range o.Groups {
+		for i, it := range g.Items {
+			at := "Groups[" + strconv.Itoa(gi) + "].Items[" + strconv.Itoa(i) + "]"
+			ids = append(ids, it.ID)
+			if it.Label.Zero() {
+				p = append(p, at+" has no Label")
+			}
+			if o.Collapsible && it.Icon == "" {
+				p = append(p, at+" has no Icon, so nothing shows when the rail is narrow")
+			}
+		}
+	}
+	if o.Collapsed != nil && !o.Collapsible {
+		p = append(p, "Collapsed needs Collapsible")
+	}
+	return append(p, duplicated("NavItem", ids)...)
+}
+
+func (o DateRangePickerOpts) problems() []string {
+	p := named(o.Label, o.AriaLabel)
+	check := func(field, v string) {
+		if _, ok := a11y.ParseISO(v); v != "" && !ok {
+			p = append(p, field+" "+strconv.Quote(v)+" is not a date like 2026-12-19")
+		}
+	}
+	if o.Start != nil {
+		check("Start", o.Start.Peek())
+	}
+	if o.End != nil {
+		check("End", o.End.Peek())
+		if o.End.Peek() != "" && (o.Start == nil || o.Start.Peek() == "") {
+			p = append(p, "End is set but Start is not")
+		}
+		if o.Start != nil && o.End.Peek() != "" && o.End.Peek() < o.Start.Peek() {
+			p = append(p, "End is before Start")
+		}
+	}
+	check("Min", o.Min)
+	check("Max", o.Max)
+	if o.Min != "" && o.Max != "" && o.Min > o.Max {
+		p = append(p, "Min is after Max")
+	}
+	return p
+}
+
+func (o DataTableOpts[T]) problems() []string {
+	p := TableOpts[T]{Columns: o.Columns, Rows: o.Rows, Key: o.Key, Selection: o.Selection, SortBy: o.SortBy, Caption: o.Caption, Common: o.Common}.problems()
+	for i, c := range o.Columns {
+		if c.Facet && c.Text == nil {
+			p = append(p, "Columns["+strconv.Itoa(i)+"] is a Facet but has no Text to filter by")
+		}
+	}
+	if len(o.Actions) > 0 && o.Selection == SelectNone {
+		p = append(p, "Actions act on the chosen rows; set Selection")
+	}
+	if len(o.PageSizes) > 0 && o.PageSize == 0 {
+		p = append(p, "PageSizes needs a PageSize to start from")
+	}
+	for _, n := range o.PageSizes {
+		if n < 1 {
+			p = append(p, "PageSizes holds a size below 1")
+		}
+	}
+	return p
+}

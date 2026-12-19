@@ -1,0 +1,119 @@
+package widgets
+
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	"github.com/monstercameron/GoWebFrameWerks/css"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// FileDropOpts parameterises FileDrop.
+type FileDropOpts struct {
+	kit.Common
+	Title    kit.Text // the heading of the zone
+	Prompt   kit.Text // what to do; "Drop files here, or press to choose" when unset
+	Accept   string   // for example image/*,.pdf
+	Multiple bool
+	Required bool
+	Icon     string
+	OnFiles  func(count int) // files were dropped or chosen
+}
+
+var (
+	dropStyle = sized("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md); transition: var(--fw-transition-fill)",
+		ds.Attr(`[data-over="true"]`, "background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid"),
+		ds.Attr(`[data-disabled="true"]`, disabledLook),
+		css.FocusWithin(ds.Decl("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")...),
+		css.Hover(ds.Decl("border-color: var(--fw-blue)")...))
+	// The real input covers the zone, so a drop lands on it and a press opens the
+	// picker; it stays focusable and keyboard operable.
+	dropInput = ds.SX("position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer", ds.Attr(`[disabled]`, "cursor: not-allowed"))
+	dropTitle = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)")
+	dropSum   = ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted); overflow-wrap: anywhere")
+)
+
+// fileName is the last part of a path the browser reports for a chosen file.
+func fileName(path string) string {
+	if i := strings.LastIndexAny(path, `\/`); i >= 0 {
+		return path[i+1:]
+	}
+	return path
+}
+
+// FileDrop is a zone that takes files dropped on it or chosen from the picker.
+// The whole zone is the native file input, so the keyboard, assistive
+// technology and touch work as they do for any file field.
+func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
+	if ds.Dev {
+		var p []string
+		if o.Title.Zero() && o.AriaLabel.Zero() {
+			p = append(p, "has no Title or AriaLabel, so the input has no name")
+		}
+		warn("FileDrop", o.Common, p)
+	}
+	id := o.ElementID(ctx, "drop")
+	over := rx.New(false)
+	count := rx.New(0)
+	first := rx.New("")
+	prompt := o.Prompt
+	if prompt.Zero() {
+		prompt = kit.Msg("wg.drop.prompt")
+	}
+	name := o.Title
+	if !o.AriaLabel.Zero() {
+		name = o.AriaLabel
+	}
+	in := []h.Item{dropInput, h.ID(id + "-input"), h.Type("file"), name.Attr(ctx, "aria-label"), h.Aria("describedby", id+"-prompt "+id+"-sum"),
+		h.OnChange(func(e h.Event) {
+			n := e.FilesCount()
+			count.Set(n)
+			first.Set(fileName(e.Value()))
+			over.Set(false)
+			if o.OnFiles != nil {
+				o.OnFiles(n)
+			}
+		}),
+		h.OnDragEnter(func(h.Event) { over.Set(true) }), h.OnDragLeave(func(h.Event) { over.Set(false) }), h.OnDrop(func(h.Event) { over.Set(false) }),
+	}
+	if o.Accept != "" {
+		in = append(in, h.Attr("accept", o.Accept))
+	}
+	if o.Multiple {
+		in = append(in, h.Multiple(true))
+	}
+	if o.Required {
+		in = append(in, h.Required(true))
+	}
+	if o.Disabled != nil {
+		in = append(in, h.DisabledIf(o.Disabled))
+	}
+	locale := i18n.Locale(ctx)
+	summary := func(t *rx.Track) string {
+		locale(t)
+		switch n := count.Get(t); {
+		case over.Get(t):
+			return kit.Msg("wg.drop.release").Resolve(ctx)
+		case n == 0:
+			return kit.Msg("wg.drop.none").Resolve(ctx)
+		case n == 1:
+			return first.Get(t)
+		default:
+			return kit.Msg("wg.drop.many", i18n.Str("n", strconv.Itoa(n))).Resolve(ctx)
+		}
+	}
+	items := box(ctx, o.Common, id, dropStyle)
+	items = append(items, h.BindAttr("data-over", flag(over.Get)))
+	if o.Icon != "" {
+		items = append(items, glyph(o.Icon))
+	}
+	items = append(items, text(ctx, o.Title, "p", dropTitle), h.P(bodyStyle, h.ID(id+"-prompt"), prompt.Node(ctx)),
+		h.P(dropSum, h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), h.Input(in...))
+	return o.Themed(h.Div(colTight, h.Div(items...), hint(ctx, o.Common, id)), true)
+}

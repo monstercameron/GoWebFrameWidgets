@@ -1,6 +1,10 @@
 package widgets
 
-import "github.com/monstercameron/GoWebFrameWidgets/kit"
+import (
+	"maps"
+
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
 
 func init() { kit.Fallback("wg.", Catalog) }
 
@@ -8,6 +12,13 @@ func init() { kit.Fallback("wg.", Catalog) }
 // "es" or "ar". Merge it into your i18n bundle with kit.Catalog; without it the
 // widgets read in English.
 func Catalog(locale string) map[string]string {
+	out := base(locale)
+	maps.Copy(out, site(locale))
+	return out
+}
+
+// base is the strings of the first widgets.
+func base(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
@@ -194,5 +205,148 @@ func Catalog(locale string) map[string]string {
 		"wg.day.4":         "Th",
 		"wg.day.5":         "Fr",
 		"wg.day.6":         "Sa",
+	}
+}
+
+// site is the strings of the layout, site and data widgets.
+func site(locale string) map[string]string {
+	switch locale {
+	case "es":
+		return map[string]string{
+			"wg.announcement":  "Anuncio",
+			"wg.carousel":      "carrusel",
+			"wg.code":          "Código",
+			"wg.copy":          "Copiar",
+			"wg.copied":        "Copiado",
+			"wg.copied.note":   "Copiado al portapapeles.",
+			"wg.copyfail":      "El navegador bloqueó la copia. Selecciona el texto y cópialo tú.",
+			"wg.drop.prompt":   "Suelta archivos aquí o pulsa para elegirlos",
+			"wg.drop.none":     "Ningún archivo elegido",
+			"wg.drop.many":     "{n} archivos elegidos",
+			"wg.drop.release":  "Suelta para añadir los archivos",
+			"wg.dt.all":        "Todos",
+			"wg.dt.everyrow":   "Todas",
+			"wg.dt.perpage":    "Filas por página",
+			"wg.dt.shown":      "Mostrando {shown} de {total} filas.",
+			"wg.dt.chosen":     "{n} elegidas.",
+			"wg.home":          "Inicio",
+			"wg.mode.label":    "Modo de color",
+			"wg.mode.light":    "Claro",
+			"wg.mode.dark":     "Oscuro",
+			"wg.mode.contrast": "Contraste",
+			"wg.mode.switch":   "Cambiar al tema {mode}",
+			"wg.nav.collapse":  "Contraer la navegación",
+			"wg.nav.expand":    "Expandir la navegación",
+			"wg.nav.primary":   "Principal",
+			"wg.nav.side":      "Navegación lateral",
+			"wg.newtab":        "(se abre en una pestaña nueva)",
+			"wg.nextslide":     "Diapositiva siguiente",
+			"wg.prevslide":     "Diapositiva anterior",
+			"wg.pause":         "Pausar",
+			"wg.play":          "Reproducir",
+			"wg.range.between": "Del {start} al {end}",
+			"wg.range.clear":   "Borrar",
+			"wg.range.end":     "fin del rango",
+			"wg.range.from":    "Desde el {start}; elige el último día",
+			"wg.range.in":      "dentro del rango",
+			"wg.range.none":    "Elige el primer día",
+			"wg.range.start":   "inicio del rango",
+			"wg.skip":          "Saltar al contenido",
+			"wg.slide":         "diapositiva",
+			"wg.slideof":       "{n} de {total}",
+			"wg.slides":        "Elegir una diapositiva",
+			"wg.titleblock":    "Bloque de título",
+		}
+	case "ar":
+		return map[string]string{
+			"wg.announcement":  "إعلان",
+			"wg.carousel":      "عرض شرائح",
+			"wg.code":          "الشيفرة",
+			"wg.copy":          "نسخ",
+			"wg.copied":        "تم النسخ",
+			"wg.copied.note":   "تم النسخ إلى الحافظة.",
+			"wg.copyfail":      "منع المتصفح النسخ. حدد النص وانسخه بنفسك.",
+			"wg.drop.prompt":   "أفلت الملفات هنا أو اضغط لاختيارها",
+			"wg.drop.none":     "لم يتم اختيار أي ملف",
+			"wg.drop.many":     "تم اختيار {n} ملفات",
+			"wg.drop.release":  "أفلت لإضافة الملفات",
+			"wg.dt.all":        "الكل",
+			"wg.dt.everyrow":   "كل الصفوف",
+			"wg.dt.perpage":    "عدد الصفوف في الصفحة",
+			"wg.dt.shown":      "عرض {shown} من {total} صفًا.",
+			"wg.dt.chosen":     "تم اختيار {n}.",
+			"wg.home":          "الرئيسية",
+			"wg.mode.label":    "وضع الألوان",
+			"wg.mode.light":    "فاتح",
+			"wg.mode.dark":     "داكن",
+			"wg.mode.contrast": "تباين عالٍ",
+			"wg.mode.switch":   "التبديل إلى السمة: {mode}",
+			"wg.nav.collapse":  "طي التنقل",
+			"wg.nav.expand":    "توسيع التنقل",
+			"wg.nav.primary":   "الرئيسي",
+			"wg.nav.side":      "التنقل الجانبي",
+			"wg.newtab":        "(يفتح في علامة تبويب جديدة)",
+			"wg.nextslide":     "الشريحة التالية",
+			"wg.prevslide":     "الشريحة السابقة",
+			"wg.pause":         "إيقاف مؤقت",
+			"wg.play":          "تشغيل",
+			"wg.range.between": "من {start} إلى {end}",
+			"wg.range.clear":   "مسح",
+			"wg.range.end":     "نهاية النطاق",
+			"wg.range.from":    "من {start}؛ اختر اليوم الأخير",
+			"wg.range.in":      "داخل النطاق",
+			"wg.range.none":    "اختر اليوم الأول",
+			"wg.range.start":   "بداية النطاق",
+			"wg.skip":          "انتقل إلى المحتوى",
+			"wg.slide":         "شريحة",
+			"wg.slideof":       "{n} من {total}",
+			"wg.slides":        "اختيار شريحة",
+			"wg.titleblock":    "كتلة العنوان",
+		}
+	}
+	return map[string]string{
+		"wg.announcement":  "Announcement",
+		"wg.carousel":      "carousel",
+		"wg.code":          "Code",
+		"wg.copy":          "Copy",
+		"wg.copied":        "Copied",
+		"wg.copied.note":   "Copied to the clipboard.",
+		"wg.copyfail":      "The browser blocked the copy. Select the text and copy it yourself.",
+		"wg.drop.prompt":   "Drop files here, or press to choose them",
+		"wg.drop.none":     "No file chosen",
+		"wg.drop.many":     "{n} files chosen",
+		"wg.drop.release":  "Release to add the files",
+		"wg.dt.all":        "All",
+		"wg.dt.everyrow":   "Every row",
+		"wg.dt.perpage":    "Rows per page",
+		"wg.dt.shown":      "Showing {shown} of {total} rows.",
+		"wg.dt.chosen":     "{n} chosen.",
+		"wg.home":          "Home",
+		"wg.mode.label":    "Colour mode",
+		"wg.mode.light":    "Light",
+		"wg.mode.dark":     "Dark",
+		"wg.mode.contrast": "Contrast",
+		"wg.mode.switch":   "Switch to the {mode} theme",
+		"wg.nav.collapse":  "Collapse the navigation",
+		"wg.nav.expand":    "Expand the navigation",
+		"wg.nav.primary":   "Primary",
+		"wg.nav.side":      "Side navigation",
+		"wg.newtab":        "(opens in a new tab)",
+		"wg.nextslide":     "Next slide",
+		"wg.prevslide":     "Previous slide",
+		"wg.pause":         "Pause",
+		"wg.play":          "Play",
+		"wg.range.between": "From {start} to {end}",
+		"wg.range.clear":   "Clear",
+		"wg.range.end":     "end of the range",
+		"wg.range.from":    "From {start}; choose the last day",
+		"wg.range.in":      "in the range",
+		"wg.range.none":    "Choose the first day",
+		"wg.range.start":   "start of the range",
+		"wg.skip":          "Skip to content",
+		"wg.slide":         "slide",
+		"wg.slideof":       "{n} of {total}",
+		"wg.slides":        "Choose a slide",
+		"wg.titleblock":    "Title block",
 	}
 }

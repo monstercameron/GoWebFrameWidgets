@@ -1,0 +1,143 @@
+package widgets
+
+import (
+	"context"
+	"slices"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/observers"
+	"github.com/monstercameron/GoWebFrameWerks/web/storage"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// DefaultModeKey is where ModeToggle remembers the visitor's choice.
+const DefaultModeKey = "gwfw.mode"
+
+// ModeToggleOpts parameterises NewModeToggle.
+type ModeToggleOpts struct {
+	kit.Common
+	Modes      []string // the modes it cycles through, from "light", "dark" and "contrast"; all three when empty
+	StorageKey string   // where the choice is kept; DefaultModeKey when unset
+	Segmented  bool     // every mode as a button of its own instead of one button that cycles
+	IconOnly   bool     // the button shows only its icon
+	OnChange   func(mode string)
+}
+
+// ModeToggle is the colour mode switch. It follows the system until the visitor
+// chooses, keeps the choice in local storage and exposes the mode in effect for
+// the data-theme attribute of the page.
+type ModeToggle struct {
+	o      ModeToggleOpts
+	modes  []string
+	chosen *storage.StoredSignal[string]
+	dark   rx.Getter[bool]
+	more   rx.Getter[bool]
+}
+
+// NewModeToggle makes the switch and starts watching the system setting.
+func NewModeToggle(ctx context.Context, o ModeToggleOpts) *ModeToggle {
+	modes := o.Modes
+	if len(modes) == 0 {
+		for _, m := range ds.Modes {
+			modes = append(modes, m.ID)
+		}
+	}
+	key := o.StorageKey
+	if key == "" {
+		key = DefaultModeKey
+	}
+	if ds.Dev {
+		var p []string
+		for _, m := range modes {
+			p = append(p, unknownValue("Modes entry", m, "light", "dark", "contrast")...)
+		}
+		if len(o.Modes) == 1 {
+			p = append(p, "Modes has one entry, so there is nothing to switch to")
+		}
+		warn("ModeToggle", o.Common, p)
+	}
+	return &ModeToggle{o: o, modes: modes, chosen: storage.LocalSignal(ctx, key, ""),
+		dark: observers.MatchMedia(ctx, "(prefers-color-scheme: dark)"), more: observers.MatchMedia(ctx, "(prefers-contrast: more)")}
+}
+
+// Mode is the mode in effect: the visitor's choice, or the system's until they
+// choose. The server cannot read either, so it renders "light" and hydration
+// applies the real one. Bind it to data-theme.
+func (m *ModeToggle) Mode() rx.Getter[string] {
+	return func(t *rx.Track) string {
+		if v := m.chosen.Get(t); slices.Contains(m.modes, v) {
+			return v
+		}
+		switch {
+		case m.more(t) && slices.Contains(m.modes, "contrast"):
+			return "contrast"
+		case m.dark(t) && slices.Contains(m.modes, "dark"):
+			return "dark"
+		}
+		return m.modes[0]
+	}
+}
+
+// Set chooses a mode, or an empty string to follow the system again.
+func (m *ModeToggle) Set(mode string) {
+	if mode != "" && !slices.Contains(m.modes, mode) {
+		return
+	}
+	m.chosen.Set(mode)
+	if m.o.OnChange != nil {
+		m.o.OnChange(mode)
+	}
+}
+
+// Next chooses the mode after the current one, around.
+func (m *ModeToggle) Next() { m.Set(m.after(m.Mode()(rx.Untracked()))) }
+
+// after is the mode that follows cur in the list.
+func (m *ModeToggle) after(cur string) string {
+	return m.modes[(slices.Index(m.modes, cur)+1)%len(m.modes)]
+}
+
+var modeGroup = sized("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+
+// Node renders the switch.
+func (m *ModeToggle) Node(ctx context.Context) h.Node {
+	o := m.o
+	id := o.ElementID(ctx, "mode")
+	name := func(mode string) kit.Text { return kit.Msg("wg.mode." + mode) }
+	if o.Segmented {
+		opts := make([]kit.Option, len(m.modes))
+		for i, mode := range m.modes {
+			opts[i] = kit.Option{Value: mode, Label: name(mode)}
+		}
+		current := rx.New(m.Mode()(rx.Untracked()))
+		rx.WatchSync(ctx, func(t *rx.Track) { current.Set(m.Mode()(t)) })
+		label := kit.Msg("wg.mode.label")
+		if !o.AriaLabel.Zero() {
+			label = o.AriaLabel
+		}
+		return o.Themed(kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs},
+			Label: label, Value: current, Options: opts, OnChange: m.Set}), false)
+	}
+	locale := i18n.Locale(ctx)
+	// The names are looked up inside the getters so they follow the language.
+	switchTo := func(t *rx.Track) string {
+		locale(t)
+		return kit.Msg("wg.mode.switch", i18n.Str("mode", name(m.after(m.Mode()(t))).Resolve(ctx))).Resolve(ctx)
+	}
+	next := func(t *rx.Track) string {
+		locale(t)
+		return name(m.after(m.Mode()(t))).Resolve(ctx)
+	}
+	label := kit.Fn(next)
+	if o.IconOnly {
+		label = kit.Fn(switchTo)
+	}
+	attrs := append([]h.Item{h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
+	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Attrs: attrs},
+		Label: label, Icon: "◐", IconOnly: o.IconOnly, Variant: kit.Secondary, OnClick: m.Next})
+	return o.Themed(h.Span(modeGroup, button), false)
+}

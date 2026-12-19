@@ -6,7 +6,10 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
-func init() { maps.Copy(controlRef, widgetRef) }
+func init() {
+	maps.Copy(widgetRef, siteRef)
+	maps.Copy(controlRef, widgetRef)
+}
 
 // surfaceRef documents widgets.SurfaceOpts, which dialogs and drawers share.
 var surfaceRef = []refRow{
@@ -278,6 +281,7 @@ var widgetRef = map[string][]refRow{
 		{"Dense", "bool", "false", "Tighter rows.", ""},
 		{"Striped", "bool", "false", "Shade every other row.", ""},
 		{"Sticky", "bool", "false", "Cap the height and keep the headings in view.", ""},
+		{"Stack", "bool", "false", "On phones each row becomes a record with the column titles beside the values.", ""},
 		{"Empty", "kit.Text", `"Nothing to show"`, "Shown with no rows.", ""},
 		{"Loading", "rx.Getter[bool]", "nil", "Shows that the data is on its way.", ""},
 		{"OnSort", "func(string, bool)", "nil", "Column ID and whether it is descending.", ""},

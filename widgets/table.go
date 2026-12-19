@@ -36,6 +36,7 @@ type Column[T any] struct {
 	Less     func(a, b T) int // negative when a comes first; by Text when nil
 	Numeric  bool             // tabular figures, aligned to the end
 	Align    Align
+	Facet    bool // DataTable offers a filter of this column's values
 }
 
 // SelectMode is whether rows can be chosen.
@@ -65,6 +66,7 @@ type TableOpts[T any] struct {
 	Dense      bool
 	Striped    bool
 	Sticky     bool // cap the height and keep the headings in view
+	Stack      bool // on phones each row becomes a record, with the column titles beside the values
 	Empty      kit.Text
 	Loading    rx.Getter[bool]
 	OnSort     func(column string, descending bool)
@@ -77,7 +79,8 @@ var (
 	tableWrap = ds.SX("position: relative; max-width: 100%; overflow-x: auto; border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
 		ds.Attr(`[data-sticky="true"]`, "max-height: var(--fw-size-table); overflow-y: auto"))
 	tableStyle = sized("width: 100%; border-collapse: collapse; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-sm)",
-		ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"))
+		ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"),
+		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
 	tableCaption = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
 	tableHeadRow = ds.SX("background: var(--fw-surface-alt)")
 	tableTh      = ds.SX("position: relative; padding: var(--w-cell) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); white-space: nowrap; background: var(--fw-surface-alt); border-bottom: var(--fw-line-default)",
@@ -85,8 +88,13 @@ var (
 		ds.Attr(`[data-sticky="true"]`, "position: sticky; top: 0; z-index: var(--fw-z-raised)"))
 	tableTd = ds.SX("padding: var(--w-cell) var(--fw-space-sm); text-align: start; vertical-align: middle; border-bottom: var(--fw-line-subtle)",
 		ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
-		ds.Attr(`[data-numeric="true"]`, "font-variant-numeric: tabular-nums"))
-	tableRow = ds.SX("transition: var(--fw-transition-fill)",
+		ds.Attr(`[data-numeric="true"]`, "font-variant-numeric: tabular-nums"),
+		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: flex; justify-content: space-between; gap: var(--fw-space-sm); border-bottom: none; padding-block: var(--fw-space-2xs); text-align: end")...)),
+		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, css.Before(ds.Decl("content: attr(data-label); font-weight: var(--fw-weight-semibold); color: var(--fw-muted); text-align: start")...))))
+	tableHead  = ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.SrOnly)))
+	tableGroup = ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
+	tableRow   = ds.SX("transition: var(--fw-transition-fill)",
+		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block; padding-block: var(--fw-space-sm); border-bottom: var(--fw-line-subtle)")...)),
 		ds.Attr(`[data-clickable="true"]`, "cursor: pointer"),
 		ds.Attr(`[data-stripe="true"]`, "background: var(--fw-surface)"),
 		ds.Hover("background: var(--fw-subtle-hover)"),
@@ -228,8 +236,17 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	if o.Sticky {
 		sticky = "true"
 	}
+	// A stacked table is restyled, which can drop its table semantics in some
+	// browsers, so the roles are written out.
+	stack := strconv.FormatBool(o.Stack)
+	as := func(role string) h.Item {
+		if o.Stack {
+			return h.Role(role)
+		}
+		return h.Fragment()
+	}
 
-	head := []h.Item{tableHeadRow}
+	head := []h.Item{tableHeadRow, as("row")}
 	switch o.Selection {
 	case SelectMultiple:
 		every := func(t *rx.Track) bool {
@@ -258,9 +275,9 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			}
 			pick(next)
 		})}
-		head = append(head, h.Th(tableTh, h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Input(box...)))
+		head = append(head, h.Th(tableTh, as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Input(box...)))
 	case SelectSingle:
-		head = append(head, h.Th(tableTh, h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Span(ds.SrOnly, kit.Msg("wg.select").Node(ctx))))
+		head = append(head, h.Th(tableTh, as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Span(ds.SrOnly, kit.Msg("wg.select").Node(ctx))))
 	}
 	for _, c := range o.Columns {
 		c := c
@@ -268,7 +285,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		if c.Numeric && align == AlignStart {
 			align = AlignEnd
 		}
-		th := []h.Item{tableTh, h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky)}
+		th := []h.Item{tableTh, as("columnheader"), h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky)}
 		if !c.Sortable {
 			head = append(head, h.Th(append(th, c.Title.Node(ctx))...))
 			continue
@@ -307,7 +324,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		row := item.Peek()
 		k := key(row)
 		chosen := func(t *rx.Track) bool { return slices.Contains(selected.Get(t), k) }
-		tr := []h.Item{tableRow}
+		tr := []h.Item{tableRow, as("row"), h.Attr("data-stack", stack)}
 		if o.Striped {
 			tr = append(tr, h.BindAttr("data-stripe", flag(func(t *rx.Track) bool { return at.Get(t)%2 == 1 })))
 		}
@@ -331,7 +348,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			if len(o.Columns) > 0 && o.Columns[0].Text != nil {
 				name = o.Columns[0].Text(row)
 			}
-			tr = append(tr, h.Td(tableTd, h.Input(tableCheck, h.Type(kind), h.Attr("data-size", "md"), h.BindAttr("aria-label", kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)),
+			tr = append(tr, h.Td(tableTd, as("cell"), h.Attr("data-stack", stack), h.Input(tableCheck, h.Type(kind), h.Attr("data-size", "md"), h.BindAttr("aria-label", kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)),
 				h.BindAttr("checked", func(t *rx.Track) string {
 					if chosen(t) {
 						return "checked"
@@ -343,7 +360,10 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		}
 		for _, c := range o.Columns {
 			align := c.Align
-			td := []h.Item{tableTd}
+			td := []h.Item{tableTd, as("cell"), h.Attr("data-stack", stack)}
+			if o.Stack {
+				td = append(td, c.Title.Attr(ctx, "data-label"))
+			}
 			if c.Numeric {
 				td = append(td, h.Attr("data-numeric", "true"))
 				if align == AlignStart {
@@ -367,7 +387,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	}
 	loading := func(t *rx.Track) bool { return o.Loading != nil && o.Loading(t) }
 	status := h.If(func(t *rx.Track) bool { return loading(t) || len(matching(t)) == 0 }, func(ctx context.Context) h.Node {
-		return h.Tr(h.Td(tableNone, h.Attr("colspan", strconv.Itoa(columns)), h.Role("status"), h.Text(func(t *rx.Track) string {
+		return h.Tr(as("row"), h.Td(tableNone, as("cell"), h.Attr("colspan", strconv.Itoa(columns)), h.Role("status"), h.Text(func(t *rx.Track) string {
 			if loading(t) {
 				return kit.Msg("wg.loading").Resolve(ctx)
 			}
@@ -384,7 +404,8 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		name = o.AriaLabel
 		table = append(table, name.Attr(ctx, "aria-label"))
 	}
-	table = append(table, text(ctx, o.Caption, "caption", tableCaption), h.Thead(h.Tr(head...)), h.Tbody(status, body))
+	table = append(table, h.Attr("data-stack", stack), as("table"), text(ctx, o.Caption, "caption", tableCaption),
+		h.Thead(tableHead, h.Attr("data-stack", stack), as("rowgroup"), h.Tr(head...)), h.Tbody(tableGroup, h.Attr("data-stack", stack), as("rowgroup"), status, body))
 	wrap := []h.Item{tableWrap, h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky)}
 	if !name.Zero() {
 		wrap = append(wrap, name.Attr(ctx, "aria-label"))

@@ -26,6 +26,12 @@ var optsTypes = map[string]any{
 	"skeleton": widgets.SkeletonOpts{}, "emptystate": widgets.EmptyOpts{}, "badge": widgets.BadgeOpts{}, "avatar": widgets.AvatarOpts{},
 	"table": widgets.TableOpts[reading]{}, "stat": widgets.StatOpts{}, "descriptions": widgets.DescriptionsOpts{}, "timeline": widgets.TimelineOpts{},
 	"panel": widgets.PanelOpts{}, "splitpane": widgets.SplitOpts{}, "accordion": widgets.AccordionOpts{},
+	"datatable": widgets.DataTableOpts[reading]{}, "list": widgets.ListOpts{}, "card": widgets.CardOpts{}, "featuregrid": widgets.FeatureGridOpts{},
+	"callout": widgets.CalloutOpts{}, "banner": widgets.BannerOpts{}, "statgrid": widgets.StatGridOpts{}, "carousel": widgets.CarouselOpts{},
+	"hovercard": widgets.HoverCardOpts{}, "filedrop": widgets.FileDropOpts{}, "daterange": widgets.DateRangePickerOpts{}, "modetoggle": widgets.ModeToggleOpts{},
+	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "kbd": widgets.KbdOpts{}, "link": widgets.LinkOpts{}, "navbar": widgets.NavBarOpts{},
+	"navrail": widgets.NavRailOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
+	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
 }
 
 // fields lists the exported options of t, looking inside embedded structs but
@@ -100,7 +106,8 @@ func TestWidgetCodeNamesRealThings(t *testing.T) {
 	types := map[string]reflect.Type{}
 	for _, v := range []any{widgets.SurfaceOpts{}, widgets.Action{}, widgets.Command{}, widgets.MenuEntry{}, widgets.BarMenu{}, widgets.ToolItem{}, widgets.Tab{},
 		widgets.Crumb{}, widgets.Step{}, widgets.TreeItem{}, widgets.Field{}, widgets.Toast{}, widgets.Description{}, widgets.Moment{}, widgets.Section{},
-		widgets.Column[reading]{}, kit.Common{}, kit.Option{}} {
+		widgets.Column[reading]{}, widgets.NavLink{}, widgets.FooterCell{}, widgets.FooterLink{}, widgets.StatItem{}, widgets.ListItem{}, widgets.Slide{},
+		widgets.NavItem{}, widgets.NavGroup{}, kit.Common{}, kit.Option{}} {
 		types[reflect.TypeOf(v).Name()] = reflect.TypeOf(v)
 	}
 	for _, v := range optsTypes {

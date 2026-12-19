@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -211,4 +212,24 @@ func content(ctx context.Context, body func(context.Context) h.Node) h.Node {
 		return h.Fragment()
 	}
 	return body(ctx)
+}
+
+// scopeKey makes a row key that the server renderer accepts in a style scope,
+// which allows only letters, digits and a few marks. Every other byte, and the
+// escape mark itself, becomes "-" and its hex value, so different keys stay
+// different.
+func scopeKey(s string) string {
+	const hex = "0123456789abcdef"
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte('-')
+		b.WriteByte(hex[c>>4])
+		b.WriteByte(hex[c&15])
+	}
+	return b.String()
 }
