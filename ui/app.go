@@ -23,13 +23,14 @@ var rootStyle = ds.SX("min-height: 100vh; background: var(--fw-bg); color: var(-
 // its own here; the Controls page tunes a copy live.
 var theme = ds.Config{}
 
-// NewApp wires the routes: design tokens first, then controls, then widgets.
+// NewApp wires the routes: design tokens first, then controls, widgets and charts.
 // The options configure the router.
 func NewApp(opts ...router.MuxOption) *app.App {
 	mux := router.New(opts...)
 	mux.HandleIndex(tokensRoute)
 	mux.Handle("/controls", controlsRoute)
 	mux.Handle("/widgets", widgetsRoute)
+	mux.Handle("/charts", chartsRoute)
 	// base.css comes first: an @import is ignored after any other rule. It
 	// holds the fonts and the document rules typed CSS cannot write
 	// (FRAMEWORK_ERRORS.md, FW-012 and FW-015).
@@ -60,6 +61,11 @@ func tokensRoute(ctx context.Context, rc *router.Context) h.Node {
 func controlsRoute(ctx context.Context, rc *router.Context) h.Node {
 	mode := newColourMode(ctx)
 	return shell(ctx, rc, "controls", nil, mode, pages.ControlsPage(ctx, mode.Current))
+}
+
+func chartsRoute(ctx context.Context, rc *router.Context) h.Node {
+	mode := newColourMode(ctx)
+	return shell(ctx, rc, "charts", nil, mode, pages.ChartsPage(ctx, mode.Current))
 }
 
 func widgetsRoute(ctx context.Context, rc *router.Context) h.Node {

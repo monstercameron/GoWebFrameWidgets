@@ -56,7 +56,8 @@ func TopBar(ctx context.Context, rc *router.Context, page string, filter *pages.
 		h.Nav(tabsNav, kit.Msg("bar.pages").Attr(ctx, "aria-label"),
 			router.Link("/", tabLink, kit.Msg("bar.tokens").Node(ctx)),
 			router.Link("/controls", tabLink, kit.Msg("bar.controls").Node(ctx)),
-			router.Link("/widgets", tabLink, kit.Msg("bar.widgets").Node(ctx)))}
+			router.Link("/widgets", tabLink, kit.Msg("bar.widgets").Node(ctx)),
+			router.Link("/charts", tabLink, kit.Msg("bar.charts").Node(ctx)))}
 
 	if filter != nil {
 		parts = append(parts, h.Div(toggleWrap, kit.Button(ctx, kit.ButtonOpts{
