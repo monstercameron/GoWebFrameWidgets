@@ -6,8 +6,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 
-	"gowebframewidgets/ds"
-	"gowebframewidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
 func lowerFirst(s string) string {
@@ -22,30 +22,35 @@ func lowerFirst(s string) string {
 // the form above.
 func (l *lab) apiTable(ctx context.Context) h.Node {
 	rows := append(append([]refRow{}, controlRef[l.id]...), commonRef...)
-	body := []h.Item{}
+	body := []h.Item{apiBody, h.Role("rowgroup")}
+	// label names a cell on phones, where the header row is not visible.
+	label := func(key string) h.Node {
+		return h.Span(apiLabel, h.Aria("hidden", "true"), kit.Msg(key).Node(ctx))
+	}
 	for _, r := range rows {
 		key := r.Key
 		if key == "" {
 			key = lowerFirst(r.Name)
 		}
-		live := h.Node(h.Td(apiCell))
+		live := h.Node(h.Td(apiCell, h.Role("cell")))
 		if l.byKey[key] != nil {
-			live = h.Td(apiCell, apiLive, h.Span(h.Aria("hidden", "true"), h.T("\u25cf")), h.Span(ds.SrOnly, kit.Msg("lab.yes").Node(ctx)))
+			live = h.Td(apiCell, apiLive, h.Role("cell"), label("lab.col.live"), h.Span(h.Aria("hidden", "true"), h.T("\u25cf")), h.Span(ds.SrOnly, kit.Msg("lab.yes").Node(ctx)))
 		}
-		body = append(body, h.Tr(
-			h.Th(apiCell, apiCode, h.Attr("scope", "row"), h.T(r.Name)),
-			h.Td(apiCell, apiCode, h.T(r.Type)),
-			h.Td(apiCell, apiCode, h.T(r.Default)),
-			h.Td(apiCell, h.T(r.Doc)),
+		// The explicit roles keep the table semantics when phones restyle it.
+		body = append(body, h.Tr(apiRow, h.Role("row"),
+			h.Th(apiCell, apiName, h.Role("rowheader"), h.Attr("scope", "row"), h.T(r.Name)),
+			h.Td(apiCell, apiCode, h.Role("cell"), label("lab.col.type"), h.T(r.Type)),
+			h.Td(apiCell, apiCode, h.Role("cell"), label("lab.col.default"), h.T(r.Default)),
+			h.Td(apiCell, h.Role("cell"), h.T(r.Doc)),
 			live))
 	}
-	head := h.Tr(
-		h.Th(apiHead, h.Attr("scope", "col"), kit.Msg("lab.col.field").Node(ctx)),
-		h.Th(apiHead, h.Attr("scope", "col"), kit.Msg("lab.col.type").Node(ctx)),
-		h.Th(apiHead, h.Attr("scope", "col"), kit.Msg("lab.col.default").Node(ctx)),
-		h.Th(apiHead, h.Attr("scope", "col"), kit.Msg("lab.col.doc").Node(ctx)),
-		h.Th(apiHead, h.Attr("scope", "col"), kit.Msg("lab.col.live").Node(ctx)))
+	head := h.Tr(h.Role("row"),
+		h.Th(apiHead, h.Role("columnheader"), h.Attr("scope", "col"), kit.Msg("lab.col.field").Node(ctx)),
+		h.Th(apiHead, h.Role("columnheader"), h.Attr("scope", "col"), kit.Msg("lab.col.type").Node(ctx)),
+		h.Th(apiHead, h.Role("columnheader"), h.Attr("scope", "col"), kit.Msg("lab.col.default").Node(ctx)),
+		h.Th(apiHead, h.Role("columnheader"), h.Attr("scope", "col"), kit.Msg("lab.col.doc").Node(ctx)),
+		h.Th(apiHead, h.Role("columnheader"), h.Attr("scope", "col"), kit.Msg("lab.col.live").Node(ctx)))
 	return h.Div(ds.ColTight,
 		h.P(labHeading, kit.Msg("lab.api").Node(ctx)),
-		h.Div(apiWrap, h.Table(apiTable, h.Thead(head), h.Tbody(body...))))
+		h.Div(apiWrap, h.Table(apiTable, h.Role("table"), h.Thead(apiHeadGroup, h.Role("rowgroup"), head), h.Tbody(body...))))
 }

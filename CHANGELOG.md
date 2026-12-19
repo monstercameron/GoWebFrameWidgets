@@ -7,9 +7,105 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Breaking
+- The module path is now `github.com/monstercameron/GoWebFrameWidgets` (was
+  `gowebframewidgets`). Update import paths.
+- The widgets gallery is replaced by the widget library: `widgets.Gallery`,
+  `widgets.Filter`, `widgets.NewFilter` and `widgets.Types` are gone. The filter
+  of the widgets page is now `pages.Filter`.
+
+### Added
+- A widget library in `widgets`: `Dialog`, `Drawer`, `Popover`, `Tooltip`,
+  `CommandPalette`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Tabs`,
+  `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `Form`, `Calendar`,
+  `TagInput`, `NewToaster`, `Alert`, `Spinner`, `Skeleton`, `EmptyState`,
+  `Badge`, `Avatar`, `Table`, `Stat`, `Descriptions`, `Timeline`, `Panel`,
+  `SplitPane` and `Accordion`.
+- A widget lab on the widgets page, with live parameters, event demos, code to
+  copy and an API table for each widget.
+- `kit.Fallback`, and `Common.ElementID`, `Common.Themed`, `Common.SizeAttr`,
+  `Common.Problems`, `Common.IsDisabled` and `kit.SizedSheet`, for packages that
+  build on the kit. `ds.Calm`.
+- Tokens for dialog, drawer, popover, palette, table, skeleton, split pane and
+  calendar sizes.
+- The news ledger is now a drawer, and copying code raises a toast.
+- The module can be imported into other GoWebFrameWerks apps with `go get`; see
+  "Use it in your app" in the README.
+- The kit's own strings fall back to English when an app has not merged
+  `kit.Catalog`.
+- Development warnings for mistakes that compile but cannot work, written to the
+  browser console (and to standard error during server rendering): a control
+  with no accessible name, a nil signal, bad or duplicate options, options that
+  have no effect together, malformed values, a missing translation and a
+  repeated id. `ds.Warn` and `ds.Dev` are public. Production builds contain
+  none of it.
+- Spanish and Arabic for the Design tokens page, the widgets page and the news
+  ledger.
+- A page title for each route, following the language.
+- `widgets.Catalog`, `pages.Header`.
+- `Segmented` has a `Wrap` option that flows the choices onto more rows.
+- Event callbacks: `OnInput` and `OnChange` on `TextField`, `ColorField` and
+  `Slider`, `OnChange` on `NumberField` and `DateField`, and `OnToggle` on
+  `Disclosure`.
+- `FRAMEWORK_ERRORS.md`, a log of the framework gaps the project works around,
+  with a test that requires an entry for any direct browser access.
+- Every control in the lab has event demos: switches for its callbacks and for
+  browser events, shown in the event log and in the code to copy.
+- Larger touch targets on coarse pointers (`ds.Touch`, `ds.TouchChip`), and the
+  `ds.Short` and `ds.TallPhone` breakpoints.
+- The `--fw-z-raised` token.
+
+- A static build for GitHub Pages (`cmd/pages`, `fw.pages.json`,
+  `scripts/pages.sh`) and a CI workflow that checks every push and publishes
+  `main`.
+- `ui.NewApp` takes router options.
+- Composition rules for controls in AGENTS.md, with tests.
+- `ds.Value`, `ds.Duration`, `ds.Pixels` and `ds.Number` read a token from Go.
+- Tokens for component sizes, squash and shake motion, delays, opacities,
+  breakpoints and ratios, and a "Layout and component sizes" section on the
+  Design tokens page.
+- A test that fails on any hard-coded design value.
+
 ### Changed
-- Framework pinned to GoWebFrameWerks v1.6.8 (from v1.6.2). No code changes
-  were needed.
+- Controls sit together cleanly: fields, buttons and segmented groups share one
+  height per size, small controls keep their own width and height in any row,
+  column or grid, and labels break instead of overflowing narrow containers.
+- A control with no `ID` gets a generated unique one, not one made from its
+  label. Set `ID` to find a control from outside.
+- The searchable select's popup is positioned by `a11y.PositionOverlay`, so it
+  is not clipped by its container and opens upwards near the bottom of the
+  window.
+- `--fw-anim-pop`, `-rise` and `-fade` fill `backwards`, not `both`.
+- No value is written outside the token tables. A few moved onto the existing
+  scales: some animation timings shift by up to 20ms, the toast's accent edge is
+  3px, and a `ColorField` with no value starts at the ink colour, not black.
+- The clipboard, the development warnings, the slider binding and several
+  attributes now go through the framework's own APIs (`web/device`, `fwlog`,
+  `rx.After` and the typed `h` builders).
+- Framework and `fw` pinned to GoWebFrameWerks v1.6.10 (from v1.6.2). No code
+  changes were needed.
+- The scaffold's unused demo server call and the `shared` package are gone, so
+  the client no longer links `fmt`, `reflect` or `encoding/json`: the
+  production build is 6.7 MiB (1.76 MiB gzipped), about 0.46 MiB smaller.
+- The layout now works from 320 px to ultrawide: the control preview stays
+  pinned on portrait phones, the API table stacks on phones, the control picker
+  and filter choices wrap, and the top bar is shorter on phones.
+
+### Fixed
+- The two Play buttons on the Design tokens page no longer share an id.
+- The lab's code no longer comments out a closing brace when a control is
+  disabled, and its option lists are valid Go.
+- The searchable select shows its current value, and its options change language
+  with the page. Text-field suggestions do too.
+- The widgets page has a top-level heading.
+- A control given no signal no longer crashes the page; it uses one of its own
+  and warns.
+- A `Slider` with no `Min` and `Max` runs from 0 to 100.
+- `RadioGroup` and `Segmented` use `AriaLabel`, which they ignored.
+- The Controls page no longer scrolls sideways.
+- Contrast colour values on the Design tokens page are no longer cut off.
+- The news panel and the filter panel stay on screen on small phones.
+- The lab introduction no longer names a left and a right side.
 
 ## [0.10.0] - 2026-12-19
 

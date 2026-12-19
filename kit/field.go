@@ -6,13 +6,13 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // fieldLabel is the visible label of a form control, with the required marker
 // for sighted users and a spoken hint for screen readers.
 func fieldLabel(ctx context.Context, id string, label Text, required bool) h.Node {
-	items := []h.Item{cLabel, h.Attr("for", id), label.Node(ctx)}
+	items := []h.Item{cLabel, h.HtmlFor(id), label.Node(ctx)}
 	if required {
 		items = append(items, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
@@ -22,7 +22,7 @@ func fieldLabel(ctx context.Context, id string, label Text, required bool) h.Nod
 // inputBase is the attribute set every native input shares: id, size, accessible
 // name, required and invalid state, description wiring, disabled state, extras.
 func inputBase(ctx context.Context, id string, c Common, required bool, invalid rx.Getter[bool], hasErr bool) []h.Item {
-	items := []h.Item{cInput, h.ID(id), c.sizeItem()}
+	items := []h.Item{cInput, h.ID(id), c.SizeAttr()}
 	if !c.AriaLabel.Zero() {
 		items = append(items, c.AriaLabel.Attr(ctx, "aria-label"))
 	}
@@ -42,17 +42,15 @@ func readOnlyItem(ro rx.Getter[bool]) h.Item {
 	if ro == nil {
 		return h.Fragment()
 	}
-	return h.BindAttr("readonly", func(t *rx.Track) string {
-		if ro(t) {
-			return "readonly"
-		}
-		return ""
-	})
+	return h.ReadOnlyIf(ro)
 }
 
-// clearButton is the translated clear button shown while a field has a value.
-func clearButton(ctx context.Context, id string, has rx.Getter[bool], clear func()) h.Node {
-	return h.If(has, func(context.Context) h.Node {
+// clearButton is the translated clear button shown over the end of a field
+// while it has a value that can be changed: a disabled or read-only field has
+// none. The field needs data-trail="clear" so its text stops short of it.
+func clearButton(ctx context.Context, id string, c Common, readOnly, has rx.Getter[bool], clear func()) h.Node {
+	show := func(t *rx.Track) bool { return !orFalse(c.Disabled, t) && !orFalse(readOnly, t) && has(t) }
+	return h.If(show, func(context.Context) h.Node {
 		return h.Button(cClear, h.Type("button"), Msg("kit.clear").Attr(ctx, "aria-label"), h.Click(clear), h.Aria("controls", id), h.T("\u00d7"))
 	})
 }

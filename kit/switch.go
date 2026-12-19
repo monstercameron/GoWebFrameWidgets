@@ -5,6 +5,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ---- Switch -----------------------------------------------------------------
@@ -21,9 +23,15 @@ type SwitchOpts struct {
 
 // Switch renders an immediate on or off control (role="switch").
 func Switch(ctx context.Context, o SwitchOpts) h.Node {
-	id := o.id("sw", o.Label)
+	if ds.Dev {
+		warn("Switch", o.Common, o.Label, o.problems())
+	}
+	if o.On == nil {
+		o.On = rx.New(false)
+	}
+	id := o.ElementID(ctx, "sw")
 	st := func(t *rx.Track) string { return cbState(o.On.Get(t)) }
-	items := []h.Item{cSwitch, h.ID(id), h.Type("button"), h.Role("switch"), o.sizeItem(), h.BindAttr("aria-checked", st),
+	items := []h.Item{cSwitch, h.ID(id), h.Type("button"), h.Role("switch"), o.SizeAttr(), h.BindAttr("aria-checked", st),
 		h.Click(func() {
 			next := !o.On.Peek()
 			o.On.Set(next)
@@ -32,7 +40,7 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 			}
 		}),
 		h.Span(cSwTrack, h.Aria("hidden", "true"), h.BindAttr("data-on", st), h.Span(cSwKnob, h.BindAttr("data-on", st))),
-		h.Span(o.Label.Node(ctx))}
+		h.Span(cText, o.Label.Node(ctx))}
 	if !o.OnText.Zero() || !o.OffText.Zero() {
 		on, off := o.OnText.Getter(ctx), o.OffText.Getter(ctx)
 		items = append(items, h.Span(cHint, h.Text(func(t *rx.Track) string {
@@ -48,5 +56,5 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 	items = append(items, describedBy(id, o.Common, false))
 	items = append(items, o.disabledItems()...)
 	items = append(items, o.Attrs...)
-	return o.themed(h.Div(cField, h.Button(items...), descNode(ctx, id, o.Common)), false)
+	return o.Themed(h.Div(cField, h.Button(items...), descNode(ctx, id, o.Common)), false)
 }

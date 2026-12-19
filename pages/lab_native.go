@@ -3,13 +3,13 @@ package pages
 import (
 	"context"
 	"strconv"
-	"time"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
-	"gowebframewidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
 // readout shows a control's current value under its preview.
@@ -48,12 +48,18 @@ func dateLab() *lab {
 		flagParam("clearable", "Clearable", true, true).in("states"),
 		flagParam("invalid", "Invalid", false, false).in("states"),
 		textParam("error", "Error", "Pick a date in range.", false).in("states"),
+		callback("onChange", "OnChange"),
+		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		v := rx.New("")
+		o := kit.DateFieldOpts{Common: l.common(), Label: l.text("label"), Kind: kit.DateKind(l.s("kind")), Value: v,
+			Min: l.s("min"), Max: l.s("max"), Step: l.s("step"), Required: l.b("required"), ReadOnly: l.bFn("readOnly"), Clearable: l.b("clearable"),
+			Invalid: l.bFn("invalid"), Error: l.text("error")}
+		if l.b("onChange") {
+			o.OnChange = l.logValue("OnChange")
+		}
 		return h.Div(ds.ColStack,
-			kit.DateField(ctx, kit.DateFieldOpts{Common: l.common(), Label: l.text("label"), Kind: kit.DateKind(l.s("kind")), Value: v,
-				Min: l.s("min"), Max: l.s("max"), Step: l.s("step"), Required: l.b("required"), ReadOnly: l.bFn("readOnly"), Clearable: l.b("clearable"),
-				Invalid: l.bFn("invalid"), Error: l.text("error")}),
+			kit.DateField(ctx, o),
 			readout(ctx, func(t *rx.Track) string { return strconv.Quote(v.Get(t)) }))
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
@@ -75,6 +81,7 @@ func dateLab() *lab {
 		}
 		g.add("Invalid", "invalid // rx.Getter[bool]")
 		g.add("Error", quote(l.sT(t, "error")))
+		l.addCallback(t, g, "onChange", "OnChange", "func(iso string) { /* picked, typed or cleared */ }")
 		return g.render("kit.DateField(ctx, kit.DateFieldOpts")
 	})
 }
@@ -107,6 +114,8 @@ func numberLab() *lab {
 		flagParam("readOnly", "ReadOnly", false, false).in("states"),
 		flagParam("invalid", "Invalid", false, false).in("states"),
 		textParam("error", "Error", "Enter a number in range.", false).in("states"),
+		callback("onChange", "OnChange"),
+		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		v := rx.New(10.0)
 		o := kit.NumberFieldOpts{Common: l.common(), Label: l.text("label"), Value: v, Min: optFloat(l.s("min")), Max: optFloat(l.s("max")),
@@ -115,6 +124,9 @@ func numberLab() *lab {
 		if u := l.s("unit"); u != "" {
 			o.Unit = kit.Lit(u)
 		}
+		if l.b("onChange") {
+			o.OnChange = l.logNumber("OnChange")
+		}
 		return h.Div(ds.ColStack, kit.NumberField(ctx, o),
 			readout(ctx, func(t *rx.Track) string { return strconv.FormatFloat(v.Get(t), 'f', -1, 64) }))
 	}, func(t *rx.Track, l *lab) string {
@@ -122,10 +134,10 @@ func numberLab() *lab {
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
 		g.add("Value", "value // *rx.Signal[float64]")
-		if s := l.sT(t, "min"); s != "" {
+		if s := l.sT(t, "min"); optFloat(s) != nil {
 			g.add("Min", "kit.F("+s+")")
 		}
-		if s := l.sT(t, "max"); s != "" {
+		if s := l.sT(t, "max"); optFloat(s) != nil {
 			g.add("Max", "kit.F("+s+")")
 		}
 		if s := l.sT(t, "step"); s != "1" {
@@ -143,23 +155,37 @@ func numberLab() *lab {
 		g.add("ReadOnly", "readOnly // rx.Getter[bool]")
 		g.add("Invalid", "invalid // rx.Getter[bool]")
 		g.add("Error", quote(l.sT(t, "error")))
+		l.addCallback(t, g, "onChange", "OnChange", "func(value float64) { /* committed, within Min and Max */ }")
 		return g.render("kit.NumberField(ctx, kit.NumberFieldOpts")
 	})
 }
+
+// swatchTokens are the colours the colour lab offers as presets.
+var swatchTokens = []string{"--fw-red", "--fw-blue", "--fw-emerald", "--fw-amber", "--fw-fg", "--fw-bg"}
 
 // ---- Color -------------------------------------------------------------------
 
 func colorLab() *lab {
 	return newLab("color", "Color", []*param{
 		textParam("label", "Label", "Accent", false).in("content"),
-		textParam("initial", "Initial value", "#d2291c", true).in("content"),
+		textParam("initial", "Initial value", strings.ToLower(ds.Value("--fw-red")), true).in("content"),
 		flagParam("showHex", "ShowHex", true, true).in("content"),
 		flagParam("presets", "Presets", true, true).in("content"),
+		callback("onInput", "OnInput"), callback("onChange", "OnChange"),
+		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		v := rx.New(l.s("initial"))
 		o := kit.ColorFieldOpts{Common: l.common(), Label: l.text("label"), Value: v, ShowHex: l.b("showHex")}
 		if l.b("presets") {
-			o.Presets = []string{"#d2291c", "#2148a0", "#2d7a4c", "#a86a12", "#1d2327", "#e8ecea"}
+			for _, name := range swatchTokens {
+				o.Presets = append(o.Presets, strings.ToLower(ds.Value(name)))
+			}
+		}
+		if l.b("onInput") {
+			o.OnInput = l.logValue("OnInput")
+		}
+		if l.b("onChange") {
+			o.OnChange = l.logValue("OnChange")
 		}
 		return kit.ColorField(ctx, o)
 	}, func(t *rx.Track, l *lab) string {
@@ -171,8 +197,14 @@ func colorLab() *lab {
 			g.add("ShowHex", "true")
 		}
 		if l.bT(t, "presets") {
-			g.add("Presets", `[]string{"#d2291c", "#2148a0", "#2d7a4c", "#a86a12", "#1d2327", "#e8ecea"}`)
+			var values []string
+			for _, name := range swatchTokens {
+				values = append(values, "ds.Value("+strconv.Quote(name)+")")
+			}
+			g.add("Presets", "[]string{"+strings.Join(values, ", ")+"}")
 		}
+		l.addCallback(t, g, "onInput", "OnInput", "func(hex string) { /* while the picker is open */ }")
+		l.addCallback(t, g, "onChange", "OnChange", "func(hex string) { /* chosen */ }")
 		return g.render("kit.ColorField(ctx, kit.ColorFieldOpts")
 	})
 }
@@ -180,16 +212,20 @@ func colorLab() *lab {
 // ---- File --------------------------------------------------------------------
 
 func fileLab() *lab {
-	l := newLab("file", "File", []*param{
+	return newLab("file", "File", []*param{
 		textParam("label", "Label", "Attachments", false).in("content"),
 		textParam("prompt", "Prompt", "", true).in("content"),
 		choiceParam("accept", "Accept", "any", true, "any", "image/*", ".pdf", "audio/*,video/*").in("rules"),
 		flagParam("multiple", "Multiple", true, true).in("rules"),
 		choiceParam("capture", "Capture", "none", true, "none", "user", "environment").in("rules"),
 		flagParam("required", "Required", false, true).in("rules"),
+		callback("onChange", "OnChange"),
+		browser(onFocus, true), browser(onKey, false), browser(onClick, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.FileFieldOpts{Common: l.common(), Label: l.text("label"), Multiple: l.b("multiple"), Required: l.b("required"),
-			OnChange: func(n int) { l.logf("change: " + strconv.Itoa(n) + " file(s)") }}
+		o := kit.FileFieldOpts{Common: l.common(), Label: l.text("label"), Multiple: l.b("multiple"), Required: l.b("required")}
+		if l.b("onChange") {
+			o.OnChange = func(n int) { l.logf("OnChange(" + strconv.Itoa(n) + ")") }
+		}
 		if a := l.s("accept"); a != "any" {
 			o.Accept = a
 		}
@@ -219,11 +255,9 @@ func fileLab() *lab {
 		if l.bT(t, "required") {
 			g.add("Required", "true")
 		}
-		g.add("OnChange", "func(count int) { /* files chosen */ }")
+		l.addCallback(t, g, "onChange", "OnChange", "func(count int) { /* files chosen */ }")
 		return g.render("kit.FileField(ctx, kit.FileFieldOpts")
 	})
-	l.events = true
-	return l
 }
 
 // ---- Progress ----------------------------------------------------------------
@@ -236,11 +270,13 @@ func progressLab() *lab {
 		flagParam("indeterminate", "Indeterminate", false, true).in("states"),
 		flagParam("showValue", "ShowValue", true, true).in("states"),
 		flagParam("animate", "Animate (demo)", false, true).in("states"),
+		callback("onValue", "Watch Value"),
+		browser(onClick, true), browser(onPointer, true),
 	}, func(ctx context.Context, l *lab) h.Node {
 		max := floatOf(l.s("max"))
 		ticker := rx.New(0.0)
 		if l.b("animate") {
-			rx.Every(ctx, 120*time.Millisecond, func() {
+			rx.Every(ctx, ds.Duration("--fw-duration-fast"), func() {
 				ticker.Update(func(v float64) float64 {
 					if v+max/50 > max {
 						return 0
@@ -255,6 +291,7 @@ func progressLab() *lab {
 			}
 			return floatOf(l.sT(t, "value"))
 		}
+		l.watchValue(ctx, get)
 		return kit.Progress(ctx, kit.ProgressOpts{Common: l.common(), Label: l.text("label"), Value: get, Max: max,
 			Indeterminate: l.b("indeterminate"), ShowValue: l.b("showValue")})
 	}, func(t *rx.Track, l *lab) string {
@@ -271,7 +308,7 @@ func progressLab() *lab {
 		if l.bT(t, "showValue") {
 			g.add("ShowValue", "true")
 		}
-		return g.render("kit.Progress(ctx, kit.ProgressOpts")
+		return l.watchCode(t) + g.render("kit.Progress(ctx, kit.ProgressOpts")
 	})
 }
 
@@ -284,6 +321,8 @@ func meterLab() *lab {
 		choiceParam("low", "Low", "30", true, "none", "30", "50").in("thresholds"),
 		choiceParam("high", "High", "80", true, "none", "70", "80").in("thresholds"),
 		choiceParam("optimum", "Optimum", "0", true, "none", "0", "100").in("thresholds"),
+		callback("onValue", "Watch Value"),
+		browser(onClick, true), browser(onPointer, true),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.MeterOpts{Common: l.common(), Label: l.text("label"), Max: 100,
 			Value: func(t *rx.Track) float64 { return floatOf(l.sT(t, "value")) }}
@@ -296,6 +335,7 @@ func meterLab() *lab {
 		if s := l.s("optimum"); s != "none" {
 			o.Optimum = optFloat(s)
 		}
+		l.watchValue(ctx, o.Value)
 		return kit.Meter(ctx, o)
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
@@ -308,6 +348,6 @@ func meterLab() *lab {
 				g.add(f[1], "kit.F("+s+")")
 			}
 		}
-		return g.render("kit.Meter(ctx, kit.MeterOpts")
+		return l.watchCode(t) + g.render("kit.Meter(ctx, kit.MeterOpts")
 	})
 }

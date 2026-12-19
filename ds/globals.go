@@ -30,7 +30,7 @@ func Globals() []css.GlobalRule {
 			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Transform("rotate(0deg)")}},
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Transform("rotate(360deg)")}}),
 		css.Keyframes("fw-pop",
-			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(0), css.Transform("scale(0.7)")}},
+			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(0), css.Transform("scale(var(--fw-scale-from))")}},
 			css.KeyframeStop{Offset: "60%", Rules: []css.Rule{css.Opacity(1), css.Transform("scale(var(--fw-scale-pop))")}},
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(1), css.Transform("scale(1)")}}),
 		css.Keyframes("fw-rise",
@@ -41,12 +41,12 @@ func Globals() []css.GlobalRule {
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(1)}}),
 		css.Keyframes("fw-pulse",
 			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(1)}},
-			css.KeyframeStop{Offset: "50%", Rules: []css.Rule{css.Opacity(0.55)}},
+			css.KeyframeStop{Offset: "50%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-pulse"))}},
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(1)}}),
 		css.Keyframes("fw-dot",
-			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(0.25), css.Transform("scale(0.6)")}},
+			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-dot")), css.Transform("scale(var(--fw-scale-dot))")}},
 			css.KeyframeStop{Offset: "40%", Rules: []css.Rule{css.Opacity(1), css.Transform("scale(1)")}},
-			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(0.25), css.Transform("scale(0.6)")}}),
+			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-dot")), css.Transform("scale(var(--fw-scale-dot))")}}),
 	}
 }
 

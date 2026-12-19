@@ -2,10 +2,14 @@ package kit
 
 import (
 	"context"
+	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // Text is a string that is a literal, a localized catalogue message, or a
@@ -37,7 +41,8 @@ func (t Text) Getter(ctx context.Context) rx.Getter[string] {
 		s := t.lit
 		return func(*rx.Track) string { return s }
 	}
-	return i18n.BindT(ctx, t.key, t.args...)
+	get := i18n.BindT(ctx, t.key, t.args...)
+	return func(tr *rx.Track) string { return shownText(t.key, get(tr), t.args) }
 }
 
 // Resolve returns the string for the current locale (not reactive).
@@ -48,7 +53,48 @@ func (t Text) Resolve(ctx context.Context) string {
 	if t.key == "" {
 		return t.lit
 	}
-	return i18n.T(ctx, t.key, t.args...)
+	return shownText(t.key, i18n.T(ctx, t.key, t.args...), t.args)
+}
+
+// fallbacks are the catalogues that stand in, in English, for keys an app has
+// not merged, by key prefix.
+var fallbacks = map[string]func(locale string) map[string]string{"kit.": Catalog}
+
+// Fallback lets the English text of a package's catalogue stand in for its keys
+// under prefix when the app has not merged it, so the screen shows words and not
+// keys. Call it from an init function.
+func Fallback(prefix string, catalog func(locale string) map[string]string) {
+	fallbacks[prefix] = catalog
+}
+
+// shownText is what a catalogue lookup puts on screen. A missing message gives
+// back its key; the fallback catalogue's English text stands in for it.
+func shownText(key, got string, args []i18n.Arg) string {
+	got = checkKey(key, got)
+	if got != key {
+		return got
+	}
+	for prefix, catalog := range fallbacks {
+		if !strings.HasPrefix(key, prefix) {
+			continue
+		}
+		if s, ok := catalog("en")[key]; ok {
+			for _, a := range args {
+				s = strings.ReplaceAll(s, "{"+a.Key+"}", a.Value)
+			}
+			return s
+		}
+	}
+	return got
+}
+
+// checkKey warns when a catalogue lookup gave back the key, which is what a
+// missing message looks like.
+func checkKey(key, got string) string {
+	if ds.Dev && got == key {
+		ds.Warn("kit.Msg(" + strconv.Quote(key) + "): no message for this key in the bundle. Add it to the catalogue in every locale.")
+	}
+	return got
 }
 
 // Node renders the text as a reactive text node.

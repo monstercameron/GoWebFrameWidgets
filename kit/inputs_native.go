@@ -10,7 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ---- Color ------------------------------------------------------------------
@@ -18,41 +18,61 @@ import (
 // ColorFieldOpts parameterises ColorField.
 type ColorFieldOpts struct {
 	Common
-	Label   Text
-	Value   *rx.Signal[string] // #rrggbb
-	Presets []string           // optional quick choices, as #rrggbb
-	ShowHex bool               // show the hex value beside the swatch
+	Label    Text
+	Value    *rx.Signal[string] // #rrggbb
+	Presets  []string           // optional quick choices, as #rrggbb
+	ShowHex  bool               // show the hex value beside the swatch
+	OnInput  func(string)       // every colour tried while the picker is open
+	OnChange func(string)       // a colour was chosen, in the picker or from the presets
 }
 
 // ColorField renders the browser's own colour picker, optionally with preset
 // swatches. The value is always a lowercase #rrggbb string.
 func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
-	id := o.id("cf", o.Label)
-	in := []h.Item{colorInput, h.ID(id), h.Type("color"), o.sizeItem(), h.BindValue(o.Value)}
+	if ds.Dev {
+		warn("ColorField", o.Common, o.Label, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = rx.New(tokenColor("--fw-fg"))
+	}
+	id := o.ElementID(ctx, "cf")
+	in := []h.Item{colorInput, h.ID(id), h.Type("color"), o.SizeAttr(), h.BindValue(o.Value)}
 	if !o.AriaLabel.Zero() {
 		in = append(in, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.disabledItems()...)
+	in = append(in, valueEvents(o.OnInput, o.OnChange)...)
 	in = append(in, o.Attrs...)
 	row := []h.Item{colorRow, h.Input(in...)}
 	if o.ShowHex {
-		row = append(row, h.Span(colorHex, h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return strings.ToUpper(o.Value.Get(t)) })))
+		row = append(row, h.Span(colorHex, cText, h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return strings.ToUpper(o.Value.Get(t)) })))
 	}
 	parts := []h.Item{cField, fieldLabel(ctx, id, o.Label, false), h.Div(row...)}
 	if len(o.Presets) > 0 {
 		sw := []h.Item{colorRow, h.Role("group"), Msg("kit.presets").Attr(ctx, "aria-label")}
 		for _, hex := range o.Presets {
 			hex := strings.ToLower(hex)
-			sw = append(sw, h.Button(colorSwatch, ds.SX("background: "+hex), h.Type("button"), o.sizeItem(), h.Attr("title", strings.ToUpper(hex)),
+			swatch := []h.Item{colorSwatch, ds.SX("background: " + hex), h.Type("button"), o.SizeAttr(), h.TitleAttr(strings.ToUpper(hex)),
 				h.Aria("label", strings.ToUpper(hex)), h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(strings.ToLower(o.Value.Get(t)) == hex) }),
-				h.Click(func() { o.Value.Set(hex) })))
+				h.Click(func() {
+					changed := strings.ToLower(o.Value.Peek()) != hex
+					o.Value.Set(hex)
+					if changed {
+						emit(o.OnInput, hex)
+						emit(o.OnChange, hex)
+					}
+				})}
+			sw = append(sw, h.Button(append(swatch, o.disabledItems()...)...))
 		}
 		parts = append(parts, h.Div(sw...))
 	}
 	parts = append(parts, descNode(ctx, id, o.Common))
-	return o.themed(h.Div(parts...), true)
+	return o.Themed(h.Div(parts...), true)
 }
+
+// tokenColor is a colour token as the #rrggbb a colour input takes.
+func tokenColor(name string) string { return strings.ToLower(ds.Value(name)) }
 
 // ---- File -------------------------------------------------------------------
 
@@ -72,13 +92,16 @@ type FileFieldOpts struct {
 // summary of the selection. The real input stays focusable and keyboard
 // operable; the button is its label.
 func FileField(ctx context.Context, o FileFieldOpts) h.Node {
-	id := o.id("ff", o.Label)
+	if ds.Dev {
+		warn("FileField", o.Common, o.Label, o.problems())
+	}
+	id := o.ElementID(ctx, "ff")
 	count := rx.New(0)
 	prompt := o.Prompt
 	if prompt.Zero() {
 		prompt = Msg("kit.choosefile")
 	}
-	in := []h.Item{ds.SrOnly, h.ID(id), h.Type("file"), o.sizeItem(),
+	in := []h.Item{ds.SrOnly, h.ID(id), h.Type("file"), o.SizeAttr(),
 		h.OnChange(func(e h.Event) {
 			n := e.FilesCount()
 			count.Set(n)
@@ -106,21 +129,30 @@ func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 	in = append(in, o.Attrs...)
 
 	summary := kit1Plural(ctx, count)
-	picker := h.Label(fileButton, h.Attr("for", id), o.sizeItem(), h.BindAttr("data-disabled", boolStr(func(t *rx.Track) bool { return orFalse(o.Disabled, t) })),
-		h.Input(in...), prompt.Node(ctx))
-	return o.themed(h.Div(cField, h.Span(cLabel, o.Label.Node(ctx), requiredMark(ctx, o.Required)),
-		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, h.Aria("live", "polite"), h.Text(summary))), descNode(ctx, id, o.Common)), true)
+	picker := h.Label(fileButton, h.HtmlFor(id), o.SizeAttr(), h.BindAttr("data-disabled", boolStr(func(t *rx.Track) bool { return orFalse(o.Disabled, t) })),
+		h.Input(in...), h.Span(cText, prompt.Node(ctx)))
+	return o.Themed(h.Div(cField, h.Span(cLabel, o.Label.Node(ctx), requiredMark(ctx, o.Required)),
+		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText, h.Aria("live", "polite"), h.Text(summary))), descNode(ctx, id, o.Common)), true)
 }
 
 // kit1Plural is the translated "no file chosen" or "n files chosen" text.
 func kit1Plural(ctx context.Context, count *rx.Signal[int]) rx.Getter[string] {
-	none := i18n.BindT(ctx, "kit.nofile")
+	none := Msg("kit.nofile").Getter(ctx)
 	some := i18n.BindPlural(ctx, "kit.files", func(t *rx.Track) float64 { return float64(count.Get(t)) })
 	return func(t *rx.Track) string {
 		if count.Get(t) == 0 {
 			return none(t)
 		}
-		return some(t)
+		if s := some(t); s != "kit.files" {
+			return s
+		}
+		// No catalogue: the same English fallback Msg has.
+		forms := Plurals("en")["kit.files"]
+		form := forms.Other
+		if count.Get(t) == 1 {
+			form = forms.One
+		}
+		return strings.ReplaceAll(form, "{count}", strconv.Itoa(count.Get(t)))
 	}
 }
 
@@ -145,12 +177,18 @@ type ProgressOpts struct {
 
 // Progress renders the browser's own progress bar.
 func Progress(ctx context.Context, o ProgressOpts) h.Node {
-	id := o.id("pg", o.Label)
+	if ds.Dev {
+		warn("Progress", o.Common, o.Label, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = func(*rx.Track) float64 { return 0 }
+	}
+	id := o.ElementID(ctx, "pg")
 	max := o.Max
 	if max == 0 {
 		max = 100
 	}
-	in := []h.Item{progressBar, h.ID(id), o.sizeItem(), h.Attr("max", formatNum(max))}
+	in := []h.Item{progressBar, h.ID(id), o.SizeAttr(), h.Attr("max", formatNum(max))}
 	if !o.Indeterminate {
 		in = append(in, h.BindAttr("value", func(t *rx.Track) string { return formatNum(o.Value(t)) }))
 	}
@@ -159,11 +197,11 @@ func Progress(ctx context.Context, o ProgressOpts) h.Node {
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.Attrs...)
-	head := []h.Item{ds.RowBetween, h.Label(cLabel, h.Attr("for", id), o.Label.Node(ctx))}
+	head := []h.Item{ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx))}
 	if o.ShowValue && !o.Indeterminate {
-		head = append(head, h.Span(ds.TNum, h.Text(func(t *rx.Track) string { return strconv.Itoa(int(o.Value(t)*100/max+0.5)) + "%" })))
+		head = append(head, h.Span(ds.TNum, cText, h.Text(func(t *rx.Track) string { return strconv.Itoa(int(o.Value(t)*100/max+0.5)) + "%" })))
 	}
-	return o.themed(h.Div(cField, h.Div(head...), h.Elem("progress", in...), descNode(ctx, id, o.Common)), true)
+	return o.Themed(h.Div(cField, h.Div(head...), h.Elem("progress", in...), descNode(ctx, id, o.Common)), true)
 }
 
 // MeterOpts parameterises Meter.
@@ -180,12 +218,18 @@ type MeterOpts struct {
 // Meter renders the browser's own meter: a scalar within a known range, with
 // optional low, high and optimum marks that colour the bar.
 func Meter(ctx context.Context, o MeterOpts) h.Node {
-	id := o.id("mt", o.Label)
+	if ds.Dev {
+		warn("Meter", o.Common, o.Label, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = func(*rx.Track) float64 { return o.Min }
+	}
+	id := o.ElementID(ctx, "mt")
 	max := o.Max
 	if max == 0 {
 		max = 100
 	}
-	in := []h.Item{progressBar, h.ID(id), o.sizeItem(), h.Attr("min", formatNum(o.Min)), h.Attr("max", formatNum(max)),
+	in := []h.Item{progressBar, h.ID(id), o.SizeAttr(), h.Attr("min", formatNum(o.Min)), h.Attr("max", formatNum(max)),
 		h.BindAttr("value", func(t *rx.Track) string { return formatNum(o.Value(t)) })}
 	for name, v := range map[string]*float64{"low": o.Low, "high": o.High, "optimum": o.Optimum} {
 		if v != nil {
@@ -197,15 +241,15 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.Attrs...)
-	head := h.Div(ds.RowBetween, h.Label(cLabel, h.Attr("for", id), o.Label.Node(ctx)), h.Span(ds.TNum, h.Text(func(t *rx.Track) string { return formatNum(o.Value(t)) })))
-	return o.themed(h.Div(cField, head, h.Elem("meter", in...), descNode(ctx, id, o.Common)), true)
+	head := h.Div(ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText, h.Text(func(t *rx.Track) string { return formatNum(o.Value(t)) })))
+	return o.Themed(h.Div(cField, head, h.Elem("meter", in...), descNode(ctx, id, o.Common)), true)
 }
 
 var (
-	colorInput  = csx("width: calc(var(--c-icon) * 1.5); height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)", ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...))
+	colorInput  = csx("width: calc(var(--c-icon) * var(--fw-ratio-well)); height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)", ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...))
 	colorRow    = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)")
 	colorHex    = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg-soft)")
-	colorSwatch = csx("width: var(--c-icon); height: var(--c-icon); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full); cursor: pointer; transition: var(--fw-transition-spring), var(--fw-transition-shadow)", ds.FocusRing, ds.Hover("transform: scale(var(--fw-scale-hover))"),
+	colorSwatch = csx("width: var(--c-icon); height: var(--c-icon); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full); cursor: pointer; transition: var(--fw-transition-spring), var(--fw-transition-shadow)", ds.FocusRing, ds.Hover("transform: scale(var(--fw-scale-hover))"), css.Disabled(ds.Decl(ctlDisabled+"; transform: none")...),
 		ds.Attr(`[aria-pressed="true"]`, "box-shadow: 0 0 0 var(--fw-focus-width) var(--fw-bg), 0 0 0 calc(var(--fw-focus-width) * 2) var(--fw-fg)"))
 	fileButton = csx(ctlBase+"background: var(--fw-surface-elev); color: var(--fw-fg); border: var(--fw-line-default); box-shadow: var(--fw-shadow-sm)",
 		ds.Hover("background: var(--fw-surface-hover)"),

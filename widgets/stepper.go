@@ -1,0 +1,173 @@
+package widgets
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// Step is one stage of a Stepper.
+type Step struct {
+	Title    kit.Text
+	Text     kit.Text // short line under the title
+	Body     func(context.Context) h.Node
+	Valid    func() bool // nil always lets the user continue
+	Optional bool
+}
+
+// StepperOpts parameterises Stepper.
+type StepperOpts struct {
+	kit.Common
+	Label       kit.Text // accessible name of the list of steps
+	Steps       []Step
+	Current     *rx.Signal[int] // index of the open step
+	NonLinear   bool            // any step can be opened at any time
+	Vertical    bool
+	NoActions   bool // you provide the buttons and set Current
+	BackLabel   kit.Text
+	NextLabel   kit.Text
+	FinishLabel kit.Text
+	OnChange    func(step int)
+	OnInvalid   func(step int) // Continue was pressed while Valid was false
+	OnFinish    func()
+}
+
+var (
+	stepList = ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none",
+		ds.Attr(`[data-vertical="true"]`, "flex-direction: column"))
+	stepButton = plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)",
+		ds.Hover("background: var(--fw-subtle-hover)"),
+		ds.Attr(`[aria-disabled="true"]`, "cursor: default; color: var(--fw-muted)"))
+	stepDot = ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-line-heavy); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); transition: var(--fw-transition-fill)",
+		ds.Attr(`[data-state="done"]`, "background: var(--fw-emerald-tint); border-color: var(--fw-emerald)"),
+		ds.Attr(`[data-state="current"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)"))
+	stepTitle = ds.SX("display: block; font-weight: var(--fw-weight-semibold)")
+	stepSub   = ds.SX("display: block; font-size: var(--fw-text-xs); color: var(--fw-muted)")
+)
+
+// Stepper walks through stages in order, one panel at a time.
+func Stepper(ctx context.Context, o StepperOpts) h.Node {
+	o.ID = o.ElementID(ctx, "steps")
+	o.Current = signal(o.Current, 0)
+	return perLocale(ctx, func(ctx context.Context) h.Node { return stepper(ctx, o) })
+}
+
+func stepper(ctx context.Context, o StepperOpts) h.Node {
+	if ds.Dev {
+		warn("Stepper", o.Common, o.problems())
+	}
+	id := o.ElementID(ctx, "steps")
+	current := signal(o.Current, 0)
+	defs := make([]a11y.StepDef, len(o.Steps))
+	for i, s := range o.Steps {
+		defs[i] = a11y.StepDef{ID: id + "-" + strconv.Itoa(i), Label: s.Title.Resolve(ctx), Optional: s.Optional}
+	}
+	steps := a11y.NewStepper(ctx, a11y.StepperOptions{Steps: defs, Linear: !o.NonLinear, InitialStep: current.Peek(), OnChange: func(i int) {
+		current.Set(i)
+		if o.OnChange != nil {
+			o.OnChange(i)
+		}
+	}})
+	// Code can move between steps by setting Current.
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		if i := current.Get(t); i >= 0 && i < len(defs) && steps.ActiveIndexSignal().Peek() != i {
+			steps.ActiveIndexSignal().Set(i)
+		}
+	})
+
+	list := []h.Item{stepList}
+	if o.Vertical {
+		list = append(list, h.Attr("data-vertical", "true"))
+	}
+	name := o.Label
+	if !o.AriaLabel.Zero() {
+		name = o.AriaLabel
+	}
+	if !name.Zero() {
+		list = append(list, name.Attr(ctx, "aria-label"))
+	}
+	var panels []h.Item
+	trans := anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-base")))
+	for i, s := range o.Steps {
+		i, s := i, s
+		state := func(t *rx.Track) string {
+			switch {
+			case steps.ActiveIndex(t) == i:
+				return "current"
+			case steps.IsCompleted(t, i):
+				return "done"
+			}
+			return "todo"
+		}
+		button := []h.Item{stepButton, h.Type("button"), o.SizeAttr(), steps.Step(i),
+			h.Span(stepDot, h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Text(func(t *rx.Track) string {
+				if state(t) == "done" {
+					return "\u2713"
+				}
+				return strconv.Itoa(i + 1)
+			})),
+			h.Span(h.Span(stepTitle, s.Title.Node(ctx)), text(ctx, s.Text, "span", stepSub),
+				when(s.Optional, func() h.Node { return h.Span(stepSub, kit.Msg("wg.optional").Node(ctx)) }),
+				h.If(func(t *rx.Track) bool { return steps.IsCompleted(t, i) }, func(context.Context) h.Node {
+					return h.Span(ds.SrOnly, kit.Msg("wg.completed").Node(ctx))
+				}))}
+		if o.Disabled != nil {
+			button = append(button, h.DisabledIf(o.Disabled))
+		}
+		list = append(list, h.Li(h.Button(button...)))
+		panels = append(panels, h.Div(h.ID(steps.PanelID(i)), h.Role("group"), h.Aria("labelledby", steps.StepID(i)),
+			anim.If(func(t *rx.Track) bool { return steps.ActiveIndex(t) == i }, trans, func(ctx context.Context) h.Node {
+				return content(ctx, s.Body)
+			})))
+	}
+
+	items := box(ctx, o.Common, id, root)
+	items = append(items, h.Ol(list...), hint(ctx, o.Common, id))
+	items = append(items, panels...)
+	if !o.NoActions {
+		or := func(t kit.Text, key string) kit.Text {
+			if t.Zero() {
+				return kit.Msg(key)
+			}
+			return t
+		}
+		last := func(t *rx.Track) bool { return steps.ActiveIndex(t) == len(o.Steps)-1 }
+		nextText, finishText := or(o.NextLabel, "wg.continue").Getter(ctx), or(o.FinishLabel, "wg.finish").Getter(ctx)
+		items = append(items, h.Div(rowEnd,
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || steps.ActiveIndex(t) == 0 }},
+				Label: or(o.BackLabel, "wg.back"), Variant: kit.Secondary, OnClick: func() { steps.Prev() }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: kit.Fn(func(t *rx.Track) string {
+				if last(t) {
+					return finishText(t)
+				}
+				return nextText(t)
+			}), OnClick: func() {
+				i := steps.ActiveIndexSignal().Peek()
+				if i < 0 || i >= len(o.Steps) {
+					return
+				}
+				if valid := o.Steps[i].Valid; valid != nil && !valid() {
+					if o.OnInvalid != nil {
+						o.OnInvalid(i)
+					}
+					return
+				}
+				steps.CompleteCurrent()
+				if i == len(o.Steps)-1 {
+					if o.OnFinish != nil {
+						o.OnFinish()
+					}
+					return
+				}
+				steps.Next()
+			}})))
+	}
+	return o.Themed(h.Div(items...), true)
+}

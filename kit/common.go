@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 )
@@ -29,7 +30,7 @@ const (
 
 // Common holds the parameters every control shares.
 type Common struct {
-	ID          string
+	ID          string // empty means a unique id is generated
 	Size        Size
 	SizeFn      rx.Getter[string] // reactive size, overrides Size
 	Disabled    rx.Getter[bool]   // nil means enabled
@@ -39,7 +40,9 @@ type Common struct {
 	Attrs       []h.Item          // escape hatch for extra attributes
 }
 
-func (c Common) sizeItem() h.Item {
+// SizeAttr is the data-size attribute that the size variants of a [SizedSheet]
+// match.
+func (c Common) SizeAttr() h.Item {
 	if c.SizeFn != nil {
 		return h.BindAttr("data-size", c.SizeFn)
 	}
@@ -57,28 +60,17 @@ func (c Common) disabledItems() []h.Item {
 	return []h.Item{h.DisabledIf(c.Disabled), h.BindAttr("data-disabled", boolStr(c.Disabled))}
 }
 
-func slug(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-		default:
-			b.WriteByte('-')
-		}
-	}
-	return strings.Trim(b.String(), "-")
-}
+// IsDisabled reads the enabled state; a nil Disabled means enabled.
+func (c Common) IsDisabled(t *rx.Track) bool { return orFalse(c.Disabled, t) }
 
-func (c Common) id(prefix string, label Text) string {
+// ElementID is the control's DOM id: the one given, or a unique one from the
+// framework, so two controls with the same label never share an id or a radio
+// group name. Set ID when something outside the control needs to find it.
+func (c Common) ElementID(ctx context.Context, prefix string) string {
 	if c.ID != "" {
 		return c.ID
 	}
-	base := label.key
-	if base == "" {
-		base = label.lit
-	}
-	return prefix + "-" + slug(base)
+	return a11y.UseID(ctx, "kit-"+prefix)
 }
 
 func descID(id string) string { return id + "-desc" }
@@ -119,11 +111,11 @@ func boolStr(get func(t *rx.Track) bool) func(t *rx.Track) string {
 	return func(t *rx.Track) string { return cbState(get(t)) }
 }
 
-// themed wraps a control in a stage that re-scopes the colour tokens when the
+// Themed wraps a control in a stage that re-scopes the colour tokens when the
 // control has its own Mode. The stage sets data-theme, so every token inside it
 // resolves in that mode, and gives the control its own backdrop so the mode is
 // visible. block controls fill the container width.
-func (c Common) themed(n h.Node, block bool) h.Node {
+func (c Common) Themed(n h.Node, block bool) h.Node {
 	if c.Mode == nil {
 		return n
 	}

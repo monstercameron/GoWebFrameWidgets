@@ -9,7 +9,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
 
-	"gowebframewidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ---- Button ----------------------------------------------------------------
@@ -137,12 +137,21 @@ type ButtonOpts struct {
 
 // Button renders a button, or a link styled as one when Href is set.
 func Button(ctx context.Context, o ButtonOpts) h.Node {
+	if ds.Dev {
+		warn("Button", o.Common, o.Label, o.problems())
+	}
+	if o.Variant < Primary || o.Variant > Danger {
+		o.Variant = Primary
+	}
 	var ref h.ElRef
 	reduced := anim.MotionPreference(ctx)
 	confirming := rx.New(false)
 
-	items := []h.Item{btnSheets[o.Variant], o.sizeItem(), h.Ref(&ref)}
+	items := []h.Item{btnSheets[o.Variant], o.SizeAttr(), h.Ref(&ref)}
 	id := o.ID
+	if id == "" && !o.Description.Zero() {
+		id = o.ElementID(ctx, "btn") // the description has to be referenced by id
+	}
 	if id != "" {
 		items = append(items, h.ID(id))
 	}
@@ -199,7 +208,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				return ""
 			}))
 		if target != "" {
-			items = append(items, h.Attr("target", target), h.Attr("rel", "noopener noreferrer"))
+			items = append(items, h.Target(target), h.Rel("noopener noreferrer"))
 		}
 	} else {
 		typ := o.Type
@@ -214,7 +223,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if o.Pressed != nil {
 		items = append(items, h.BindAttr("aria-pressed", boolStr(o.Pressed)))
 	}
-	if !o.Description.Zero() && id != "" {
+	if !o.Description.Zero() {
 		items = append(items, h.Aria("describedby", descID(id)))
 	}
 
@@ -224,7 +233,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	var cancelConfirm, cancelLong func()
 	window := o.ConfirmWindow
 	if window == 0 {
-		window = 2500 * time.Millisecond
+		window = ds.Duration("--fw-delay-confirm")
 	}
 	activate := func() {
 		if orFalse(dis, rx.Untracked()) {
@@ -323,7 +332,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 		label, confirm := o.Label.Getter(ctx), o.ConfirmLabel.Getter(ctx)
 		busyLabel := o.BusyLabel.Getter(ctx)
 		hasBusy, hasConfirm := busy != nil && !o.BusyLabel.Zero(), !o.ConfirmLabel.Zero()
-		items = append(items, h.Text(func(t *rx.Track) string {
+		items = append(items, h.Span(cText, h.Text(func(t *rx.Track) string {
 			if hasBusy && busy(t) {
 				return busyLabel(t)
 			}
@@ -331,7 +340,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				return confirm(t)
 			}
 			return label(t)
-		}))
+		})))
 		if !o.Badge.Zero() {
 			items = append(items, h.Span(btnBadge, o.Badge.Node(ctx)))
 		}
@@ -348,10 +357,10 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	} else {
 		node = h.Button(items...)
 	}
-	if !o.Description.Zero() && id != "" {
-		return o.themed(h.Fragment(node, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx))), false)
+	if !o.Description.Zero() {
+		return o.Themed(h.Fragment(node, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx))), false)
 	}
-	return o.themed(node, false)
+	return o.Themed(node, false)
 }
 
 func spinnerNode(kind Spinner) h.Node {
@@ -362,23 +371,30 @@ func spinnerNode(kind Spinner) h.Node {
 }
 
 // playClick runs the one-shot click effect through the framework's own
-// animation API.
+// animation API, which takes values rather than var(), so they are read from the
+// token table.
 func playClick(fx ClickFX, ref *h.ElRef) {
 	var frames []graphics.Keyframe
-	var dur time.Duration
+	dur := ds.Duration("--fw-duration-slow")
+	move := func(transforms ...string) {
+		for _, t := range transforms {
+			frames = append(frames, graphics.Keyframe{"transform": t})
+		}
+	}
+	scale := func(x, y string) string { return "scale(" + ds.Value(x) + ", " + ds.Value(y) + ")" }
+	const rest = "scale(1)"
 	switch fx {
 	case ClickPulse:
-		frames = []graphics.Keyframe{{"transform": "scale(1)"}, {"transform": "scale(1.08)"}, {"transform": "scale(1)"}}
-		dur = 240 * time.Millisecond
+		move(rest, "scale("+ds.Value("--fw-scale-pop")+")", rest)
 	case ClickSquash:
-		frames = []graphics.Keyframe{{"transform": "scale(1, 1)"}, {"transform": "scale(1.06, 0.88)"}, {"transform": "scale(0.97, 1.05)"}, {"transform": "scale(1, 1)"}}
-		dur = 260 * time.Millisecond
+		move(rest, scale("--fw-scale-wide", "--fw-scale-flat"), scale("--fw-scale-narrow", "--fw-scale-tall"), rest)
 	case ClickShake:
-		frames = []graphics.Keyframe{{"transform": "translateX(0)"}, {"transform": "translateX(-6px)"}, {"transform": "translateX(6px)"},
-			{"transform": "translateX(-4px)"}, {"transform": "translateX(4px)"}, {"transform": "translateX(0)"}}
-		dur = 340 * time.Millisecond
+		x := func(sign, name string) string { return "translateX(" + sign + ds.Value(name) + ")" }
+		move("translateX(0)", x("-", "--fw-motion-shake"), x("", "--fw-motion-shake"),
+			x("-", "--fw-motion-settle"), x("", "--fw-motion-settle"), "translateX(0)")
+		dur = ds.Duration("--fw-duration-long")
 	default:
 		return
 	}
-	graphics.Animate(ref, frames, graphics.AnimOptions{Duration: dur, Easing: "cubic-bezier(0.2, 0, 0, 1)"})
+	graphics.Animate(ref, frames, graphics.AnimOptions{Duration: dur, Easing: ds.Value("--fw-ease")})
 }

@@ -3,7 +3,9 @@
 package ds
 
 import (
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Token is one design token with its value in each colour mode.
@@ -58,6 +60,56 @@ func Themed() []Token { return themed }
 
 // Fixed returns the tokens that are the same in every mode.
 func Fixed() []Token { return fixed }
+
+// Value is a token's value in the light mode, for the places a CSS var() cannot
+// reach: media queries, Web Animations, popup positioning and timers. Everywhere
+// else write var(--fw-name), which follows the colour mode. An unknown name is a
+// programming error and panics.
+func Value(name string) string {
+	for _, set := range [][]Token{fixed, themed} {
+		for _, t := range set {
+			if t.Name == name {
+				return t.Light
+			}
+		}
+	}
+	panic("ds: there is no token named " + name)
+}
+
+// Duration is a time token, such as --fw-duration-base.
+func Duration(name string) time.Duration {
+	d, err := time.ParseDuration(Value(name))
+	if err != nil {
+		panic("ds: " + name + " is not a duration: " + Value(name))
+	}
+	return d
+}
+
+// Number is a unitless token, such as --fw-opacity-pulse.
+func Number(name string) float64 {
+	n, err := strconv.ParseFloat(Value(name), 64)
+	if err != nil {
+		panic("ds: " + name + " is not a number: " + Value(name))
+	}
+	return n
+}
+
+// Pixels is a px or rem length token in CSS pixels, taking the root font size to
+// be the browser's default of 16px.
+func Pixels(name string) float64 {
+	v, per := Value(name), 1.0
+	s, rem := strings.CutSuffix(v, "rem")
+	if rem {
+		per = 16
+	} else {
+		s = strings.TrimSuffix(v, "px")
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		panic("ds: " + name + " is not a px or rem length: " + v)
+	}
+	return n * per
+}
 
 // WithPrefix filters tokens by name prefix.
 func WithPrefix(ts []Token, prefix string) []Token {

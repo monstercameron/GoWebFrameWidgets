@@ -6,7 +6,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
 // ---- Segmented ---------------------------------------------------------------
@@ -19,13 +19,19 @@ func segmentedLab() *lab {
 		textParam("third", "Options[2]", "Month", true),
 		flagParam("lastDisabled", "Options[2].Disabled", false, true),
 		flagParam("wrap", "Wrap", false, true),
+		callback("onChange", "OnChange"),
+		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		opts := []kit.Option{
 			{Value: "a", Label: kit.Lit(l.s("first"))},
 			{Value: "b", Label: kit.Lit(l.s("second"))},
 			{Value: "c", Label: kit.Lit(l.s("third")), Disabled: l.b("lastDisabled")},
 		}
-		return kit.Segmented(ctx, kit.SegmentedOpts{Common: l.common(), Label: l.text("label"), Value: rx.New("b"), Options: opts, Wrap: l.b("wrap")})
+		o := kit.SegmentedOpts{Common: l.common(), Label: l.text("label"), Value: rx.New("b"), Options: opts, Wrap: l.b("wrap")}
+		if l.b("onChange") {
+			o.OnChange = l.logValue("OnChange")
+		}
+		return kit.Segmented(ctx, o)
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
@@ -39,6 +45,7 @@ func segmentedLab() *lab {
 		if l.bT(t, "wrap") {
 			g.add("Wrap", "true")
 		}
+		l.addCallback(t, g, "onChange", "OnChange", "func(value string) { /* the chosen option */ }")
 		return g.render("kit.Segmented(ctx, kit.SegmentedOpts")
 	})
 }

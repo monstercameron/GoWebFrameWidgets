@@ -6,7 +6,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ---- Checkbox ---------------------------------------------------------------
@@ -37,7 +37,13 @@ func checkGlyph(state func(t *rx.Track) string) func(t *rx.Track) string {
 
 // Checkbox renders a role="checkbox" control that supports a mixed state.
 func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
-	id := o.id("cb", o.Label)
+	if ds.Dev {
+		warn("Checkbox", o.Common, o.Label, o.problems())
+	}
+	if o.Checked == nil {
+		o.Checked = rx.New(false)
+	}
+	id := o.ElementID(ctx, "cb")
 	state := func(t *rx.Track) string {
 		if orFalse(o.Mixed, t) {
 			return "mixed"
@@ -58,8 +64,8 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 	if o.Invalid != nil {
 		boxItems = append(boxItems, h.BindAttr("data-invalid", boolStr(o.Invalid)))
 	}
-	btn := []h.Item{cCheckRow, h.ID(id), h.Type("button"), h.Role("checkbox"), o.sizeItem(), h.BindAttr("aria-checked", state), h.Click(toggle),
-		h.Span(boxItems...), h.Span(o.Label.Node(ctx))}
+	btn := []h.Item{cCheckRow, h.ID(id), h.Type("button"), h.Role("checkbox"), o.SizeAttr(), h.BindAttr("aria-checked", state), h.Click(toggle),
+		h.Span(boxItems...), h.Span(cText, o.Label.Node(ctx))}
 	if !o.AriaLabel.Zero() {
 		btn = append(btn, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
@@ -72,5 +78,5 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 	btn = append(btn, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
 	btn = append(btn, o.disabledItems()...)
 	btn = append(btn, o.Attrs...)
-	return o.themed(h.Div(cField, h.Button(btn...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(cField, h.Button(btn...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
 }

@@ -1,7 +1,8 @@
 package ds
 
 import (
-	"time"
+	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -20,9 +21,9 @@ var Modes = []Mode{
 
 // Shared motion presets, all built from the native anim package.
 var (
-	FadeTrans   = anim.Fade(anim.WithDuration(160 * time.Millisecond))
-	ScaleTrans  = anim.Scale(anim.WithDuration(180 * time.Millisecond))
-	DrawerTrans = anim.Slide(anim.SlideLeft, anim.WithDistance(28), anim.WithDuration(220*time.Millisecond))
+	FadeTrans   = anim.Fade(anim.WithDuration(Duration("--fw-duration-base")))
+	ScaleTrans  = anim.Scale(anim.WithDuration(Duration("--fw-duration-moderate")))
+	DrawerTrans = anim.Slide(anim.SlideLeft, anim.WithDistance(int(Pixels("--fw-motion-slide-md"))), anim.WithDuration(Duration("--fw-duration-slow")))
 )
 
 // Shared style primitives. They use design tokens only.
@@ -30,9 +31,9 @@ var (
 	Muted      = SX("margin: 0; font-size: var(--fw-text-md); color: var(--fw-muted)")
 	Soft       = SX("font-size: var(--fw-text-md); color: var(--fw-fg-soft)")
 	Strong     = SX("font-weight: var(--fw-weight-semibold)")
-	Prose      = SX("margin: 0; font-size: var(--fw-text-base); color: var(--fw-fg-soft); max-width: 64ch; line-height: var(--fw-leading-normal)")
+	Prose      = SX("margin: 0; font-size: var(--fw-text-base); color: var(--fw-fg-soft); max-width: var(--fw-size-measure); line-height: var(--fw-leading-normal)")
 	Status     = SX("margin: 0; font-size: var(--fw-text-md); color: var(--fw-fg-soft); min-height: var(--fw-space-lg)")
-	TNum       = SX("font-family: var(--fw-font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.01em")
+	TNum       = SX("font-family: var(--fw-font-display); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
 	Heading    = SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-2xl); line-height: var(--fw-leading-tight)")
 	PlateTitle = SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)")
 	Panel      = SX("background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); padding: var(--fw-space-md)")
@@ -44,21 +45,33 @@ var (
 	SrOnly     = SX("position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0")
 )
 
-// Breakpoints. Media queries cannot read custom properties, so these mirror the
-// --fw-bp-* tokens. The layout goes from a single column on phones, through
-// tablets and laptops, to ultrawide screens that get wider pages and more columns.
-const (
-	BelowMD = "(max-width: 47.99rem)" // phones: one column
-	BelowLG = "(max-width: 63.99rem)" // tablets and below: collapsed bar filters
-	AtMD    = "(min-width: 48rem)"    // tablets and up: two columns
-	AtLG    = "(min-width: 64rem)"    // laptops
-	AtXL    = "(min-width: 90rem)"    // large desktops: wider pages
-	At2XL   = "(min-width: 120rem)"   // ultrawide: widest pages, denser forms
-	Coarse  = "(pointer: coarse)"     // touch: larger targets
+// Coarse matches touch screens, which get larger targets.
+const Coarse = "(pointer: coarse)"
 
-	Short     = "(max-height: 36rem)"                              // landscape phones: little vertical room
-	TallPhone = "(max-width: 47.99rem) and (min-height: 36.01rem)" // portrait phones
+// Breakpoints, read from the --fw-bp-* tokens because a media query cannot use
+// var(). The layout goes from a single column on phones, through tablets and
+// laptops, to ultrawide screens that get wider pages and more columns.
+var (
+	BelowMD = "(max-width: " + beside("--fw-bp-md", -0.01) + ")" // phones: one column
+	BelowLG = "(max-width: " + beside("--fw-bp-lg", -0.01) + ")" // tablets and below: collapsed bar filters
+	AtMD    = "(min-width: " + Value("--fw-bp-md") + ")"         // tablets and up: two columns
+	AtLG    = "(min-width: " + Value("--fw-bp-lg") + ")"         // laptops
+	AtXL    = "(min-width: " + Value("--fw-bp-xl") + ")"         // large desktops: wider pages
+	At2XL   = "(min-width: " + Value("--fw-bp-2xl") + ")"        // ultrawide: widest pages, denser forms
+
+	Short     = "(max-height: " + Value("--fw-bp-short") + ")"                       // landscape phones: little vertical room
+	TallPhone = BelowMD + " and (min-height: " + beside("--fw-bp-short", 0.01) + ")" // portrait phones
 )
+
+// beside is a rem breakpoint moved just off itself, so that the ranges on the two
+// sides of it do not overlap.
+func beside(name string, by float64) string {
+	rem, err := strconv.ParseFloat(strings.TrimSuffix(Value(name), "rem"), 64)
+	if err != nil {
+		panic("ds: " + name + " is not a rem length: " + Value(name))
+	}
+	return strconv.FormatFloat(rem+by, 'f', 2, 64) + "rem"
+}
 
 // Touch makes an element at least --fw-touch-target tall for coarse pointers
 // (fingers), without changing it for a mouse.
@@ -70,6 +83,11 @@ func Touch() css.Rule {
 // where the full target would swell its row.
 func TouchChip() css.Rule {
 	return css.Media(Coarse, Decl("min-width: var(--fw-control-icon-sm); min-height: var(--fw-control-icon-sm)")...)
+}
+
+// Calm switches an entrance animation off for people who prefer reduced motion.
+func Calm() css.Rule {
+	return css.Media("(prefers-reduced-motion: reduce)", Decl("animation: none")...)
 }
 
 // Page returns a centred page column whose width follows the screen: the page

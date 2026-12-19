@@ -42,6 +42,7 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-red-ink|#F2F4F3|#1F2427
 --fw-scrim|rgba(20, 26, 30, 0.42)|rgba(0, 0, 0, 0.6)
 --fw-bar-bg|#1D2327|#171B1E
+--fw-bar-accent|#FF5B45|#FF5B45
 --fw-bar-fg|#DCE3DF|#DCE3DF
 --fw-bar-dim|rgba(220, 227, 223, 0.62)|rgba(220, 227, 223, 0.62)
 --fw-bar-line|rgba(220, 227, 223, 0.18)|rgba(220, 227, 223, 0.18)
@@ -62,6 +63,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-space-md|1rem
 --fw-space-lg|1.5rem
 --fw-space-xl|clamp(2.5rem, 6vw, 5rem)
+--fw-space-section|2.4rem
 --fw-radius-sm|3px
 --fw-radius-md|4px
 --fw-radius-lg|4px
@@ -77,6 +79,10 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-weight-medium|500
 --fw-weight-semibold|600
 --fw-weight-bold|700
+--fw-leading-none|1
+--fw-leading-display|1.05
+--fw-tracking-numeric|0.01em
+--fw-text-display|clamp(2rem, 5vw, 3.25rem)
 --fw-leading-tight|1.2
 --fw-leading-normal|1.5
 --fw-control-px-sm|0.6rem
@@ -100,10 +106,14 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-radius-full|999px
 --fw-border-width|1px
 --fw-border-width-strong|2px
+--fw-border-width-accent|3px
 --fw-focus-width|2px
 --fw-focus-offset|2px
 --fw-focus-halo|0 0 0 3px var(--fw-accent-tint)
 --fw-opacity-disabled|0.45
+--fw-opacity-hint|0.75
+--fw-opacity-pulse|0.55
+--fw-opacity-dot|0.25
 --fw-filter-hover|brightness(1.15)
 --fw-filter-press|brightness(0.9)
 --fw-duration-fast|120ms
@@ -115,6 +125,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-duration-moderate|200ms
 --fw-duration-long|320ms
 --fw-duration-pulse|1600ms
+--fw-duration-spin-calm|3200ms
 --fw-ease-out|cubic-bezier(0.16, 1, 0.3, 1)
 --fw-ease-in|cubic-bezier(0.7, 0, 0.84, 0)
 --fw-ease-in-out|cubic-bezier(0.65, 0, 0.35, 1)
@@ -122,13 +133,32 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-ease-linear|linear
 --fw-delay-short|50ms
 --fw-delay-stagger|40ms
+--fw-delay-dot|120ms
+--fw-delay-feedback|1800ms
+--fw-delay-confirm|2500ms
+--fw-delay-toast|4000ms
 --fw-motion-lift|-0.125rem
 --fw-motion-nudge|0.125rem
 --fw-motion-rise|0.375rem
+--fw-motion-shake|0.375rem
+--fw-motion-settle|0.25rem
+--fw-motion-turn|45deg
+--fw-motion-slide-sm|14px
+--fw-motion-slide-md|28px
+--fw-motion-collapse-sm|120px
+--fw-motion-collapse|160px
 --fw-scale-press|0.97
 --fw-scale-hover|1.03
 --fw-scale-pop|1.08
 --fw-scale-enter|0.96
+--fw-scale-from|0.7
+--fw-scale-dot|0.6
+--fw-scale-squash-x|0.96
+--fw-scale-squash-y|0.92
+--fw-scale-wide|1.06
+--fw-scale-flat|0.88
+--fw-scale-narrow|0.97
+--fw-scale-tall|1.05
 --fw-transition-color|color var(--fw-duration-fast) var(--fw-ease)
 --fw-transition-fill|background-color var(--fw-duration-fast) var(--fw-ease), border-color var(--fw-duration-fast) var(--fw-ease), color var(--fw-duration-fast) var(--fw-ease)
 --fw-transition-transform|transform var(--fw-duration-base) var(--fw-ease-out)
@@ -138,9 +168,9 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-transition-focus|border-color var(--fw-duration-quick) var(--fw-ease), box-shadow var(--fw-duration-quick) var(--fw-ease)
 --fw-transition-slide|inset-inline-start var(--fw-duration-moderate) var(--fw-ease-spring), background-color var(--fw-duration-fast) var(--fw-ease)
 --fw-transition-control|background-color var(--fw-duration-fast) var(--fw-ease), border-color var(--fw-duration-fast) var(--fw-ease), color var(--fw-duration-fast) var(--fw-ease), box-shadow var(--fw-duration-base) var(--fw-ease), transform var(--fw-duration-base) var(--fw-ease-out), filter var(--fw-duration-fast) var(--fw-ease)
---fw-anim-pop|fw-pop var(--fw-duration-moderate) var(--fw-ease-spring) both
---fw-anim-rise|fw-rise var(--fw-duration-base) var(--fw-ease-out) both
---fw-anim-fade|fw-fade var(--fw-duration-base) var(--fw-ease) both
+--fw-anim-pop|fw-pop var(--fw-duration-moderate) var(--fw-ease-spring) backwards
+--fw-anim-rise|fw-rise var(--fw-duration-base) var(--fw-ease-out) backwards
+--fw-anim-fade|fw-fade var(--fw-duration-base) var(--fw-ease) backwards
 --fw-anim-spin|fw-spin var(--fw-duration-spin) linear infinite
 --fw-anim-pulse|fw-pulse var(--fw-duration-pulse) var(--fw-ease-in-out) infinite
 --fw-bp-sm|30rem
@@ -149,6 +179,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-bp-xl|90rem
 --fw-bp-2xl|120rem
 --fw-bp-3xl|160rem
+--fw-bp-short|36rem
 --fw-gutter|clamp(0.75rem, 3vw, 3rem)
 --fw-inset-x|max(var(--fw-gutter), env(safe-area-inset-left), env(safe-area-inset-right))
 --fw-touch-target|2.75rem
@@ -156,6 +187,53 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-page-wide|100rem
 --fw-page-ultra|130rem
 --fw-ease|cubic-bezier(0.2, 0, 0, 1)
+--fw-size-spinner|1em
+--fw-size-dot|0.35em
+--fw-size-badge|1.5em
+--fw-size-mark|1.75rem
+--fw-size-reveal|4.8rem
+--fw-size-textarea|5.4rem
+--fw-size-popup|12rem
+--fw-size-chip-input|8ch
+--fw-size-menu|9.6rem
+--fw-size-tooltip|14.4rem
+--fw-size-measure|64ch
+--fw-size-dialog|27.5rem
+--fw-size-drawer|min(21.25rem, 88vw)
+--fw-size-toast|20rem
+--fw-size-panel|25rem
+--fw-size-panel-tall|70vh
+--fw-size-col-card|14.5rem
+--fw-size-col-widget|18.75rem
+--fw-size-col-form|16rem
+--fw-size-col-name-min|7rem
+--fw-size-col-name|14rem
+--fw-size-swatch|4.2rem
+--fw-size-sample|5.4rem
+--fw-size-track|9.6rem
+--fw-size-bar|3.84rem
+--fw-size-bar-wrapped|6rem
+--fw-size-stage|12rem
+--fw-size-stage-compact|7.2rem
+--fw-size-log|9.6rem
+--fw-size-log-min|7.2rem
+--fw-size-log-short|4.8rem
+--fw-size-dialog-sm|20rem
+--fw-size-dialog-lg|40rem
+--fw-size-dialog-top|10vh
+--fw-size-drawer-sm|min(16rem, 88vw)
+--fw-size-drawer-lg|min(32rem, 92vw)
+--fw-size-sheet|60vh
+--fw-size-popover|18rem
+--fw-size-command|36rem
+--fw-size-handle|0.5rem
+--fw-size-symbol|2.5rem
+--fw-size-table|24rem
+--fw-size-skeleton|6rem
+--fw-size-skeleton-line|0.75em
+--fw-size-split|16rem
+--fw-size-calendar|17.5rem
+--fw-ratio-well|1.5
 --fw-z-raised|10
 --fw-z-sticky|50
 --fw-z-overlay|60

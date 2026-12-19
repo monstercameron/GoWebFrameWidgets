@@ -5,6 +5,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ---- Segmented button group -----------------------------------------------
@@ -31,20 +33,30 @@ type SegmentedOpts struct {
 // Segmented renders toggle buttons where exactly one is pressed: a connected
 // strip, or chips when Wrap is set.
 func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
+	if ds.Dev {
+		warn("Segmented", o.Common, o.Label, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = rx.New("")
+	}
 	group, button := cGroup, cGroupBtn
 	if o.Wrap {
 		group, button = cChips, cChipBtn
 	}
 	items := []h.Item{group, h.Role("group")}
-	if !o.Label.Zero() {
-		items = append(items, o.Label.Attr(ctx, "aria-label"))
+	name := o.AriaLabel
+	if name.Zero() {
+		name = o.Label
+	}
+	if !name.Zero() {
+		items = append(items, name.Attr(ctx, "aria-label"))
 	}
 	if o.ID != "" {
 		items = append(items, h.ID(o.ID))
 	}
 	for _, opt := range o.Options {
 		opt := opt
-		b := []h.Item{button, h.Type("button"), o.sizeItem(),
+		b := []h.Item{button, h.Type("button"), o.SizeAttr(),
 			h.Click(func() {
 				o.Value.Set(opt.Value)
 				if o.OnChange != nil {
@@ -52,12 +64,12 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 				}
 			}),
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
-			opt.Label.Node(ctx)}
+			h.Span(cText, opt.Label.Node(ctx))}
 		b = append(b, o.disabledItems()...)
 		if opt.Disabled {
 			b = append(b, h.Disabled(true))
 		}
 		items = append(items, h.Button(b...))
 	}
-	return o.themed(h.Div(append(items, o.Attrs...)...), false)
+	return o.Themed(h.Div(append(items, o.Attrs...)...), false)
 }

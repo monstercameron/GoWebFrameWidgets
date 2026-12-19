@@ -3,7 +3,7 @@
 package main
 
 import (
-	"gowebframewidgets/ui"
+	"github.com/monstercameron/GoWebFrameWidgets/ui"
 )
 
 func main() {

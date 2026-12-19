@@ -1,0 +1,103 @@
+package widgets
+
+import (
+	"context"
+
+	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// Marker is the sign that a section opens.
+type Marker string
+
+// The markers.
+const (
+	MarkerPlus    Marker = ""
+	MarkerChevron Marker = "chevron"
+	MarkerNone    Marker = "none"
+)
+
+// Section is one part of an Accordion.
+type Section struct {
+	Title    kit.Text
+	Badge    kit.Text
+	Disabled bool
+	Body     func(context.Context) h.Node
+}
+
+// AccordionOpts parameterises Accordion.
+type AccordionOpts struct {
+	kit.Common
+	Sections     []Section
+	Open         []int // sections open at first
+	Multiple     bool  // several can be open at once
+	KeepOne      bool  // the last open section cannot be closed
+	Flush        bool  // no outer border
+	Marker       Marker
+	HeadingLevel int // 2 to 6; 3 when unset
+	OnChange     func(open []int)
+}
+
+var (
+	accRoot = sized("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+		ds.Attr(`[data-flush="true"]`, "border: none; border-radius: 0"))
+	accItem    = ds.SX("min-width: 0", ds.Attr(`[data-first="false"]`, "border-top: var(--fw-line-subtle)"))
+	accHead    = ds.SX("margin: 0; font: inherit")
+	accButton  = plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-weight: var(--fw-weight-semibold)", ds.Hover("background: var(--fw-subtle-hover)"))
+	accMark    = ds.SX("flex: none; width: var(--fw-text-lg); text-align: center; color: var(--fw-muted); transition: var(--fw-transition-transform)", ds.Attr(`[data-turn="true"]`, "transform: rotate(var(--fw-motion-turn))"))
+	accContent = ds.SX("padding: var(--c-pad); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+)
+
+// Accordion stacks sections that open and close under their headings.
+func Accordion(ctx context.Context, o AccordionOpts) h.Node {
+	if ds.Dev {
+		warn("Accordion", o.Common, o.problems())
+	}
+	id := o.ElementID(ctx, "acc")
+	collapsible := !o.KeepOne
+	acc := a11y.NewAccordion(ctx, len(o.Sections), a11y.AccordionOptions{
+		Multiple: o.Multiple, Collapsible: &collapsible, InitialOpen: o.Open, IDPrefix: id, OnChange: o.OnChange,
+		DisabledFn: func(i int, t *rx.Track) bool { return o.Sections[i].Disabled || o.IsDisabled(t) },
+	})
+	items := box(ctx, o.Common, id, accRoot)
+	if o.Flush {
+		items = append(items, h.Attr("data-flush", "true"))
+	}
+	items = append(items, hint(ctx, o.Common, id))
+	for i, s := range o.Sections {
+		i, s := i, s
+		open := rx.At(acc.IsExpanded, i)
+		button := []h.Item{accButton, h.Type("button"), o.SizeAttr(), acc.Trigger(i)}
+		if s.Disabled || o.Disabled != nil {
+			button = append(button, h.DisabledIf(func(t *rx.Track) bool { return s.Disabled || o.IsDisabled(t) }))
+		}
+		button = append(button, h.Span(grow, s.Title.Node(ctx)), text(ctx, s.Badge, "span", tabBadge))
+		switch o.Marker {
+		case MarkerPlus:
+			button = append(button, h.Span(accMark, h.Aria("hidden", "true"), h.BindAttr("data-turn", flag(open)), h.T("+")))
+		case MarkerChevron:
+			button = append(button, h.Span(accMark, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+				if open(t) {
+					return "\u25b4"
+				}
+				return "\u25be"
+			})))
+		}
+		first := "false"
+		if i == 0 {
+			first = "true"
+		}
+		items = append(items, h.Div(accItem, h.Attr("data-first", first),
+			heading(o.HeadingLevel, accHead, h.Button(button...)),
+			h.Div(h.ID(acc.PanelID(i)), h.Role("region"), h.Aria("labelledby", acc.TriggerID(i)),
+				anim.If(open, anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse")))), func(ctx context.Context) h.Node {
+					return h.Div(accContent, content(ctx, s.Body))
+				}))))
+	}
+	return o.Themed(h.Div(items...), true)
+}

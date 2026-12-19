@@ -8,7 +8,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // F returns a pointer to v, for the optional Min and Max of a NumberField.
@@ -27,6 +27,7 @@ type NumberFieldOpts struct {
 	ReadOnly rx.Getter[bool]
 	Invalid  rx.Getter[bool]
 	Error    Text
+	OnChange func(float64) // committed: Enter, leaving the field, or a stepper; within Min and Max
 }
 
 func formatNum(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
@@ -35,9 +36,15 @@ func formatNum(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 // Min and Max when the field loses focus and by the steppers. Typing is never
 // rewritten under the cursor.
 func NumberField(ctx context.Context, o NumberFieldOpts) h.Node {
-	id := o.id("nf", o.Label)
+	if ds.Dev {
+		warn("NumberField", o.Common, o.Label, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = rx.New(0.0)
+	}
+	id := o.ElementID(ctx, "nf")
 	step := o.Step
-	if step == 0 {
+	if step <= 0 {
 		step = 1
 	}
 	clamp := func(v float64) float64 {
@@ -80,24 +87,42 @@ func NumberField(ctx context.Context, o NumberFieldOpts) h.Node {
 	if o.Max != nil {
 		in = append(in, h.Attr("max", formatNum(*o.Max)))
 	}
+	if o.OnChange != nil {
+		in = append(in, h.OnChange(func(e h.Event) {
+			if v, err := strconv.ParseFloat(e.Value(), 64); err == nil {
+				o.OnChange(clamp(v))
+			}
+		}))
+	}
 	in = append(in, o.Attrs...)
+	stepBy := func(delta float64) {
+		prev := o.Value.Peek()
+		commit(prev + delta)
+		if next := o.Value.Peek(); next != prev {
+			emit(o.OnChange, next)
+		}
+	}
 
 	row := []h.Item{numRow}
 	if o.Steppers {
-		down := func(t *rx.Track) bool { return orFalse(o.Disabled, t) || (o.Min != nil && o.Value.Get(t) <= *o.Min) }
-		row = append(row, Button(ctx, ButtonOpts{Common: Common{ID: id + "-dec", Size: SizeSm, Disabled: down, SizeFn: o.SizeFn, Mode: o.Mode},
-			Label: Msg("kit.decrease"), Variant: Secondary, IconOnly: true, Icon: "\u2212", OnClick: func() { commit(o.Value.Peek() - step) }}))
+		down := func(t *rx.Track) bool {
+			return orFalse(o.Disabled, t) || orFalse(o.ReadOnly, t) || (o.Min != nil && o.Value.Get(t) <= *o.Min)
+		}
+		row = append(row, Button(ctx, ButtonOpts{Common: Common{ID: id + "-dec", Size: o.Size, Disabled: down, SizeFn: o.SizeFn, Mode: o.Mode},
+			Label: Msg("kit.decrease"), Variant: Secondary, IconOnly: true, Icon: "\u2212", OnClick: func() { stepBy(-step) }}))
 	}
 	row = append(row, h.Div(numInput, h.Input(in...)))
 	if o.Steppers {
-		up := func(t *rx.Track) bool { return orFalse(o.Disabled, t) || (o.Max != nil && o.Value.Get(t) >= *o.Max) }
-		row = append(row, Button(ctx, ButtonOpts{Common: Common{ID: id + "-inc", Size: SizeSm, Disabled: up, SizeFn: o.SizeFn, Mode: o.Mode},
-			Label: Msg("kit.increase"), Variant: Secondary, IconOnly: true, Icon: "+", OnClick: func() { commit(o.Value.Peek() + step) }}))
+		up := func(t *rx.Track) bool {
+			return orFalse(o.Disabled, t) || orFalse(o.ReadOnly, t) || (o.Max != nil && o.Value.Get(t) >= *o.Max)
+		}
+		row = append(row, Button(ctx, ButtonOpts{Common: Common{ID: id + "-inc", Size: o.Size, Disabled: up, SizeFn: o.SizeFn, Mode: o.Mode},
+			Label: Msg("kit.increase"), Variant: Secondary, IconOnly: true, Icon: "+", OnClick: func() { stepBy(step) }}))
 	}
 	if !o.Unit.Zero() {
-		row = append(row, h.Span(ds.Muted, o.Unit.Node(ctx)))
+		row = append(row, h.Span(ds.Muted, cText, o.Unit.Node(ctx)))
 	}
-	return o.themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }
 
 var (

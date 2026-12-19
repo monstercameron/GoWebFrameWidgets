@@ -8,8 +8,6 @@
   },
   "targets": {
     "routes": "ui/app.go",
-    "rpc": "shared/rpc.go",
-    "rpcHandlers": "cmd/server/main.go",
     "theme": "ui/theme.go"
   },
   "dev": {

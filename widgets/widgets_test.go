@@ -1,0 +1,269 @@
+//go:build !js || !wasm
+
+package widgets
+
+import (
+	"context"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/testkit"
+
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// every builds each widget with options that hold nothing.
+func every(ctx context.Context) map[string]func() h.Node {
+	return map[string]func() h.Node{
+		"Accordion":      func() h.Node { return Accordion(ctx, AccordionOpts{}) },
+		"Alert":          func() h.Node { return Alert(ctx, AlertOpts{}) },
+		"Avatar":         func() h.Node { return Avatar(ctx, AvatarOpts{}) },
+		"Badge":          func() h.Node { return Badge(ctx, BadgeOpts{}) },
+		"Breadcrumbs":    func() h.Node { return Breadcrumbs(ctx, BreadcrumbsOpts{}) },
+		"Calendar":       func() h.Node { return Calendar(ctx, CalendarOpts{}) },
+		"CommandPalette": func() h.Node { return CommandPalette(ctx, CommandOpts{}) },
+		"ContextMenu":    func() h.Node { return ContextMenu(ctx, ContextMenuOpts{}) },
+		"Descriptions":   func() h.Node { return Descriptions(ctx, DescriptionsOpts{}) },
+		"Dialog":         func() h.Node { return Dialog(ctx, DialogOpts{}) },
+		"Drawer":         func() h.Node { return Drawer(ctx, DrawerOpts{}) },
+		"EmptyState":     func() h.Node { return EmptyState(ctx, EmptyOpts{}) },
+		"Form":           func() h.Node { return Form(ctx, FormOpts{}) },
+		"Menu":           func() h.Node { return Menu(ctx, MenuOpts{}) },
+		"Menubar":        func() h.Node { return Menubar(ctx, MenubarOpts{}) },
+		"Pagination":     func() h.Node { return Pagination(ctx, PaginationOpts{}) },
+		"Panel":          func() h.Node { return Panel(ctx, PanelOpts{}) },
+		"Popover":        func() h.Node { return Popover(ctx, PopoverOpts{}) },
+		"Skeleton":       func() h.Node { return Skeleton(ctx, SkeletonOpts{}) },
+		"Spinner":        func() h.Node { return Spinner(ctx, SpinnerOpts{}) },
+		"SplitPane":      func() h.Node { return SplitPane(ctx, SplitOpts{}) },
+		"Stat":           func() h.Node { return Stat(ctx, StatOpts{}) },
+		"Stepper":        func() h.Node { return Stepper(ctx, StepperOpts{}) },
+		"Table":          func() h.Node { return Table(ctx, TableOpts[string]{}) },
+		"Tabs":           func() h.Node { return Tabs(ctx, TabsOpts{}) },
+		"TagInput":       func() h.Node { return TagInput(ctx, TagInputOpts{}) },
+		"Timeline":       func() h.Node { return Timeline(ctx, TimelineOpts{}) },
+		"Toaster":        func() h.Node { return NewToaster(ctx, ToasterOpts{}).Node(ctx) },
+		"Toolbar":        func() h.Node { return Toolbar(ctx, ToolbarOpts{}) },
+		"Tooltip":        func() h.Node { return Tooltip(ctx, TooltipOpts{}) },
+		"Tree":           func() h.Node { return Tree(ctx, TreeOpts{}) },
+	}
+}
+
+// A widget given nothing warns, and renders instead of crashing the page.
+func TestZeroOptionsDoNotPanic(t *testing.T) {
+	ctx, owner := rx.NewRootContext(context.Background())
+	defer owner.Dispose()
+	for name, render := range every(ctx) {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Fatalf("got panic %v, want a rendered node", r)
+				}
+			}()
+			if render() == nil {
+				t.Error("got nil, want a node")
+			}
+		})
+	}
+}
+
+func TestTwoOfAWidgetShareNoIDs(t *testing.T) {
+	for name := range every(context.Background()) {
+		t.Run(name, func(t *testing.T) {
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+				render := every(ctx)[name]
+				return h.Div(render(), render())
+			})
+			seen := map[string]bool{}
+			for _, el := range dom.QueryAllHandles("[id]") {
+				id, _ := el.(interface{ GetAttr(string) (string, bool) }).GetAttr("id")
+				if seen[id] {
+					t.Errorf("id %q is used twice", id)
+				}
+				seen[id] = true
+			}
+		})
+	}
+}
+
+// Space between widgets belongs to whatever lays them out. A menu's separator
+// and a tree's guide line are spaced inside their own widget.
+func TestWidgetsSetNoMargins(t *testing.T) {
+	margin := regexp.MustCompile(`margin[a-z-]*:\s*([^;"]+)`)
+	files, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if !strings.HasSuffix(f.Name(), ".go") || strings.HasSuffix(f.Name(), "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.Lines(string(src)) {
+			if strings.Contains(line, "menuSep ") || strings.Contains(line, `[data-guides="true"]`) {
+				continue
+			}
+			for _, m := range margin.FindAllStringSubmatch(line, -1) {
+				if strings.TrimSpace(m[1]) != "0" {
+					t.Errorf("%s: %q adds space around a widget; use gap in the parent", f.Name(), m[0])
+				}
+			}
+		}
+	}
+}
+
+func TestEveryCatalogueHasTheSameKeys(t *testing.T) {
+	en := Catalog("en")
+	for _, locale := range []string{"es", "ar"} {
+		other := Catalog(locale)
+		if len(other) != len(en) {
+			t.Errorf("%s has %d messages, en has %d", locale, len(other), len(en))
+		}
+		for key := range en {
+			if other[key] == "" {
+				t.Errorf("%s has no message for %s", locale, key)
+			}
+		}
+	}
+}
+
+func TestPageNumbers(t *testing.T) {
+	tests := []struct {
+		page, pages int
+		want        []int
+	}{
+		{1, 0, nil},
+		{1, 1, []int{1}},
+		{4, 7, []int{1, 2, 3, 4, 5, 6, 7}},
+		{1, 9, []int{1, 2, 3, 4, 5, 0, 9}},
+		{5, 9, []int{1, 0, 4, 5, 6, 0, 9}},
+		{9, 9, []int{1, 0, 5, 6, 7, 8, 9}},
+	}
+	for _, tt := range tests {
+		if got := pageNumbers(tt.page, tt.pages, 1, 1); !slices.Equal(got, tt.want) {
+			t.Errorf("page %d of %d: got %v, want %v", tt.page, tt.pages, got, tt.want)
+		}
+	}
+	// No gap ever stands in for one number.
+	for pages := 1; pages < 30; pages++ {
+		for page := 1; page <= pages; page++ {
+			got := pageNumbers(page, pages, 1, 1)
+			for i := 1; i < len(got)-1; i++ {
+				if got[i] == 0 && got[i+1]-got[i-1] < 3 {
+					t.Errorf("page %d of %d: gap hides one number in %v", page, pages, got)
+				}
+			}
+			if !slices.Contains(got, page) {
+				t.Errorf("page %d of %d is missing from %v", page, pages, got)
+			}
+		}
+	}
+}
+
+func TestSmallHelpers(t *testing.T) {
+	for _, tt := range []struct{ got, want string }{
+		{count(5, 0), "5"}, {count(120, 0), "99+"}, {count(10, 9), "9+"},
+		{initials("Ada Lovelace"), "AL"}, {initials("ada"), "A"}, {initials("  "), "?"},
+		{delta(4), "\u2191 +4"}, {delta(-2), "\u2193 -2"}, {delta(0), "= 0"},
+	} {
+		if tt.got != tt.want {
+			t.Errorf("got %q, want %q", tt.got, tt.want)
+		}
+	}
+	if got, want := trail(6, 3), []int{0, -1, 4, 5}; !slices.Equal(got, want) {
+		t.Errorf("trail: got %v, want %v", got, want)
+	}
+	if got, want := unique([]string{"a", "b", "a"}), []string{"a", "b"}; !slices.Equal(got, want) {
+		t.Errorf("unique: got %v, want %v", got, want)
+	}
+}
+
+func TestTableView(t *testing.T) {
+	columns := []Column[string]{{ID: "v", Text: func(s string) string { return s }}}
+	rows := []string{"10", "9", "100", "Bore", "apex"}
+	for _, tt := range []struct {
+		query, sort string
+		descending  bool
+		want        []string
+	}{
+		{"", "", false, rows},
+		{"", "v", false, []string{"9", "10", "100", "apex", "Bore"}},
+		{"", "v", true, []string{"Bore", "apex", "100", "10", "9"}},
+		{"  BOR ", "v", false, []string{"Bore"}},
+		{"zzz", "", false, []string{}},
+	} {
+		if got := view(rows, columns, tt.query, tt.sort, tt.descending); !slices.Equal(got, tt.want) {
+			t.Errorf("view(%q, %q, %v): got %v, want %v", tt.query, tt.sort, tt.descending, got, tt.want)
+		}
+	}
+}
+
+func TestFormChecks(t *testing.T) {
+	values := func(string) string { return "" }
+	low, high := kit.F(1), kit.F(10)
+	for _, tt := range []struct {
+		field Field
+		value string
+		wrong bool
+	}{
+		{Field{Required: true}, "  ", true},
+		{Field{}, "", false},
+		{Field{Kind: FieldEmail}, "ada", true},
+		{Field{Kind: FieldEmail}, "ada@example.com", false},
+		{Field{Kind: FieldURL}, "nope", true},
+		{Field{MinLength: 3}, "ab", true},
+		{Field{MaxLength: 3}, "abcd", true},
+		{Field{Kind: FieldNumber, Min: low, Max: high}, "0", true},
+		{Field{Kind: FieldNumber, Min: low, Max: high}, "11", true},
+		{Field{Kind: FieldNumber, Min: low, Max: high}, "x", true},
+		{Field{Kind: FieldNumber, Min: low, Max: high}, "5", false},
+		{Field{Validate: func(string, func(string) string) kit.Text { return kit.Lit("no") }}, "x", true},
+	} {
+		if got := !check(tt.field, tt.value, values).Zero(); got != tt.wrong {
+			t.Errorf("%+v with %q: got wrong=%v, want %v", tt.field, tt.value, got, tt.wrong)
+		}
+	}
+}
+
+func TestFormStateResets(t *testing.T) {
+	s := NewFormState(map[string]string{"name": "a"})
+	s.Set("name", "b")
+	s.SetError("name", kit.Lit("taken"))
+	s.Reset()
+	if got := s.Get("name"); got != "a" {
+		t.Errorf("got %q, want the starting value", got)
+	}
+	if !s.Error(rx.Untracked(), "name").Zero() {
+		t.Error("the error is still there")
+	}
+}
+
+func TestProblems(t *testing.T) {
+	ok := kit.Lit("x")
+	for name, tt := range map[string]struct {
+		got  []string
+		want string
+	}{
+		"surface without title":  {SurfaceOpts{TriggerLabel: ok}.problems(), "Title is empty"},
+		"surface never opens":    {SurfaceOpts{Title: ok}.problems(), "nothing can open it"},
+		"menu without commands":  {entryProblems([]MenuEntry{{Separator: true}}), "no commands"},
+		"tabs with repeated IDs": {TabsOpts{Tabs: []Tab{{ID: "a", Label: ok}, {ID: "a", Label: ok}}}.problems(), "its own ID"},
+		"pagination unconnected": {PaginationOpts{Pages: 3}.problems(), "Page is nil"},
+		"table without key":      {TableOpts[string]{Columns: []Column[string]{{ID: "a", Title: ok}}}.problems(), "Key is nil"},
+		"calendar bad date":      {CalendarOpts{Label: ok, Min: "19-12-2026"}.problems(), "not a date"},
+		"form without submit":    {FormOpts{Fields: []Field{{Name: "a", Label: ok}}}.problems(), "OnSubmit is nil"},
+		"unknown field kind":     {FormOpts{Fields: []Field{{Name: "a", Label: ok, Kind: "emial"}}}.problems(), `"emial" is not one of`},
+	} {
+		if !strings.Contains(strings.Join(tt.got, "; "), tt.want) {
+			t.Errorf("%s: got %q, want it to mention %q", name, tt.got, tt.want)
+		}
+	}
+}

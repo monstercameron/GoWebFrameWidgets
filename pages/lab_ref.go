@@ -1,19 +1,21 @@
 package pages
 
+import "github.com/monstercameron/GoWebFrameWidgets/ds"
+
 // refRow documents one option of a control. Key names the lab parameter that
 // edits it; an empty Key falls back to a case-insensitive match on the name.
 type refRow struct{ Name, Type, Default, Doc, Key string }
 
 // commonRef documents the options every control shares (kit.Common).
 var commonRef = []refRow{
-	{"ID", "string", `derived from the label`, "Element id. Descriptions and errors are wired to it with aria-describedby.", ""},
+	{"ID", "string", `generated, unique`, "Element id. Set it when something outside the control needs to find it.", ""},
 	{"Size", "kit.Size", "SizeMd", "SizeSm, SizeMd or SizeLg.", "size"},
 	{"SizeFn", "rx.Getter[string]", "nil", "Reactive size; overrides Size.", ""},
 	{"Disabled", "rx.Getter[bool]", "nil (enabled)", "Reactive disabled state.", ""},
 	{"Mode", "rx.Getter[string]", "nil (inherit)", `Per-control colour mode: "light", "dark" or "contrast".`, ""},
 	{"Description", "kit.Text", "none", "Visible helper text, linked with aria-describedby.", ""},
 	{"AriaLabel", "kit.Text", "none", "Accessible name when it differs from the visible label.", ""},
-	{"Attrs", "[]h.Item", "none", "Extra attributes or children, for example a popup trigger.", ""},
+	{"Attrs", "[]h.Item", "none", "Extra attributes, children or event handlers such as h.OnFocusIn, for example a popup trigger.", ""},
 }
 
 // controlRef documents each control's own options, keyed by lab id.
@@ -39,7 +41,7 @@ var controlRef = map[string][]refRow{
 		{"Href", "string", `""`, "Renders a link that looks like a button. Dropped while disabled.", ""},
 		{"Target", "string", `""`, "Link target, for example _blank (adds rel noopener).", ""},
 		{"ConfirmLabel", "kit.Text", "none", "Two-step confirm: the first click shows this label, a second click within ConfirmWindow activates.", ""},
-		{"ConfirmWindow", "time.Duration", "2.5s", "How long the confirm step stays armed.", ""},
+		{"ConfirmWindow", "time.Duration", ds.Value("--fw-delay-confirm"), "How long the confirm step stays armed.", ""},
 		{"Debounce", "time.Duration", "0", "Ignore activations closer together than this.", ""},
 		{"LongPress", "time.Duration", "0", "Hold this long to fire OnLongPress; the release is not a click.", ""},
 		{"OnClick", "func()", "nil", "Activation handler (after confirm, debounce and the click effect).", ""},
@@ -62,7 +64,7 @@ var controlRef = map[string][]refRow{
 		{"Events.OnWheel", "func(h.Event)", "nil", "Wheel events; passive and throttled.", "wheel"},
 		{"Events.Draggable, OnDragStart, OnDrag, OnDragEnd", "bool, func(h.Event)", "false", "Makes the button a drag source.", "drag"},
 		{"Events.OnDragEnter, OnDragOver, OnDragLeave, OnDrop", "func(h.Event)", "nil", "Drop-target events, for a button that accepts drops.", ""},
-		{"Events.MoveThrottle", "time.Duration", "50ms", "Throttle for the high-frequency events.", ""},
+		{"Events.MoveThrottle", "time.Duration", ds.Value("--fw-delay-short"), "Throttle for the high-frequency events.", ""},
 	},
 	"segmented": {
 		{"Label", "kit.Text", "none", "Accessible name of the group.", ""},
@@ -89,7 +91,7 @@ var controlRef = map[string][]refRow{
 	},
 	"radio": {
 		{"Legend", "kit.Text", "none", "Group heading; the fieldset's accessible name.", ""},
-		{"Name", "string", "derived from the id", "Shared radio name.", ""},
+		{"Name", "string", "the id", "Shared radio name. Groups with the same name act as one.", ""},
 		{"Value", "*rx.Signal[string]", "required", "Selected option value.", ""},
 		{"Options", "[]kit.Option", "required", "Value, Label, Description and Disabled for each choice.", ""},
 		{"Layout", "kit.RadioLayout", "RadioStack", "RadioStack, RadioInline or RadioCards.", ""},
@@ -126,14 +128,18 @@ var controlRef = map[string][]refRow{
 		{"Autocomplete", "string", `""`, "autocomplete token such as name or email.", ""},
 		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
 		{"Error", "kit.Text", "none", "Message announced while Invalid.", ""},
+		{"OnInput", "func(string)", "nil", "Called on every edit, as the user types.", ""},
+		{"OnChange", "func(string)", "nil", "Called when the value is committed: Enter, leaving the field, or clearing it.", ""},
 	},
 	"slider": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
 		{"Value", "*rx.Signal[float64]", "required", "Current value, two-way bound.", ""},
 		{"Min", "float64", "0", "Lowest value.", ""},
-		{"Max", "float64", "0", "Highest value.", ""},
+		{"Max", "float64", "0", "Highest value. With Min and Max both unset the range is 0 to 100.", ""},
 		{"Step", "float64", "1", "Increment.", ""},
 		{"Format", "func(float64) string", "plain number", "Visible and spoken value text, via aria-valuetext.", ""},
+		{"OnInput", "func(float64)", "nil", "Called on every step while the thumb moves.", ""},
+		{"OnChange", "func(float64)", "nil", "Called when the thumb is released or a key moves it.", ""},
 	},
 	"date": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
@@ -148,6 +154,7 @@ var controlRef = map[string][]refRow{
 		{"Autocomplete", "string", `""`, "autocomplete token such as bday.", ""},
 		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
 		{"Error", "kit.Text", "none", "Message announced while Invalid.", ""},
+		{"OnChange", "func(string)", "nil", "Called when a date or time is picked, typed or cleared. Typing a year reports each partial year.", ""},
 	},
 	"number": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
@@ -161,12 +168,15 @@ var controlRef = map[string][]refRow{
 		{"ReadOnly", "rx.Getter[bool]", "nil", "Reactive read-only state.", ""},
 		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
 		{"Error", "kit.Text", "none", "Message announced while Invalid.", ""},
+		{"OnChange", "func(float64)", "nil", "Called when a value is committed: Enter, leaving the field, or a stepper. Within Min and Max.", ""},
 	},
 	"color": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
 		{"Value", "*rx.Signal[string]", "required", "Lowercase #rrggbb.", ""},
 		{"Presets", "[]string", "nil", "Quick-pick swatches, each a labelled toggle button.", ""},
 		{"ShowHex", "bool", "false", "Show the hex value beside the picker.", ""},
+		{"OnInput", "func(string)", "nil", "Called for every colour tried while the picker is open.", ""},
+		{"OnChange", "func(string)", "nil", "Called when a colour is chosen, in the picker or from a preset.", ""},
 	},
 	"file": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
@@ -198,5 +208,6 @@ var controlRef = map[string][]refRow{
 		{"Open", "bool", "false", "Initially open.", ""},
 		{"Group", "string", `""`, "Disclosures sharing a group name open one at a time.", ""},
 		{"Body", "[]h.Item", "none", "The content revealed.", ""},
+		{"OnToggle", "func(bool)", "nil", "Called when the body is shown (true) or hidden (false).", ""},
 	},
 }

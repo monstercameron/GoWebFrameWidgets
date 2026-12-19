@@ -4,15 +4,14 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
-	"gowebframewidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
 // A lab is one control as a form: the rendered control on the left, the
@@ -64,14 +63,14 @@ func choiceParam(key, label, def string, remount bool, values ...string) *param 
 // lab is one control's form.
 type lab struct {
 	id, name string
+	category string // widget labs only
 	params   []*param
 	byKey    map[string]*param
 	preview  func(ctx context.Context, l *lab) h.Node
 	code     func(t *rx.Track, l *lab) string
 
-	events bool               // the preview fires events; show the event log
-	log    *rx.Signal[string] // event log, newest first
-	seq    int
+	log *rx.Signal[string] // event log, newest first
+	seq int
 }
 
 // logf records an event in the log shown beside the preview.
@@ -145,6 +144,7 @@ func (l *lab) revision(t *rx.Track) string {
 func (l *lab) common() kit.Common {
 	c := kit.Common{
 		ID:       "lab-" + l.id,
+		Attrs:    l.attrs(),
 		SizeFn:   l.sFn("size"),
 		Disabled: l.bFn("disabled"),
 		Mode: func(t *rx.Track) string {
@@ -170,7 +170,8 @@ type literal struct{ lines []string }
 
 func (g *literal) add(name, val string) {
 	// A trailing comment belongs after the comma so the snippet stays valid Go.
-	if i := strings.Index(val, " // "); i >= 0 {
+	// A quote after the slashes means they are part of a string, not a comment.
+	if i := strings.LastIndex(val, " // "); i >= 0 && !strings.Contains(val[i:], `"`) {
 		g.lines = append(g.lines, "\t"+name+": "+val[:i]+","+val[i:])
 		return
 	}
@@ -194,7 +195,7 @@ func (l *lab) commonCode(t *rx.Track) string {
 		parts = append(parts, "Size: kit.SizeLg")
 	}
 	if l.bT(t, "disabled") {
-		parts = append(parts, "Disabled: disabled // rx.Getter[bool]")
+		parts = append(parts, "Disabled: disabled /* rx.Getter[bool] */")
 	}
 	if m := l.sT(t, "mode"); m != "inherit" {
 		parts = append(parts, "Mode: func(*rx.Track) string { return "+strconv.Quote(m)+" }")
@@ -205,7 +206,11 @@ func (l *lab) commonCode(t *rx.Track) string {
 	if a := l.sT(t, "ariaLabel"); a != "" {
 		parts = append(parts, "AriaLabel: "+quote(a))
 	}
-	return "kit.Common{" + strings.Join(parts, ", ") + "}"
+	common := "kit.Common{" + strings.Join(parts, ", ")
+	if attrs := l.attrsCode(t); attrs != "" {
+		common += ", Attrs: []h.Item{\n" + attrs + "\t}"
+	}
+	return common + "}"
 }
 
 // ---- the form ----------------------------------------------------------------
@@ -217,29 +222,36 @@ var (
 	// The preview column sticks below the top bar while the parameters scroll.
 	// The bar wraps onto two rows below the LG breakpoint, and scrolls away on
 	// short screens.
-	labLeft = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); position: sticky; top: calc(var(--fw-control-icon) * 1.6 + var(--fw-space-md))",
-		css.Media(ds.BelowLG, ds.Decl("top: calc(var(--fw-control-icon) * 2.5 + var(--fw-space-md))")...),
+	labLeft = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); position: sticky; top: calc(var(--fw-size-bar) + var(--fw-space-md))",
+		css.Media(ds.BelowLG, ds.Decl("top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-md))")...),
 		css.Media(ds.Short, ds.Decl("top: var(--fw-space-xs)")...),
 		mediaNarrow("display: contents"))
 	labGroup = ds.SX("grid-column: 1 / -1; margin: var(--fw-space-sm) 0 0; padding-top: var(--fw-space-sm); border-top: var(--fw-border-width) solid var(--fw-border); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
-	labLog   = ds.SX("margin: 0; min-height: calc(var(--fw-control-icon) * 3); max-height: calc(var(--fw-control-icon) * 4); overflow-y: auto; padding: var(--fw-space-sm) var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); white-space: pre",
-		css.Media(ds.Short, ds.Decl("min-height: var(--fw-control-icon); max-height: calc(var(--fw-control-icon) * 2)")...))
-	labStage = ds.SX("display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--fw-space-sm); min-height: calc(var(--fw-control-icon) * 5); padding: var(--fw-space-lg); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)",
-		mediaNarrow("min-height: calc(var(--fw-control-icon) * 3); padding: var(--fw-space-md)"),
-		css.Media(ds.Short, ds.Decl("min-height: calc(var(--fw-control-icon) * 3); padding: var(--fw-space-sm)")...),
+	labLog   = ds.SX("margin: 0; min-height: var(--fw-size-log-min); max-height: var(--fw-size-log); overflow-y: auto; padding: var(--fw-space-sm) var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); white-space: pre",
+		css.Media(ds.Short, ds.Decl("min-height: var(--fw-control-icon); max-height: var(--fw-size-log-short)")...))
+	labStage = ds.SX("display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--fw-space-sm); min-height: var(--fw-size-stage); padding: var(--fw-space-lg); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)",
+		mediaNarrow("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-md)"),
+		css.Media(ds.Short, ds.Decl("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-sm)")...),
 		// Only tall phones can spare the room for a pinned preview.
 		css.Media(ds.TallPhone, ds.Decl("position: sticky; top: 0; z-index: var(--fw-z-raised)")...))
-	labConfig  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); padding: var(--fw-space-md); background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)", css.Media(ds.At2XL, ds.Decl("display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: start")...))
+	labConfig  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); padding: var(--fw-space-md); background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)", css.Media(ds.At2XL, ds.Decl("display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--fw-size-col-form), 1fr)); align-items: start")...))
 	labHeading = ds.SX("grid-column: 1 / -1; margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
 	labCode    = ds.SX("margin: 0; padding: var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); overflow-x: auto; white-space: pre")
 	labHidden  = ds.SX("", ds.Attr(`[data-hidden="true"]`, "display: none"))
 
 	apiWrap  = ds.SX("position: relative; overflow-x: auto; border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)")
-	apiTable = ds.SX("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)")
-	apiHead  = ds.SX("text-align: start; padding: var(--fw-space-xs) var(--fw-space-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft); background: var(--fw-surface-alt); border-bottom: var(--fw-border-width) solid var(--fw-border-strong); white-space: nowrap")
-	apiCell  = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); vertical-align: top; border-bottom: var(--fw-border-width) solid var(--fw-border)")
-	apiCode  = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); white-space: nowrap")
-	apiLive  = ds.SX("color: var(--fw-red); text-align: center")
+	apiTable = ds.SX("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)", mediaNarrow("display: block"))
+	// On phones each row becomes a block of its own, with the column names
+	// repeated inside the cells and the header row kept for screen readers only.
+	apiHeadGroup = ds.SX("", css.Media(ds.BelowMD, ds.SrOnly))
+	apiBody      = ds.SX("", mediaNarrow("display: block"))
+	apiRow       = ds.SX("", mediaNarrow("display: flex; flex-direction: column; gap: var(--fw-space-2xs); padding: var(--fw-space-sm); border-bottom: var(--fw-border-width) solid var(--fw-border)"))
+	apiHead      = ds.SX("text-align: start; padding: var(--fw-space-xs) var(--fw-space-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft); background: var(--fw-surface-alt); border-bottom: var(--fw-border-width) solid var(--fw-border-strong); white-space: nowrap")
+	apiCell      = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); text-align: start; vertical-align: top; border-bottom: var(--fw-border-width) solid var(--fw-border)", mediaNarrow("display: block; padding: 0; border: none"))
+	apiCode      = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word")
+	apiName      = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word")
+	apiLive      = ds.SX("color: var(--fw-red); text-align: center", mediaNarrow("text-align: start"))
+	apiLabel     = ds.SX("display: none", mediaNarrow("display: inline; margin-inline-end: var(--fw-space-xs); font-family: var(--fw-font-body); color: var(--fw-muted)"))
 )
 
 // form renders one lab: preview and configuration side by side, then the code.
@@ -276,14 +288,12 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 	var cancel func()
 	copyLabel, copiedLabel := i18n.BindT(ctx, "lab.copy"), i18n.BindT(ctx, "lab.copied")
 
-	left := []h.Item{labLeft, h.Div(labStage, h.P(labHeading, kit.Msg("lab.preview").Node(ctx)), preview)}
-	if l.events {
-		left = append(left, h.Div(ds.ColTight,
+	left := []h.Item{labLeft, h.Div(labStage, h.P(labHeading, kit.Msg("lab.preview").Node(ctx)), preview),
+		h.Div(ds.ColTight,
 			h.Div(ds.RowBetween, h.P(labHeading, kit.Msg("lab.log").Node(ctx)),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "clear-" + l.id, Size: kit.SizeSm}, Variant: kit.Ghost, Label: kit.Msg("lab.clear"),
 					OnClick: func() { l.log.Set("") }})),
-			h.Pre(labLog, h.Aria("live", "off"), h.Text(l.log.Get))))
-	}
+			h.Pre(labLog, h.Aria("live", "off"), h.Text(l.log.Get)))}
 
 	return h.Section(labHidden, h.BindAttr("data-hidden", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
 		h.Div(ds.ColStack,
@@ -305,7 +315,7 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 							if cancel != nil {
 								cancel()
 							}
-							cancel = rx.After(ctx, 1800*time.Millisecond, func() { copied.Set(false) })
+							cancel = rx.After(ctx, ds.Duration("--fw-delay-feedback"), func() { copied.Set(false) })
 						}})),
 				h.Pre(labCode, h.Text(codeText))),
 			l.apiTable(ctx)))

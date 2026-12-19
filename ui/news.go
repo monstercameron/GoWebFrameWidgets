@@ -1,0 +1,71 @@
+package ui
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets"
+)
+
+// newsItems are the releases in the ledger, newest first. Each has a "news."
+// date, title and body message in newsCatalog.
+var newsItems = []string{"0.10.0", "0.9.0", "0.8.0"}
+
+// newsDrawer is the News button and the release ledger it opens.
+func newsDrawer(ctx context.Context) h.Node {
+	releases := make([]widgets.Moment, len(newsItems))
+	for i, v := range newsItems {
+		releases[i] = widgets.Moment{
+			Time:  kit.Fn(func(t *rx.Track) string { return "v" + v + " · " + kit.Msg("news."+v+".date").Getter(ctx)(t) }),
+			Title: kit.Msg("news." + v + ".title"),
+			Text:  kit.Msg("news." + v + ".body"),
+		}
+	}
+	return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: widgets.SurfaceOpts{
+		Common:         kit.Common{ID: "news", Size: kit.SizeSm, Attrs: []h.Item{h.Span(newsBadge, h.T(strconv.Itoa(len(newsItems))))}},
+		TriggerLabel:   kit.Msg("bar.news"),
+		TriggerVariant: kit.Secondary,
+		Title:          kit.Msg("bar.news"),
+		Dismissible:    true,
+		CloseOnOutside: true,
+		Body: func(ctx context.Context) h.Node {
+			return widgets.Timeline(ctx, widgets.TimelineOpts{Common: kit.Common{ID: "news-timeline"}, Label: kit.Msg("bar.releases"), Items: releases})
+		},
+	}})
+}
+
+// newsCatalog holds the release ledger's strings.
+func newsCatalog(locale string) map[string]string {
+	switch locale {
+	case "es":
+		return map[string]string{
+			"news.0.10.0.date": "19 dic 2026", "news.0.10.0.title": "Kit de controles, tokens y configurador",
+			"news.0.10.0.body": "Botones, casillas, botones de opción, interruptores, listas y campos de texto, cada uno con tamaño, estado activado, texto de accesibilidad y traducciones, además de un modo de color por control.",
+			"news.0.9.0.date":  "19 dic 2026", "news.0.9.0.title": "Acordeón, progreso y avisos",
+			"news.0.9.0.body": "El acordeón se anima con anim.Collapse. El progreso y los avisos anuncian los cambios con cortesía.",
+			"news.0.8.0.date": "19 dic 2026", "news.0.8.0.title": "Primeros widgets",
+			"news.0.8.0.body": "Diálogo, panel lateral, menú e información emergente, tomados de la demostración de GoWebFrameWerks.",
+		}
+	case "ar":
+		return map[string]string{
+			"news.0.10.0.date": "19 ديسمبر 2026", "news.0.10.0.title": "مجموعة عناصر التحكم والرموز وأداة الضبط",
+			"news.0.10.0.body": "أزرار ومربعات اختيار وأزرار انتقاء ومفاتيح تبديل وقوائم وحقول نصية، لكل منها حجم وحالة تفعيل ونص لإمكانية الوصول وترجمات، إضافة إلى نمط ألوان لكل عنصر.",
+			"news.0.9.0.date":  "19 ديسمبر 2026", "news.0.9.0.title": "الأقسام القابلة للطي والتقدم والإشعارات",
+			"news.0.9.0.body": "تتحرك الأقسام باستخدام anim.Collapse. ويُعلن التقدم والإشعارات التغييرات بلطف.",
+			"news.0.8.0.date": "19 ديسمبر 2026", "news.0.8.0.title": "أولى الأدوات",
+			"news.0.8.0.body": "مربع الحوار واللوحة الجانبية والقائمة والتلميح، مأخوذة من معرض GoWebFrameWerks.",
+		}
+	}
+	return map[string]string{
+		"news.0.10.0.date": "19 Dec 2026", "news.0.10.0.title": "Controls kit, tokens and a configurator",
+		"news.0.10.0.body": "Buttons, checkboxes, radios, switches, selects and text fields, each with size, enable state, accessibility text and translations, plus a per-control colour mode.",
+		"news.0.9.0.date":  "19 Dec 2026", "news.0.9.0.title": "Accordion, progress and toast",
+		"news.0.9.0.body": "The accordion animates with anim.Collapse. Progress and toast announce changes politely.",
+		"news.0.8.0.date": "19 Dec 2026", "news.0.8.0.title": "First widgets",
+		"news.0.8.0.body": "Dialog, drawer, menu and tooltip, lifted from the GoWebFrameWerks showcase.",
+	}
+}

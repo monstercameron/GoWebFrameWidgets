@@ -12,17 +12,12 @@ import (
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/app"
-	"github.com/monstercameron/GoWebFrameWerks/rpc"
-	assets "gowebframewidgets"
-	"gowebframewidgets/shared"
-	"gowebframewidgets/ui"
+	assets "github.com/monstercameron/GoWebFrameWidgets"
+	"github.com/monstercameron/GoWebFrameWidgets/ui"
 )
 
 func main() {
 	a := ui.NewApp()
-	rpc.Handle(a, shared.Hello, func(ctx context.Context, _ struct{}) (shared.Greeting, error) {
-		return shared.Greeting{Message: "Hello from GoWebFrameWerks"}, nil
-	})
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {

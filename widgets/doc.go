@@ -1,0 +1,13 @@
+// Package widgets is the library of composite widgets built on the controls
+// kit and the framework's headless a11y controllers: dialogs, drawers, menus,
+// tabs, toasts, panels, tables, forms and the rest.
+//
+// Every widget follows the kit's contract. It takes an options struct that
+// embeds [kit.Common] (id, size, disabled, colour mode, description,
+// accessible name, extra attributes), its zero values are safe, its strings are
+// [kit.Text], its colours and measures are design tokens, and it reports what
+// the user does through callbacks.
+//
+// Merge [Catalog] into the application's i18n bundle to translate the built-in
+// strings; without it they read as English.
+package widgets

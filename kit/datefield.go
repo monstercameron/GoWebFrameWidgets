@@ -5,6 +5,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // DateKind is the kind of date or time a DateField edits.
@@ -32,13 +34,22 @@ type DateFieldOpts struct {
 	Autocomplete string
 	Invalid      rx.Getter[bool]
 	Error        Text
+	// OnChange reports a date or time that was picked, typed or cleared. While a
+	// year is typed the browser reports each partial one, such as 0002-12-19.
+	OnChange func(string)
 }
 
 // DateField renders the browser's own date, time, date-time, month or week
 // picker. Its value is the ISO string the browser uses: 2026-12-19, 09:30,
 // 2026-12-19T09:30, 2026-12 or 2026-W51.
 func DateField(ctx context.Context, o DateFieldOpts) h.Node {
-	id := o.id("df", o.Label)
+	if ds.Dev {
+		warn("DateField", o.Common, o.Label, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = rx.New("")
+	}
+	id := o.ElementID(ctx, "df")
 	kind := o.Kind
 	if kind == "" {
 		kind = DateDay
@@ -54,12 +65,19 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 		in = append(in, h.Attr("step", o.Step))
 	}
 	if o.Autocomplete != "" {
-		in = append(in, h.Attr("autocomplete", o.Autocomplete))
+		in = append(in, h.AutoComplete(o.Autocomplete))
 	}
+	in = append(in, valueEvents(nil, o.OnChange)...)
 	in = append(in, o.Attrs...)
+	if o.Clearable {
+		in = append(in, h.Attr("data-trail", "clear"))
+	}
 	wrap := []h.Item{cWrapRel, h.Input(in...)}
 	if o.Clearable {
-		wrap = append(wrap, clearButton(ctx, id, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() { o.Value.Set("") }))
+		wrap = append(wrap, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
+			o.Value.Set("")
+			emit(o.OnChange, "")
+		}))
 	}
-	return o.themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }

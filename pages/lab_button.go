@@ -8,9 +8,12 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
-	"gowebframewidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
+
+// confirmDefault is the button's own confirm window, in the lab's milliseconds.
+var confirmDefault = strconv.FormatInt(ds.Duration("--fw-delay-confirm").Milliseconds(), 10)
 
 func ms(s string) time.Duration {
 	n, _ := strconv.Atoi(s)
@@ -59,7 +62,7 @@ func buttonLab() *lab {
 		textParam("href", "Href", "", true).in("behaviour"),
 		choiceParam("target", "Target", "self", true, "self", "_blank").in("behaviour"),
 		textParam("confirmLabel", "ConfirmLabel", "", true).in("behaviour"),
-		choiceParam("confirmWindow", "ConfirmWindow (ms)", "2500", true, "1000", "2500", "5000").in("behaviour"),
+		choiceParam("confirmWindow", "ConfirmWindow (ms)", confirmDefault, true, "1000", confirmDefault, "5000").in("behaviour"),
 		choiceParam("debounce", "Debounce (ms)", "0", true, "0", "300", "1000").in("behaviour"),
 		choiceParam("longPress", "LongPress (ms)", "0", true, "0", "500", "1000").in("behaviour"),
 
@@ -90,7 +93,7 @@ func buttonLab() *lab {
 		o := kit.ButtonOpts{
 			Common: l.common(), Label: l.text("label"), Variant: variantOf(l.s("variant")), IconOnly: l.b("iconOnly"), Block: l.b("block"),
 			Icon: l.s("icon"), Busy: l.bFn("busy"), BusyLabel: l.text("busyLabel"),
-			Shortcut: l.s("shortcut"), Debounce: ms(l.s("debounce")), LongPress: ms(l.s("longPress")), ConfirmWindow: ms(l.s("confirmWindow")),
+			Shortcut: l.s("shortcut"), Debounce: ms(l.s("debounce")), LongPress: ms(l.s("longPress")),
 		}
 		if l.s("iconPos") == "end" {
 			o.IconPos = kit.IconEnd
@@ -133,6 +136,7 @@ func buttonLab() *lab {
 		}
 		if c := l.s("confirmLabel"); c != "" {
 			o.ConfirmLabel = kit.Lit(c)
+			o.ConfirmWindow = ms(l.s("confirmWindow"))
 		}
 		var pressed *rx.Signal[bool]
 		if l.b("toggle") {
@@ -155,7 +159,7 @@ func buttonLab() *lab {
 		if l.b("onRightClick") {
 			o.OnRightClick = func() { l.logf("right click (OnRightClick)") }
 		}
-		if l.b("onLongPress") {
+		if l.b("onLongPress") && o.LongPress > 0 {
 			o.OnLongPress = func() { l.logf("long press") }
 		}
 		if l.b("onHover") {
@@ -246,7 +250,7 @@ func buttonLab() *lab {
 		}
 		if c := l.sT(t, "confirmLabel"); c != "" {
 			g.add("ConfirmLabel", quote(c))
-			if w := l.sT(t, "confirmWindow"); w != "2500" {
+			if w := l.sT(t, "confirmWindow"); w != confirmDefault {
 				g.add("ConfirmWindow", w+" * time.Millisecond")
 			}
 		}
@@ -279,6 +283,5 @@ func buttonLab() *lab {
 		}
 		return g.render("kit.Button(ctx, kit.ButtonOpts")
 	})
-	l.events = true
 	return l
 }

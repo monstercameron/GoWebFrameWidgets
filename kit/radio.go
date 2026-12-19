@@ -7,7 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ---- Radio group ------------------------------------------------------------
@@ -35,7 +35,13 @@ type RadioGroupOpts struct {
 
 // RadioGroup renders a fieldset of native radios; arrow keys move the choice.
 func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
-	id := o.id("rg", o.Legend)
+	if ds.Dev {
+		warn("RadioGroup", o.Common, o.Legend, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = rx.New("")
+	}
+	id := o.ElementID(ctx, "rg")
 	name := o.Name
 	if name == "" {
 		name = id
@@ -53,7 +59,7 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 	for i, opt := range o.Options {
 		opt := opt
 		oid := id + "-" + strconv.Itoa(i)
-		in := []h.Item{cRadioIn, h.ID(oid), h.Type("radio"), h.Name(name), h.Value(opt.Value), o.sizeItem(),
+		in := []h.Item{cRadioIn, h.ID(oid), h.Type("radio"), h.Name(name), h.Value(opt.Value), o.SizeAttr(),
 			h.CheckedIf(func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }),
 			h.OnChange(func(h.Event) { set(opt.Value) })}
 		if opt.Disabled {
@@ -68,19 +74,22 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 				in = append(in, h.Aria("describedby", oid+"-desc"))
 				desc = h.Span(cHint, h.ID(oid+"-desc"), opt.Description.Node(ctx))
 			}
-			list = append(list, h.Label(cCardRadio, o.sizeItem(), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
-				h.Input(in...), h.Div(ds.ColTight, h.Strong(ds.Strong, opt.Label.Node(ctx)), desc)))
+			list = append(list, h.Label(cCardRadio, o.SizeAttr(), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
+				h.Input(in...), h.Div(ds.ColTight, cText, h.Strong(ds.Strong, opt.Label.Node(ctx)), desc)))
 			continue
 		}
-		list = append(list, h.Label(cRadioRow, o.sizeItem(), h.Input(in...), h.Span(opt.Label.Node(ctx))))
+		list = append(list, h.Label(cRadioRow, o.SizeAttr(), h.Input(in...), h.Span(cText, opt.Label.Node(ctx))))
 	}
 	fs := []h.Item{cFieldset, h.ID(id), h.Legend(cLegend, o.Legend.Node(ctx))}
 	if o.Required {
 		fs = append(fs, h.Aria("required", "true"))
 	}
+	if !o.AriaLabel.Zero() {
+		fs = append(fs, o.AriaLabel.Attr(ctx, "aria-label"))
+	}
 	fs = append(fs, describedBy(id, o.Common, false))
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
 	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...))
-	return o.themed(h.Fieldset(fs...), true)
+	return o.Themed(h.Fieldset(fs...), true)
 }

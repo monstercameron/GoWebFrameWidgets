@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ButtonEvents are the raw browser events a button can handle, on top of the
@@ -67,7 +69,7 @@ type ButtonEvents struct {
 func (e ButtonEvents) items() []h.Item {
 	throttle := e.MoveThrottle
 	if throttle == 0 {
-		throttle = 50 * time.Millisecond
+		throttle = ds.Duration("--fw-delay-short")
 	}
 	var out []h.Item
 	add := func(fn func(h.Event), build func(func(h.Event), ...h.EventOption) h.Item, opts ...h.EventOption) {

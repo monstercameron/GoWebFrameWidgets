@@ -7,9 +7,12 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
-	"gowebframewidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
+
+// flush drops a paragraph's own margins: the disclosure body already pads it.
+var flush = ds.SX("margin: 0")
 
 // disclosureLab shows the browser's details and summary. With a group name two
 // disclosures are rendered so the one-at-a-time behaviour is visible.
@@ -19,14 +22,24 @@ func disclosureLab() *lab {
 		textParam("body", "Body", "Zero the dial against the reference block before every session.", false).in("content"),
 		flagParam("open", "Open", false, true).in("states"),
 		textParam("group", "Group", "", true).in("behaviour"),
+		callback("onToggle", "OnToggle"),
+		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		first := kit.Disclosure(ctx, kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Group: l.s("group"),
-			Body: []h.Item{h.P(ds.Soft, h.Text(l.sFn("body")))}})
+		o := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Group: l.s("group"),
+			Body: []h.Item{h.P(ds.Soft, flush, h.Text(l.sFn("body")))}}
+		if l.b("onToggle") {
+			o.OnToggle = l.logBool("OnToggle")
+		}
+		first := kit.Disclosure(ctx, o)
 		if l.s("group") == "" {
 			return first
 		}
-		second := kit.Disclosure(ctx, kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure-2"), Summary: kit.Lit("Storage"), Group: l.s("group"),
-			Body: []h.Item{h.P(ds.Soft, h.T("Retract the plunger and store the indicator face up."))}})
+		other := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure-2"), Summary: kit.Lit("Storage"), Group: l.s("group"),
+			Body: []h.Item{h.P(ds.Soft, flush, h.T("Retract the plunger and store the indicator face up."))}}
+		if l.b("onToggle") {
+			other.OnToggle = l.logBool("Storage OnToggle")
+		}
+		second := kit.Disclosure(ctx, other)
 		return h.Div(ds.ColTight, first, second)
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
@@ -39,6 +52,7 @@ func disclosureLab() *lab {
 			g.add("Group", strconv.Quote(s))
 		}
 		g.add("Body", "[]h.Item{h.P(h.T("+strconv.Quote(l.sT(t, "body"))+"))}")
+		l.addCallback(t, g, "onToggle", "OnToggle", "func(open bool) { /* shown or hidden */ }")
 		return g.render("kit.Disclosure(ctx, kit.DisclosureOpts")
 	})
 }

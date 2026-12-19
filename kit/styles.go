@@ -4,7 +4,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
-	"gowebframewidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // ---- styles ----------------------------------------------------------------
@@ -27,11 +27,19 @@ func csx(decls string, extra ...css.Rule) css.Sheet {
 	return ds.SX(sizeBase+decls, append(append([]css.Rule{}, extra...), sizeRules()...)...)
 }
 
-const ctlBase = "text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); font-weight: var(--fw-weight-medium); line-height: var(--fw-leading-tight); border-radius: var(--fw-radius-sm); cursor: pointer; border: var(--fw-line-clear); transition: var(--fw-transition-control); "
+// SizedSheet is a style sheet whose --c-* variables follow the data-size
+// attribute of [Common.SizeAttr], so anything built on the kit sizes like it.
+func SizedSheet(decls string, extra ...css.Rule) css.Sheet { return csx(decls, extra...) }
+
+// ownSize keeps a small control at its own size: a row, column or grid parent
+// does not stretch it, and it never grows wider than the space it has.
+const ownSize = "width: fit-content; height: fit-content; max-width: 100%; "
+
+const ctlBase = ownSize + "min-height: var(--c-icon); overflow-wrap: break-word; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); font-weight: var(--fw-weight-medium); line-height: var(--fw-leading-tight); border-radius: var(--fw-radius-sm); cursor: pointer; border: var(--fw-line-clear); transition: var(--fw-transition-control); "
 
 const ctlDisabled = "opacity: var(--fw-opacity-disabled); cursor: not-allowed; filter: none"
 
-const iconBtn = "width: var(--c-icon); height: var(--c-icon); padding: 0; font-size: var(--fw-text-xl)"
+const iconBtn = "flex: none; width: var(--c-icon); height: var(--c-icon); padding: 0; font-size: var(--fw-text-xl)"
 
 var (
 	pressedRule = ds.Attr(`[aria-pressed="true"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)")
@@ -51,30 +59,33 @@ var (
 
 	// A segmented group is either a connected strip that scrolls when it is too
 	// wide, or (Wrap) separate chips that flow onto more rows.
-	cGroup    = ds.SX("display: inline-flex; max-width: 100%; overflow-x: auto; border: var(--fw-line-default); border-radius: var(--fw-radius-sm)")
-	cGroupBtn = segBtn("border: none; border-inline-end: var(--fw-line-subtle)")
-	cChips    = ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-2xs); max-width: 100%")
-	cChipBtn  = segBtn("border: var(--fw-line-default); border-radius: var(--fw-radius-sm)")
+	cGroup = ds.SX(ownSize + "display: inline-flex; min-width: 0; overflow-x: auto; border: var(--fw-line-default); border-radius: var(--fw-radius-sm)")
+	// The strip's border is part of the height, and its scroll box would cut an
+	// outside focus ring off, so the ring is drawn inside.
+	cGroupBtn = segBtn("white-space: nowrap; min-height: calc(var(--c-icon) - var(--fw-border-width) * 2); border: none; border-inline-end: var(--fw-line-subtle)",
+		css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...))
+	cChips   = ds.SX(ownSize + "display: flex; flex-wrap: wrap; gap: var(--fw-space-2xs)")
+	cChipBtn = segBtn("min-height: var(--c-icon); max-width: 100%; overflow-wrap: break-word; border: var(--fw-line-default); border-radius: var(--fw-radius-sm)")
 
-	cCheckRow = tcsx("display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer; text-align: start", ds.FocusRing,
+	cCheckRow = tcsx(ownSize+"min-height: var(--c-icon); overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer; text-align: start", ds.FocusRing,
 		css.Disabled(ds.Decl(ctlDisabled)...))
-	cCheckBox = ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-check); height: var(--c-check); border: var(--fw-border-width-strong) solid var(--fw-border-strong); border-radius: var(--fw-radius-sm); background: var(--fw-surface-elev); color: var(--fw-bg); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: 1; transition: var(--fw-transition-fill)",
+	cCheckBox = ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-check); height: var(--c-check); border: var(--fw-border-width-strong) solid var(--fw-border-strong); border-radius: var(--fw-radius-sm); background: var(--fw-surface-elev); color: var(--fw-bg); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none); transition: var(--fw-transition-fill)",
 		ds.Attr(`[data-state="true"]`, "background: var(--fw-fg); border-color: var(--fw-fg); animation: var(--fw-anim-pop)"),
 		ds.Attr(`[data-state="mixed"]`, "background: var(--fw-fg); border-color: var(--fw-fg); animation: var(--fw-anim-pop)"),
-		calm(),
+		ds.Calm(),
 		ds.Attr(`[data-invalid="true"]`, "border-color: var(--fw-red)"))
 	cReq = ds.SX("color: var(--fw-red); font-weight: var(--fw-weight-bold)")
 
-	cRadioRow  = tcsx("display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; cursor: pointer; font-size: var(--c-text)")
+	cRadioRow  = tcsx(ownSize + "overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; cursor: pointer; font-size: var(--c-text)")
 	cRadioIn   = ds.SX("width: var(--c-check); height: var(--c-check); margin: 0; accent-color: var(--fw-fg); cursor: pointer; transition: var(--fw-transition-spring)", ds.FocusRing, css.Active(ds.Decl("transform: scale(var(--fw-scale-press))")...))
-	cCardRadio = tcsx("display: flex; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text); transition: var(--fw-transition-fill), var(--fw-transition-shadow)",
+	cCardRadio = tcsx("min-width: 0; overflow-wrap: break-word; display: flex; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text); transition: var(--fw-transition-fill), var(--fw-transition-shadow)",
 		ds.Hover("border-color: var(--fw-border-strong)"), ds.Attr(`[data-checked="true"]`, "border-color: var(--fw-fg); box-shadow: inset 0 0 0 var(--fw-border-width) var(--fw-fg)"))
-	cFieldset = ds.SX("margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: var(--fw-space-xs); min-inline-size: 0")
+	cFieldset = ds.SX("overflow-wrap: break-word; margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: var(--fw-space-xs); min-inline-size: 0")
 	cOptions  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs)")
 	cInline   = ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-md)")
-	cLegend   = ds.SX("padding: 0; margin-bottom: var(--fw-space-xs); font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	cLegend   = ds.SX("box-sizing: border-box; max-width: 100%; padding: 0; margin-bottom: var(--fw-space-xs); font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
 
-	cSwitch = tcsx("display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer", ds.FocusRing,
+	cSwitch = tcsx(ownSize+"min-height: var(--c-icon); overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer", ds.FocusRing,
 		css.Disabled(ds.Decl(ctlDisabled)...))
 	cSwTrack = ds.SX("position: relative; flex: none; width: var(--c-sw-w); height: var(--c-sw-h); border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border-strong); transition: var(--fw-transition-fill)",
 		ds.Attr(`[data-on="true"]`, "background: var(--fw-fg); border-color: var(--fw-fg)"))
@@ -83,34 +94,45 @@ var (
 		ds.Attr(`[data-on="true"]`, "inset-inline-start: calc(100% - var(--fw-space-2xs) - var(--c-sw-h) + var(--fw-space-xs) + var(--fw-border-width) * 2); background: var(--fw-bg)"),
 		css.Media("(prefers-reduced-motion: reduce)", ds.Decl("transition: none")...))
 
-	cField = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs)")
-	cLabel = ds.SX("font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	// cText lets a label inside a flex row shrink, so a long word breaks instead
+	// of pushing out of the control.
+	cText = ds.SX("min-width: 0")
+
+	cField = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; max-width: 100%; overflow-wrap: break-word")
+	cLabel = ds.SX("min-width: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
 	cHint  = ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)")
-	cError = ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red); animation: var(--fw-anim-rise)", calm())
-	cInput = tcsx("width: 100%; padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none; transition: var(--fw-transition-focus)",
+	cError = ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red); animation: var(--fw-anim-rise)", ds.Calm())
+	cInput = tcsx("width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none; transition: var(--fw-transition-focus)",
 		css.Focus(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...),
 		ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"),
 		css.Disabled(ds.Decl("opacity: var(--fw-opacity-disabled); cursor: not-allowed")...),
+		// Room for the button that sits over the end of the field.
+		ds.Attr(`[data-trail="clear"]`, "padding-inline-end: calc(var(--fw-control-icon-sm) + var(--fw-space-md))"),
+		ds.Attr(`[data-trail="reveal"]`, "padding-inline-end: var(--fw-size-reveal)"),
 		ds.Attr(`[readonly]`, "background: var(--fw-surface-alt)"),
 		// Phones zoom the page when a focused field's text is under 16px.
 		css.Media(ds.Coarse, ds.Decl("font-size: var(--fw-text-lg)")...))
-	cTextarea = ds.SX("min-height: calc(var(--fw-control-icon) * 2.25); resize: vertical")
+	cTextarea = ds.SX("resize: vertical", ds.Attr(`[data-size]`, "min-height: var(--fw-size-textarea)"))
 	cSelect   = ds.SX("appearance: auto; cursor: pointer")
-	cRange    = ds.SX("width: 100%; accent-color: var(--fw-red); cursor: pointer", ds.FocusRing)
+	cRange    = ds.SX("width: 100%; margin: 0; accent-color: var(--fw-red); cursor: pointer", ds.FocusRing)
 	cWrapRel  = ds.SX("position: relative; display: flex; align-items: center")
-	cClear    = ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-xl); line-height: 1; color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill); animation: var(--fw-anim-pop)",
-		ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, calm())
-	cCount  = ds.SX("margin: 0; font-size: var(--fw-text-xs); color: var(--fw-muted); text-align: end; font-variant-numeric: tabular-nums")
-	cOption = ds.SX("list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; font-size: var(--fw-text-base); transition: var(--fw-transition-fill)",
-		ds.Hover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
+	cClear    = ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill); animation: var(--fw-anim-pop)",
+		ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Calm())
+	cCount = ds.SX("margin: 0; font-size: var(--fw-text-xs); color: var(--fw-muted); text-align: end; font-variant-numeric: tabular-nums")
+	// The keyboard highlight is data-active; it is listed first so a chosen
+	// option keeps its own colours and gains only the ring.
+	cOption = ds.SX("overflow-wrap: break-word; list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; font-size: var(--fw-text-base); transition: var(--fw-transition-fill)",
+		ds.Hover("background: var(--fw-subtle-hover)"),
+		ds.Attr(`[data-active="true"]`, "background: var(--fw-subtle-hover); outline: var(--fw-line-focus); outline-offset: calc(-1 * var(--fw-focus-width))"),
+		ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
 		ds.Attr(`[aria-disabled="true"]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
 )
 
 // segBtn is a segmented button with the given borders.
-func segBtn(border string) css.Sheet {
-	return tcsx("padding: var(--c-pad); font: inherit; font-size: var(--c-text); flex: none; white-space: nowrap; background: var(--fw-surface-elev); color: var(--fw-fg); cursor: pointer; transition: var(--fw-transition-fill); "+border,
-		ds.Hover("background: var(--fw-surface-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
-		ds.Attr(`[aria-pressed="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"))
+func segBtn(decls string, extra ...css.Rule) css.Sheet {
+	return tcsx("padding: var(--c-pad); font: inherit; font-size: var(--c-text); flex: none; background: var(--fw-surface-elev); color: var(--fw-fg); cursor: pointer; transition: var(--fw-transition-fill); "+decls,
+		append([]css.Rule{ds.Hover("background: var(--fw-surface-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
+			ds.Attr(`[aria-pressed="true"]`, "background: var(--fw-fg); color: var(--fw-bg)")}, extra...)...)
 }
 
 func cbState(v bool) string {
@@ -122,13 +144,16 @@ func cbState(v bool) string {
 
 func orFalse(g rx.Getter[bool], t *rx.Track) bool { return g != nil && g(t) }
 
-// cMenuPanel is the popup list of the searchable select.
-var cMenuPanel = ds.SX("position: absolute; top: calc(100% + var(--fw-space-2xs)); inset-inline-start: 0; inset-inline-end: 0; z-index: var(--fw-z-overlay); margin: 0; padding: var(--fw-space-2xs); max-height: calc(var(--fw-control-icon) * 5); overflow-y: auto; list-style: none; background: var(--fw-bg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-sm); box-shadow: var(--fw-shadow-float); animation: var(--fw-anim-rise)", calm())
+// cMenuPanel is the popup list of the searchable select. a11y.PositionOverlay
+// places it, fixed to the viewport so a scrolling or clipping parent cannot cut
+// it off; --c-pop-w is the width of its field. It fades rather than rises,
+// because the position is a transform.
+var cMenuPanel = ds.SX("box-sizing: border-box; width: var(--c-pop-w); z-index: var(--fw-z-overlay); margin: 0; padding: var(--fw-space-2xs); max-height: var(--fw-size-popup); overflow-y: auto; list-style: none; background: var(--fw-bg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-sm); box-shadow: var(--fw-shadow-float); animation: var(--fw-anim-fade)", ds.Calm())
 
 // Per-control colour mode stages. The backdrop only appears when a mode is set.
 var (
-	stageInline = ds.SX("display: inline-block; max-width: 100%; vertical-align: top", stageModes()...)
-	stageBlock  = ds.SX("display: block", stageModes()...)
+	stageInline = ds.SX(ownSize+"display: inline-block; vertical-align: top", stageModes()...)
+	stageBlock  = ds.SX("display: block; min-width: 0; max-width: 100%", stageModes()...)
 )
 
 func stageModes() []css.Rule {
@@ -140,12 +165,7 @@ func stageModes() []css.Rule {
 	}
 }
 
-var cReveal = ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer", ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing)
-
-// calm switches an entrance animation off for people who prefer reduced motion.
-func calm() css.Rule {
-	return css.Media("(prefers-reduced-motion: reduce)", ds.Decl("animation: none")...)
-}
+var cReveal = ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer", ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...))
 
 // tcsx is csx for controls a finger has to hit.
 func tcsx(decls string, extra ...css.Rule) css.Sheet {

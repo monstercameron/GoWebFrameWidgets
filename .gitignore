@@ -3,6 +3,10 @@
 /dist/*
 !/dist/.gitkeep
 
+# The static build for GitHub Pages (scripts/pages.sh).
+/dist-pages/
+/site/
+
 # fw dev state: process lock, port and a local access token.
 /.fw/
 
