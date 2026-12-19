@@ -23,13 +23,15 @@ type tokenGroup struct {
 // colorGroups sorts the themed tokens into the groups designers look for.
 func colorGroups() []tokenGroup {
 	groups := []tokenGroup{
-		{Key: "tok.surfaces"}, {Key: "tok.ink"}, {Key: "tok.accents"}, {Key: "tok.tints"}, {Key: "tok.topbar"},
+		{Key: "tok.surfaces"}, {Key: "tok.ink"}, {Key: "tok.accents"}, {Key: "tok.tints"}, {Key: "tok.topbar"}, {Key: "tok.charts"},
 	}
 	for _, t := range ds.Themed() {
 		n := strings.TrimPrefix(t.Name, "--fw-")
 		switch {
 		case strings.HasPrefix(n, "shadow"):
 			continue
+		case strings.HasPrefix(n, "chart-"):
+			groups[5].Items = append(groups[5].Items, t)
 		case strings.HasPrefix(n, "bar-"):
 			groups[4].Items = append(groups[4].Items, t)
 		case strings.HasSuffix(n, "tint") || n == "subtle-hover":
@@ -225,6 +227,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 		section("tok.transitions", valueRows([]string{"--fw-transition-"}, nil)),
 		section("tok.animations", replayBtn, valueRows([]string{"--fw-anim-"}, animPrev)),
 		section("tok.motion", valueRows([]string{"--fw-motion-", "--fw-scale-", "--fw-delay-"}, nil)), section("tok.layers", valueRows([]string{"--fw-z-"}, nil)),
+		section("tok.charts.fixed", valueRows([]string{"--fw-chart-"}, nil)),
 		section("tok.layout", valueRows([]string{"--fw-size-", "--fw-page-", "--fw-touch-", "--fw-gutter"}, barPrev), valueRows([]string{"--fw-bp-", "--fw-inset-", "--fw-ratio-", "--fw-cols-"}, nil)),
 	}
 	body := append([]h.Item{}, colorSecs...)

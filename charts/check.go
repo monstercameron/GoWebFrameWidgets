@@ -1,0 +1,187 @@
+package charts
+
+// Development checks for options that compile but cannot work as written. Each
+// chart passes its problems to warn under ds.Dev, so production builds carry
+// none of this. A problem says what is wrong and what to set, and only reports
+// what is certain: data can legitimately be empty while it loads.
+
+import (
+	"strconv"
+
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// warn reports each problem under the chart's ID, or its kind without one.
+func warn(chart string, c kit.Common, problems []string) {
+	if c.ID != "" {
+		chart += " " + strconv.Quote(c.ID)
+	}
+	for _, p := range append(c.Problems(), problems...) {
+		ds.Warn("charts." + chart + ": " + p + ".")
+	}
+	ds.CheckIDs()
+}
+
+// unknownEnum reports an enum outside its range.
+func unknownEnum(field string, v, last int) []string {
+	if v < 0 || v > last {
+		return []string{field + " " + strconv.Itoa(v) + " is not one of the " + field + " constants"}
+	}
+	return nil
+}
+
+func unnamed(title kit.Text, c kit.Common) []string {
+	if title.Zero() && c.AriaLabel.Zero() {
+		return []string{"has no accessible name; set Title or AriaLabel"}
+	}
+	return nil
+}
+
+func common(title kit.Text, c kit.Common, legend LegendPos) []string {
+	p := unnamed(title, c)
+	return append(p, unknownEnum("Legend", int(legend), int(LegendBottom))...)
+}
+
+func domainProblems(d Domain) []string {
+	if (d.Min != 0 || d.Max != 0) && d.Max <= d.Min {
+		return []string{"YDomain has Max " + strconv.FormatFloat(d.Max, 'f', -1, 64) + " not above Min " + strconv.FormatFloat(d.Min, 'f', -1, 64) + ", so the data decides the range"}
+	}
+	return nil
+}
+
+func annotationProblems(list []Annotation, axes ...Axis) []string {
+	var p []string
+	for i, a := range list {
+		at := "Annotations[" + strconv.Itoa(i) + "]"
+		if !finite(a.At) || !finite(a.To) {
+			p = append(p, at+" has a value that is not a number")
+		}
+		if a.To != 0 && a.To < a.At {
+			p = append(p, at+" has To below At, so it draws a line at At; swap them for a band")
+		}
+		ok := false
+		for _, ax := range axes {
+			ok = ok || a.Axis == ax
+		}
+		if !ok {
+			p = append(p, at+" is measured on an axis this chart does not have, so it is not drawn")
+		}
+	}
+	return p
+}
+
+func seriesProblems(get rx.Getter[[]Series], stacked bool) []string {
+	if get == nil {
+		return []string{"Series is nil, so there is no data; pass charts.Const(series) or a getter"}
+	}
+	data := get(rx.Untracked())
+	var p []string
+	if len(data) > 8 {
+		p = append(p, strconv.Itoa(len(data))+" series: the palette has 8 colours and marker shapes, so they repeat after the eighth")
+	}
+	for i, s := range data {
+		for _, q := range s.Points {
+			if !finite(q.X) || !finite(q.Y) {
+				p = append(p, "Series["+strconv.Itoa(i)+"] has a point that is not a number, which is skipped")
+				break
+			}
+		}
+	}
+	if stacked && len(data) > 1 {
+		for i, s := range data[1:] {
+			if len(s.Points) != len(data[0].Points) {
+				p = append(p, "Stacked areas add the series by position, but Series["+strconv.Itoa(i+1)+"] has a different number of points than Series[0]")
+				break
+			}
+		}
+	}
+	return p
+}
+
+func (o LineOpts) problems() []string {
+	p := common(o.Title, o.Common, o.Legend)
+	p = append(p, seriesProblems(o.Series, false)...)
+	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
+	p = append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)
+	p = append(p, domainProblems(o.YDomain)...)
+	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
+}
+
+func (o AreaOpts) problems() []string {
+	p := common(o.Title, o.Common, o.Legend)
+	p = append(p, seriesProblems(o.Series, o.Stacked)...)
+	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
+	p = append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)
+	p = append(p, domainProblems(o.YDomain)...)
+	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
+}
+
+func (o ScatterOpts) problems() []string {
+	p := common(o.Title, o.Common, o.Legend)
+	p = append(p, seriesProblems(o.Series, false)...)
+	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
+	p = append(p, domainProblems(o.YDomain)...)
+	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
+}
+
+// numbers reports values that are not numbers, or negative where a share is
+// drawn.
+func numbers(field string, v []float64, nonNegative bool) []string {
+	var p []string
+	for i, x := range v {
+		switch {
+		case !finite(x):
+			p = append(p, field+"["+strconv.Itoa(i)+"] is not a number, which is skipped")
+		case nonNegative && x < 0:
+			p = append(p, field+"["+strconv.Itoa(i)+"] is negative ("+strconv.FormatFloat(x, 'f', -1, 64)+"), which cannot be drawn as a share and is skipped")
+		}
+		if len(p) >= 3 {
+			break
+		}
+	}
+	return p
+}
+
+func (o BarOpts) problems() []string {
+	p := common(o.Title, o.Common, o.Legend)
+	if o.Series == nil {
+		p = append(p, "Series is nil, so there is no data; pass charts.Const(values) or a getter")
+	} else {
+		data := o.Series(rx.Untracked())
+		if len(data) > 8 {
+			p = append(p, strconv.Itoa(len(data))+" series: the palette has 8 colours and marker shapes, so they repeat after the eighth")
+		}
+		longest := 0
+		for i, s := range data {
+			longest = max(longest, len(s.Values))
+			p = append(p, numbers("Series["+strconv.Itoa(i)+"].Values", s.Values, false)...)
+		}
+		if o.Labels != nil && len(o.Labels(rx.Untracked())) < longest {
+			p = append(p, "Labels has fewer entries than the longest series, so the rest are numbered")
+		}
+		if o.Stacked && len(data) == 1 {
+			p = append(p, "Stacked has nothing to stack with a single series")
+		}
+	}
+	if o.Stacked && o.ShowValues {
+		p = append(p, "ShowValues is not drawn on stacked bars")
+	}
+	p = append(p, domainProblems(o.Domain)...)
+	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
+}
+
+func (o HistogramOpts) problems() []string {
+	p := unnamed(o.Title, o.Common)
+	if o.Samples == nil {
+		p = append(p, "Samples is nil, so there is no data; pass charts.Const(samples) or a getter")
+	} else {
+		p = append(p, numbers("Samples", o.Samples(rx.Untracked()), false)...)
+	}
+	if o.Bins < 0 || o.Bins > 200 {
+		p = append(p, "Bins "+strconv.Itoa(o.Bins)+" is outside 1 to 200; zero picks a number from the sample size")
+	}
+	return append(p, domainProblems(o.Domain)...)
+}
