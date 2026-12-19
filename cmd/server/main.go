@@ -23,9 +23,17 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
+	// The framework serves its own assets but no other static files, so the
+	// base stylesheet and the fonts are served here (FRAMEWORK_ERRORS.md, FW-014).
+	public := http.FileServerFS(assets.Public())
+	mux := http.NewServeMux()
+	mux.Handle("GET /base.css", public)
+	mux.Handle("GET /fonts/", public)
+	mux.Handle("/", a.Handler(app.WithAssets(assets.Dist()), app.WithHealthChecks("/healthz", "/readyz")))
+
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           a.Handler(app.WithAssets(assets.Dist()), app.WithHealthChecks("/healthz", "/readyz")),
+		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

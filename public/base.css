@@ -1,0 +1,56 @@
+/* The few document rules the typed css package cannot write (FRAMEWORK_ERRORS.md,
+   FW-012 and FW-015). ds.Globals imports this file into the reset layer, so
+   every rule here loses to the generated styles. Values are tokens or keywords;
+   the token tables in ds/tables.go stay the single source of truth.
+
+   Barlow and Barlow Condensed are self-hosted under the SIL Open Font License
+   (fonts/OFL-Barlow.txt). The URLs are relative to this file, so they resolve
+   on every route and under a GitHub Pages project path. */
+
+@font-face {
+  font-family: "Barlow";
+  src: url("fonts/barlow-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("fonts/barlow-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow";
+  src: url("fonts/barlow-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("fonts/barlow-condensed-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("fonts/barlow-condensed-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The shell paints the page; the document itself adds no frame. */
+body {
+  margin: 0;
+}
+
+/* The colour mode lives on the shell, not on <html>, so the page's own
+   scrollbar and overscroll follow it from here. */
+html:has(> body [data-shell][data-theme="dark"]),
+html:has(> body [data-shell][data-theme="contrast"]) {
+  color-scheme: dark;
+}
