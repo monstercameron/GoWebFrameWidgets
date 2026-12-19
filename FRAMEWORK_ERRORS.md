@@ -8,8 +8,10 @@ A test (`framework_errors_test.go`) fails when a file uses `syscall/js`,
 `Event.Raw`, `ElRef.JS`, `h.RawHTML` or `css.RawDecl` and no entry names it. It
 cannot see workarounds written in plain Go, so those rely on review.
 
-All entries were found on GoWebFrameWerks v1.6.8. Recheck them on every upgrade.
-v1.6.9 and v1.6.10 report no exported API changes, so every entry still stands.
+Entries FW-001 to FW-013 were found on GoWebFrameWerks v1.6.8, and the rest on
+v1.6.26. All of them were rechecked on v1.6.27. Recheck them on every upgrade.
+Numbers are never reused: FW-011 (fixed in v1.6.26) and FW-016 (fixed in
+v1.6.27) are gone with their workarounds.
 
 ## FW-001: an event does not say whether a disclosure opened
 
@@ -113,33 +115,64 @@ v1.6.9 and v1.6.10 report no exported API changes, so every entry still stands.
   records presses that started inside.
 - **Fixed by:** `List` sharing the menu's inside-press check.
 
-## FW-011: the `fw dev` page has no viewport meta tag
-
-- **Where:** development only. Nothing in the project works around it.
-- **Problem:** the server from `app.Handler` sends
-  `width=device-width, initial-scale=1`, but the `fw dev` shell does not. A
-  phone, or a browser emulating one, lays the dev page out 980 px wide.
-- **Workaround:** check narrow screens against `go run ./cmd/server`, never
-  against `fw dev`.
-- **Fixed by:** the dev shell using the same head as `DefaultDocument`.
-
 ## FW-012: global CSS cannot style `body`
 
-- **Where:** `ds/globals.go` (not worked around)
+- **Where:** `public/base.css`, imported by `ui/app.go`
 - **Problem:** `css` has no global rule for an element selector. `Reset` styles
   every element and `Theme` writes custom properties only, so the browser's
   default `body` margin stays and shows as a frame around the app.
-- **Workaround:** none yet.
+- **Workaround:** `public/base.css` clears the margin. The global CSS imports
+  it into the reset layer with `css.ImportLayered("./base.css", css.LayerReset)`,
+  first in the list, because the browser ignores an `@import` after other rules.
 - **Fixed by:** a global rule that takes an element selector, or `Reset`
   clearing the `body` margin.
 
-## FW-013: a static export only works at the root of a domain
+## FW-013: a static export does not route at a sub-path
 
 - **Where:** `scripts/pages.sh`
-- **Problem:** `fw export` writes asset URLs that start with `/_fw/assets/` and
-  a `404.html` that redirects to `/`, so a GitHub Pages project site, served
-  under `/<repo>/`, loads nothing. `router.Link` is also unaware of hash mode:
-  its `href` is the plain path.
-- **Workaround:** the script rewrites the asset URLs as relative ones and
-  writes its own `404.html`; `ui` puts `#` in front of the top bar's links.
-- **Fixed by:** a base-path option for `fw export`, and hash-aware links.
+- **Problem:** `fw export` writes a `404.html` that redirects to `/`, so on a
+  GitHub Pages project site, served under `/<repo>/`, a deep link lands on the
+  owner's root page. Since v1.6.12 the asset URLs are relative, and since v1.6.13
+  `router.Link` writes `#/path` in hash mode, so those two parts are fixed.
+- **Workaround:** the script writes its own `404.html`, which keeps the
+  sub-path and moves the route into the fragment.
+- **Fixed by:** a base-path option for `fw export`.
+
+## FW-014: the framework ships no static files but its own
+
+- **Where:** `assets.go`, `cmd/server/main.go`, `scripts/pages.sh`
+- **Problem:** `fw dev` serves the `public/` folder, but `fw build`,
+  `fw export` and `app.Handler` ignore it. `app.WithAssets` serves only
+  `/_fw/assets/*`. A stylesheet or a font that works in development is missing
+  in the build and on Pages.
+- **Workaround:** `assets.Public` embeds `public/`. The server serves
+  `/base.css` and `/fonts/` from it, and the Pages script copies it into the
+  export.
+- **Fixed by:** the build, the export and the handler serving `publicDir`.
+
+## FW-015: nothing can set an attribute on `<html>` or `<body>`
+
+- **Where:** `ui/app.go`, `ui/mode.go`, `public/base.css`
+- **Problem:** `head` and `app` have no API for attributes on the document
+  element, and `app.WithDocument` affects the server render only. The colour
+  mode cannot go on `<html>`, where the browser reads `color-scheme` for the
+  page background, the scrollbars and overscroll.
+- **Workaround:** the shell `div` carries `data-shell` and `data-theme`, and
+  sets `color-scheme` from the `--fw-color-scheme` token. `base.css` sets
+  `color-scheme` on `<html>` with `:has()` for the dark modes.
+- **Fixed by:** a reactive document-attribute API, such as
+  `head.BindHTMLAttr(name, getter)`.
+
+## FW-017: `fw dev` cannot be reached from another device
+
+- **Where:** development only.
+- **Problem:** the dev server rejects any request whose `Host` is not loopback,
+  and `FW_DEV_ADDR` changes only the address it listens on. That protects its
+  MCP endpoint and dev token, but a phone on the same network cannot open the
+  page.
+- **Workaround:** for phones and other devices, build with `fw build` and run
+  the app's own server on all interfaces:
+  `ADDR=0.0.0.0:8090 go run ./cmd/server`. It has no MCP endpoint and no dev
+  token. The firewall may ask to allow it.
+- **Fixed by:** a LAN option for `fw dev` that serves the page without the MCP
+  endpoint.

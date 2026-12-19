@@ -8,6 +8,12 @@ breaking change is a minor bump and is listed under **Breaking**.
 ## [Unreleased]
 
 ### Breaking
+- `pages.ControlsPage` takes the colour mode getter instead of the router
+  context, and `pages.ControlLab` is gone: the Controls page shows every control
+  at once.
+- `ui.TopBar` takes the shell's colour mode as a fifth argument.
+- The top bar's `--fw-bar-*` tokens now point at the page palette instead of a
+  dark bar.
 - The module path is now `github.com/monstercameron/GoWebFrameWidgets` (was
   `gowebframewidgets`). Update import paths.
 - The widgets gallery is replaced by the widget library: `widgets.Gallery`,
@@ -15,6 +21,23 @@ breaking change is a minor bump and is listed under **Breaking**.
   of the widgets page is now `pages.Filter`.
 
 ### Added
+- `ds.Config` makes the design system configurable per application: accent and
+  signal colours (`ds.Accents`, `ds.Signals` presets or any `ds.Pair`), corner
+  radius (`ds.CornersSoft`, `ds.CornersRound`), control density
+  (`ds.DensityCompact`, `ds.DensityComfortable`), type stacks (`ds.Fonts`,
+  `ds.SystemFonts`) and any token by name. `Config.Globals`, `Config.ValueIn`,
+  `Config.Overrides`, `ds.Configurable` and `ds.Derived` go with it.
+- A workbench Controls page: every control on one page with its live preview,
+  parameters, Go code and API table; a sidebar with a live theme playground that
+  generates the `ds.Config` code, and an index of the controls.
+- A colour mode button in the top bar (light, dark, contrast). The page follows
+  the system setting until the visitor picks one, and remembers the choice.
+- Self-hosted Barlow and Barlow Condensed fonts, and `public/base.css`, served
+  by the app's server (`assets.Public`) and copied into the Pages build.
+- Tokens: `--fw-text-lead`, `--fw-tracking-display`, `--fw-space-column`,
+  `--fw-line-rule`, `--fw-shadow-current`, `--fw-color-scheme`,
+  `--fw-size-viewport` and the grid tracks `--fw-cols-one`, `--fw-cols-bench`,
+  `--fw-cols-stats`, `--fw-cols-stats-narrow`.
 - A widget library in `widgets`: `Dialog`, `Drawer`, `Popover`, `Tooltip`,
   `CommandPalette`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Tabs`,
   `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `Form`, `Calendar`,
@@ -67,6 +90,14 @@ breaking change is a minor bump and is listed under **Breaking**.
 - A test that fails on any hard-coded design value.
 
 ### Changed
+- The look follows the GoWebFrameWerks site: a page-coloured top bar with a
+  red current-page underline, Barlow type, ruled sections and stat strips.
+- Framework and `fw` pinned to GoWebFrameWerks v1.6.27 (from v1.6.2). Top bar links use
+  `router.Link`, which is hash-aware, so the `linkPrefix` workaround is gone.
+- `--fw-text-display` is larger (`clamp(2.25rem, 5vw, 3.5rem)`), as on the
+  framework site.
+- The Pages script no longer rewrites asset URLs (the export writes relative
+  ones since framework v1.6.12).
 - Controls sit together cleanly: fields, buttons and segmented groups share one
   height per size, small controls keep their own width and height in any row,
   column or grid, and labels break instead of overflowing narrow containers.
@@ -82,8 +113,6 @@ breaking change is a minor bump and is listed under **Breaking**.
 - The clipboard, the development warnings, the slider binding and several
   attributes now go through the framework's own APIs (`web/device`, `fwlog`,
   `rx.After` and the typed `h` builders).
-- Framework and `fw` pinned to GoWebFrameWerks v1.6.10 (from v1.6.2). No code
-  changes were needed.
 - The scaffold's unused demo server call and the `shared` package are gone, so
   the client no longer links `fmt`, `reflect` or `encoding/json`: the
   production build is 6.7 MiB (1.76 MiB gzipped), about 0.46 MiB smaller.

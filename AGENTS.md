@@ -104,6 +104,8 @@ Light mode is a day dial (cool enamel, graphite ink), dark mode a night dial
 (lume-white engraving on gunmetal), and contrast mode pure black and white with
 yellow accents and hard white rules. Every decision below serves the same
 qualities: calm, exact, dense without being cramped, and legible at a glance.
+The look follows the GoWebFrameWerks site: page-coloured surfaces, hairline
+rules, Barlow type, ruled sections and square shoulders.
 
 ### Colour
 
@@ -111,15 +113,19 @@ qualities: calm, exact, dense without being cramped, and legible at a glance.
   graphite neutrals (`--fw-bg`, `--fw-surface*`, `--fw-border*`, `--fw-fg*`,
   `--fw-muted`). Most of any screen is neutral.
 - **One accent.** Cobalt (`--fw-blue`, `--fw-cyan-hi`, `--fw-focus`) marks what
-  is interactive, selected or focused. Do not introduce a second accent.
-- **Signal red is rare.** `--fw-red` is for destructive actions, errors and the
-  brand rule under the top bar. Never use it for decoration or emphasis.
+  is interactive, selected or focused. Do not introduce a second accent. An
+  application may swap it for another through `ds.Config` (section 5).
+- **Signal red is rare.** `--fw-red` is for destructive actions, errors, the
+  slider and the current-page mark in the top bar. Never use it for decoration
+  or emphasis.
 - **Status colours mean status.** Emerald (success), amber (warning) and rose
   (error) appear only on status, always with a word or an icon too: colour is
   never the only signal. Use the `*-tint` tokens for status backgrounds.
-- **Regions re-point, they do not restyle.** A region with its own palette (the
-  top bar) re-points the colour tokens in its scope; controls inside it stay
-  unchanged.
+- **The top bar is page-coloured.** It uses the page palette (the `--fw-bar-*`
+  tokens point at it), a hairline under it, quiet links, and an inset signal-red
+  underline (`--fw-shadow-current`) under the current page.
+- **Regions re-point, they do not restyle.** A region with its own palette
+  re-points the colour tokens in its scope; controls inside it stay unchanged.
 
 ### Typography
 
@@ -133,10 +139,12 @@ qualities: calm, exact, dense without being cramped, and legible at a glance.
   (`ds.TNum`) and carry their unit (`12 µm`, `160 ms`).
 - **Measure.** Running text is at most `64ch` wide (`ds.Prose`).
 - **Hierarchy.** One `h1` per page; headings never skip a level.
-- **Fonts are not bundled.** The stacks fall back to Bahnschrift, Arial Narrow
-  and the system UI font, and the design must hold up on those fallbacks. Never
-  load a web font from a third-party CDN (it breaks the strict CSP and leaks
-  visitor data). A bundled font is self-hosted in `dist/` with its licence.
+- **Fonts are self-hosted.** Barlow and Barlow Condensed ship in
+  `public/fonts/` with their licence (`OFL-Barlow.txt`), declared in
+  `public/base.css`. The stacks still fall back to Bahnschrift, Arial Narrow and
+  the system UI font, and the design must hold up on those fallbacks. Never load
+  a web font from a third-party CDN (it breaks the strict CSP and leaks visitor
+  data).
 
 ### Space, layout and responsiveness
 
@@ -151,8 +159,9 @@ qualities: calm, exact, dense without being cramped, and legible at a glance.
 - **No horizontal page scroll at any width from 320 px to 2560 px**, in either
   text direction. Wide content (tables, tab strips, code) scrolls inside its own
   container; give flex and grid children `min-width: 0` so they can shrink.
-- Check narrow screens in a browser against `go run ./cmd/server`. The `fw dev`
-  page lays out 980 px wide on a phone (FW-011).
+- To check on a real phone, `fw dev` will not do: it only answers loopback
+  (FW-017). Run `fw build`, then `ADDR=0.0.0.0:8090 go run ./cmd/server`, and
+  open the machine's address on port 8090 from the phone.
 - **Touch:** on coarse pointers, targets are at least `--fw-touch-target`. Add
   `ds.Touch()` to the sheet of anything a finger has to hit, or `ds.TouchChip()`
   for a small button inside other content.
@@ -237,6 +246,15 @@ icon-only button takes its label as its accessible name.
 - Three colour modes: `light`, `dark` and `contrast`. Never hard-code a colour
   that would look wrong in one of them. A control can take its own mode through
   `kit.Common.Mode`.
+- **Configuring the design.** `ds.Config` tunes the tokens for one application
+  without editing the tables: `Accent` and `Signal` (a light and dark `Pair`, or
+  a preset from `ds.Accents` and `ds.Signals`), `Corners`, `Density`, `Fonts`
+  (or `ds.SystemFonts`), and `Tokens` for any other token by name. Pass
+  `Config.Globals()` to `app.WithGlobalCSS`; `ds.Globals()` is the stock
+  `Config{}`. The contrast mode keeps its own colours. The alternatives live in
+  `ds/tables.go` (`cornerTable`, `densityTable`, `accentTable`, `signalTable`),
+  so a preset is a table row, never a literal elsewhere. A new preset must pass
+  WCAG AA in light and dark ([section 9](#9-accessibility)).
 - Renaming or removing a token is a breaking change for anyone who copied the
   kit: note it in the changelog ([section 16](#16-versioning-commits-and-releases)).
 
@@ -403,9 +421,19 @@ a left-to-right and a right-to-left locale.
 
 ## 11. The labs
 
-The Controls page is the control lab and the Widgets page is the widget lab.
-They are how a control or widget is documented, tested and demonstrated, so
-adding or changing one means updating its lab.
+The Controls page is the control workbench and the Widgets page is the widget
+lab. They are how a control or widget is documented, tested and demonstrated,
+so adding or changing one means updating its lab.
+
+The Controls page is a dev tool that people and agents read. **Every control is
+on the page at once**, in its own `section` labelled by an `h2` with the
+control's name, its constructor (`kit.Button(ctx, kit.ButtonOpts{…}) h.Node`),
+its parameter count, the live preview, every parameter as a labelled input named
+after its Go field, the generated code and the API table. A sticky sidebar holds
+the theme (`ds.Config`, applied live to the page's `main`) and an index of every
+control. Keep it so that the page text and the accessibility tree alone tell a
+reader every control and everything it can change: no picker that hides
+controls, no unlabelled inputs, no parameter named differently from its field.
 
 - `pages/lab.go` is the engine: a `lab` has parameters (`textParam`,
   `flagParam`, `choiceParam`), a `preview` builder and a `code` generator.
@@ -465,6 +493,10 @@ adding or changing one means updating its lab.
   target that dialogs, drawers and toasts render into.
 - Every route sets its page title (`shell` binds `bar.title.<page>`, so a new
   page needs that message) and has one `main` landmark.
+- The colour mode lives on the shell (`data-shell`, `data-theme`), because
+  nothing can set an attribute on `<html>` (FW-015). It follows the system
+  setting until the visitor picks one with the top bar's mode button, which is
+  stored under `gwfw.mode` (`ui/mode.go`).
 - The widget lab builds only the picked widget, so the overlays and hotkeys of
   the others stay out of the page. Parameters survive switching.
 - The category filter is shared with the top bar through `pages.Filter`.
@@ -509,7 +541,8 @@ GOOS=js GOARCH=wasm GOEXPERIMENT=nojsonv2 go build -tags production -trimpath "-
   (7.14 MiB and 1.84 MiB at v0.10.0). A change that grows it by more than
   100 KB says why in its commit message.
 - **Over budget now:** with the widget library and its labs the client is
-  8.94 MiB raw and 2.22 MiB gzipped. About 0.8 MB of code is `widgets` and
+  9.18 MiB raw and 2.28 MiB gzipped (8.94 and 2.22 before framework v1.6.27,
+  the colour mode button, `ds.Config` and the workbench Controls page). About 0.8 MB of code is `widgets` and
   1.1 MB the lab pages that demonstrate it; an app that imports the library
   pays only for what it uses. Raising the limit or trimming the showcase is
   not yet decided.
@@ -550,8 +583,9 @@ code or a dependency.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the commands
 above and publishes `main` to GitHub Pages. That build is static and routes in
-the URL fragment, so a new link to a page of the site needs `linkPrefix` (see
-`ui/topbar.go`). Check such a change with `bash scripts/pages.sh`.
+the URL fragment, so link pages with `router.Link`, which writes `#/path` in
+hash mode. The export does not ship `public/`, so the script copies it
+(FW-014). Check such a change with `bash scripts/pages.sh`.
 
 ## 16. Versioning, commits and releases
 
