@@ -142,7 +142,7 @@ func sources(t *testing.T, visit func(path string, file *ast.File, set *token.Fi
 		}
 		name := d.Name()
 		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") ||
-			strings.HasPrefix(name, "messages") || path == "ds/tables.go" {
+			strings.HasPrefix(name, "messages") || strings.HasPrefix(path, "ds/tables") {
 			return nil
 		}
 		set := token.NewFileSet()

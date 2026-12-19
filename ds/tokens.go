@@ -30,15 +30,20 @@ func parse(table string) []Token {
 	return out
 }
 
+// Each library area keeps its tokens in its own tables file (tables_kit.go,
+// tables_widgets.go, tables_charts.go), so the areas grow without touching one
+// another's tables. They are read as if appended to the core tables.
 var (
 	contrast = contrastValues()
-	themed   = withContrast(parse(themedTable))
-	fixed    = parse(fixedTable)
+	themed   = withContrast(parse(joinTables(themedTable, kitThemedTable, widgetsThemedTable, chartsThemedTable)))
+	fixed    = parse(joinTables(fixedTable, kitFixedTable, widgetsFixedTable, chartsFixedTable))
 )
+
+func joinTables(tables ...string) string { return strings.Join(tables, "\n") }
 
 func contrastValues() map[string]string {
 	m := map[string]string{}
-	for _, line := range strings.Split(contrastTable, "\n") {
+	for _, line := range strings.Split(joinTables(contrastTable, kitContrastTable, widgetsContrastTable, chartsContrastTable), "\n") {
 		if f := strings.SplitN(line, "|", 2); len(f) == 2 {
 			m[f[0]] = f[1]
 		}
