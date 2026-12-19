@@ -22,27 +22,6 @@ func title(s string) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// ControlLab is the form that lets you configure each control and copy its
-// code. One control is shown at a time.
-func ControlLab(ctx context.Context) h.Node {
-	labs := controlLabs()
-	selected := rx.New(labs[0].id)
-	opts := make([]kit.Option, len(labs))
-	for i, l := range labs {
-		opts[i] = kit.Option{Value: l.id, Label: kit.Lit(l.name)}
-	}
-	items := []h.Item{ds.Panel, ds.ColStack,
-		h.H3(ds.PlateTitle, kit.Msg("lab.title").Node(ctx)),
-		h.P(ds.Muted, kit.Msg("lab.note").Node(ctx)),
-		kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: "lab-picker"}, Label: kit.Msg("lab.pick"), Value: selected, Options: opts, Wrap: true})}
-	toasts, copy := copier(ctx)
-	for _, l := range labs {
-		id := l.id
-		items = append(items, l.form(ctx, func(t *rx.Track) bool { return selected.Get(t) == id }, copy))
-	}
-	return h.Section(append(items, toasts)...)
-}
-
 // controlLabs is one lab for each control, in picker order.
 func controlLabs() []*lab {
 	return []*lab{buttonLab(), segmentedLab(), checkboxLab(), switchLab(), radioLab(), selectLab(), textFieldLab(),

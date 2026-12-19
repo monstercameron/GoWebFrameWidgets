@@ -6,26 +6,14 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/css"
 )
 
-// Globals returns the global CSS: the reset, the light tokens on :root, and one
-// override block per colour mode. Pass it to app.WithGlobalCSS.
-func Globals() []css.GlobalRule {
-	var day, night, high []css.VarDecl
-	for _, t := range themed {
-		day = append(day, css.VarDecl{Name: t.Name, Value: t.Light})
-		night = append(night, css.VarDecl{Name: t.Name, Value: t.Dark})
-		if _, ok := contrast[t.Name]; ok {
-			high = append(high, css.VarDecl{Name: t.Name, Value: t.Contrast})
-		}
-	}
-	for _, t := range fixed {
-		day = append(day, css.VarDecl{Name: t.Name, Value: t.Light})
-	}
+// Globals returns the global CSS of the stock design: the reset, the light
+// tokens on :root, one override block per colour mode, and the keyframes. Pass
+// it to app.WithGlobalCSS. Config.Globals is the same for a tuned design.
+func Globals() []css.GlobalRule { return Config{}.Globals() }
+
+// keyframes returns the animations the --fw-anim-* tokens name.
+func keyframes() []css.GlobalRule {
 	return []css.GlobalRule{
-		css.Reset(css.BoxSizing("border-box"), css.ReducedMotion(css.Transition("none"))),
-		css.RootVars(day...),
-		css.Theme(`[data-theme="light"]`, day...),
-		css.Theme(`[data-theme="dark"]`, night...),
-		css.Theme(`[data-theme="contrast"]`, high...),
 		css.Keyframes("fw-spin",
 			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Transform("rotate(0deg)")}},
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Transform("rotate(360deg)")}}),

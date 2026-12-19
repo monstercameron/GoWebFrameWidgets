@@ -41,14 +41,15 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-focus|#2148A0|#8FA9F0
 --fw-red-ink|#F2F4F3|#1F2427
 --fw-scrim|rgba(20, 26, 30, 0.42)|rgba(0, 0, 0, 0.6)
---fw-bar-bg|#1D2327|#171B1E
---fw-bar-accent|#FF5B45|#FF5B45
---fw-bar-fg|#DCE3DF|#DCE3DF
---fw-bar-dim|rgba(220, 227, 223, 0.62)|rgba(220, 227, 223, 0.62)
---fw-bar-line|rgba(220, 227, 223, 0.18)|rgba(220, 227, 223, 0.18)
---fw-bar-well|rgba(0, 0, 0, 0.35)|rgba(0, 0, 0, 0.35)
---fw-bar-hover|rgba(220, 227, 223, 0.08)|rgba(220, 227, 223, 0.08)
---fw-bar-press|rgba(220, 227, 223, 0.12)|rgba(220, 227, 223, 0.12)
+--fw-bar-bg|var(--fw-bg)|var(--fw-bg)
+--fw-bar-accent|var(--fw-red)|var(--fw-red)
+--fw-bar-fg|var(--fw-fg)|var(--fw-fg)
+--fw-bar-dim|var(--fw-fg-soft)|var(--fw-fg-soft)
+--fw-bar-line|var(--fw-border)|var(--fw-border)
+--fw-bar-well|var(--fw-surface-elev)|var(--fw-surface-elev)
+--fw-bar-hover|var(--fw-subtle-hover)|var(--fw-subtle-hover)
+--fw-bar-press|var(--fw-surface-alt)|var(--fw-surface-alt)
+--fw-color-scheme|light|dark
 --fw-shadow-sm|0 1px 2px rgba(20, 26, 30, 0.18)|0 1px 2px rgba(0, 0, 0, 0.5)
 --fw-shadow-md|0 4px 10px -2px rgba(20, 26, 30, 0.25), 0 2px 4px rgba(20, 26, 30, 0.12)|0 4px 10px -2px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.3)
 --fw-shadow-inset|inset 0 2px 4px rgba(20, 26, 30, 0.25)|inset 0 2px 4px rgba(0, 0, 0, 0.5)`
@@ -82,7 +83,10 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-leading-none|1
 --fw-leading-display|1.05
 --fw-tracking-numeric|0.01em
---fw-text-display|clamp(2rem, 5vw, 3.25rem)
+--fw-text-display|clamp(2.25rem, 5vw, 3.5rem)
+--fw-text-lead|1.125rem
+--fw-tracking-display|-0.015em
+--fw-space-column|clamp(1.5rem, 4vw, 3rem)
 --fw-leading-tight|1.2
 --fw-leading-normal|1.5
 --fw-control-px-sm|0.6rem
@@ -203,6 +207,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-toast|20rem
 --fw-size-panel|25rem
 --fw-size-panel-tall|70vh
+--fw-size-viewport|100dvh
 --fw-size-col-card|14.5rem
 --fw-size-col-widget|18.75rem
 --fw-size-col-form|16rem
@@ -245,6 +250,12 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-line-heavy|var(--fw-border-width-strong) solid var(--fw-border-strong)
 --fw-line-dashed|var(--fw-border-width-strong) dashed var(--fw-border-strong)
 --fw-line-focus|var(--fw-focus-width) solid var(--fw-focus)
+--fw-line-rule|var(--fw-border-width) solid var(--fw-fg)
+--fw-shadow-current|inset 0 calc(-1 * var(--fw-border-width-strong)) 0 var(--fw-bar-accent)
+--fw-cols-one|minmax(0, 1fr)
+--fw-cols-bench|minmax(0, 17rem) minmax(0, 1fr)
+--fw-cols-stats|repeat(4, minmax(0, 1fr))
+--fw-cols-stats-narrow|repeat(2, minmax(0, 1fr))
 --fw-pad-inset-xs|var(--fw-space-xs)
 --fw-pad-inset-sm|var(--fw-space-sm)
 --fw-pad-inset-md|var(--fw-space-md)
@@ -290,13 +301,47 @@ const contrastTable = `--fw-bg|#000000
 --fw-focus|#FFE14D
 --fw-red-ink|#000000
 --fw-scrim|rgba(0, 0, 0, 0.85)
---fw-bar-bg|#000000
---fw-bar-fg|#FFFFFF
---fw-bar-dim|rgba(255, 255, 255, 0.8)
---fw-bar-line|#FFFFFF
---fw-bar-well|#000000
---fw-bar-hover|rgba(255, 255, 255, 0.2)
---fw-bar-press|rgba(255, 255, 255, 0.3)
+--fw-color-scheme|dark
 --fw-shadow-sm|0 0 0 1px #FFFFFF
 --fw-shadow-md|0 0 0 2px #FFFFFF
 --fw-shadow-inset|inset 0 0 0 2px #FFFFFF`
+
+// The tables below hold the alternatives a Config can choose. A column for the
+// stock choice is never written here: the stock value is the one in the tables
+// above, so it cannot drift.
+
+// cornerTable holds the radius scale for each Corners choice: name|soft|round.
+const cornerTable = `--fw-radius-sm|6px|10px
+--fw-radius-md|8px|14px
+--fw-radius-lg|12px|20px`
+
+// densityTable holds the control padding for each Density choice:
+// name|compact|comfortable.
+const densityTable = `--fw-control-px-sm|0.45rem|0.8rem
+--fw-control-px-md|0.7rem|1.2rem
+--fw-control-px-lg|1rem|1.7rem
+--fw-control-py-sm|0.2rem|0.4rem
+--fw-control-py-md|0.35rem|0.7rem
+--fw-control-py-lg|0.5rem|0.95rem`
+
+// accentTable holds the accent presets: id|light|dark. Each passes WCAG AA as
+// text on --fw-bg in its mode. The first row is the stock accent.
+const accentTable = `cobalt|#2148A0|#8FA9F0
+teal|#0F6B6B|#5CC8C0
+violet|#5B3FB5|#B9A6F5
+graphite|#1D2327|#E2E7E1`
+
+// signalTable holds the signal presets: id|light|dark. Each passes WCAG AA as
+// text on --fw-bg and under --fw-red-ink in its mode. The first row is the
+// stock signal red.
+const signalTable = `red|#D2291C|#FF5B45
+amber|#A35200|#FFB547
+magenta|#B0186B|#FF6FB5`
+
+// tintMix derives --fw-accent-tint from the accent: light|dark, with %s for the
+// accent colour.
+const tintMix = `color-mix(in srgb, %s 12%, transparent)|color-mix(in srgb, %s 16%, transparent)`
+
+// systemFonts is the type set built from the fonts every system already has:
+// display|body|code.
+const systemFonts = `system-ui, "Segoe UI", Roboto, sans-serif|system-ui, "Segoe UI", Roboto, sans-serif|ui-monospace, "SF Mono", Consolas, monospace`

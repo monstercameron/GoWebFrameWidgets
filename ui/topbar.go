@@ -16,33 +16,30 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/version"
 )
 
-// The bar is the instrument head: a fixed dark strip. Instead of styling its
-// controls separately, the bar re-points the colour tokens at its own ink, so
-// every kit control inside it adopts the bar palette on its own.
-const barScope = "--fw-fg: var(--fw-bar-fg); --fw-fg-soft: var(--fw-bar-fg); --fw-muted: var(--fw-bar-dim); --fw-bg: var(--fw-bar-bg); " +
-	"--fw-surface-elev: var(--fw-bar-well); --fw-surface-alt: var(--fw-bar-well); --fw-surface-hover: var(--fw-bar-hover); --fw-subtle-hover: var(--fw-bar-hover); " +
-	"--fw-border: var(--fw-bar-line); --fw-border-strong: var(--fw-bar-line); --fw-focus: var(--fw-bar-fg); --fw-cyan: var(--fw-bar-fg); --fw-cyan-ink: var(--fw-bar-bg)"
+// The bar is the instrument head, drawn like the GoWebFrameWerks site: the page
+// colour with a hairline under it, quiet links, and the signal-red mark under
+// the current page.
 
 var narrow = ds.BelowLG
 
 var (
-	barStyle = ds.SX(barScope+"; position: sticky; top: 0; z-index: var(--fw-z-sticky); padding-block: var(--fw-space-sm); background: var(--fw-bar-bg); color: var(--fw-bar-fg); border-bottom: var(--fw-border-width-accent) solid var(--fw-red); font-family: var(--fw-font-body); padding-top: max(var(--fw-space-sm), env(safe-area-inset-top))", css.Media(ds.BelowMD, ds.Decl("position: relative")...), css.Media(ds.Short, ds.Decl("position: relative")...))
+	barStyle = ds.SX("position: sticky; top: 0; z-index: var(--fw-z-sticky); background: var(--fw-bar-bg); color: var(--fw-bar-fg); border-bottom: var(--fw-line-subtle); font-family: var(--fw-font-body); padding-top: env(safe-area-inset-top)", css.Media(ds.BelowMD, ds.Decl("position: relative")...), css.Media(ds.Short, ds.Decl("position: relative")...))
 	// The bar's content is centred and follows the page width, so on an ultrawide
 	// screen the brand and the controls stay together instead of at the far edges.
-	barInner = ds.SX("position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm) var(--fw-space-md); max-width: var(--fw-page-max); margin: 0 auto; padding-inline: var(--fw-inset-x)", css.Media(ds.AtXL, ds.Decl("max-width: var(--fw-page-wide)")...), css.Media(ds.At2XL, ds.Decl("max-width: var(--fw-page-ultra)")...))
-	brandRow = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); margin-inline-end: auto")
-	brandTxt = ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-none)", css.Media(ds.BelowMD, ds.Decl("font-size: var(--fw-text-xl)")...))
-	verPlate = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); padding: var(--fw-space-2xs) var(--fw-space-xs); border: var(--fw-border-width) solid var(--fw-bar-line); border-radius: var(--fw-radius-sm); color: var(--fw-bar-dim); font-variant-numeric: tabular-nums")
-	tabsNav  = ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-2xs); margin-inline-start: var(--fw-space-sm)", css.Media(ds.BelowMD, ds.Decl("margin-inline-start: 0; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto")...))
-	tabLink  = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-bar-dim); text-decoration: none; border-radius: var(--fw-radius-md)",
-		ds.Hover("color: var(--fw-bar-fg)"), ds.FocusRing, ds.Touch(), css.Media(ds.Coarse, ds.Decl("display: inline-flex; align-items: center; white-space: nowrap")...),
-		ds.Attr(`[aria-current="page"]`, "color: var(--fw-bar-fg); background: var(--fw-bar-press); font-weight: var(--fw-weight-semibold)"))
+	barInner = ds.SX("position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs) var(--fw-space-lg); min-height: var(--fw-size-bar); max-width: var(--fw-page-max); margin: 0 auto; padding-inline: var(--fw-inset-x)", css.Media(narrow, ds.Decl("padding-block: var(--fw-space-xs)")...), css.Media(ds.AtXL, ds.Decl("max-width: var(--fw-page-wide)")...), css.Media(ds.At2XL, ds.Decl("max-width: var(--fw-page-ultra)")...))
+	brandRow = ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-sm); color: var(--fw-bar-fg)")
+	brandTxt = ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-none)")
+	verPlate = ds.SX("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted); font-variant-numeric: tabular-nums")
+	tabsNav  = ds.SX("display: flex; align-items: center; gap: var(--fw-space-2xs); margin-inline-start: auto", css.Media(narrow, ds.Decl("order: 4; flex-basis: 100%; margin-inline-start: 0; overflow-x: auto")...))
+	tabLink  = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-bar-dim); text-decoration: none; border-radius: var(--fw-radius-sm); white-space: nowrap",
+		ds.Hover("color: var(--fw-bar-fg); background: var(--fw-bar-hover)"), ds.FocusRing, ds.Touch(), css.Media(ds.Coarse, ds.Decl("display: inline-flex; align-items: center")...),
+		ds.Attr(`[aria-current="page"]`, "color: var(--fw-bar-fg); box-shadow: var(--fw-shadow-current)"))
 
 	filterNav = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm) var(--fw-space-lg)",
-		css.Media(narrow, ds.Decl("display: none; flex-basis: 100%; min-width: 0; order: 5; flex-direction: column; align-items: stretch; padding-top: var(--fw-space-sm); border-top: var(--fw-border-width) solid var(--fw-bar-line)")...),
+		css.Media(narrow, ds.Decl("display: none; flex-basis: 100%; min-width: 0; order: 5; flex-direction: column; align-items: stretch; padding-block: var(--fw-space-sm); border-top: var(--fw-border-width) solid var(--fw-bar-line)")...),
 		ds.Attr(`[data-open="true"]`, "display: flex"))
 	toggleWrap = ds.SX("display: none", css.Media(narrow, ds.Decl("display: block")...))
-	rightGroup = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)")
+	rightGroup = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)", css.Media(narrow, ds.Decl("margin-inline-start: auto")...))
 
 	markSize  = ds.SX("width: var(--fw-size-mark); height: var(--fw-size-mark)")
 	needle    = ds.SX("stroke: var(--fw-bar-accent)")
@@ -50,16 +47,16 @@ var (
 )
 
 // TopBar renders the sticky top bar. filter is non-nil on the widgets page.
-func TopBar(ctx context.Context, rc *router.Context, page string, filter *pages.Filter) h.Node {
+func TopBar(ctx context.Context, rc *router.Context, page string, filter *pages.Filter, mode *colourMode) h.Node {
 	filtersOpen := rx.New(false)
 	locale := rx.New(i18n.Locale(ctx)(rx.Untracked()))
 
 	parts := []h.Item{barInner,
-		h.Div(brandRow, dialMark(), h.P(brandTxt, h.T("GoWebFrame Widgets")), h.Span(verPlate, h.T("v"+version.Current)),
-			h.Nav(tabsNav, kit.Msg("bar.pages").Attr(ctx, "aria-label"),
-				tab(ctx, rc, page, "tokens", "/", "bar.tokens"),
-				tab(ctx, rc, page, "controls", "/controls", "bar.controls"),
-				tab(ctx, rc, page, "widgets", "/widgets", "bar.widgets")))}
+		h.Div(brandRow, dialMark(), h.P(brandTxt, h.T("GoWebFrame Widgets")), h.Span(verPlate, h.T(version.Current))),
+		h.Nav(tabsNav, kit.Msg("bar.pages").Attr(ctx, "aria-label"),
+			router.Link("/", tabLink, kit.Msg("bar.tokens").Node(ctx)),
+			router.Link("/controls", tabLink, kit.Msg("bar.controls").Node(ctx)),
+			router.Link("/widgets", tabLink, kit.Msg("bar.widgets").Node(ctx)))}
 
 	if filter != nil {
 		parts = append(parts, h.Div(toggleWrap, kit.Button(ctx, kit.ButtonOpts{
@@ -85,24 +82,25 @@ func TopBar(ctx context.Context, rc *router.Context, page string, filter *pages.
 		h.Div(rightGroup,
 			kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("bar.language"), Value: locale, Options: langOpts,
 				OnChange: func(code string) { i18n.SetLocale(ctx, code) }}),
+			modeToggle(ctx, mode),
 			newsDrawer(ctx)))
 	return h.Header(barStyle, h.Div(parts...))
 }
 
-func tab(ctx context.Context, rc *router.Context, page, id, path, key string) h.Node {
-	items := []h.Item{tabLink, h.Href(linkPrefix + path), h.On("click", func(ev h.Event) {
-		if ev.DefaultPrevented() || ev.CtrlKey() || ev.MetaKey() || ev.ShiftKey() || ev.AltKey() || ev.Button() != 0 {
-			return
-		}
-		ev.PreventDefault()
-		if rc != nil {
-			rc.Navigate(path)
-		}
-	}), kit.Msg(key).Node(ctx)}
-	if page == id {
-		items = append(items, h.Aria("current", "page"))
+// modeToggle cycles the colour mode: light, dark, contrast. Until it is used,
+// the page follows the system setting.
+func modeToggle(ctx context.Context, mode *colourMode) h.Node {
+	name := map[string]rx.Getter[string]{}
+	for _, m := range ds.Modes {
+		name[m.ID] = i18n.BindT(ctx, "mode."+m.ID)
 	}
-	return h.A(items...)
+	modeLabel := i18n.BindT(ctx, "bar.mode")
+	return kit.Button(ctx, kit.ButtonOpts{
+		Common: kit.Common{ID: "mode-toggle", Size: kit.SizeSm,
+			AriaLabel: kit.Fn(func(t *rx.Track) string { return modeLabel(t) + ": " + name[mode.Current(t)](t) })},
+		Variant: kit.Secondary, Icon: "\u25D0",
+		Label:   kit.Fn(func(t *rx.Track) string { return name[mode.Current(t)](t) }),
+		OnClick: mode.Next})
 }
 
 // dialMark is the small gauge logo: a dial ring with a signal-red needle.

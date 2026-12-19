@@ -1,0 +1,289 @@
+package ds
+
+import (
+	"strings"
+
+	"github.com/monstercameron/GoWebFrameWerks/css"
+)
+
+// Config tunes the design system for one application without forking the
+// token tables. The zero Config is the stock look; set only what should
+// differ, then pass Config.Globals to app.WithGlobalCSS in place of Globals.
+//
+// A Config changes the CSS only. Value, Duration, Pixels and Number keep
+// reading the stock tables, so override a motion, size or breakpoint token
+// through Tokens only when nothing reads it from Go.
+type Config struct {
+	// Accent is the one interactive colour: focus rings, selection, links and
+	// live values. The zero Pair keeps cobalt. The contrast mode keeps its own
+	// accent, so it stays legible whatever is chosen here.
+	Accent Pair
+	// Signal is the brand and danger colour: destructive actions, errors and
+	// the current-page mark. The zero Pair keeps signal red.
+	Signal Pair
+	// Corners chooses the radius scale.
+	Corners Corners
+	// Density chooses the padding inside controls.
+	Density Density
+	// Fonts replaces the type stacks. An empty field keeps its stock stack.
+	Fonts Fonts
+	// Tokens overrides any other token by name, after everything above. An
+	// empty Dark takes Light, and an empty Contrast keeps the stock contrast
+	// value. An unknown name is a programming error and panics.
+	Tokens []Token
+}
+
+// Pair is a colour for the light and the dark mode. An empty Dark takes Light.
+type Pair struct{ Light, Dark string }
+
+// IsZero reports whether the pair sets nothing.
+func (p Pair) IsZero() bool { return p.Light == "" && p.Dark == "" }
+
+func (p Pair) dark() string {
+	if p.Dark == "" {
+		return p.Light
+	}
+	return p.Dark
+}
+
+// Corners is the radius scale.
+type Corners int
+
+// The radius scales, from the square-shouldered stock to fully rounded.
+const (
+	CornersSquare Corners = iota
+	CornersSoft
+	CornersRound
+)
+
+// Density is the padding inside controls.
+type Density int
+
+// The densities, from the stock spacing to tighter and roomier controls.
+const (
+	DensityStandard Density = iota
+	DensityCompact
+	DensityComfortable
+)
+
+// Fonts holds the three type stacks: display for headings and readouts, body
+// for text and controls, code for code and token names.
+type Fonts struct{ Display, Body, Code string }
+
+// Preset is a named colour for Config.Accent or Config.Signal.
+type Preset struct {
+	ID     string
+	Colour Pair
+}
+
+// Accents lists the accent presets; the first is the stock accent.
+var Accents = parsePresets(accentTable)
+
+// Signals lists the signal presets; the first is the stock signal red.
+var Signals = parsePresets(signalTable)
+
+// SystemFonts is a type set made only of the fonts every system already has.
+var SystemFonts = parseFonts(systemFonts)
+
+func parsePresets(table string) []Preset {
+	var out []Preset
+	for _, line := range strings.Split(table, "\n") {
+		if f := strings.Split(line, "|"); len(f) == 3 {
+			out = append(out, Preset{ID: f[0], Colour: Pair{Light: f[1], Dark: f[2]}})
+		}
+	}
+	return out
+}
+
+func parseFonts(row string) Fonts {
+	f := strings.Split(row, "|")
+	return Fonts{Display: f[0], Body: f[1], Code: f[2]}
+}
+
+// Names of the tokens each part of a Config sets.
+var (
+	accentNames = []string{"--fw-blue", "--fw-cobalt", "--fw-cyan-hi", "--fw-focus"}
+	signalNames = []string{"--fw-red"}
+	fontNames   = [3]string{"--fw-font-display", "--fw-font-body", "--fw-font-code"}
+)
+
+// Configurable lists the tokens a Config can change through its named fields
+// (everything except Tokens), in a stable order.
+func Configurable() []string {
+	names := append([]string{}, accentNames...)
+	names = append(names, "--fw-accent-tint")
+	names = append(names, signalNames...)
+	for _, t := range parse(cornerTable) {
+		names = append(names, t.Name)
+	}
+	for _, t := range parse(densityTable) {
+		names = append(names, t.Name)
+	}
+	return append(names, fontNames[:]...)
+}
+
+// Overrides returns the tokens the configuration changes, each with its value
+// in every mode. An empty Contrast keeps the stock contrast value.
+func (c Config) Overrides() []Token {
+	var out []Token
+	if !c.Accent.IsZero() {
+		for _, n := range accentNames {
+			out = append(out, Token{Name: n, Light: c.Accent.Light, Dark: c.Accent.dark()})
+		}
+		mix := strings.Split(tintMix, "|")
+		out = append(out, Token{Name: "--fw-accent-tint",
+			Light: strings.Replace(mix[0], "%s", c.Accent.Light, 1),
+			Dark:  strings.Replace(mix[1], "%s", c.Accent.dark(), 1)})
+	}
+	if !c.Signal.IsZero() {
+		for _, n := range signalNames {
+			out = append(out, Token{Name: n, Light: c.Signal.Light, Dark: c.Signal.dark()})
+		}
+	}
+	out = append(out, choice(cornerTable, int(c.Corners))...)
+	out = append(out, choice(densityTable, int(c.Density))...)
+	for i, stack := range [3]string{c.Fonts.Display, c.Fonts.Body, c.Fonts.Code} {
+		if stack != "" {
+			out = append(out, every(fontNames[i], stack))
+		}
+	}
+	for _, t := range c.Tokens {
+		if stock(t.Name) == nil {
+			panic("ds: Config.Tokens names " + t.Name + ", which is not a token")
+		}
+		if t.Dark == "" {
+			t.Dark = t.Light
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// choice returns the column for choice n (1 or 2) of a name|a|b table, or
+// nothing for the stock choice 0.
+func choice(table string, n int) []Token {
+	if n <= 0 {
+		return nil
+	}
+	var out []Token
+	for _, line := range strings.Split(table, "\n") {
+		if f := strings.Split(line, "|"); len(f) > n {
+			out = append(out, every(f[0], f[n]))
+		}
+	}
+	return out
+}
+
+// every is a token with the same value in every mode.
+func every(name, value string) Token {
+	return Token{Name: name, Light: value, Dark: value, Contrast: value}
+}
+
+// stock returns the stock token with that name, or nil.
+func stock(name string) *Token {
+	for _, set := range [][]Token{themed, fixed} {
+		for i := range set {
+			if set[i].Name == name {
+				return &set[i]
+			}
+		}
+	}
+	return nil
+}
+
+// ValueIn returns a token's value in a colour mode ("light", "dark" or
+// "contrast") under this configuration. An unknown name panics, like Value.
+func (c Config) ValueIn(name, mode string) string {
+	t := stock(name)
+	if t == nil {
+		panic("ds: there is no token named " + name)
+	}
+	v := pick(*t, mode)
+	for _, o := range c.Overrides() {
+		if o.Name != name {
+			continue
+		}
+		if mode == "contrast" && o.Contrast == "" {
+			continue
+		}
+		v = pick(o, mode)
+	}
+	return v
+}
+
+func pick(t Token, mode string) string {
+	switch mode {
+	case "dark":
+		return t.Dark
+	case "contrast":
+		return t.Contrast
+	}
+	return t.Light
+}
+
+// Derived returns the tokens whose value refers to other tokens, such as
+// --fw-line-default. Where an element re-points a token, these must be declared
+// on it again, or they keep the value resolved at the root.
+func Derived() []Token {
+	var out []Token
+	for _, set := range [][]Token{themed, fixed} {
+		for _, t := range set {
+			if strings.Contains(t.Light, "var(") || strings.Contains(t.Dark, "var(") {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}
+
+// Globals returns the global CSS for this configuration: the reset, the light
+// tokens on :root, one block per colour mode, and the keyframes. Pass it to
+// app.WithGlobalCSS.
+func (c Config) Globals() []css.GlobalRule {
+	over := map[string]Token{}
+	for _, o := range c.Overrides() {
+		over[o.Name] = o
+	}
+	var day, night, high []css.VarDecl
+	add := func(list *[]css.VarDecl, name, value string) {
+		*list = append(*list, css.VarDecl{Name: name, Value: value})
+	}
+	for _, t := range themed {
+		o, ok := over[t.Name]
+		if !ok {
+			o = t
+		}
+		add(&day, t.Name, o.Light)
+		add(&night, t.Name, o.Dark)
+		_, stockHigh := contrast[t.Name]
+		switch {
+		case ok && o.Contrast != "":
+			add(&high, t.Name, o.Contrast)
+		case stockHigh:
+			add(&high, t.Name, t.Contrast)
+		case strings.Contains(t.Light, "var("):
+			// Re-declared so it resolves against this mode's colours.
+			add(&high, t.Name, t.Light)
+		}
+	}
+	for _, t := range fixed {
+		v := t.Light
+		if o, ok := over[t.Name]; ok {
+			v = o.Light
+		}
+		add(&day, t.Name, v)
+		if strings.Contains(v, "var(") {
+			// A composite token such as --fw-line-default resolves where it is
+			// declared, so each mode declares it again over its own colours.
+			add(&night, t.Name, v)
+			add(&high, t.Name, v)
+		}
+	}
+	return append([]css.GlobalRule{
+		css.Reset(css.BoxSizing("border-box"), css.ReducedMotion(css.Transition("none"))),
+		css.RootVars(day...),
+		css.Theme(`[data-theme="light"]`, day...),
+		css.Theme(`[data-theme="dark"]`, night...),
+		css.Theme(`[data-theme="contrast"]`, high...),
+	}, keyframes()...)
+}

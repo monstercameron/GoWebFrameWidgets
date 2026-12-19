@@ -46,6 +46,7 @@ func barCatalog(locale string) map[string]string {
 			"bar.pages": "Páginas", "bar.tokens": "Tokens de diseño", "bar.controls": "Controles", "bar.widgets": "Widgets",
 			"bar.filters": "Filtros", "bar.type": "Tipo de widget", "bar.news": "Novedades",
 			"bar.language": "Idioma", "bar.releases": "versiones",
+			"bar.mode": "Modo de color", "mode.light": "Claro", "mode.dark": "Oscuro", "mode.contrast": "Contraste",
 			"bar.title.tokens": "Tokens de diseño · GoWebFrame Widgets", "bar.title.controls": "Controles · GoWebFrame Widgets", "bar.title.widgets": "Widgets · GoWebFrame Widgets",
 			"type.all": "Todos", "type.overlay": "Superposiciones", "type.navigation": "Navegación", "type.input": "Entrada", "type.feedback": "Respuesta", "type.data": "Datos", "type.layout": "Disposición",
 		}
@@ -54,6 +55,7 @@ func barCatalog(locale string) map[string]string {
 			"bar.pages": "الصفحات", "bar.tokens": "رموز التصميم", "bar.controls": "عناصر التحكم", "bar.widgets": "الأدوات",
 			"bar.filters": "عوامل التصفية", "bar.type": "نوع الأداة", "bar.news": "الأخبار",
 			"bar.language": "اللغة", "bar.releases": "إصدارات",
+			"bar.mode": "وضع الألوان", "mode.light": "فاتح", "mode.dark": "داكن", "mode.contrast": "تباين عالٍ",
 			"bar.title.tokens": "رموز التصميم · GoWebFrame Widgets", "bar.title.controls": "عناصر التحكم · GoWebFrame Widgets", "bar.title.widgets": "الأدوات · GoWebFrame Widgets",
 			"type.all": "الكل", "type.overlay": "الطبقات العلوية", "type.navigation": "التنقل", "type.input": "الإدخال", "type.feedback": "التنبيهات", "type.data": "البيانات", "type.layout": "التخطيط",
 		}
@@ -62,6 +64,7 @@ func barCatalog(locale string) map[string]string {
 		"bar.pages": "Pages", "bar.tokens": "Design tokens", "bar.controls": "Controls", "bar.widgets": "Widgets",
 		"bar.filters": "Filters", "bar.type": "Widget type", "bar.news": "News",
 		"bar.language": "Language", "bar.releases": "releases",
+		"bar.mode": "Colour mode", "mode.light": "Light", "mode.dark": "Dark", "mode.contrast": "Contrast",
 		"bar.title.tokens": "Design tokens · GoWebFrame Widgets", "bar.title.controls": "Controls · GoWebFrame Widgets", "bar.title.widgets": "Widgets · GoWebFrame Widgets",
 		"type.all": "All", "type.overlay": "Overlays", "type.navigation": "Navigation", "type.input": "Input", "type.feedback": "Feedback", "type.data": "Data", "type.layout": "Layout",
 	}

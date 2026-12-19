@@ -225,7 +225,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 		section("tok.transitions", valueRows([]string{"--fw-transition-"}, nil)),
 		section("tok.animations", replayBtn, valueRows([]string{"--fw-anim-"}, animPrev)),
 		section("tok.motion", valueRows([]string{"--fw-motion-", "--fw-scale-", "--fw-delay-"}, nil)), section("tok.layers", valueRows([]string{"--fw-z-"}, nil)),
-		section("tok.layout", valueRows([]string{"--fw-size-", "--fw-page-", "--fw-touch-", "--fw-gutter"}, barPrev), valueRows([]string{"--fw-bp-", "--fw-inset-", "--fw-ratio-"}, nil)),
+		section("tok.layout", valueRows([]string{"--fw-size-", "--fw-page-", "--fw-touch-", "--fw-gutter"}, barPrev), valueRows([]string{"--fw-bp-", "--fw-inset-", "--fw-ratio-", "--fw-cols-"}, nil)),
 	}
 	body := append([]h.Item{}, colorSecs...)
 	body = append(body,

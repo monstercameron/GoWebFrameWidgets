@@ -1,0 +1,94 @@
+package ds
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestConfigZeroChangesNothing(t *testing.T) {
+	if got := (Config{}).Overrides(); len(got) != 0 {
+		t.Fatalf("Config{}.Overrides() = %v, want none", got)
+	}
+	for _, mode := range []string{"light", "dark", "contrast"} {
+		for _, name := range Configurable() {
+			tok := stock(name)
+			if tok == nil {
+				t.Fatalf("Configurable() lists %s, which is not a token", name)
+			}
+			if got, want := (Config{}).ValueIn(name, mode), pick(*tok, mode); got != want {
+				t.Errorf("Config{}.ValueIn(%s, %s) = %q, want %q", name, mode, got, want)
+			}
+		}
+	}
+}
+
+func TestConfigValues(t *testing.T) {
+	teal := Accents[1].Colour
+	c := Config{
+		Accent:  teal,
+		Signal:  Pair{Light: "#B00020"},
+		Corners: CornersRound,
+		Density: DensityCompact,
+		Fonts:   Fonts{Code: "monospace"},
+		Tokens:  []Token{{Name: "--fw-bg", Light: "#FFFFFF"}},
+	}
+	tests := []struct {
+		name, mode, want string
+	}{
+		{"--fw-cobalt", "light", teal.Light},
+		{"--fw-cobalt", "dark", teal.Dark},
+		{"--fw-red", "dark", "#B00020"}, // an empty Dark takes Light
+		{"--fw-radius-md", "light", "14px"},
+		{"--fw-radius-md", "contrast", "14px"},
+		{"--fw-control-px-md", "dark", "0.7rem"},
+		{"--fw-font-code", "light", "monospace"},
+		{"--fw-font-display", "light", stock("--fw-font-display").Light},
+		{"--fw-bg", "dark", "#FFFFFF"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name+"/"+tc.mode, func(t *testing.T) {
+			if got := c.ValueIn(tc.name, tc.mode); got != tc.want {
+				t.Errorf("ValueIn(%s, %s) = %q, want %q", tc.name, tc.mode, got, tc.want)
+			}
+		})
+	}
+	// The contrast mode keeps its own accent and background.
+	for _, name := range []string{"--fw-cobalt", "--fw-bg"} {
+		if got, want := c.ValueIn(name, "contrast"), contrast[name]; got != want {
+			t.Errorf("ValueIn(%s, contrast) = %q, want the stock contrast %q", name, got, want)
+		}
+	}
+}
+
+func TestConfigUnknownTokenPanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("Overrides with an unknown token did not panic")
+		}
+	}()
+	Config{Tokens: []Token{{Name: "--fw-nope", Light: "1"}}}.Overrides()
+}
+
+func TestConfigTablesAreComplete(t *testing.T) {
+	if len(Accents) < 2 {
+		t.Fatalf("got %d accents, want at least 2", len(Accents))
+	}
+	if Accents[0].Colour.Light != stock("--fw-cobalt").Light || Accents[0].Colour.Dark != stock("--fw-cobalt").Dark {
+		t.Errorf("the first accent is %v, want the stock --fw-cobalt", Accents[0].Colour)
+	}
+	for _, c := range []Corners{CornersSoft, CornersRound} {
+		for _, d := range []Density{DensityCompact, DensityComfortable} {
+			for _, o := range (Config{Corners: c, Density: d}).Overrides() {
+				if !slices.Contains(Configurable(), o.Name) || o.Light == "" {
+					t.Errorf("Corners %d, Density %d sets %s = %q", c, d, o.Name, o.Light)
+				}
+			}
+		}
+	}
+	if Signals[0].Colour.Light != stock("--fw-red").Light || Signals[0].Colour.Dark != stock("--fw-red").Dark {
+		t.Errorf("the first signal is %v, want the stock --fw-red", Signals[0].Colour)
+	}
+	if SystemFonts.Display == "" || SystemFonts.Body == "" || SystemFonts.Code == "" {
+		t.Errorf("SystemFonts = %+v, want three stacks", SystemFonts)
+	}
+}

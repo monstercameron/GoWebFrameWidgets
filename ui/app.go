@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/monstercameron/GoWebFrameWerks/app"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/head"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -14,48 +15,54 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/pages"
 )
 
-var rootStyle = ds.SX("min-height: 100vh; background: var(--fw-bg); color: var(--fw-fg)")
+// rootStyle paints the whole page. The shell carries the colour mode, so it
+// also sets the colour scheme of native parts such as scrollbars and pickers.
+var rootStyle = ds.SX("min-height: 100vh; background: var(--fw-bg); color: var(--fw-fg); color-scheme: var(--fw-color-scheme); font-family: var(--fw-font-body); line-height: var(--fw-leading-normal); transition: var(--fw-transition-fill)")
 
-// linkPrefix is "#" when routes live in the URL fragment, as on static hosting.
-var linkPrefix string
+// theme is the design the site runs on: the stock one. An application tunes
+// its own here; the Controls page tunes a copy live.
+var theme = ds.Config{}
 
 // NewApp wires the routes: design tokens first, then controls, then widgets.
 // The options configure the router.
 func NewApp(opts ...router.MuxOption) *app.App {
 	mux := router.New(opts...)
-	linkPrefix = ""
-	if mux.HashMode() {
-		linkPrefix = "#"
-	}
 	mux.HandleIndex(tokensRoute)
 	mux.Handle("/controls", controlsRoute)
 	mux.Handle("/widgets", widgetsRoute)
+	// base.css comes first: an @import is ignored after any other rule. It
+	// holds the fonts and the document rules typed CSS cannot write
+	// (FRAMEWORK_ERRORS.md, FW-012 and FW-015).
+	global := append([]css.GlobalRule{css.ImportLayered("./base.css", css.LayerReset)}, theme.Globals()...)
 	return app.New(mux,
-		app.WithGlobalCSS(ds.Globals()...),
+		app.WithGlobalCSS(global...),
 		app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: newBundle()}))
 }
 
 // shell puts the top bar above a page body. filter is non-nil only on the
-// widgets page, where the bar shows the gallery filters.
-func shell(ctx context.Context, rc *router.Context, page string, filter *pages.Filter, body h.Node) h.Node {
+// widgets page, where the bar shows the gallery filters. The colour mode is set
+// here, on the shell, because the framework cannot set attributes on <html>
+// (FRAMEWORK_ERRORS.md, FW-015).
+func shell(ctx context.Context, rc *router.Context, page string, filter *pages.Filter, mode *colourMode, body h.Node) h.Node {
 	i18n.SyncDocumentLang(ctx)
-	return h.Div(rootStyle,
+	return h.Div(rootStyle, h.Attr("data-shell", ""), h.BindAttr("data-theme", mode.Current),
 		head.BindTitle(kit.Msg("bar.title."+page).Getter(ctx)),
-		TopBar(ctx, rc, page, filter),
+		TopBar(ctx, rc, page, filter, mode),
 		body,
 		h.Div(h.ID("modal-root")), // portal target for dialogs, drawers and toasts
 	)
 }
 
 func tokensRoute(ctx context.Context, rc *router.Context) h.Node {
-	return shell(ctx, rc, "tokens", nil, pages.TokensPage(ctx, rc))
+	return shell(ctx, rc, "tokens", nil, newColourMode(ctx), pages.TokensPage(ctx, rc))
 }
 
 func controlsRoute(ctx context.Context, rc *router.Context) h.Node {
-	return shell(ctx, rc, "controls", nil, pages.ControlsPage(ctx, rc))
+	mode := newColourMode(ctx)
+	return shell(ctx, rc, "controls", nil, mode, pages.ControlsPage(ctx, mode.Current))
 }
 
 func widgetsRoute(ctx context.Context, rc *router.Context) h.Node {
 	f := pages.NewFilter()
-	return shell(ctx, rc, "widgets", f, pages.WidgetsPage(ctx, rc, f))
+	return shell(ctx, rc, "widgets", f, newColourMode(ctx), pages.WidgetsPage(ctx, rc, f))
 }
