@@ -51,7 +51,9 @@ func browser(kind int, on bool) *param {
 func (l *lab) has(key string) bool { return l.byKey[key] != nil }
 
 // secret reports whether what is typed must stay out of the log.
-func (l *lab) secret() bool { return l.has("kind") && l.s("kind") == "password" }
+func (l *lab) secret() bool {
+	return (l.has("kind") && l.s("kind") == "password") || (l.has("mask") && l.b("mask"))
+}
 
 // attrs are the listeners for the browser events that are switched on.
 func (l *lab) attrs() []h.Item {
@@ -139,3 +141,28 @@ func (l *lab) watchCode(t *rx.Track) string {
 	}
 	return "rx.WatchSync(ctx, func(t *rx.Track) {\n\tv := value(t) // runs now and after every change\n\t_ = v\n})\n\n"
 }
+
+// logList returns a callback for a list of chosen values that writes it to the log.
+func (l *lab) logList(name string) func([]string) {
+	return func(v []string) {
+		quoted := make([]string, len(v))
+		for i, s := range v {
+			quoted[i] = strconv.Quote(s)
+		}
+		l.logf(name + "([" + strings.Join(quoted, ", ") + "])")
+	}
+}
+
+// logInt returns a callback for a whole number that writes it to the log.
+func (l *lab) logInt(name string) func(int) {
+	return func(v int) { l.logf(name + "(" + strconv.Itoa(v) + ")") }
+}
+
+// logRange returns a callback for a pair of numbers that writes both to the log.
+func (l *lab) logRange(name string) func(low, high float64) {
+	f := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	return func(low, high float64) { l.logf(name + "(" + f(low) + ", " + f(high) + ")") }
+}
+
+// logNone returns a callback without arguments that writes its name to the log.
+func (l *lab) logNone(name string) func() { return func() { l.logf(name + "()") } }

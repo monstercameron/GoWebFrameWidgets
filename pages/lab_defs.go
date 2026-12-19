@@ -25,7 +25,8 @@ func title(s string) string {
 // controlLabs is one lab for each control, in picker order.
 func controlLabs() []*lab {
 	return []*lab{buttonLab(), segmentedLab(), checkboxLab(), switchLab(), radioLab(), selectLab(), textFieldLab(),
-		dateLab(), numberLab(), sliderLab(), colorLab(), fileLab(), progressLab(), meterLab(), disclosureLab()}
+		dateLab(), numberLab(), sliderLab(), colorLab(), fileLab(), progressLab(), meterLab(), disclosureLab(),
+		searchLab(), ratingLab(), rangeLab(), comboboxLab(), multiselectLab(), pinLab(), toggleLab(), checkGroupLab(), chipLab(), linkLab(), fieldsetLab(), kbdLab()}
 }
 
 // ---- Checkbox ----------------------------------------------------------------
@@ -211,6 +212,8 @@ func textFieldLab() *lab {
 		flagParam("suggestions", "Suggestions (datalist)", false, true),
 		flagParam("revealable", "Revealable (password)", false, true),
 		flagParam("multiline", "Multiline", false, true),
+		choiceParam("rows", "Rows", "0", true, "0", "3", "6"),
+		flagParam("autoGrow", "AutoGrow", false, true),
 		flagParam("clearable", "Clearable", true, true),
 		choiceParam("maxLength", "MaxLength", "0", true, "0", "40", "120"),
 		choiceParam("autocomplete", "Autocomplete", "off", true, "off", "name", "email", "tel"),
@@ -227,7 +230,7 @@ func textFieldLab() *lab {
 			ac = ""
 		}
 		o := kit.TextFieldOpts{Common: l.common(), Autocomplete: ac, Label: l.text("label"), Value: rx.New(""), Kind: kit.TextKind(l.s("kind")),
-			Placeholder: l.text("placeholder"), Multiline: l.b("multiline"), Clearable: l.b("clearable"), MaxLength: max, Required: l.b("required"),
+			Placeholder: l.text("placeholder"), Multiline: l.b("multiline"), Rows: int(floatOf(l.s("rows"))), AutoGrow: l.b("autoGrow"), Clearable: l.b("clearable"), MaxLength: max, Required: l.b("required"),
 			Pattern: l.s("pattern"), MinLength: int(floatOf(l.s("minLength"))), NoSpellcheck: l.b("noSpellcheck"), Revealable: l.b("revealable"), InputMode: inputMode(l.s("inputMode")), Suggestions: suggestions(l.b("suggestions")),
 			ReadOnly: l.bFn("readOnly"), Invalid: l.bFn("invalid"), Error: l.text("error")}
 		if l.b("onInput") {
@@ -250,6 +253,12 @@ func textFieldLab() *lab {
 		}
 		if l.bT(t, "multiline") {
 			g.add("Multiline", "true")
+		}
+		if r := l.sT(t, "rows"); r != "0" {
+			g.add("Rows", r)
+		}
+		if l.bT(t, "autoGrow") {
+			g.add("AutoGrow", "true")
 		}
 		if l.bT(t, "clearable") {
 			g.add("Clearable", "true")
