@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -86,21 +87,21 @@ func SearchField(ctx context.Context, o SearchFieldOpts) h.Node {
 	in = append(in, o.Attrs...)
 
 	loading := func(t *rx.Track) bool { return orFalse(o.Loading, t) }
-	wrap := []h.Item{cWrapRel, cSearchGrow, h.Input(in...)}
+	wrap := []h.Item{cWrapRel.Sheet(), cSearchGrow.Sheet(), h.Input(in...)}
 	if o.Loading != nil {
 		wrap = append(wrap, h.If(loading, func(context.Context) h.Node {
-			return h.Span(cSearchBusy, h.Aria("hidden", "true"), spinnerNode(SpinnerRing))
+			return h.Span(cSearchBusy.Sheet(), h.Aria("hidden", "true"), spinnerNode(SpinnerRing))
 		}))
 	}
 	if o.Clearable {
 		wrap = append(wrap, clearButton(ctx, id, o.Common, nil, func(t *rx.Track) bool { return o.Value.Get(t) != "" && !loading(t) }, clear))
 	}
-	row := []h.Item{cSearchRow, h.Div(wrap...)}
+	row := []h.Item{cSearchRow.Sheet(), h.Div(wrap...)}
 	if o.Submit {
 		row = append(row, Button(ctx, ButtonOpts{Common: Common{ID: id + "-go", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Mode: o.Mode},
 			Label: Msg("kit.search"), Variant: Secondary, Busy: o.Loading, OnClick: search}))
 	}
-	parts := []h.Item{cField, h.Role("search")}
+	parts := []h.Item{cField.Sheet(), h.Role("search")}
 	if name := nameOf(o.AriaLabel, o.Label); !name.Zero() {
 		parts = append(parts, name.Attr(ctx, "aria-label"))
 	}
@@ -113,7 +114,9 @@ func SearchField(ctx context.Context, o SearchFieldOpts) h.Node {
 }
 
 var (
-	cSearchRow  = ds.SX("display: flex; align-items: stretch; gap: var(--fw-space-xs)")
-	cSearchGrow = ds.SX("flex: 1; min-width: 0")
-	cSearchBusy = ds.SX("position: absolute; inset-inline-end: var(--fw-space-sm); display: grid; place-items: center; color: var(--fw-muted); pointer-events: none")
+	cSearchRow  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; align-items: stretch; gap: var(--fw-space-xs)") }}
+	cSearchGrow = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0") }}
+	cSearchBusy = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: absolute; inset-inline-end: var(--fw-space-sm); display: grid; place-items: center; color: var(--fw-muted); pointer-events: none")
+	}}
 )

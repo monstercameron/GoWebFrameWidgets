@@ -39,9 +39,9 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 	if o.Value == nil {
 		o.Value = rx.New("")
 	}
-	group, button := cGroup, cGroupBtn
+	group, button := cGroup.Sheet(), cGroupBtn.Sheet()
 	if o.Wrap {
-		group, button = cChips, cChipBtn
+		group, button = cChips.Sheet(), cChipBtn.Sheet()
 	}
 	items := []h.Item{group, h.Role("group")}
 	name := o.AriaLabel
@@ -64,7 +64,7 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 				}
 			}),
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
-			h.Span(cText, opt.Label.Node(ctx))}
+			h.Span(cText.Sheet(), opt.Label.Node(ctx))}
 		b = append(b, o.disabledItems()...)
 		if opt.Disabled {
 			b = append(b, h.Disabled(true))

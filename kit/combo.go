@@ -79,7 +79,7 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 			}
 			return opt.Value != "" && cb.Selected(t) == opt.Value
 		}
-		li := []h.Item{cOption, h.ID(cb.OptionID(idx)), h.Role("option"),
+		li := []h.Item{cOption.Sheet(), h.ID(cb.OptionID(idx)), h.Role("option"),
 			h.BindAttr("aria-selected", func(t *rx.Track) string { return cbState(isChosen(t)) }),
 			h.BindAttr("data-active", func(t *rx.Track) string { return cbState(cb.ActiveIndex(t) == idx) })}
 		if opt.Disabled {
@@ -88,17 +88,17 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 			li = append(li, h.On("click", func(h.Event) { cb.SelectOption(idx) }))
 		}
 		if l.multi {
-			li = append(li, cOptRow, h.Span(cOptMark, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			li = append(li, cOptRow.Sheet(), h.Span(cOptMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				if isChosen(t) {
 					return "\u2713"
 				}
 				return ""
 			})))
 		}
-		return h.Li(append(li, h.Span(cText, h.T(opt.Label)))...)
+		return h.Li(append(li, h.Span(cText.Sheet(), h.T(opt.Label)))...)
 	}
 	list := h.If(cb.OpenSignal().Get, func(context.Context) h.Node {
-		items := []h.Item{cMenuPanel, cb.Listbox(), h.Ref(&l.popup), place.Style(), css.BindPx("--c-pop-w", width.Get),
+		items := []h.Item{cMenuPanel.Sheet(), cb.Listbox(), h.Ref(&l.popup), place.Style(), css.BindPx("--c-pop-w", width.Get),
 			// A press in the list must not move focus, or the field would close it
 			// before the click lands.
 			h.On("mousedown", func(h.Event) {}, h.Prevent()),
@@ -110,7 +110,9 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 			items = append(items, h.Aria("multiselectable", "true"))
 		}
 		items = append(items, h.ForSlice(cb.Filtered, func(i int) int { return i }, func(a, b int) bool { return a == b }, row),
-			h.If(empty, func(context.Context) h.Node { return h.Li(cOptNone, h.Role("presentation"), l.noResults.Node(ctx)) }))
+			h.If(empty, func(context.Context) h.Node {
+				return h.Li(cOptNone.Sheet(), h.Role("presentation"), l.noResults.Node(ctx))
+			}))
 		return h.Ul(items...)
 	})
 	return h.Fragment(list, h.Div(ds.SrOnly, h.Aria("live", "polite"), h.If(empty, func(context.Context) h.Node { return l.noResults.Node(ctx) })))
@@ -122,11 +124,17 @@ func indexOf(options []a11y.ComboboxOption, value string) int {
 }
 
 var (
-	cOptRow  = ds.SX("display: flex; align-items: baseline; gap: var(--fw-space-xs)")
-	cOptMark = ds.SX("display: inline-block; flex: none; inline-size: var(--fw-text-base); text-align: center")
-	cOptNone = ds.SX("list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); color: var(--fw-muted)")
+	cOptRow  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; align-items: baseline; gap: var(--fw-space-xs)") }}
+	cOptMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-block; flex: none; inline-size: var(--fw-text-base); text-align: center")
+	}}
+	cOptNone = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); color: var(--fw-muted)")
+	}}
 	// cChevron is the button at the end of a type-ahead field. It is not in the
 	// tab order: the field itself opens the list from the keyboard.
-	cChevron = ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-md); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)",
-		ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, ds.TouchChip(), css.Disabled(ds.Decl("cursor: not-allowed")...))
+	cChevron = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-md); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)",
+			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, ds.TouchChip(), css.Disabled(ds.Decl("cursor: not-allowed")...))
+	}}
 )

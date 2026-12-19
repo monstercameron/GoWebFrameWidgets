@@ -29,15 +29,19 @@ type DateRangePickerOpts struct {
 }
 
 var (
-	rangeDay = sized("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums; transition: var(--fw-transition-fill)",
-		ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
-		ds.Attr(`[data-out="true"]`, "color: var(--fw-muted)"),
-		ds.Attr(`[aria-current="date"]`, "border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)"),
-		ds.Attr(`[data-range="in"]`, "background: var(--fw-accent-tint); border-radius: 0"),
-		ds.Attr(`[data-range="start"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
-		ds.Attr(`[data-range="end"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
-		ds.Attr(`[aria-disabled="true"]`, disabledLook+"; text-decoration: line-through"))
-	rangeSum = ds.SX("margin: 0; font-variant-numeric: tabular-nums; color: var(--fw-fg-soft); min-height: var(--fw-space-lg)")
+	rangeDay = ds.Lazy{Build: func() css.Sheet {
+		return sized("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums; transition: var(--fw-transition-fill)",
+			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+			ds.Attr(`[data-out="true"]`, "color: var(--fw-muted)"),
+			ds.Attr(`[aria-current="date"]`, "border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)"),
+			ds.Attr(`[data-range="in"]`, "background: var(--fw-accent-tint); border-radius: 0"),
+			ds.Attr(`[data-range="start"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
+			ds.Attr(`[data-range="end"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
+			ds.Attr(`[aria-disabled="true"]`, disabledLook+"; text-decoration: line-through"))
+	}}
+	rangeSum = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-variant-numeric: tabular-nums; color: var(--fw-fg-soft); min-height: var(--fw-space-lg)")
+	}}
 )
 
 // DateRangePicker picks a first and a last day on one month grid: the first
@@ -117,7 +121,7 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 	days := []h.Item{}
 	for i := range 7 {
 		n := (int(first) + i) % 7
-		days = append(days, h.Th(calDow, h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return word(t, "wg.day."+strconv.Itoa(n)) })))
+		days = append(days, h.Th(calDow.Sheet(), h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return word(t, "wg.day."+strconv.Itoa(n)) })))
 	}
 	weeks := h.ForSlice(func(t *rx.Track) []string { return []string{picker.ViewMonth(t).ISO()} },
 		func(s string) string { return s }, func(a, b string) bool { return a == b },
@@ -128,7 +132,7 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 				row := make([]h.Item, 0, 7)
 				for _, c := range cells[week : week+7] {
 					iso := c.Date.ISO()
-					row = append(row, h.Td(rangeDay, o.SizeAttr(), h.Attr("data-out", strconv.FormatBool(!c.InMonth)), picker.Cell(c.Date),
+					row = append(row, h.Td(rangeDay.Sheet(), o.SizeAttr(), h.Attr("data-out", strconv.FormatBool(!c.InMonth)), picker.Cell(c.Date),
 						h.BindAttr("data-range", func(t *rx.Track) string { return role(iso, t) }),
 						h.OnKeyDown(func(e h.Event) {
 							if e.Key() == "Enter" || e.Key() == " " {
@@ -166,12 +170,12 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 	}
-	items := box(ctx, o.Common, id, calStyle)
+	items := box(ctx, o.Common, id, calStyle.Sheet())
 	items = append(items, h.Role("group"))
 	if !name.Zero() {
 		items = append(items, name.Attr(ctx, "aria-label"), h.Span(ds.Strong, name.Node(ctx)))
 	}
-	foot := []h.Item{ds.RowBetween, h.P(rangeSum, h.Role("status"), h.Text(summary))}
+	foot := []h.Item{ds.RowBetween, h.P(rangeSum.Sheet(), h.Role("status"), h.Text(summary))}
 	if !o.NoClear {
 		foot = append(foot, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.range.clear"),
 			OnClick: func() {
@@ -180,9 +184,9 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 				report()
 			}}))
 	}
-	items = append(items, h.Div(calBox, colTight,
-		h.Div(calHead, nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle, h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title)), nav("wg.nextmonth", next, picker.NextMonth)),
-		h.Table(calGrid, picker.Grid(), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks),
+	items = append(items, h.Div(calBox.Sheet(), colTight.Sheet(),
+		h.Div(calHead.Sheet(), nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle.Sheet(), h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title)), nav("wg.nextmonth", next, picker.NextMonth)),
+		h.Table(calGrid.Sheet(), picker.Grid(), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks),
 		h.Div(foot...)), hint(ctx, o.Common, id))
 	return o.Themed(h.Div(items...), false)
 }

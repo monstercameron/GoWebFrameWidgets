@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"time"
 
@@ -36,13 +37,25 @@ type CarouselOpts struct {
 }
 
 var (
-	carouselStyle = sized("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
-	carouselView  = ds.SX("position: relative; min-width: 0; min-height: var(--fw-size-slide); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow: hidden")
-	carouselSlide = ds.SX("box-sizing: border-box; min-height: var(--fw-size-slide); padding: var(--fw-space-md); overflow-wrap: break-word", ds.FocusRing)
-	carouselBar   = ds.SX("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)")
-	carouselDots  = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs)")
-	carouselDot   = plainButton("flex: none; box-sizing: border-box; width: var(--fw-space-md); height: var(--fw-space-md); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full)",
-		ds.Attr(`[aria-current="true"]`, "background: var(--fw-fg)"), ds.Hover("background: var(--fw-subtle-hover)"), ds.TouchChip())
+	carouselStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+	}}
+	carouselView = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: relative; min-width: 0; min-height: var(--fw-size-slide); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow: hidden")
+	}}
+	carouselSlide = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("box-sizing: border-box; min-height: var(--fw-size-slide); padding: var(--fw-space-md); overflow-wrap: break-word", ds.FocusRing)
+	}}
+	carouselBar = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)")
+	}}
+	carouselDots = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs)")
+	}}
+	carouselDot = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("flex: none; box-sizing: border-box; width: var(--fw-space-md); height: var(--fw-space-md); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full)",
+			ds.Attr(`[aria-current="true"]`, "background: var(--fw-fg)"), ds.Hover("background: var(--fw-subtle-hover)"), ds.TouchChip())
+	}}
 )
 
 // Carousel shows one slide at a time, with previous and next buttons and a dot
@@ -118,7 +131,7 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 	}
 
 	slides := make([]h.Item, 0, n+1)
-	slides = append(slides, carouselView, h.OnPointerEnter(func(h.Event) { hovered.Set(true) }), h.OnPointerLeave(func(h.Event) { hovered.Set(false) }),
+	slides = append(slides, carouselView.Sheet(), h.OnPointerEnter(func(h.Event) { hovered.Set(true) }), h.OnPointerLeave(func(h.Event) { hovered.Set(false) }),
 		h.OnFocusIn(func(h.Event) { inside.Set(true) }), h.OnFocusOut(func(h.Event) { inside.Set(false) }),
 		h.BindAttr("aria-live", func(t *rx.Track) string {
 			if playing.Get(t) {
@@ -140,7 +153,7 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 		i, s := i, s
 		shown := func(t *rx.Track) bool { return cur.Get(t) == i }
 		slides = append(slides, anim.If(shown, ds.FadeTrans, func(ctx context.Context) h.Node {
-			attrs := []h.Item{carouselSlide, h.ID(id + "-slide-" + strconv.Itoa(i)), h.Role("group"), kit.Msg("wg.slide").Attr(ctx, "aria-roledescription"), h.TabIndex(0),
+			attrs := []h.Item{carouselSlide.Sheet(), h.ID(id + "-slide-" + strconv.Itoa(i)), h.Role("group"), kit.Msg("wg.slide").Attr(ctx, "aria-roledescription"), h.TabIndex(0),
 				h.BindAttr("aria-label", func(t *rx.Track) string {
 					if s.Label.Zero() {
 						return of(t, i)
@@ -151,9 +164,9 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 		}))
 	}
 
-	controls := []h.Item{carouselBar}
+	controls := []h.Item{carouselBar.Sheet()}
 	if !o.NoArrows {
-		controls = append(controls, h.Div(rowWrap, arrow("wg.prevslide", prev, -1, atStart), arrow("wg.nextslide", next, 1, atEnd)))
+		controls = append(controls, h.Div(rowWrap.Sheet(), arrow("wg.prevslide", prev, -1, atStart), arrow("wg.nextslide", next, 1, atEnd)))
 	}
 	if o.Autoplay {
 		controls = append(controls, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
@@ -167,17 +180,17 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 			}), OnClick: func() { playing.Set(!playing.Peek()) }}))
 	}
 	if !o.NoDots && n > 1 {
-		dots := []h.Item{carouselDots, h.Role("group"), kit.Msg("wg.slides").Attr(ctx, "aria-label")}
+		dots := []h.Item{carouselDots.Sheet(), h.Role("group"), kit.Msg("wg.slides").Attr(ctx, "aria-label")}
 		for i := range o.Slides {
 			i := i
-			dots = append(dots, h.Button(carouselDot, h.Type("button"), h.Attr("data-size", "md"), h.Aria("controls", id+"-slide-"+strconv.Itoa(i)),
+			dots = append(dots, h.Button(carouselDot.Sheet(), h.Type("button"), h.Attr("data-size", "md"), h.Aria("controls", id+"-slide-"+strconv.Itoa(i)),
 				h.BindAttr("aria-label", func(t *rx.Track) string { return of(t, i) }),
 				h.BindAttr("aria-current", func(t *rx.Track) string { return strconv.FormatBool(cur.Get(t) == i) }),
 				h.Click(func() { set(i) })))
 		}
 		controls = append(controls, h.Div(dots...))
 	}
-	items := box(ctx, o.Common, id, carouselStyle)
+	items := box(ctx, o.Common, id, carouselStyle.Sheet())
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel

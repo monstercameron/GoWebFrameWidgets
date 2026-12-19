@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"slices"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -101,7 +102,9 @@ func (m *ModeToggle) after(cur string) string {
 	return m.modes[(slices.Index(m.modes, cur)+1)%len(m.modes)]
 }
 
-var modeGroup = sized("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+var modeGroup = ds.Lazy{Build: func() css.Sheet {
+	return sized("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+}}
 
 // Node renders the switch.
 func (m *ModeToggle) Node(ctx context.Context) h.Node {
@@ -139,5 +142,5 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 	attrs := append([]h.Item{h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Attrs: attrs},
 		Label: label, Icon: "◐", IconOnly: o.IconOnly, Variant: kit.Secondary, OnClick: m.Next})
-	return o.Themed(h.Span(modeGroup, button), false)
+	return o.Themed(h.Span(modeGroup.Sheet(), button), false)
 }

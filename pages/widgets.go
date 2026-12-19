@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,7 +38,7 @@ func inCategory(labs []*lab, category string) []*lab {
 
 // wbCount is the line that says how many widgets the category shows. The rest
 // of the layout is the controls page's sheets.
-var wbCount = ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)")
+var wbCount = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
 
 // WidgetsPage is the widget workbench. Every widget is on the page at once, each in
 // a section of its own with its constructor, a live preview, every option as a
@@ -55,28 +56,28 @@ func WidgetsPage(ctx context.Context, rc *router.Context, filter *Filter) h.Node
 	// The index follows the category, so it only lists what the page shows.
 	list := h.ForSlice(func(t *rx.Track) []string { return []string{filter.Type.Get(t)} }, self, same,
 		func(ctx context.Context, category rx.Read[string], _ rx.Read[int]) h.Node {
-			entries := []h.Item{index, kit.Msg("wb.index").Attr(ctx, "aria-label")}
+			entries := []h.Item{index.Sheet(), kit.Msg("wb.index").Attr(ctx, "aria-label")}
 			for _, l := range inCategory(labs, category.Peek()) {
 				at := slices.IndexFunc(labs, func(o *lab) bool { return o.id == l.id })
 				ref := &refs[at]
-				entries = append(entries, h.Li(indexItem,
-					h.Button(indexBtn, h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
-						h.Span(h.T(l.name)), h.Span(indexCtor, h.T(widgetCtor(l))))))
+				entries = append(entries, h.Li(indexItem.Sheet(),
+					h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
+						h.Span(h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(widgetCtor(l))))))
 			}
 			return h.Ul(entries...)
 		})
 
 	sections := make([]h.Item, 0, len(labs)+1)
-	sections = append(sections, controls)
+	sections = append(sections, controls.Sheet())
 	for i, l := range labs {
 		ctor := widgetCtor(l)
 		title := "widget-" + l.id + "-title"
-		sections = append(sections, h.Section(ctlSect, labHidden, h.ID("widget-"+l.id), h.Aria("labelledby", title), h.Ref(&refs[i]), h.Attr("data-category", l.category),
+		sections = append(sections, h.Section(ctlSect.Sheet(), labHidden.Sheet(), h.ID("widget-"+l.id), h.Aria("labelledby", title), h.Ref(&refs[i]), h.Attr("data-category", l.category),
 			h.BindAttr("data-hidden", func(t *rx.Track) string { return strconv.FormatBool(!shown(t, l)) }),
-			h.Div(ctlHead,
-				h.H2(ctlTitle, h.ID(title), h.T(l.name)),
-				h.Code(ctlSig, h.T(widgetSignature(ctor, l))),
-				h.Span(ctlParams, h.Span(kit.Msg("ctl.params").Node(ctx)), h.Span(ds.TNum, h.T(strconv.Itoa(len(l.params)))))),
+			h.Div(ctlHead.Sheet(),
+				h.H2(ctlTitle.Sheet(), h.ID(title), h.T(l.name)),
+				h.Code(ctlSig.Sheet(), h.T(widgetSignature(ctor, l))),
+				h.Span(ctlParams.Sheet(), h.Span(kit.Msg("ctl.params").Node(ctx)), h.Span(ds.TNum, h.T(strconv.Itoa(len(l.params)))))),
 			l.form(ctx, func(*rx.Track) bool { return true }, copy)))
 	}
 
@@ -88,19 +89,19 @@ func WidgetsPage(ctx context.Context, rc *router.Context, filter *Filter) h.Node
 		return kit.Msg("wb.count", i18n.Str("shown", strconv.Itoa(len(inCategory(labs, filter.Type.Get(t))))), i18n.Str("total", strconv.Itoa(len(labs)))).Resolve(ctx)
 	})
 
-	return h.Main(ctlPage,
-		h.Header(headWrap,
-			h.P(headKick, kit.Msg("wb.kicker").Node(ctx)),
-			h.H1(headTitle, kit.Msg("w.title").Node(ctx)),
-			h.P(headLead, kit.Msg("wb.lead").Node(ctx))),
-		h.Div(bench,
-			h.Aside(side, kit.Msg("wb.side").Attr(ctx, "aria-label"),
-				h.Section(sideBlock, h.Aria("labelledby", "wb-filter-title"),
-					h.H2(sideTitle, h.ID("wb-filter-title"), kit.Msg("wb.filter").Node(ctx)),
+	return h.Main(ctlPage.Sheet(),
+		h.Header(headWrap.Sheet(),
+			h.P(headKick.Sheet(), kit.Msg("wb.kicker").Node(ctx)),
+			h.H1(headTitle.Sheet(), kit.Msg("w.title").Node(ctx)),
+			h.P(headLead.Sheet(), kit.Msg("wb.lead").Node(ctx))),
+		h.Div(bench.Sheet(),
+			h.Aside(side.Sheet(), kit.Msg("wb.side").Attr(ctx, "aria-label"),
+				h.Section(sideBlock.Sheet(), h.Aria("labelledby", "wb-filter-title"),
+					h.H2(sideTitle.Sheet(), h.ID("wb-filter-title"), kit.Msg("wb.filter").Node(ctx)),
 					kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: "wb-category", Size: kit.SizeSm}, Label: kit.Msg("wb.filter"), Value: filter.Type, Options: typeOpts, Wrap: true}),
-					h.P(wbCount, h.Role("status"), count.Node(ctx))),
-				h.Nav(sideBlock, h.Aria("labelledby", "wb-index-title"),
-					h.H2(sideTitle, h.ID("wb-index-title"), kit.Msg("wb.index").Node(ctx)),
+					h.P(wbCount.Sheet(), h.Role("status"), count.Node(ctx))),
+				h.Nav(sideBlock.Sheet(), h.Aria("labelledby", "wb-index-title"),
+					h.H2(sideTitle.Sheet(), h.ID("wb-index-title"), kit.Msg("wb.index").Node(ctx)),
 					list)),
 			h.Div(sections...)),
 		toasts)

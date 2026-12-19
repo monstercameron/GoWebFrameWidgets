@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
@@ -39,13 +40,21 @@ type CommandOpts struct {
 }
 
 var (
-	paletteBox = ds.SX("width: 100%; max-width: var(--fw-size-command); max-height: 100%; border-radius: var(--fw-radius-lg); gap: var(--fw-space-xs); padding: var(--fw-space-sm)", surface)
-	paletteIn  = ds.SX("width: 100%; box-sizing: border-box; min-height: var(--c-icon); padding: var(--c-pad); font: inherit; font-size: var(--fw-text-lg); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)", ds.FocusRing)
-	paletteUL  = ds.SX("margin: 0; padding: 0; list-style: none; max-height: var(--fw-size-popup); overflow-y: auto")
-	paletteRow = sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer",
-		ds.Hover("background: var(--fw-subtle-hover)"),
-		ds.Attr(`[data-active="true"]`, "background: var(--fw-fg); color: var(--fw-bg); --w-hint: var(--fw-bg)"),
-		ds.Attr(`[aria-disabled="true"]`, disabledLook))
+	paletteBox = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("width: 100%; max-width: var(--fw-size-command); max-height: 100%; border-radius: var(--fw-radius-lg); gap: var(--fw-space-xs); padding: var(--fw-space-sm)", surface.Sheet())
+	}}
+	paletteIn = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("width: 100%; box-sizing: border-box; min-height: var(--c-icon); padding: var(--c-pad); font: inherit; font-size: var(--fw-text-lg); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)", ds.FocusRing)
+	}}
+	paletteUL = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; padding: 0; list-style: none; max-height: var(--fw-size-popup); overflow-y: auto")
+	}}
+	paletteRow = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer",
+			ds.Hover("background: var(--fw-subtle-hover)"),
+			ds.Attr(`[data-active="true"]`, "background: var(--fw-fg); color: var(--fw-bg); --w-hint: var(--fw-bg)"),
+			ds.Attr(`[aria-disabled="true"]`, disabledLook))
+	}}
 )
 
 // CommandPalette is a searchable list of everything the page can do, opened by a
@@ -90,7 +99,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 	})
 	disabled := func() bool { return o.IsDisabled(rx.Untracked()) }
 
-	trigger := []h.Item{fit, o.SizeAttr(), when(!o.TriggerLabel.Zero(), func() h.Node {
+	trigger := []h.Item{fit.Sheet(), o.SizeAttr(), when(!o.TriggerLabel.Zero(), func() h.Node {
 		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger()}, o.Attrs...)},
 			Label: o.TriggerLabel, Variant: kit.Secondary, Shortcut: o.Hotkey})
 	})}
@@ -149,28 +158,28 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 				rx.After(ctx, 0, dlg.Close)
 			}
 		})
-		box := []h.Item{paletteBox, dlg.Dialog(), o.SizeAttr(), label.Attr(ctx, "aria-label"),
+		box := []h.Item{paletteBox.Sheet(), dlg.Dialog(), o.SizeAttr(), label.Attr(ctx, "aria-label"),
 			h.H2(ds.SrOnly, dlg.Title(), label.Node(ctx)),
 			h.P(ds.SrOnly, dlg.Desc(), placeholder.Node(ctx)),
-			h.Input(paletteIn, h.Type("text"), cb.Input(), placeholder.Attr(ctx, "placeholder"), placeholder.Attr(ctx, "aria-label")),
+			h.Input(paletteIn.Sheet(), h.Type("text"), cb.Input(), placeholder.Attr(ctx, "placeholder"), placeholder.Attr(ctx, "aria-label")),
 			cb.Panel(func(i int, opt a11y.ComboboxOption) h.Node {
 				c := byID[opt.Value]
-				row := []h.Item{paletteRow, cb.Option(i), o.SizeAttr(),
+				row := []h.Item{paletteRow.Sheet(), cb.Option(i), o.SizeAttr(),
 					h.BindAttr("data-active", flag(func(t *rx.Track) bool { return cb.ActiveIndex(t) == i }))}
 				if opt.Disabled {
 					row = append(row, h.Aria("disabled", "true"))
 				}
-				row = append(row, h.Span(grow, h.T(opt.Label)))
+				row = append(row, h.Span(grow.Sheet(), h.T(opt.Label)))
 				if !c.Group.Zero() {
-					row = append(row, h.Span(menuHint, c.Group.Node(ctx)))
+					row = append(row, h.Span(menuHint.Sheet(), c.Group.Node(ctx)))
 				}
 				if c.Shortcut != "" {
-					row = append(row, h.Span(menuHint, h.Aria("hidden", "true"), h.T(c.Shortcut)))
+					row = append(row, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(c.Shortcut)))
 				}
 				return h.Li(row...)
-			}, paletteUL),
+			}, paletteUL.Sheet()),
 			h.If(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, func(context.Context) h.Node {
-				return h.P(subStyle, h.Role("status"), empty.Node(ctx))
+				return h.P(subStyle.Sheet(), h.Role("status"), empty.Node(ctx))
 			}),
 		}
 		return h.Div(box...)
@@ -184,8 +193,8 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 			mode = h.BindAttr("data-theme", o.Mode)
 		}
 		return h.Div(mode,
-			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim, dlg.Backdrop()) }),
-			h.Div(layer, h.Attr("data-top", "true"),
+			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
+			h.Div(layer.Sheet(), h.Attr("data-top", "true"),
 				anim.If(dlg.IsOpen, ds.FadeTrans, palette)))
 	})
 	return h.Fragment(h.Span(trigger...), overlay)

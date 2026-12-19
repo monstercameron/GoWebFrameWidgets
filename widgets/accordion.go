@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
@@ -44,13 +45,23 @@ type AccordionOpts struct {
 }
 
 var (
-	accRoot = sized("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
-		ds.Attr(`[data-flush="true"]`, "border: none; border-radius: 0"))
-	accItem    = ds.SX("min-width: 0", ds.Attr(`[data-first="false"]`, "border-top: var(--fw-line-subtle)"))
-	accHead    = ds.SX("margin: 0; font: inherit")
-	accButton  = plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-weight: var(--fw-weight-semibold)", ds.Hover("background: var(--fw-subtle-hover)"))
-	accMark    = ds.SX("flex: none; width: var(--fw-text-lg); text-align: center; color: var(--fw-muted); transition: var(--fw-transition-transform)", ds.Attr(`[data-turn="true"]`, "transform: rotate(var(--fw-motion-turn))"))
-	accContent = ds.SX("padding: var(--c-pad); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+	accRoot = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+			ds.Attr(`[data-flush="true"]`, "border: none; border-radius: 0"))
+	}}
+	accItem = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("min-width: 0", ds.Attr(`[data-first="false"]`, "border-top: var(--fw-line-subtle)"))
+	}}
+	accHead   = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font: inherit") }}
+	accButton = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-weight: var(--fw-weight-semibold)", ds.Hover("background: var(--fw-subtle-hover)"))
+	}}
+	accMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: none; width: var(--fw-text-lg); text-align: center; color: var(--fw-muted); transition: var(--fw-transition-transform)", ds.Attr(`[data-turn="true"]`, "transform: rotate(var(--fw-motion-turn))"))
+	}}
+	accContent = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--c-pad); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+	}}
 )
 
 // Accordion stacks sections that open and close under their headings.
@@ -64,7 +75,7 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 		Multiple: o.Multiple, Collapsible: &collapsible, InitialOpen: o.Open, IDPrefix: id, OnChange: o.OnChange,
 		DisabledFn: func(i int, t *rx.Track) bool { return o.Sections[i].Disabled || o.IsDisabled(t) },
 	})
-	items := box(ctx, o.Common, id, accRoot)
+	items := box(ctx, o.Common, id, accRoot.Sheet())
 	if o.Flush {
 		items = append(items, h.Attr("data-flush", "true"))
 	}
@@ -72,16 +83,16 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 	for i, s := range o.Sections {
 		i, s := i, s
 		open := rx.At(acc.IsExpanded, i)
-		button := []h.Item{accButton, h.Type("button"), o.SizeAttr(), acc.Trigger(i)}
+		button := []h.Item{accButton.Sheet(), h.Type("button"), o.SizeAttr(), acc.Trigger(i)}
 		if s.Disabled || o.Disabled != nil {
 			button = append(button, h.DisabledIf(func(t *rx.Track) bool { return s.Disabled || o.IsDisabled(t) }))
 		}
-		button = append(button, h.Span(grow, s.Title.Node(ctx)), text(ctx, s.Badge, "span", tabBadge))
+		button = append(button, h.Span(grow.Sheet(), s.Title.Node(ctx)), text(ctx, s.Badge, "span", tabBadge.Sheet()))
 		switch o.Marker {
 		case MarkerPlus:
-			button = append(button, h.Span(accMark, h.Aria("hidden", "true"), h.BindAttr("data-turn", flag(open)), h.T("+")))
+			button = append(button, h.Span(accMark.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-turn", flag(open)), h.T("+")))
 		case MarkerChevron:
-			button = append(button, h.Span(accMark, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			button = append(button, h.Span(accMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				if open(t) {
 					return "\u25b4"
 				}
@@ -92,11 +103,11 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 		if i == 0 {
 			first = "true"
 		}
-		items = append(items, h.Div(accItem, h.Attr("data-first", first),
-			heading(o.HeadingLevel, accHead, h.Button(button...)),
+		items = append(items, h.Div(accItem.Sheet(), h.Attr("data-first", first),
+			heading(o.HeadingLevel, accHead.Sheet(), h.Button(button...)),
 			h.Div(h.ID(acc.PanelID(i)), h.Role("region"), h.Aria("labelledby", acc.TriggerID(i)),
 				anim.If(open, anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse")))), func(ctx context.Context) h.Node {
-					return h.Div(accContent, content(ctx, s.Body))
+					return h.Div(accContent.Sheet(), content(ctx, s.Body))
 				}))))
 	}
 	return o.Themed(h.Div(items...), true)

@@ -67,26 +67,26 @@ func (c *cart) valueAxis(ticks []float64, sy linear, label func(float64) string,
 	for _, v := range ticks {
 		y := sy.at(v)
 		if grid {
-			c.add(h.Line(chGrid, atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y)))
+			c.add(h.Line(chGrid.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y)))
 		}
-		c.add(h.Line(chAxis, atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
-			txt(chTick, axisX+dir*(tickLen()+mt.tight), y, anchor, label(v)))
+		c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
+			txt(chTick.Sheet(), axisX+dir*(tickLen()+mt.tight), y, anchor, label(v)))
 	}
-	c.add(h.Line(chAxis, atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
+	c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
 	if title != "" {
 		tx := mt.label / 2
 		if c.e.rtl {
 			tx = c.e.w - mt.label/2
 		}
 		ty := (c.t + c.b) / 2
-		c.add(h.Elem("text", chAxisTx, atf("x", tx), atf("y", ty), at("text-anchor", "middle"), at("dominant-baseline", "central"),
+		c.add(h.Elem("text", chAxisTx.Sheet(), atf("x", tx), atf("y", ty), at("text-anchor", "middle"), at("dominant-baseline", "central"),
 			at("transform", turn(-quarter, tx, ty)), h.T(title)))
 	}
 }
 
 // baseline draws the horizontal axis line along the bottom.
 func (c *cart) baseline() {
-	c.add(h.Line(chAxis, atf("x1", c.l), atf("x2", c.r), atf("y1", c.b), atf("y2", c.b)))
+	c.add(h.Line(chAxis.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", c.b), atf("y2", c.b)))
 }
 
 // numberAxis draws the horizontal axis for numbers or times.
@@ -96,16 +96,16 @@ func (c *cart) numberAxis(ticks []float64, sx linear, label func(float64) string
 	for _, v := range ticks {
 		x := c.fx(sx.at(v))
 		if grid {
-			c.add(h.Line(chGrid, atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b)))
+			c.add(h.Line(chGrid.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b)))
 		}
-		c.add(h.Line(chAxis, atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
+		c.add(h.Line(chAxis.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
 		s := label(v)
 		w := textW(s, mt.tick)
 		if math.Abs(x-last) < w+mt.gap {
 			continue // two labels would touch: keep the first
 		}
 		last = x
-		c.add(txt(chTick, x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", s))
+		c.add(txt(chTick.Sheet(), x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", s))
 	}
 	c.xTitle(title)
 }
@@ -124,18 +124,18 @@ func (c *cart) bandAxis(labels []string, b band, title string) {
 	}
 	for i, s := range labels {
 		x := c.fx(b.center(i))
-		c.add(h.Line(chAxis, atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
+		c.add(h.Line(chAxis.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
 		if i%stride != 0 {
 			continue
 		}
-		c.add(txt(chTick, x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", truncate(s, b.step()*float64(stride), mt.tick)))
+		c.add(txt(chTick.Sheet(), x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", truncate(s, b.step()*float64(stride), mt.tick)))
 	}
 	c.xTitle(title)
 }
 
 func (c *cart) xTitle(title string) {
 	if title != "" {
-		c.add(txt(chAxisTx, (c.l+c.r)/2, c.e.height()-mt.label/2, "middle", title))
+		c.add(txt(chAxisTx.Sheet(), (c.l+c.r)/2, c.e.height()-mt.label/2, "middle", title))
 	}
 }
 
@@ -148,10 +148,10 @@ func (c *cart) rowAxis(labels []string, b band) {
 	}
 	for i, s := range labels {
 		y := b.center(i)
-		c.add(h.Line(chAxis, atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
-			txt(chTick, axisX+dir*(tickLen()+mt.tight), y, anchor, truncate(s, math.Abs(axisX-c.sideEdge()), mt.tick)))
+		c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
+			txt(chTick.Sheet(), axisX+dir*(tickLen()+mt.tight), y, anchor, truncate(s, math.Abs(axisX-c.sideEdge()), mt.tick)))
 	}
-	c.add(h.Line(chAxis, atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
+	c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
 }
 
 // sideEdge is the outer edge of the label margin.
@@ -181,10 +181,10 @@ func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) {
 			if a.To > a.At {
 				y2 := sy.at(a.To)
 				top, bot := math.Min(y, y2), math.Max(y, y2)
-				c.body = append([]h.Item{h.SVGRect(chBand, atf("x", c.l), atf("y", math.Max(top, c.t)), atf("width", c.r-c.l), atf("height", math.Max(math.Min(bot, c.b)-math.Max(top, c.t), 0)))}, c.body...)
+				c.body = append([]h.Item{h.SVGRect(chBand.Sheet(), atf("x", c.l), atf("y", math.Max(top, c.t)), atf("width", c.r-c.l), atf("height", math.Max(math.Min(bot, c.b)-math.Max(top, c.t), 0)))}, c.body...)
 				y = top
 			} else {
-				c.add(h.Line(chRef, atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y)))
+				c.add(h.Line(chRef.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y)))
 			}
 			c.refLabel(label, y)
 		case a.Axis == AxisX && sx != nil:
@@ -192,13 +192,13 @@ func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) {
 			if a.To > a.At {
 				x2 := c.fx(sx.at(a.To))
 				left, right := math.Min(x, x2), math.Max(x, x2)
-				c.body = append([]h.Item{h.SVGRect(chBand, atf("x", math.Max(left, c.l)), atf("y", c.t), atf("width", math.Max(math.Min(right, c.r)-math.Max(left, c.l), 0)), atf("height", c.b-c.t))}, c.body...)
+				c.body = append([]h.Item{h.SVGRect(chBand.Sheet(), atf("x", math.Max(left, c.l)), atf("y", c.t), atf("width", math.Max(math.Min(right, c.r)-math.Max(left, c.l), 0)), atf("height", c.b-c.t))}, c.body...)
 				x = left
 			} else {
-				c.add(h.Line(chRef, atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b)))
+				c.add(h.Line(chRef.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b)))
 			}
 			if label != "" {
-				c.add(txt(chRefTx, x+mt.tight, c.t+mt.tick/2+mt.tight, "start", label))
+				c.add(txt(chRefTx.Sheet(), x+mt.tight, c.t+mt.tick/2+mt.tight, "start", label))
 			}
 		}
 	}
@@ -210,13 +210,13 @@ func (c *cart) refLabel(label string, y float64) {
 		return
 	}
 	if c.e.rtl {
-		c.add(txt(chRefTx, c.l+mt.tight, y-mt.tick/2-mt.tight, "start", label))
+		c.add(txt(chRefTx.Sheet(), c.l+mt.tight, y-mt.tick/2-mt.tight, "start", label))
 		return
 	}
-	c.add(txt(chRefTx, c.r-mt.tight, y-mt.tick/2-mt.tight, "end", label))
+	c.add(txt(chRefTx.Sheet(), c.r-mt.tight, y-mt.tick/2-mt.tight, "end", label))
 }
 
 // emptyNote is the message drawn when there is nothing to plot.
 func (c *cart) emptyNote(w, hgt float64, msg string) {
-	c.body = append(c.body, txt(chEmpty, w/2, hgt/2, "middle", msg))
+	c.body = append(c.body, txt(chEmpty.Sheet(), w/2, hgt/2, "middle", msg))
 }

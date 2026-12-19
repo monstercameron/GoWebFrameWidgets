@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -39,7 +40,7 @@ func Fieldset(ctx context.Context, o FieldsetOpts) h.Node {
 		warn("Fieldset", o.Common, o.Legend, o.problems())
 	}
 	id := o.ElementID(ctx, "fs")
-	body := []h.Item{cFsBody}
+	body := []h.Item{cFsBody.Sheet()}
 	switch o.Layout {
 	case FieldsetInline:
 		body = append(body, h.Attr("data-layout", "row"))
@@ -47,7 +48,7 @@ func Fieldset(ctx context.Context, o FieldsetOpts) h.Node {
 		body = append(body, h.Attr("data-layout", "grid"))
 	}
 	body = append(body, o.Body...)
-	fs := []h.Item{cFieldset, h.ID(id), o.SizeAttr(), legendNode(ctx, o.Legend, o.Required)}
+	fs := []h.Item{cFieldset.Sheet(), h.ID(id), o.SizeAttr(), legendNode(ctx, o.Legend, o.Required)}
 	if !o.AriaLabel.Zero() {
 		fs = append(fs, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
@@ -61,6 +62,8 @@ func Fieldset(ctx context.Context, o FieldsetOpts) h.Node {
 	return o.Themed(h.Fieldset(fs...), true)
 }
 
-var cFsBody = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0",
-	ds.Attr(`[data-layout="row"]`, "flex-direction: row; flex-wrap: wrap; align-items: flex-start"),
-	ds.Attr(`[data-layout="grid"]`, "display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fw-size-col-form)), 1fr)); align-items: start"))
+var cFsBody = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0",
+		ds.Attr(`[data-layout="row"]`, "flex-direction: row; flex-wrap: wrap; align-items: flex-start"),
+		ds.Attr(`[data-layout="grid"]`, "display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fw-size-col-form)), 1fr)); align-items: start"))
+}}

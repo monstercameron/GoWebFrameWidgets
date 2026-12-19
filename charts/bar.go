@@ -214,7 +214,7 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 	neg := make([]float64, n)
 	for k, i := range visible {
 		name := m.legend[i].name
-		g := []h.Item{chSeries, seriesAttr(i)}
+		g := []h.Item{chSeries.Sheet(), seriesAttr(i)}
 		for j := 0; j < n; j++ {
 			v := val(i, j)
 			v0, v1 := 0.0, v
@@ -232,8 +232,8 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 				kk, kn = 0, 1
 			}
 			x, y, w, hh := box(j, kk, kn, v0, v1)
-			g = append(g, h.SVGRect(chSolid, atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0))),
-				h.SVGRect(chHatch, atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, i)+")")))
+			g = append(g, h.SVGRect(chSolid.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0))),
+				h.SVGRect(chHatch.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, i)+")")))
 			ax, ay := x+w/2, y
 			if b.horizontal {
 				ax, ay = x+w, y+hh/2
@@ -245,10 +245,10 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 				s := fv(v)
 				if b.horizontal {
 					if w > textW(s, mt.tick)+mt.gap {
-						g = append(g, txt(chValTx, x+w/2, y+hh/2, "middle", s))
+						g = append(g, txt(chValTx.Sheet(), x+w/2, y+hh/2, "middle", s))
 					}
 				} else if w > textW(s, mt.tick) && hh > mt.tick+mt.tight {
-					g = append(g, txt(chValTx, x+w/2, y+hh/2, "middle", s))
+					g = append(g, txt(chValTx.Sheet(), x+w/2, y+hh/2, "middle", s))
 				}
 			}
 			head := labels[j]

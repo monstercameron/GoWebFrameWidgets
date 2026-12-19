@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -12,7 +13,7 @@ import (
 )
 
 // flush drops a paragraph's own margins: the disclosure body already pads it.
-var flush = ds.SX("margin: 0")
+var flush = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0") }}
 
 // disclosureLab shows the browser's details and summary. With a group name two
 // disclosures are rendered so the one-at-a-time behaviour is visible.
@@ -26,7 +27,7 @@ func disclosureLab() *lab {
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Group: l.s("group"),
-			Body: []h.Item{h.P(ds.Soft, flush, h.Text(l.sFn("body")))}}
+			Body: []h.Item{h.P(ds.Soft, flush.Sheet(), h.Text(l.sFn("body")))}}
 		if l.b("onToggle") {
 			o.OnToggle = l.logBool("OnToggle")
 		}
@@ -35,7 +36,7 @@ func disclosureLab() *lab {
 			return first
 		}
 		other := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure-2"), Summary: kit.Lit("Storage"), Group: l.s("group"),
-			Body: []h.Item{h.P(ds.Soft, flush, h.T("Retract the plunger and store the indicator face up."))}}
+			Body: []h.Item{h.P(ds.Soft, flush.Sheet(), h.T("Retract the plunger and store the indicator face up."))}}
 		if l.b("onToggle") {
 			other.OnToggle = l.logBool("Storage OnToggle")
 		}

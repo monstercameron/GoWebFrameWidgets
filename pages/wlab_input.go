@@ -74,7 +74,7 @@ func formLab() *lab {
 				log := l.logValue("OnChange")
 				o.OnChange = func(name, value string) { log(name + "=" + value) }
 			}
-			return wide(widgets.Form(ctx, o), h.Div(h.Aria("live", "polite"), h.P(ds.Muted, flush, h.Text(func(t *rx.Track) string {
+			return wide(widgets.Form(ctx, o), h.Div(h.Aria("live", "polite"), h.P(ds.Muted, flush.Sheet(), h.Text(func(t *rx.Track) string {
 				if v := saved.Get(t); v != "" {
 					return "Saved " + v + "."
 				}

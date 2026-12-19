@@ -218,46 +218,78 @@ func (l *lab) commonCode(t *rx.Track) string {
 var (
 	// On phones the grid becomes one flex column, and the preview column dissolves
 	// into it, so the preview itself can stick over all the parameters.
-	labGrid = ds.SX("display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--fw-space-md); align-items: start", mediaNarrow("display: flex; flex-direction: column; align-items: stretch"), css.Media(ds.At2XL, ds.Decl("grid-template-columns: minmax(0, 2fr) minmax(0, 3fr)")...))
+	labGrid = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--fw-space-md); align-items: start", mediaNarrow("display: flex; flex-direction: column; align-items: stretch"), css.Media(ds.At2XL, ds.Decl("grid-template-columns: minmax(0, 2fr) minmax(0, 3fr)")...))
+	}}
 	// The preview column sticks below the top bar while the parameters scroll.
 	// The bar wraps onto two rows below the LG breakpoint, and scrolls away on
 	// short screens.
-	labLeft = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); position: sticky; top: calc(var(--fw-size-bar) + var(--fw-space-md))",
-		css.Media(ds.BelowLG, ds.Decl("top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-md))")...),
-		css.Media(ds.Short, ds.Decl("top: var(--fw-space-xs)")...),
-		mediaNarrow("display: contents"))
-	labGroup = ds.SX("grid-column: 1 / -1; margin: var(--fw-space-sm) 0 0; padding-top: var(--fw-space-sm); border-top: var(--fw-border-width) solid var(--fw-border); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
-	labLog   = ds.SX("margin: 0; min-height: var(--fw-size-log-min); max-height: var(--fw-size-log); overflow-y: auto; padding: var(--fw-space-sm) var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); white-space: pre",
-		css.Media(ds.Short, ds.Decl("min-height: var(--fw-control-icon); max-height: var(--fw-size-log-short)")...))
-	labStage = ds.SX("display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--fw-space-sm); min-height: var(--fw-size-stage); padding: var(--fw-space-lg); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)",
-		mediaNarrow("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-md)"),
-		css.Media(ds.Short, ds.Decl("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-sm)")...),
-		// Only tall phones can spare the room for a pinned preview.
-		css.Media(ds.TallPhone, ds.Decl("position: sticky; top: 0; z-index: var(--fw-z-raised)")...))
-	labConfig  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); padding: var(--fw-space-md); background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)", css.Media(ds.At2XL, ds.Decl("display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--fw-size-col-form), 1fr)); align-items: start")...))
-	labHeading = ds.SX("grid-column: 1 / -1; margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
-	labCode    = ds.SX("margin: 0; padding: var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); overflow-x: auto; white-space: pre")
-	labHidden  = ds.SX("", ds.Attr(`[data-hidden="true"]`, "display: none"))
+	labLeft = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); position: sticky; top: calc(var(--fw-size-bar) + var(--fw-space-md))",
+			css.Media(ds.BelowLG, ds.Decl("top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-md))")...),
+			css.Media(ds.Short, ds.Decl("top: var(--fw-space-xs)")...),
+			mediaNarrow("display: contents"))
+	}}
+	labGroup = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("grid-column: 1 / -1; margin: var(--fw-space-sm) 0 0; padding-top: var(--fw-space-sm); border-top: var(--fw-border-width) solid var(--fw-border); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
+	}}
+	labLog = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; min-height: var(--fw-size-log-min); max-height: var(--fw-size-log); overflow-y: auto; padding: var(--fw-space-sm) var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); white-space: pre",
+			css.Media(ds.Short, ds.Decl("min-height: var(--fw-control-icon); max-height: var(--fw-size-log-short)")...))
+	}}
+	labStage = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--fw-space-sm); min-height: var(--fw-size-stage); padding: var(--fw-space-lg); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)",
+			mediaNarrow("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-md)"),
+			css.Media(ds.Short, ds.Decl("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-sm)")...),
+			// Only tall phones can spare the room for a pinned preview.
+			css.Media(ds.TallPhone, ds.Decl("position: sticky; top: 0; z-index: var(--fw-z-raised)")...))
+	}}
+	labConfig = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); padding: var(--fw-space-md); background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)", css.Media(ds.At2XL, ds.Decl("display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--fw-size-col-form), 1fr)); align-items: start")...))
+	}}
+	labHeading = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("grid-column: 1 / -1; margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	}}
+	labCode = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; padding: var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); overflow-x: auto; white-space: pre")
+	}}
+	labHidden = ds.Lazy{Build: func() css.Sheet { return ds.SX("", ds.Attr(`[data-hidden="true"]`, "display: none")) }}
 
-	apiWrap  = ds.SX("position: relative; overflow-x: auto; border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)")
+	apiWrap = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: relative; overflow-x: auto; border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)")
+	}}
 	apiTable = ds.SX("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)", mediaNarrow("display: block"))
 	// On phones each row becomes a block of its own, with the column names
 	// repeated inside the cells and the header row kept for screen readers only.
-	apiHeadGroup = ds.SX("", css.Media(ds.BelowMD, ds.SrOnly))
-	apiBody      = ds.SX("", mediaNarrow("display: block"))
-	apiRow       = ds.SX("", mediaNarrow("display: flex; flex-direction: column; gap: var(--fw-space-2xs); padding: var(--fw-space-sm); border-bottom: var(--fw-border-width) solid var(--fw-border)"))
-	apiHead      = ds.SX("text-align: start; padding: var(--fw-space-xs) var(--fw-space-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft); background: var(--fw-surface-alt); border-bottom: var(--fw-border-width) solid var(--fw-border-strong); white-space: nowrap")
-	apiCell      = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); text-align: start; vertical-align: top; border-bottom: var(--fw-border-width) solid var(--fw-border)", mediaNarrow("display: block; padding: 0; border: none"))
-	apiCode      = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word")
-	apiName      = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word")
-	apiLive      = ds.SX("color: var(--fw-red); text-align: center", mediaNarrow("text-align: start"))
-	apiLabel     = ds.SX("display: none", mediaNarrow("display: inline; margin-inline-end: var(--fw-space-xs); font-family: var(--fw-font-body); color: var(--fw-muted)"))
+	apiHeadGroup = ds.Lazy{Build: func() css.Sheet { return ds.SX("", css.Media(ds.BelowMD, ds.SrOnly)) }}
+	apiBody      = ds.Lazy{Build: func() css.Sheet { return ds.SX("", mediaNarrow("display: block")) }}
+	apiRow       = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("", mediaNarrow("display: flex; flex-direction: column; gap: var(--fw-space-2xs); padding: var(--fw-space-sm); border-bottom: var(--fw-border-width) solid var(--fw-border)"))
+	}}
+	apiHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("text-align: start; padding: var(--fw-space-xs) var(--fw-space-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft); background: var(--fw-surface-alt); border-bottom: var(--fw-border-width) solid var(--fw-border-strong); white-space: nowrap")
+	}}
+	apiCell = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); text-align: start; vertical-align: top; border-bottom: var(--fw-border-width) solid var(--fw-border)", mediaNarrow("display: block; padding: 0; border: none"))
+	}}
+	apiCode = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word")
+	}}
+	apiName = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word")
+	}}
+	apiLive = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("color: var(--fw-red); text-align: center", mediaNarrow("text-align: start"))
+	}}
+	apiLabel = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: none", mediaNarrow("display: inline; margin-inline-end: var(--fw-space-xs); font-family: var(--fw-font-body); color: var(--fw-muted)"))
+	}}
 )
 
 // form renders one lab: preview and configuration side by side, then the code.
 func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(string)) h.Node {
 	var fields []h.Item
-	fields = append(fields, labConfig, h.P(labHeading, kit.Msg("lab.config").Node(ctx)))
+	fields = append(fields, labConfig.Sheet(), h.P(labHeading.Sheet(), kit.Msg("lab.config").Node(ctx)))
 	var order []string
 	byGroup := map[string][]*param{}
 	for _, p := range l.params {
@@ -272,7 +304,7 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 	}
 	for _, g := range order {
 		if len(order) > 1 || g != "general" {
-			fields = append(fields, h.P(labGroup, kit.Msg("lab.group."+g).Node(ctx)))
+			fields = append(fields, h.P(labGroup.Sheet(), kit.Msg("lab.group."+g).Node(ctx)))
 		}
 		for _, p := range byGroup[g] {
 			fields = append(fields, paramInput(ctx, l, p))
@@ -288,20 +320,20 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 	var cancel func()
 	copyLabel, copiedLabel := i18n.BindT(ctx, "lab.copy"), i18n.BindT(ctx, "lab.copied")
 
-	left := []h.Item{labLeft, h.Div(labStage, h.P(labHeading, kit.Msg("lab.preview").Node(ctx)), preview),
+	left := []h.Item{labLeft.Sheet(), h.Div(labStage.Sheet(), h.P(labHeading.Sheet(), kit.Msg("lab.preview").Node(ctx)), preview),
 		h.Div(ds.ColTight,
-			h.Div(ds.RowBetween, h.P(labHeading, kit.Msg("lab.log").Node(ctx)),
+			h.Div(ds.RowBetween, h.P(labHeading.Sheet(), kit.Msg("lab.log").Node(ctx)),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "clear-" + l.id, Size: kit.SizeSm}, Variant: kit.Ghost, Label: kit.Msg("lab.clear"),
 					OnClick: func() { l.log.Set("") }})),
-			h.Pre(labLog, h.Aria("live", "off"), h.Text(l.log.Get)))}
+			h.Pre(labLog.Sheet(), h.Aria("live", "off"), h.Text(l.log.Get)))}
 
-	return h.Section(labHidden, h.BindAttr("data-hidden", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
+	return h.Section(labHidden.Sheet(), h.BindAttr("data-hidden", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
 		h.Div(ds.ColStack,
-			h.Div(labGrid,
+			h.Div(labGrid.Sheet(),
 				h.Div(left...),
 				h.Div(fields...)),
 			h.Div(ds.ColTight,
-				h.Div(ds.RowBetween, h.P(labHeading, kit.Msg("lab.code").Node(ctx)),
+				h.Div(ds.RowBetween, h.P(labHeading.Sheet(), kit.Msg("lab.code").Node(ctx)),
 					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "copy-" + l.id, Size: kit.SizeSm}, Variant: kit.Secondary,
 						Label: kit.Fn(func(t *rx.Track) string {
 							if copied.Get(t) {
@@ -317,7 +349,7 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 							}
 							cancel = rx.After(ctx, ds.Duration("--fw-delay-feedback"), func() { copied.Set(false) })
 						}})),
-				h.Pre(labCode, h.Text(codeText))),
+				h.Pre(labCode.Sheet(), h.Text(codeText))),
 			l.apiTable(ctx)))
 }
 
@@ -330,7 +362,7 @@ func paramInput(ctx context.Context, l *lab, p *param) h.Node {
 	case pFlag:
 		return kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), On: p.on})
 	case pChoice:
-		return h.Div(ds.ColTight, h.Span(labHeading, h.T(p.label)),
+		return h.Div(ds.ColTight, h.Span(labHeading.Sheet(), h.T(p.label)),
 			kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), Value: p.str, Options: p.opts, Wrap: true}))
 	}
 	return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), Value: p.str})

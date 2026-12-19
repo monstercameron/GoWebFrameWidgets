@@ -332,7 +332,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 		label, confirm := o.Label.Getter(ctx), o.ConfirmLabel.Getter(ctx)
 		busyLabel := o.BusyLabel.Getter(ctx)
 		hasBusy, hasConfirm := busy != nil && !o.BusyLabel.Zero(), !o.ConfirmLabel.Zero()
-		items = append(items, h.Span(cText, h.Text(func(t *rx.Track) string {
+		items = append(items, h.Span(cText.Sheet(), h.Text(func(t *rx.Track) string {
 			if hasBusy && busy(t) {
 				return busyLabel(t)
 			}
@@ -342,10 +342,10 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			return label(t)
 		})))
 		if !o.Badge.Zero() {
-			items = append(items, h.Span(btnBadge, o.Badge.Node(ctx)))
+			items = append(items, h.Span(btnBadge.Sheet(), o.Badge.Node(ctx)))
 		}
 		if o.Shortcut != "" {
-			items = append(items, h.Span(btnKbd, h.Aria("hidden", "true"), h.T(o.Shortcut)))
+			items = append(items, h.Span(btnKbd.Sheet(), h.Aria("hidden", "true"), h.T(o.Shortcut)))
 		}
 	}
 	items = append(items, trail...)
@@ -365,9 +365,9 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 
 func spinnerNode(kind Spinner) h.Node {
 	if kind == SpinnerDots {
-		return h.Span(btnDots, h.Aria("hidden", "true"), h.Span(btnDot1), h.Span(btnDot2), h.Span(btnDot3))
+		return h.Span(btnDots.Sheet(), h.Aria("hidden", "true"), h.Span(btnDot1.Sheet()), h.Span(btnDot2.Sheet()), h.Span(btnDot3.Sheet()))
 	}
-	return h.Span(btnRing, h.Aria("hidden", "true"))
+	return h.Span(btnRing.Sheet(), h.Aria("hidden", "true"))
 }
 
 // playClick runs the one-shot click effect through the framework's own

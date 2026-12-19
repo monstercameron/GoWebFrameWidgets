@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"time"
 
@@ -66,15 +67,21 @@ type Toaster struct {
 }
 
 var (
-	toastRegion = sized("position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none",
-		ds.Attr(`[data-pos$="end"]`, "inset-inline-end: max(var(--fw-space-md), env(safe-area-inset-right))"),
-		ds.Attr(`[data-pos$="start"]`, "inset-inline-start: max(var(--fw-space-md), env(safe-area-inset-left))"),
-		ds.Attr(`[data-pos="top"]`, "left: 50%; transform: translateX(-50%)"),
-		ds.Attr(`[data-pos="bottom"]`, "left: 50%; transform: translateX(-50%)"),
-		ds.Attr(`[data-pos^="top"]`, "top: max(var(--fw-space-md), env(safe-area-inset-top))"),
-		ds.Attr(`[data-pos^="bottom"]`, "bottom: max(var(--fw-space-md), env(safe-area-inset-bottom))"))
-	toastCard = ds.SX("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)", toneRules()...)
-	toneMark  = ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--fw-text-xl); height: var(--fw-text-xl); border-radius: var(--fw-radius-full); border: var(--fw-border-width-strong) solid var(--w-tone); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none)")
+	toastRegion = ds.Lazy{Build: func() css.Sheet {
+		return sized("position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none",
+			ds.Attr(`[data-pos$="end"]`, "inset-inline-end: max(var(--fw-space-md), env(safe-area-inset-right))"),
+			ds.Attr(`[data-pos$="start"]`, "inset-inline-start: max(var(--fw-space-md), env(safe-area-inset-left))"),
+			ds.Attr(`[data-pos="top"]`, "left: 50%; transform: translateX(-50%)"),
+			ds.Attr(`[data-pos="bottom"]`, "left: 50%; transform: translateX(-50%)"),
+			ds.Attr(`[data-pos^="top"]`, "top: max(var(--fw-space-md), env(safe-area-inset-top))"),
+			ds.Attr(`[data-pos^="bottom"]`, "bottom: max(var(--fw-space-md), env(safe-area-inset-bottom))"))
+	}}
+	toastCard = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)", toneRules()...)
+	}}
+	toneMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--fw-text-xl); height: var(--fw-text-xl); border-radius: var(--fw-radius-full); border: var(--fw-border-width-strong) solid var(--w-tone); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none)")
+	}}
 )
 
 // NewToaster makes a toaster owned by ctx.
@@ -156,7 +163,7 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 		if name.Zero() {
 			name = kit.Msg("wg.notifications")
 		}
-		items := []h.Item{toastRegion, t.manager.Region(), h.Attr("data-pos", pos), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+		items := []h.Item{toastRegion.Sheet(), t.manager.Region(), h.Attr("data-pos", pos), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 		if o.Mode != nil {
 			items = append(items, h.BindAttr("data-theme", o.Mode))
 		}
@@ -164,11 +171,11 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 		items = append(items, anim.ForFLIP(t.list, flip, func(ctx context.Context, row rx.Read[a11y.ToastItem], _ rx.Read[int]) h.Node {
 			item := row.Peek()
 			toast := t.toasts[item.ID]
-			card := []h.Item{toastCard, t.manager.Toast(item), toast.Tone.attr(),
-				glyph(toast.Tone.glyph(), toneMark),
-				h.Div(colTight, grow, text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Message, "span", ds.Soft),
+			card := []h.Item{toastCard.Sheet(), t.manager.Toast(item), toast.Tone.attr(),
+				glyph(toast.Tone.glyph(), toneMark.Sheet()),
+				h.Div(colTight.Sheet(), grow.Sheet(), text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Message, "span", ds.Soft),
 					when(!toast.ActionLabel.Zero(), func() h.Node {
-						return h.Span(rowWrap, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: toast.ActionLabel, Variant: kit.Secondary, OnClick: func() {
+						return h.Span(rowWrap.Sheet(), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: toast.ActionLabel, Variant: kit.Secondary, OnClick: func() {
 							if toast.OnAction != nil {
 								toast.OnAction()
 							}

@@ -199,7 +199,7 @@ func (x *xyChart) build(e *env) *model {
 		for j, p := range pts {
 			px[j] = pt{c.fx(sx.at(p.X)), sy.at(yAt(i, j))}
 		}
-		g := []h.Item{chSeries, seriesAttr(i)}
+		g := []h.Item{chSeries.Sheet(), seriesAttr(i)}
 		switch x.kind {
 		case xyArea:
 			var low []pt
@@ -210,14 +210,14 @@ func (x *xyChart) build(e *env) *model {
 				}
 			}
 			d := areaPath(px, x.curve, base, low)
-			g = append(g, h.Path(chArea, at("d", d)), h.Path(chHatch, at("d", d), at("fill", "url(#"+hatchID(f0(e), i)+")")), h.Path(chLine, at("d", linePath(px, x.curve))))
+			g = append(g, h.Path(chArea.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(f0(e), i)+")")), h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
 		case xyLine:
-			g = append(g, h.Path(chLine, at("d", linePath(px, x.curve))))
+			g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
 		}
 		if len(px) <= 80 || x.kind == xyScatter {
 			shown := strconv.FormatBool(x.markers || x.kind == xyScatter)
 			for _, q := range px {
-				g = append(g, h.Path(chMark, at("data-on", shown), at("d", marker(i, q.x, q.y, mt.point*1.2))))
+				g = append(g, h.Path(chMark.Sheet(), at("data-on", shown), at("d", marker(i, q.x, q.y, mt.point*1.2))))
 			}
 		}
 		c.add(h.G(g...))

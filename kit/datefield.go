@@ -72,12 +72,12 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 	if o.Clearable {
 		in = append(in, h.Attr("data-trail", "clear"))
 	}
-	wrap := []h.Item{cWrapRel, h.Input(in...)}
+	wrap := []h.Item{cWrapRel.Sheet(), h.Input(in...)}
 	if o.Clearable {
 		wrap = append(wrap, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
 			o.Value.Set("")
 			emit(o.OnChange, "")
 		}))
 	}
-	return o.Themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }

@@ -27,16 +27,24 @@ type FileDropOpts struct {
 }
 
 var (
-	dropStyle = sized("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md); transition: var(--fw-transition-fill)",
-		ds.Attr(`[data-over="true"]`, "background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid"),
-		ds.Attr(`[data-disabled="true"]`, disabledLook),
-		css.FocusWithin(ds.Decl("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")...),
-		css.Hover(ds.Decl("border-color: var(--fw-blue)")...))
+	dropStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md); transition: var(--fw-transition-fill)",
+			ds.Attr(`[data-over="true"]`, "background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid"),
+			ds.Attr(`[data-disabled="true"]`, disabledLook),
+			css.FocusWithin(ds.Decl("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")...),
+			css.Hover(ds.Decl("border-color: var(--fw-blue)")...))
+	}}
 	// The real input covers the zone, so a drop lands on it and a press opens the
 	// picker; it stays focusable and keyboard operable.
-	dropInput = ds.SX("position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer", ds.Attr(`[disabled]`, "cursor: not-allowed"))
-	dropTitle = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)")
-	dropSum   = ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted); overflow-wrap: anywhere")
+	dropInput = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer", ds.Attr(`[disabled]`, "cursor: not-allowed"))
+	}}
+	dropTitle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)")
+	}}
+	dropSum = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted); overflow-wrap: anywhere")
+	}}
 )
 
 // fileName is the last part of a path the browser reports for a chosen file.
@@ -70,7 +78,7 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 	}
-	in := []h.Item{dropInput, h.ID(id + "-input"), h.Type("file"), name.Attr(ctx, "aria-label"), h.Aria("describedby", id+"-prompt "+id+"-sum"),
+	in := []h.Item{dropInput.Sheet(), h.ID(id + "-input"), h.Type("file"), name.Attr(ctx, "aria-label"), h.Aria("describedby", id+"-prompt "+id+"-sum"),
 		h.OnChange(func(e h.Event) {
 			n := e.FilesCount()
 			count.Set(n)
@@ -108,12 +116,12 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 			return kit.Msg("wg.drop.many", i18n.Str("n", strconv.Itoa(n))).Resolve(ctx)
 		}
 	}
-	items := box(ctx, o.Common, id, dropStyle)
+	items := box(ctx, o.Common, id, dropStyle.Sheet())
 	items = append(items, h.BindAttr("data-over", flag(over.Get)))
 	if o.Icon != "" {
 		items = append(items, glyph(o.Icon))
 	}
-	items = append(items, text(ctx, o.Title, "p", dropTitle), h.P(bodyStyle, h.ID(id+"-prompt"), prompt.Node(ctx)),
-		h.P(dropSum, h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), h.Input(in...))
-	return o.Themed(h.Div(colTight, h.Div(items...), hint(ctx, o.Common, id)), true)
+	items = append(items, text(ctx, o.Title, "p", dropTitle.Sheet()), h.P(bodyStyle.Sheet(), h.ID(id+"-prompt"), prompt.Node(ctx)),
+		h.P(dropSum.Sheet(), h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), h.Input(in...))
+	return o.Themed(h.Div(colTight.Sheet(), h.Div(items...), hint(ctx, o.Common, id)), true)
 }

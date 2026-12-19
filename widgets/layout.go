@@ -55,12 +55,16 @@ type ContainerOpts struct {
 
 var (
 	// The outer element carries the gutter and centres the column, so no margin is needed.
-	containerStyle = sized("display: flex; justify-content: center; width: 100%; min-width: 0; padding-inline: var(--fw-gutter-site); box-sizing: border-box; color: var(--fw-fg)")
-	containerInner = ds.SX("width: 100%; min-width: 0",
-		ds.Attr(`[data-fit=""]`, "max-width: var(--fw-size-page-site)"),
-		ds.Attr(`[data-fit="reading"]`, "max-width: var(--fw-size-measure)"),
-		ds.Attr(`[data-fit="wide"]`, "max-width: var(--fw-page-wide)"),
-		ds.Attr(`[data-fit="full"]`, "max-width: none"))
+	containerStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; justify-content: center; width: 100%; min-width: 0; padding-inline: var(--fw-gutter-site); box-sizing: border-box; color: var(--fw-fg)")
+	}}
+	containerInner = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("width: 100%; min-width: 0",
+			ds.Attr(`[data-fit=""]`, "max-width: var(--fw-size-page-site)"),
+			ds.Attr(`[data-fit="reading"]`, "max-width: var(--fw-size-measure)"),
+			ds.Attr(`[data-fit="wide"]`, "max-width: var(--fw-page-wide)"),
+			ds.Attr(`[data-fit="full"]`, "max-width: none"))
+	}}
 )
 
 // Container centres its content in a column with the site's fluid gutter. It
@@ -74,7 +78,7 @@ func Container(ctx context.Context, o ContainerOpts) h.Node {
 	if tag == "" {
 		tag = "div"
 	}
-	items := append(box(ctx, o.Common, id, containerStyle), h.Div(containerInner, h.Attr("data-fit", string(o.Fit)), content(ctx, o.Body)))
+	items := append(box(ctx, o.Common, id, containerStyle.Sheet()), h.Div(containerInner.Sheet(), h.Attr("data-fit", string(o.Fit)), content(ctx, o.Body)))
 	return o.Themed(h.Elem(tag, items...), true)
 }
 
@@ -105,17 +109,19 @@ type StackOpts struct {
 	Columns int  // a grid has this many columns, up to 4; it fits the width when 0
 }
 
-var stackStyle = sized("display: flex; flex-direction: column; gap: var(--w-gap, var(--fw-space-md)); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)",
-	ds.Attr(`[data-gap="none"]`, "--w-gap: 0"), ds.Attr(`[data-gap="xs"]`, "--w-gap: var(--fw-space-xs)"), ds.Attr(`[data-gap="sm"]`, "--w-gap: var(--fw-space-sm)"),
-	ds.Attr(`[data-gap="lg"]`, "--w-gap: var(--fw-space-lg)"), ds.Attr(`[data-gap="xl"]`, "--w-gap: var(--fw-space-xl)"),
-	ds.Attr(`[data-row="true"]`, "flex-direction: row; align-items: center"),
-	ds.Attr(`[data-wrap="true"]`, "flex-wrap: wrap"),
-	ds.Attr(`[data-between="true"]`, "justify-content: space-between"),
-	ds.Attr(`[data-grid="true"]`, "display: grid; align-items: start; grid-template-columns: var(--fw-cols-cards)"),
-	ds.Attr(`[data-columns="2"]`, "grid-template-columns: var(--fw-cols-two)"),
-	ds.Attr(`[data-columns="3"]`, "grid-template-columns: var(--fw-cols-three)"),
-	ds.Attr(`[data-columns="4"]`, "grid-template-columns: var(--fw-cols-stats)"),
-	css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, ds.Decl("grid-template-columns: var(--fw-cols-one)")...)))
+var stackStyle = ds.Lazy{Build: func() css.Sheet {
+	return sized("display: flex; flex-direction: column; gap: var(--w-gap, var(--fw-space-md)); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)",
+		ds.Attr(`[data-gap="none"]`, "--w-gap: 0"), ds.Attr(`[data-gap="xs"]`, "--w-gap: var(--fw-space-xs)"), ds.Attr(`[data-gap="sm"]`, "--w-gap: var(--fw-space-sm)"),
+		ds.Attr(`[data-gap="lg"]`, "--w-gap: var(--fw-space-lg)"), ds.Attr(`[data-gap="xl"]`, "--w-gap: var(--fw-space-xl)"),
+		ds.Attr(`[data-row="true"]`, "flex-direction: row; align-items: center"),
+		ds.Attr(`[data-wrap="true"]`, "flex-wrap: wrap"),
+		ds.Attr(`[data-between="true"]`, "justify-content: space-between"),
+		ds.Attr(`[data-grid="true"]`, "display: grid; align-items: start; grid-template-columns: var(--fw-cols-cards)"),
+		ds.Attr(`[data-columns="2"]`, "grid-template-columns: var(--fw-cols-two)"),
+		ds.Attr(`[data-columns="3"]`, "grid-template-columns: var(--fw-cols-three)"),
+		ds.Attr(`[data-columns="4"]`, "grid-template-columns: var(--fw-cols-stats)"),
+		css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, ds.Decl("grid-template-columns: var(--fw-cols-one)")...)))
+}}
 
 // Stack lays things out in a column or a row with a gap from the spacing scale,
 // or in a grid of equal columns that become one column on phones.
@@ -131,7 +137,7 @@ func Stack(ctx context.Context, o StackOpts) h.Node {
 		warn("Stack", o.Common, append(p, unknownValue("Gap", o.Gap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL)...))
 	}
 	id := o.ElementID(ctx, "stack")
-	items := append(box(ctx, o.Common, id, stackStyle), h.Attr("data-gap", string(o.Gap)),
+	items := append(box(ctx, o.Common, id, stackStyle.Sheet()), h.Attr("data-gap", string(o.Gap)),
 		h.Attr("data-row", strconv.FormatBool(o.Row)), h.Attr("data-wrap", strconv.FormatBool(o.Wrap)),
 		h.Attr("data-between", strconv.FormatBool(o.Between)), h.Attr("data-grid", strconv.FormatBool(o.Grid)))
 	if o.Grid && o.Columns > 1 {
@@ -151,12 +157,16 @@ type DividerOpts struct {
 }
 
 var (
-	dividerStyle = sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-muted); font-size: var(--fw-text-sm)",
-		ds.Attr(`[data-vertical="true"]`, "flex-direction: column; align-self: stretch; min-height: var(--fw-control-icon)"))
-	dividerRule = ds.SX("flex: 1; min-width: 0; border: none; border-top: var(--fw-line-subtle); margin: 0",
-		ds.Attr(`[data-rule="strong"]`, "border-top: var(--fw-line-rule)"),
-		ds.Attr(`[data-rule="vertical"]`, "border-top: none; border-inline-start: var(--fw-line-subtle)"),
-		ds.Attr(`[data-rule="vertical-strong"]`, "border-top: none; border-inline-start: var(--fw-line-rule)"))
+	dividerStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-muted); font-size: var(--fw-text-sm)",
+			ds.Attr(`[data-vertical="true"]`, "flex-direction: column; align-self: stretch; min-height: var(--fw-control-icon)"))
+	}}
+	dividerRule = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: 1; min-width: 0; border: none; border-top: var(--fw-line-subtle); margin: 0",
+			ds.Attr(`[data-rule="strong"]`, "border-top: var(--fw-line-rule)"),
+			ds.Attr(`[data-rule="vertical"]`, "border-top: none; border-inline-start: var(--fw-line-subtle)"),
+			ds.Attr(`[data-rule="vertical-strong"]`, "border-top: none; border-inline-start: var(--fw-line-rule)"))
+	}}
 )
 
 // Divider is a rule between things, with words in the middle if you like.
@@ -175,9 +185,9 @@ func Divider(ctx context.Context, o DividerOpts) h.Node {
 		case o.Strong:
 			kind = "strong"
 		}
-		return h.Hr(dividerRule, h.Aria("hidden", "true"), h.Attr("data-rule", kind))
+		return h.Hr(dividerRule.Sheet(), h.Aria("hidden", "true"), h.Attr("data-rule", kind))
 	}
-	items := append(box(ctx, o.Common, id, dividerStyle), h.Attr("data-vertical", strconv.FormatBool(o.Vertical)))
+	items := append(box(ctx, o.Common, id, dividerStyle.Sheet()), h.Attr("data-vertical", strconv.FormatBool(o.Vertical)))
 	if o.Label.Zero() {
 		items = append(items, h.Role("separator"), rule())
 	} else {
@@ -200,13 +210,21 @@ type SpecSectionOpts struct {
 }
 
 var (
-	specStyle = sized("display: grid; grid-template-columns: var(--fw-cols-spec); gap: var(--fw-space-md) var(--fw-space-column); min-width: 0; padding-top: var(--fw-space-rule); border-top: var(--fw-line-rule); color: var(--fw-fg); font-size: var(--c-text)",
-		ds.Attr(`[data-full="true"]`, "grid-template-columns: var(--fw-cols-one)"),
-		ds.Attr(`[data-plain="true"]`, "border-top: none; padding-top: 0"),
-		css.Media(belowSplit, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))
-	specTitle = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-spec); line-height: var(--fw-leading-snug)")
-	specNote  = ds.SX("margin: 0; padding-top: var(--fw-space-xs); font-size: var(--fw-text-md); color: var(--fw-muted); max-width: var(--fw-size-note)")
-	specBody  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0")
+	specStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: grid; grid-template-columns: var(--fw-cols-spec); gap: var(--fw-space-md) var(--fw-space-column); min-width: 0; padding-top: var(--fw-space-rule); border-top: var(--fw-line-rule); color: var(--fw-fg); font-size: var(--c-text)",
+			ds.Attr(`[data-full="true"]`, "grid-template-columns: var(--fw-cols-one)"),
+			ds.Attr(`[data-plain="true"]`, "border-top: none; padding-top: 0"),
+			css.Media(belowSplit, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))
+	}}
+	specTitle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-spec); line-height: var(--fw-leading-snug)")
+	}}
+	specNote = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; padding-top: var(--fw-space-xs); font-size: var(--fw-text-md); color: var(--fw-muted); max-width: var(--fw-size-note)")
+	}}
+	specBody = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0")
+	}}
 )
 
 // SpecSection is the site's ruled spec section: a narrow column with the title and a
@@ -220,14 +238,16 @@ func SpecSection(ctx context.Context, o SpecSectionOpts) h.Node {
 		warn("SpecSection", o.Common, p)
 	}
 	id := o.ElementID(ctx, "section")
-	items := append(box(ctx, o.Common, id, specStyle), h.Attr("data-full", strconv.FormatBool(o.Full)), h.Attr("data-plain", strconv.FormatBool(o.Plain)))
+	items := append(box(ctx, o.Common, id, specStyle.Sheet()), h.Attr("data-full", strconv.FormatBool(o.Full)), h.Attr("data-plain", strconv.FormatBool(o.Plain)))
 	if !o.Title.Zero() && o.AriaLabel.Zero() {
 		items = append(items, h.Aria("labelledby", id+"-title"))
 	}
-	items = append(items, h.Div(colTight,
-		when(!o.Title.Zero(), func() h.Node { return heading(headLevel(o.Level, 2), specTitle, h.ID(id+"-title"), o.Title.Node(ctx)) }),
-		text(ctx, o.Note, "p", specNote)),
-		h.Div(specBody, content(ctx, o.Body)))
+	items = append(items, h.Div(colTight.Sheet(),
+		when(!o.Title.Zero(), func() h.Node {
+			return heading(headLevel(o.Level, 2), specTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx))
+		}),
+		text(ctx, o.Note, "p", specNote.Sheet())),
+		h.Div(specBody.Sheet(), content(ctx, o.Body)))
 	return o.Themed(h.Section(items...), true)
 }
 
@@ -252,10 +272,18 @@ type PageHeaderOpts struct {
 }
 
 var (
-	pageHead  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; padding-bottom: var(--fw-space-lg)")
-	pageTitle = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-display); letter-spacing: var(--fw-tracking-display); max-width: var(--fw-size-title); text-wrap: balance; overflow-wrap: break-word")
-	pageLead  = ds.SX("margin: 0; font-size: var(--fw-text-lead); line-height: var(--fw-leading-body); color: var(--fw-fg-soft); max-width: var(--fw-size-lead); text-wrap: pretty")
-	pageKick  = ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)")
+	pageHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; padding-bottom: var(--fw-space-lg)")
+	}}
+	pageTitle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-display); letter-spacing: var(--fw-tracking-display); max-width: var(--fw-size-title); text-wrap: balance; overflow-wrap: break-word")
+	}}
+	pageLead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-size: var(--fw-text-lead); line-height: var(--fw-leading-body); color: var(--fw-fg-soft); max-width: var(--fw-size-lead); text-wrap: pretty")
+	}}
+	pageKick = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)")
+	}}
 )
 
 // PageHeader is the title block at the top of a page: an eyebrow, the title,
@@ -269,10 +297,10 @@ func PageHeader(ctx context.Context, o PageHeaderOpts) h.Node {
 		warn("PageHeader", o.Common, p)
 	}
 	id := o.ElementID(ctx, "pagehead")
-	items := append(box(ctx, o.Common, id, pageHead), text(ctx, o.Eyebrow, "p", pageKick),
-		heading(headLevel(o.Level, 1), pageTitle, o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead))
+	items := append(box(ctx, o.Common, id, pageHead.Sheet()), text(ctx, o.Eyebrow, "p", pageKick.Sheet()),
+		heading(headLevel(o.Level, 1), pageTitle.Sheet(), o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead.Sheet()))
 	if o.Actions != nil {
-		items = append(items, h.Div(rowWrap, o.Actions(ctx)))
+		items = append(items, h.Div(rowWrap.Sheet(), o.Actions(ctx)))
 	}
 	return o.Themed(h.Header(items...), true)
 }
@@ -291,14 +319,24 @@ type HeroOpts struct {
 }
 
 var (
-	heroStyle = sized("display: grid; grid-template-columns: var(--fw-cols-hero); grid-template-rows: auto 1fr; gap: var(--fw-space-lg) var(--fw-space-hero); min-width: 0; padding-bottom: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg)",
-		css.GridTemplateAreas(`"copy visual" "controls visual"`),
-		css.Media(belowSplit, css.GridTemplateAreas(`"copy" "visual" "controls"`)),
-		css.Media(belowSplit, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))
-	heroCopy   = ds.SX("grid-area: copy; display: flex; flex-direction: column; gap: var(--fw-space-copy); min-width: 0; padding-top: var(--fw-space-md)")
-	heroCtrl   = ds.SX("grid-area: controls; display: flex; flex-direction: column; gap: var(--fw-space-lg); min-width: 0")
-	heroVisual = ds.SX("grid-area: visual; display: flex; flex-direction: column; gap: var(--fw-space-md); align-self: start; min-width: 0")
-	heroTitle  = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-hero); line-height: var(--fw-leading-hero); letter-spacing: var(--fw-tracking-display); max-width: var(--fw-size-hero-title); text-wrap: balance; overflow-wrap: break-word")
+	heroStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: grid; grid-template-columns: var(--fw-cols-hero); grid-template-rows: auto 1fr; gap: var(--fw-space-lg) var(--fw-space-hero); min-width: 0; padding-bottom: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg)",
+			css.GridTemplateAreas(`"copy visual" "controls visual"`),
+			css.Media(belowSplit, css.GridTemplateAreas(`"copy" "visual" "controls"`)),
+			css.Media(belowSplit, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))
+	}}
+	heroCopy = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("grid-area: copy; display: flex; flex-direction: column; gap: var(--fw-space-copy); min-width: 0; padding-top: var(--fw-space-md)")
+	}}
+	heroCtrl = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("grid-area: controls; display: flex; flex-direction: column; gap: var(--fw-space-lg); min-width: 0")
+	}}
+	heroVisual = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("grid-area: visual; display: flex; flex-direction: column; gap: var(--fw-space-md); align-self: start; min-width: 0")
+	}}
+	heroTitle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-hero); line-height: var(--fw-leading-hero); letter-spacing: var(--fw-tracking-display); max-width: var(--fw-size-hero-title); text-wrap: balance; overflow-wrap: break-word")
+	}}
 )
 
 // Hero is the opening of a page: the copy, then the controls, beside a visual.
@@ -312,13 +350,13 @@ func Hero(ctx context.Context, o HeroOpts) h.Node {
 		warn("Hero", o.Common, p)
 	}
 	id := o.ElementID(ctx, "hero")
-	items := append(box(ctx, o.Common, id, heroStyle),
-		h.Div(heroCopy, heading(headLevel(o.Level, 1), heroTitle, o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead), content(ctx, o.Copy)))
+	items := append(box(ctx, o.Common, id, heroStyle.Sheet()),
+		h.Div(heroCopy.Sheet(), heading(headLevel(o.Level, 1), heroTitle.Sheet(), o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead.Sheet()), content(ctx, o.Copy)))
 	if o.Controls != nil {
-		items = append(items, h.Div(heroCtrl, o.Controls(ctx)))
+		items = append(items, h.Div(heroCtrl.Sheet(), o.Controls(ctx)))
 	}
 	if o.Visual != nil {
-		items = append(items, h.Div(heroVisual, o.Visual(ctx)))
+		items = append(items, h.Div(heroVisual.Sheet(), o.Visual(ctx)))
 	}
 	return o.Themed(h.Section(items...), true)
 }

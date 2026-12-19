@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
@@ -40,16 +41,22 @@ type StepperOpts struct {
 }
 
 var (
-	stepList = ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none",
-		ds.Attr(`[data-vertical="true"]`, "flex-direction: column"))
-	stepButton = plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)",
-		ds.Hover("background: var(--fw-subtle-hover)"),
-		ds.Attr(`[aria-disabled="true"]`, "cursor: default; color: var(--fw-muted)"))
-	stepDot = ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-line-heavy); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); transition: var(--fw-transition-fill)",
-		ds.Attr(`[data-state="done"]`, "background: var(--fw-emerald-tint); border-color: var(--fw-emerald)"),
-		ds.Attr(`[data-state="current"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)"))
-	stepTitle = ds.SX("display: block; font-weight: var(--fw-weight-semibold)")
-	stepSub   = ds.SX("display: block; font-size: var(--fw-text-xs); color: var(--fw-muted)")
+	stepList = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none",
+			ds.Attr(`[data-vertical="true"]`, "flex-direction: column"))
+	}}
+	stepButton = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)",
+			ds.Hover("background: var(--fw-subtle-hover)"),
+			ds.Attr(`[aria-disabled="true"]`, "cursor: default; color: var(--fw-muted)"))
+	}}
+	stepDot = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-line-heavy); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); transition: var(--fw-transition-fill)",
+			ds.Attr(`[data-state="done"]`, "background: var(--fw-emerald-tint); border-color: var(--fw-emerald)"),
+			ds.Attr(`[data-state="current"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)"))
+	}}
+	stepTitle = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-weight: var(--fw-weight-semibold)") }}
+	stepSub   = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-size: var(--fw-text-xs); color: var(--fw-muted)") }}
 )
 
 // Stepper walks through stages in order, one panel at a time.
@@ -82,7 +89,7 @@ func stepper(ctx context.Context, o StepperOpts) h.Node {
 		}
 	})
 
-	list := []h.Item{stepList}
+	list := []h.Item{stepList.Sheet()}
 	if o.Vertical {
 		list = append(list, h.Attr("data-vertical", "true"))
 	}
@@ -106,15 +113,15 @@ func stepper(ctx context.Context, o StepperOpts) h.Node {
 			}
 			return "todo"
 		}
-		button := []h.Item{stepButton, h.Type("button"), o.SizeAttr(), steps.Step(i),
-			h.Span(stepDot, h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Text(func(t *rx.Track) string {
+		button := []h.Item{stepButton.Sheet(), h.Type("button"), o.SizeAttr(), steps.Step(i),
+			h.Span(stepDot.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Text(func(t *rx.Track) string {
 				if state(t) == "done" {
 					return "\u2713"
 				}
 				return strconv.Itoa(i + 1)
 			})),
-			h.Span(h.Span(stepTitle, s.Title.Node(ctx)), text(ctx, s.Text, "span", stepSub),
-				when(s.Optional, func() h.Node { return h.Span(stepSub, kit.Msg("wg.optional").Node(ctx)) }),
+			h.Span(h.Span(stepTitle.Sheet(), s.Title.Node(ctx)), text(ctx, s.Text, "span", stepSub.Sheet()),
+				when(s.Optional, func() h.Node { return h.Span(stepSub.Sheet(), kit.Msg("wg.optional").Node(ctx)) }),
 				h.If(func(t *rx.Track) bool { return steps.IsCompleted(t, i) }, func(context.Context) h.Node {
 					return h.Span(ds.SrOnly, kit.Msg("wg.completed").Node(ctx))
 				}))}
@@ -128,7 +135,7 @@ func stepper(ctx context.Context, o StepperOpts) h.Node {
 			})))
 	}
 
-	items := box(ctx, o.Common, id, root)
+	items := box(ctx, o.Common, id, root.Sheet())
 	items = append(items, h.Ol(list...), hint(ctx, o.Common, id))
 	items = append(items, panels...)
 	if !o.NoActions {
@@ -140,7 +147,7 @@ func stepper(ctx context.Context, o StepperOpts) h.Node {
 		}
 		last := func(t *rx.Track) bool { return steps.ActiveIndex(t) == len(o.Steps)-1 }
 		nextText, finishText := or(o.NextLabel, "wg.continue").Getter(ctx), or(o.FinishLabel, "wg.finish").Getter(ctx)
-		items = append(items, h.Div(rowEnd,
+		items = append(items, h.Div(rowEnd.Sheet(),
 			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || steps.ActiveIndex(t) == 0 }},
 				Label: or(o.BackLabel, "wg.back"), Variant: kit.Secondary, OnClick: func() { steps.Prev() }}),
 			kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: kit.Fn(func(t *rx.Track) string {

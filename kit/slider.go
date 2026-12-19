@@ -46,7 +46,7 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 	if o.Format != nil {
 		shown = func(t *rx.Track) string { return o.Format(o.Value.Get(t)) }
 	}
-	in := []h.Item{cRange, h.ID(id), h.Type("range"), o.SizeAttr(),
+	in := []h.Item{cRange.Sheet(), h.ID(id), h.Type("range"), o.SizeAttr(),
 		h.Attr("min", num(o.Min)), h.Attr("max", num(o.Max)), h.Attr("step", num(step)),
 		h.BindAttr("aria-valuetext", shown),
 		h.BindFloatValueFn(o.Value.Get, o.Value.Set)}
@@ -57,7 +57,7 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 	in = append(in, o.disabledItems()...)
 	in = append(in, valueEvents(floatFunc(o.OnInput), floatFunc(o.OnChange))...)
 	in = append(in, o.Attrs...)
-	return o.Themed(h.Div(cField,
-		h.Div(ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText, h.Text(shown))),
+	return o.Themed(h.Div(cField.Sheet(),
+		h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText.Sheet(), h.Text(shown))),
 		h.Input(in...), descNode(ctx, id, o.Common)), true)
 }

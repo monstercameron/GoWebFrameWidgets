@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -26,16 +27,16 @@ func Kbd(ctx context.Context, o KbdOpts) h.Node {
 	id := o.ElementID(ctx, "kb")
 	keys := splitKeys(o.Keys)
 	shown := make([]h.Item, 0, len(keys)*2+2)
-	shown = append(shown, cKbdGroup, h.ID(id), o.SizeAttr())
+	shown = append(shown, cKbdGroup.Sheet(), h.ID(id), o.SizeAttr())
 	spoken := !o.Label.Zero()
 	for i, k := range keys {
 		if k == "" {
 			continue
 		}
 		if i > 0 {
-			shown = append(shown, h.Span(cKbdJoin, h.Aria("hidden", "true"), h.T("+")))
+			shown = append(shown, h.Span(cKbdJoin.Sheet(), h.Aria("hidden", "true"), h.T("+")))
 		}
-		cap := []h.Item{cKbd, h.T(k)}
+		cap := []h.Item{cKbd.Sheet(), h.T(k)}
 		if spoken {
 			cap = append(cap, h.Aria("hidden", "true"))
 		}
@@ -49,10 +50,14 @@ func Kbd(ctx context.Context, o KbdOpts) h.Node {
 }
 
 var (
-	cKbdGroup = csx(ownSize+"display: inline-flex; align-items: center; gap: var(--fw-space-2xs); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg)",
-		ds.Attr(`[data-size="sm"]`, "font-size: var(--fw-text-xs)"), ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-base)"))
-	cKbd     = ds.SX("display: inline-block; min-width: var(--fw-size-keycap); padding: 0 var(--fw-space-xs); font: inherit; line-height: var(--fw-leading-normal); text-align: center; color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-default); border-bottom-width: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm)")
-	cKbdJoin = ds.SX("color: var(--fw-muted)")
+	cKbdGroup = ds.Lazy{Build: func() css.Sheet {
+		return csx(ownSize+"display: inline-flex; align-items: center; gap: var(--fw-space-2xs); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg)",
+			ds.Attr(`[data-size="sm"]`, "font-size: var(--fw-text-xs)"), ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-base)"))
+	}}
+	cKbd = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-block; min-width: var(--fw-size-keycap); padding: 0 var(--fw-space-xs); font: inherit; line-height: var(--fw-leading-normal); text-align: center; color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-default); border-bottom-width: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm)")
+	}}
+	cKbdJoin = ds.Lazy{Build: func() css.Sheet { return ds.SX("color: var(--fw-muted)") }}
 )
 
 // splitKeys splits "Ctrl+K" into its keys. A plus that stands for the key

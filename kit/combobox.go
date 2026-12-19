@@ -56,7 +56,7 @@ func Combobox(ctx context.Context, o ComboboxOpts) h.Node {
 	common = append(common, o.disabledItems()...)
 	common = append(common, o.Attrs...)
 	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, id, common) })
-	return o.Themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }
 
 // build is the field and popup in the current language.
@@ -115,7 +115,7 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 		accept()
 	}
 
-	in := append([]h.Item{cInput, h.Type("text"), h.Attr("data-trail", "clear"), h.Ref(&list.field),
+	in := append([]h.Item{cInput.Sheet(), h.Type("text"), h.Attr("data-trail", "clear"), h.Ref(&list.field),
 		// This runs before the model's handler, so it sees whether an option was
 		// highlighted when Enter was pressed.
 		h.OnKeyDown(func(e h.Event) {
@@ -137,7 +137,7 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 	if !o.Placeholder.Zero() {
 		in = append(in, o.Placeholder.Attr(ctx, "placeholder"))
 	}
-	toggle := []h.Item{cChevron, h.Type("button"), h.TabIndex(-1), h.Aria("controls", cb.ListboxID()), Msg("kit.options").Attr(ctx, "aria-label"),
+	toggle := []h.Item{cChevron.Sheet(), h.Type("button"), h.TabIndex(-1), h.Aria("controls", cb.ListboxID()), Msg("kit.options").Attr(ctx, "aria-label"),
 		h.BindAttr("aria-expanded", func(t *rx.Track) string { return cbState(cb.OpenSignal().Get(t)) }),
 		// Pressing the button must not take focus from the field.
 		h.On("mousedown", func(h.Event) {}, h.Prevent()),
@@ -146,7 +146,7 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 			cb.Toggle()
 		}), h.T("\u25be")}
 	toggle = append(toggle, o.disabledItems()...)
-	return h.Div(cWrapRel, h.Input(in...), h.Button(toggle...), list.panel(ctx, opts))
+	return h.Div(cWrapRel.Sheet(), h.Input(in...), h.Button(toggle...), list.panel(ctx, opts))
 }
 
 // slicesIndexLabel finds the option whose label equals text, ignoring case.

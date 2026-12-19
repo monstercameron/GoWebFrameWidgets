@@ -4,6 +4,7 @@ package pages
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"strings"
 
@@ -94,7 +95,9 @@ func menuLab() *lab {
 		})
 }
 
-var targetStyle = ds.SX("padding: var(--fw-space-lg); text-align: center; color: var(--fw-muted); border: var(--fw-border-width-strong) dashed var(--fw-border-strong); border-radius: var(--fw-radius-md)")
+var targetStyle = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("padding: var(--fw-space-lg); text-align: center; color: var(--fw-muted); border: var(--fw-border-width-strong) dashed var(--fw-border-strong); border-radius: var(--fw-radius-md)")
+}}
 
 func contextMenuLab() *lab {
 	params := []*param{
@@ -106,7 +109,7 @@ func contextMenuLab() *lab {
 	return widgetLab("navigation", "contextmenu", "ContextMenu", events(params, "OnSelect", "OnOpenChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.ContextMenuOpts{Common: demo(l), Label: l.text("label"), Items: menuEntries(l, l.b("extras")),
-				Target: func(ctx context.Context) h.Node { return h.Div(targetStyle, l.text("target").Node(ctx)) }}
+				Target: func(ctx context.Context) h.Node { return h.Div(targetStyle.Sheet(), l.text("target").Node(ctx)) }}
 			if l.b("onSelect") {
 				o.OnSelect = l.logValue("OnSelect")
 			}

@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"math"
 	"strconv"
 
@@ -103,7 +104,7 @@ func NumberField(ctx context.Context, o NumberFieldOpts) h.Node {
 		}
 	}
 
-	row := []h.Item{numRow}
+	row := []h.Item{numRow.Sheet()}
 	if o.Steppers {
 		down := func(t *rx.Track) bool {
 			return orFalse(o.Disabled, t) || orFalse(o.ReadOnly, t) || (o.Min != nil && o.Value.Get(t) <= *o.Min)
@@ -111,7 +112,7 @@ func NumberField(ctx context.Context, o NumberFieldOpts) h.Node {
 		row = append(row, Button(ctx, ButtonOpts{Common: Common{ID: id + "-dec", Size: o.Size, Disabled: down, SizeFn: o.SizeFn, Mode: o.Mode},
 			Label: Msg("kit.decrease"), Variant: Secondary, IconOnly: true, Icon: "\u2212", OnClick: func() { stepBy(-step) }}))
 	}
-	row = append(row, h.Div(numInput, h.Input(in...)))
+	row = append(row, h.Div(numInput.Sheet(), h.Input(in...)))
 	if o.Steppers {
 		up := func(t *rx.Track) bool {
 			return orFalse(o.Disabled, t) || orFalse(o.ReadOnly, t) || (o.Max != nil && o.Value.Get(t) >= *o.Max)
@@ -120,12 +121,12 @@ func NumberField(ctx context.Context, o NumberFieldOpts) h.Node {
 			Label: Msg("kit.increase"), Variant: Secondary, IconOnly: true, Icon: "+", OnClick: func() { stepBy(step) }}))
 	}
 	if !o.Unit.Zero() {
-		row = append(row, h.Span(ds.Muted, cText, o.Unit.Node(ctx)))
+		row = append(row, h.Span(ds.Muted, cText.Sheet(), o.Unit.Node(ctx)))
 	}
-	return o.Themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }
 
 var (
-	numRow   = ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs)")
-	numInput = ds.SX("flex: 1; min-width: 0")
+	numRow   = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs)") }}
+	numInput = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0") }}
 )

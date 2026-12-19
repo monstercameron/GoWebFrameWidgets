@@ -131,7 +131,7 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 		kind = "password"
 	}
 	cells := make([]h.Item, 0, n+4)
-	cells = append(cells, cPinRow, h.Role("group"), h.Aria("labelledby", labelID), h.Attr("dir", "ltr"))
+	cells = append(cells, cPinRow.Sheet(), h.Role("group"), h.Aria("labelledby", labelID), h.Attr("dir", "ltr"))
 	if !o.AriaLabel.Zero() {
 		cells = append(cells, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
@@ -139,7 +139,7 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 	for i := range n {
 		i := i
 		cell := Msg("kit.cell", i18n.Int("index", i+1), i18n.Int("count", n)).Getter(ctx)
-		in := []h.Item{cPin, h.ID(id + "-" + strconv.Itoa(i)), h.Type(kind), o.SizeAttr(), h.Ref(&refs[i]),
+		in := []h.Item{cPin.Sheet(), h.ID(id + "-" + strconv.Itoa(i)), h.Type(kind), o.SizeAttr(), h.Ref(&refs[i]),
 			h.Attr("inputmode", map[bool]string{true: "text", false: "numeric"}[o.Alphanumeric]),
 			h.Attr("autocomplete", "one-time-code"), h.Attr("autocapitalize", "off"), h.Attr("spellcheck", "false"),
 			h.BindAttr("aria-label", func(t *rx.Track) string { return name(t) + " " + cell(t) }),
@@ -187,17 +187,21 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 		}
 		cells = append(cells, h.Input(in...))
 	}
-	label := []h.Item{cLabel, h.ID(labelID), o.Label.Node(ctx)}
+	label := []h.Item{cLabel.Sheet(), h.ID(labelID), o.Label.Node(ctx)}
 	if o.Required {
-		label = append(label, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
-	return o.Themed(h.Div(cField, h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(cField.Sheet(), h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
 }
 
 var (
-	cPinRow = ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); min-width: 0")
-	cPin    = tcsx("flex: 0 1 var(--fw-size-pin); min-width: var(--c-icon); width: var(--fw-size-pin); max-width: 100%; min-height: var(--c-icon); padding: var(--fw-space-xs) 0; text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none; transition: var(--fw-transition-focus)",
-		css.Focus(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...),
-		ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"),
-		ds.Attr(`[disabled]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
+	cPinRow = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); min-width: 0")
+	}}
+	cPin = ds.Lazy{Build: func() css.Sheet {
+		return tcsx("flex: 0 1 var(--fw-size-pin); min-width: var(--c-icon); width: var(--fw-size-pin); max-width: 100%; min-height: var(--c-icon); padding: var(--fw-space-xs) 0; text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none; transition: var(--fw-transition-focus)",
+			css.Focus(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...),
+			ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"),
+			ds.Attr(`[disabled]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
+	}}
 )

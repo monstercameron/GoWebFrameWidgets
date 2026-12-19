@@ -76,7 +76,7 @@ func (o RadarOpts) build(e *env) *model {
 	m.desc = (&barChart{kind: "radar"}).describe(e, data)
 	if n < 3 || len(visible) == 0 {
 		m.empty = true
-		m.body = []h.Item{txt(chEmpty, m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 	if o.Max > 0 {
@@ -106,11 +106,11 @@ func (o RadarOpts) build(e *env) *model {
 		for k := range ring {
 			ring[k] = at2(k, v)
 		}
-		body = append(body, h.Path(chGrid, at("d", polyPath(ring))))
+		body = append(body, h.Path(chGrid.Sheet(), at("d", polyPath(ring))))
 	}
 	for k := 0; k < n; k++ {
 		end := at2(k, top)
-		body = append(body, h.Line(chGrid, atf("x1", cx), atf("y1", cy), atf("x2", end.x), atf("y2", end.y)))
+		body = append(body, h.Line(chGrid.Sheet(), atf("x1", cx), atf("y1", cy), atf("x2", end.x), atf("y2", end.y)))
 		lab := polar(cx, cy, r+mt.gap, 2*math.Pi*float64(k)/float64(n))
 		anchor := "middle"
 		switch s := math.Sin(2 * math.Pi * float64(k) / float64(n)); {
@@ -119,7 +119,7 @@ func (o RadarOpts) build(e *env) *model {
 		case s < -0.2:
 			anchor = "end"
 		}
-		body = append(body, txt(chTick, lab.x, lab.y, anchor, axes[k]))
+		body = append(body, txt(chTick.Sheet(), lab.x, lab.y, anchor, axes[k]))
 	}
 	rows := make([][]cell, 0, len(visible))
 	for _, i := range visible {
@@ -136,9 +136,9 @@ func (o RadarOpts) build(e *env) *model {
 			row[k] = cell{x: pts[k].x, y: pts[k].y, head: axes[k], line: name + ": " + fv(v), say: e.say(axes[k], name, fv(v)), series: i, index: k, val: v}
 		}
 		d := polyPath(pts)
-		g := []h.Item{chSeries, seriesAttr(i), h.Path(chPoly, at("d", d)), h.Path(chHatch, at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))}
+		g := []h.Item{chSeries.Sheet(), seriesAttr(i), h.Path(chPoly.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))}
 		for _, p := range pts {
-			g = append(g, h.Path(chMark, at("data-on", "true"), at("d", marker(i, p.x, p.y, mt.point*1.2))))
+			g = append(g, h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(i, p.x, p.y, mt.point*1.2))))
 		}
 		body = append(body, h.G(g...))
 		rows = append(rows, row)
@@ -237,7 +237,7 @@ func (o FunnelOpts) build(e *env) *model {
 	m.desc = e.msg("ch.auto", "kind", e.msg("ch.kind.funnel"), "n", strconv.Itoa(len(vals)), "min", fv(minOf(vals)), "max", fv(maxOf(vals)))
 	if len(vals) == 0 || first <= 0 {
 		m.empty = true
-		m.body = []h.Item{txt(chEmpty, m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 	gap := mt.tight
@@ -255,10 +255,10 @@ func (o FunnelOpts) build(e *env) *model {
 		y0 := float64(i) * (stageH + gap)
 		d := polyPath([]pt{{cx - top/2, y0}, {cx + top/2, y0}, {cx + bottom/2, y0 + stageH}, {cx - bottom/2, y0 + stageH}})
 		share := e.percent(v / first)
-		m.body = append(m.body, h.G(chSeries, seriesAttr(i), h.Path(chSolid, at("d", d)),
-			h.Path(chHatch, at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))),
-			txt(chValTx, cx, y0+stageH/2-mt.tick/2, "middle", truncate(names[i], maxW, mt.tick)),
-			txt(chValTx, cx, y0+stageH/2+mt.tick/2+mt.tight, "middle", fv(v)+" · "+share))
+		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(i), h.Path(chSolid.Sheet(), at("d", d)),
+			h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))),
+			txt(chValTx.Sheet(), cx, y0+stageH/2-mt.tick/2, "middle", truncate(names[i], maxW, mt.tick)),
+			txt(chValTx.Sheet(), cx, y0+stageH/2+mt.tick/2+mt.tight, "middle", fv(v)+" · "+share))
 		row[i] = cell{x: cx, y: y0 + stageH/2, hl: d, head: names[i], line: fv(v) + " (" + share + ")",
 			say: e.say(names[i], "", fv(v)+", "+e.msg("ch.funnel.pct", "pct", share)), series: i, index: i, val: v}
 	}

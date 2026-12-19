@@ -88,7 +88,7 @@ func (o HeatmapOpts) build(e *env) *model {
 	if cols == 0 || nrows == 0 || math.IsInf(lo, 1) {
 		m.empty = true
 		m.desc = e.msg("ch.empty")
-		m.body = []h.Item{txt(chEmpty, m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 	m.desc = e.msg("ch.auto", "kind", e.msg("ch.kind.heat"), "n", strconv.Itoa(cols*nrows), "min", fv(lo), "max", fv(hi))
@@ -124,7 +124,7 @@ func (o HeatmapOpts) build(e *env) *model {
 	var body []h.Item
 	grid := make([][]cell, nrows)
 	for y := 0; y < nrows; y++ {
-		body = append(body, txt(chTick, labelX, t+chh*(float64(y)+0.5), labelAnchor, truncate(yl[y], side-tickLen()-mt.gap, mt.tick)))
+		body = append(body, txt(chTick.Sheet(), labelX, t+chh*(float64(y)+0.5), labelAnchor, truncate(yl[y], side-tickLen()-mt.gap, mt.tick)))
 		grid[y] = make([]cell, cols)
 		for x := 0; x < cols; x++ {
 			v, ok := value(y, x)
@@ -138,12 +138,12 @@ func (o HeatmapOpts) build(e *env) *model {
 			if !ok {
 				opacity = 0
 			}
-			body = append(body, h.SVGRect(chHeat, atf("x", cx0), atf("y", t+chh*float64(y)), atf("width", cw), atf("height", chh), at("fill-opacity", num(opacity))))
+			body = append(body, h.SVGRect(chHeat.Sheet(), atf("x", cx0), atf("y", t+chh*float64(y)), atf("width", cw), atf("height", chh), at("fill-opacity", num(opacity))))
 			text := ""
 			if ok {
 				text = fv(v)
 				if o.ShowValues && cw > textW(text, mt.tick)+mt.gap && chh > mt.tick+mt.gap {
-					body = append(body, txt(chValTx, cx0+cw/2, t+chh*(float64(y)+0.5), "middle", text))
+					body = append(body, txt(chValTx.Sheet(), cx0+cw/2, t+chh*(float64(y)+0.5), "middle", text))
 				}
 			}
 			head := yl[y] + " / " + xl[x]
@@ -158,7 +158,7 @@ func (o HeatmapOpts) build(e *env) *model {
 	}
 	stride := max(1, int(math.Ceil((wideX+mt.gap)/cw)))
 	for x := 0; x < cols; x += stride {
-		body = append(body, txt(chTick, fx(l+cw*(float64(x)+0.5)), b+mt.gap+mt.tick/2, "middle", truncate(xl[x], cw*float64(stride), mt.tick)))
+		body = append(body, txt(chTick.Sheet(), fx(l+cw*(float64(x)+0.5)), b+mt.gap+mt.tick/2, "middle", truncate(xl[x], cw*float64(stride), mt.tick)))
 	}
 	// The colour key: a ramp from low to high with its end values.
 	keyW := math.Min(r-l, mt.pad*10)
@@ -173,13 +173,13 @@ func (o HeatmapOpts) build(e *env) *model {
 	}
 	gid := e.id + "-heatkey"
 	body = append(body, h.Defs(el("linearGradient", at("id", gid), at("x1", g1), at("x2", g2), at("y1", "0"), at("y2", "0"),
-		h.SVGStop(chStopStyle, at("offset", "0"), at("stop-opacity", num(mt.heatLow))), h.SVGStop(chStopStyle, at("offset", "1"), at("stop-opacity", "1")))),
-		h.SVGRect(chHeat, atf("x", kl), atf("y", ky-keyH/4), atf("width", keyW), atf("height", keyH/2), at("fill", "url(#"+gid+")"), at("fill-opacity", "1")))
+		h.SVGStop(chStopStyle.Sheet(), at("offset", "0"), at("stop-opacity", num(mt.heatLow))), h.SVGStop(chStopStyle.Sheet(), at("offset", "1"), at("stop-opacity", "1")))),
+		h.SVGRect(chHeat.Sheet(), atf("x", kl), atf("y", ky-keyH/4), atf("width", keyW), atf("height", keyH/2), at("fill", "url(#"+gid+")"), at("fill-opacity", "1")))
 	lowX, highX, lowA, highA := kl-mt.gap, kl+keyW+mt.gap, "end", "start"
 	if e.rtl {
 		lowX, highX, lowA, highA = kl+keyW+mt.gap, kl-mt.gap, "start", "end"
 	}
-	body = append(body, txt(chTick, lowX, ky, lowA, e.msg("ch.heat.low")+" "+fv(lo)), txt(chTick, highX, ky, highA, fv(hi)+" "+e.msg("ch.heat.high")))
+	body = append(body, txt(chTick.Sheet(), lowX, ky, lowA, e.msg("ch.heat.low")+" "+fv(lo)), txt(chTick.Sheet(), highX, ky, highA, fv(hi)+" "+e.msg("ch.heat.high")))
 	m.body, m.grid, m.plot = body, grid, [4]float64{l, t, r, b}
 	return m
 }

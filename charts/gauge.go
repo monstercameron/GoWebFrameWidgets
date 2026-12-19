@@ -98,7 +98,7 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 	} else {
 		plot, reading = o.dial(ctx, id, needle, target)
 	}
-	items := []h.Item{chFigure, h.ID(id), o.SizeAttr(), h.Attr("data-chart", "gauge")}
+	items := []h.Item{chFigure.Sheet(), h.ID(id), o.SizeAttr(), h.Attr("data-chart", "gauge")}
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	} else if !o.Title.Zero() {
@@ -108,12 +108,12 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 	}
 	if !o.Description.Zero() {
 		items = append(items, h.Aria("describedby", id+"-desc"))
-		items = append(items, h.Div(chCaption, h.P(chDesc, h.ID(id+"-desc"), o.Description.Node(ctx))))
+		items = append(items, h.Div(chCaption.Sheet(), h.P(chDesc.Sheet(), h.ID(id+"-desc"), o.Description.Node(ctx))))
 	}
 	if !o.Title.Zero() {
-		items = append(items, h.P(chTitle, h.ID(id+"-title"), o.Title.Node(ctx)))
+		items = append(items, h.P(chTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)))
 	}
-	items = append(items, h.Div(chPlot, plot), gaugeTable(ctx, id, o, reading))
+	items = append(items, h.Div(chPlot.Sheet(), plot), gaugeTable(ctx, id, o, reading))
 	items = append(items, o.Attrs...)
 	return o.Themed(h.Elem("figure", items...), true)
 }
@@ -132,14 +132,14 @@ func (o GaugeOpts) text(ctx context.Context) func(t *rx.Track, v float64) string
 // gaugeTable is the always-present table: the reading and its scale.
 func gaugeTable(ctx context.Context, id string, o GaugeOpts, reading rx.Getter[string]) h.Node {
 	open := rx.New(false)
-	table := h.Div(chTableWrap, h.ID(id+"-table"), h.BindAttr("data-open", func(t *rx.Track) string { return strconv.FormatBool(open.Get(t)) }),
-		h.Table(chTable, h.Elem("caption", chCap, kit.Msg("ch.data").Node(ctx)),
-			h.Thead(h.Tr(h.Th(chTh, at("scope", "col"), kit.Msg("ch.kind.gauge").Node(ctx)), h.Th(chTh, at("scope", "col"), kit.Msg("ch.value.col").Node(ctx)))),
-			h.Tbody(h.Tr(h.Th(chTd, at("scope", "row"), o.Title.Node(ctx)), h.Td(chTd, h.Text(reading))))))
+	table := h.Div(chTableWrap.Sheet(), h.ID(id+"-table"), h.BindAttr("data-open", func(t *rx.Track) string { return strconv.FormatBool(open.Get(t)) }),
+		h.Table(chTable.Sheet(), h.Elem("caption", chCap.Sheet(), kit.Msg("ch.data").Node(ctx)),
+			h.Thead(h.Tr(h.Th(chTh.Sheet(), at("scope", "col"), kit.Msg("ch.kind.gauge").Node(ctx)), h.Th(chTh.Sheet(), at("scope", "col"), kit.Msg("ch.value.col").Node(ctx)))),
+			h.Tbody(h.Tr(h.Th(chTd.Sheet(), at("scope", "row"), o.Title.Node(ctx)), h.Td(chTd.Sheet(), h.Text(reading))))))
 	if !o.DataToggle {
 		return table
 	}
-	return h.Fragment(h.Div(chToolbar, kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id + "-show", Size: kit.SizeSm, Attrs: []h.Item{h.Aria("controls", id+"-table")}},
+	return h.Fragment(h.Div(chToolbar.Sheet(), kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id + "-show", Size: kit.SizeSm, Attrs: []h.Item{h.Aria("controls", id+"-table")}},
 		Label: kit.Msg("ch.showdata"), On: open})), table)
 }
 
@@ -165,7 +165,7 @@ func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter
 	name := func(t *rx.Track) string {
 		return kit.Msg("ch.dial.name", i18n.Str("value", readout(t))).Getter(ctx)(t)
 	}
-	items := []h.Item{chDial, at("viewBox", "0 0 400 400"), h.Role("img"), h.BindAttr("aria-label", name)}
+	items := []h.Item{chDial.Sheet(), at("viewBox", "0 0 400 400"), h.Role("img"), h.BindAttr("aria-label", name)}
 	for _, r := range dialFace {
 		items = append(items, r.node())
 	}
@@ -173,24 +173,24 @@ func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter
 		at("fill", "var(--fw-bg)"), at("stroke", "var(--fw-border-strong)"), at("stroke-width", "1")))
 	for i := 0; i < 10; i++ {
 		a := float64(i) * math.Pi / 5
-		items = append(items, el("text", chDialNum, at("x", f2(200+126*math.Sin(a))), at("y", f2(200-126*math.Cos(a))),
+		items = append(items, el("text", chDialNum.Sheet(), at("x", f2(200+126*math.Sin(a))), at("y", f2(200-126*math.Cos(a))),
 			at("text-anchor", "middle"), at("dominant-baseline", "central"), h.T(strconv.Itoa(i*10))))
 	}
 	items = append(items,
 		h.G(h.BindAttr("transform", func(t *rx.Track) string { return "rotate(" + f2(turns(t)*36) + " 200 132)" }),
-			h.Line(chNeedleSm, at("x1", "200"), at("y1", "137"), at("x2", "200"), at("y2", "110"))),
-		h.Circle(chBlue, at("cx", "200"), at("cy", "132"), at("r", "3.5")),
-		el("text", chDialSmall, at("x", "200"), at("y", "176"), at("text-anchor", "middle"), h.T("\u00d7"+fg(rev))),
-		el("text", chDialRead, at("x", "200"), at("y", "279"), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.TestID(id+"-reading"), h.Text(readout)))
+			h.Line(chNeedleSm.Sheet(), at("x1", "200"), at("y1", "137"), at("x2", "200"), at("y2", "110"))),
+		h.Circle(chBlue.Sheet(), at("cx", "200"), at("cy", "132"), at("r", "3.5")),
+		el("text", chDialSmall.Sheet(), at("x", "200"), at("y", "176"), at("text-anchor", "middle"), h.T("\u00d7"+fg(rev))),
+		el("text", chDialRead.Sheet(), at("x", "200"), at("y", "279"), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.TestID(id+"-reading"), h.Text(readout)))
 	if !o.Caption.Zero() {
-		items = append(items, el("text", chDialSmall, at("x", "200"), at("y", "247"), at("text-anchor", "middle"), o.Caption.Node(ctx)))
+		items = append(items, el("text", chDialSmall.Sheet(), at("x", "200"), at("y", "247"), at("text-anchor", "middle"), o.Caption.Node(ctx)))
 	}
 	items = append(items,
 		h.G(h.BindAttr("transform", func(t *rx.Track) string { return "rotate(" + f2(turns(t)*360) + " 200 200)" }),
-			h.Line(chNeedle, at("x1", "200"), at("y1", "236"), at("x2", "200"), at("y2", "42")),
-			h.Circle(chRed, at("cx", "200"), at("cy", "228"), at("r", "7"))),
-		h.Circle(chInk, at("cx", "200"), at("cy", "200"), at("r", "11")),
-		h.Circle(chRed, at("cx", "200"), at("cy", "200"), at("r", "3")))
+			h.Line(chNeedle.Sheet(), at("x1", "200"), at("y1", "236"), at("x2", "200"), at("y2", "42")),
+			h.Circle(chRed.Sheet(), at("cx", "200"), at("cy", "228"), at("r", "7"))),
+		h.Circle(chInk.Sheet(), at("cx", "200"), at("cy", "200"), at("r", "11")),
+		h.Circle(chRed.Sheet(), at("cx", "200"), at("cy", "200"), at("r", "3")))
 	return h.Svg(items...), readout
 }
 
@@ -235,24 +235,24 @@ func (o GaugeOpts) arc(ctx context.Context, id string, needle, target rx.Getter[
 		}
 		return s
 	}
-	items := []h.Item{chDial, at("viewBox", "0 0 400 300"), h.Role("meter"), at("aria-valuemin", fg(lo)), at("aria-valuemax", fg(hi)),
+	items := []h.Item{chDial.Sheet(), at("viewBox", "0 0 400 300"), h.Role("meter"), at("aria-valuemin", fg(lo)), at("aria-valuemax", fg(hi)),
 		h.BindAttr("aria-valuenow", func(t *rx.Track) string { return fg(target(t)) }), h.BindAttr("aria-valuetext", text)}
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	} else if !o.Title.Zero() {
 		items = append(items, o.Title.Attr(ctx, "aria-label"))
 	}
-	items = append(items, h.Path(chTrack, at("d", strokeArc(cx, cy, r, a0, a1)), at("stroke-width", "var(--fw-chart-arc-width)")))
+	items = append(items, h.Path(chTrack.Sheet(), at("d", strokeArc(cx, cy, r, a0, a1)), at("stroke-width", "var(--fw-chart-arc-width)")))
 	for _, b := range o.Bands {
 		f0, f1 := clamp(frac(b.From)), clamp(frac(b.To))
 		if f1 <= f0 {
 			continue
 		}
-		items = append(items, h.Path(chBandG, at("data-tone", string(b.Tone)), at("d", strokeArc(cx, cy, r, angleAt(f0), angleAt(f1)))))
+		items = append(items, h.Path(chBandG.Sheet(), at("data-tone", string(b.Tone)), at("d", strokeArc(cx, cy, r, angleAt(f0), angleAt(f1)))))
 	}
 	inner := r - ds.Pixels("--fw-chart-arc-width")
-	items = append(items, h.Path(chValue, at("d", strokeArc(cx, cy, inner, a0, a1)), at("stroke-opacity", num(mt.heatLow))),
-		h.Path(chValue, h.BindAttr("d", func(t *rx.Track) string {
+	items = append(items, h.Path(chValue.Sheet(), at("d", strokeArc(cx, cy, inner, a0, a1)), at("stroke-opacity", num(mt.heatLow))),
+		h.Path(chValue.Sheet(), h.BindAttr("d", func(t *rx.Track) string {
 			end := angleAt(frac(target(t)))
 			if end <= a0+1e-3 {
 				return ""
@@ -265,16 +265,16 @@ func (o GaugeOpts) arc(ctx context.Context, id string, needle, target rx.Getter[
 	}{{a0, lo}, {a1, hi}}
 	for _, p := range ends {
 		pp := polar(cx, cy, r, p.a)
-		items = append(items, el("text", chTick, atf("x", pp.x), atf("y", pp.y+ds.Pixels("--fw-chart-arc-width")+mt.tick), at("text-anchor", "middle"),
+		items = append(items, el("text", chTick.Sheet(), atf("x", pp.x), atf("y", pp.y+ds.Pixels("--fw-chart-arc-width")+mt.tick), at("text-anchor", "middle"),
 			h.Text(func(t *rx.Track) string { return format(t, p.v) })))
 	}
 	items = append(items,
-		el("text", chBig, atf("x", cx), atf("y", cy+mt.big*1.2), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.Text(reading)),
-		el("text", chTick, atf("x", cx), atf("y", cy+mt.big*2.2), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.Text(zone)),
+		el("text", chBig.Sheet(), atf("x", cx), atf("y", cy+mt.big*1.2), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.Text(reading)),
+		el("text", chTick.Sheet(), atf("x", cx), atf("y", cy+mt.big*2.2), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.Text(zone)),
 		h.G(h.BindAttr("transform", func(t *rx.Track) string {
 			return "rotate(" + f2(angleAt(frac(needle(t)))*180/math.Pi) + " 200 190)"
-		}), h.Line(chNeedle, atf("x1", cx), atf("y1", cy), atf("x2", cx), atf("y2", cy-inner+mt.gap))),
-		h.Circle(chInk, atf("cx", cx), atf("cy", cy), at("r", "9")), h.Circle(chRed, atf("cx", cx), atf("cy", cy), at("r", "3")))
+		}), h.Line(chNeedle.Sheet(), atf("x1", cx), atf("y1", cy), atf("x2", cx), atf("y2", cy-inner+mt.gap))),
+		h.Circle(chInk.Sheet(), atf("cx", cx), atf("cy", cy), at("r", "9")), h.Circle(chRed.Sheet(), atf("cx", cx), atf("cy", cy), at("r", "3")))
 	return h.Svg(items...), text
 }
 

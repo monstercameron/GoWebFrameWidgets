@@ -25,9 +25,13 @@ type SpinnerOpts struct {
 }
 
 var (
-	spinnerRing = ds.SX("display: inline-block; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-border-width-accent) solid var(--fw-border); border-top-color: var(--fw-fg); animation: var(--fw-anim-spin)",
-		css.Media("(prefers-reduced-motion: reduce)", ds.Decl("animation-duration: var(--fw-duration-spin-calm)")...))
-	spinnerRow = sized("display: inline-flex; align-items: center; gap: var(--fw-space-sm); width: fit-content; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+	spinnerRing = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-block; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-border-width-accent) solid var(--fw-border); border-top-color: var(--fw-fg); animation: var(--fw-anim-spin)",
+			css.Media("(prefers-reduced-motion: reduce)", ds.Decl("animation-duration: var(--fw-duration-spin-calm)")...))
+	}}
+	spinnerRow = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: inline-flex; align-items: center; gap: var(--fw-space-sm); width: fit-content; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+	}}
 )
 
 // Spinner says something is loading.
@@ -42,10 +46,10 @@ func Spinner(ctx context.Context, o SpinnerOpts) h.Node {
 	}
 	style := ds.SrOnly
 	if o.ShowLabel {
-		style = grow
+		style = grow.Sheet()
 	}
-	items := box(ctx, o.Common, id, spinnerRow)
-	items = append(items, h.Role("status"), h.Span(spinnerRing, h.Aria("hidden", "true")), h.Span(style, label.Node(ctx)), hint(ctx, o.Common, id))
+	items := box(ctx, o.Common, id, spinnerRow.Sheet())
+	items = append(items, h.Role("status"), h.Span(spinnerRing.Sheet(), h.Aria("hidden", "true")), h.Span(style, label.Node(ctx)), hint(ctx, o.Common, id))
 	return o.Themed(h.Span(items...), false)
 }
 
@@ -69,14 +73,18 @@ type SkeletonOpts struct {
 }
 
 var (
-	bone = ds.SX("display: block; background: var(--fw-border); border-radius: var(--fw-radius-sm); animation: var(--fw-anim-pulse)",
-		ds.Attr(`[data-still="true"]`, "animation: none"),
-		ds.Attr(`[data-shape="text"]`, "height: var(--fw-size-skeleton-line); width: var(--w-bone, 100%)"),
-		ds.Attr(`[data-last="true"]`, "--w-bone: 50%"),
-		ds.Attr(`[data-shape="block"]`, "height: var(--fw-size-skeleton); width: 100%"),
-		ds.Attr(`[data-shape="circle"]`, "height: var(--c-icon); width: var(--c-icon); border-radius: var(--fw-radius-full)"),
-		ds.Calm())
-	bones = sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; font-size: var(--c-text)")
+	bone = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: block; background: var(--fw-border); border-radius: var(--fw-radius-sm); animation: var(--fw-anim-pulse)",
+			ds.Attr(`[data-still="true"]`, "animation: none"),
+			ds.Attr(`[data-shape="text"]`, "height: var(--fw-size-skeleton-line); width: var(--w-bone, 100%)"),
+			ds.Attr(`[data-last="true"]`, "--w-bone: 50%"),
+			ds.Attr(`[data-shape="block"]`, "height: var(--fw-size-skeleton); width: 100%"),
+			ds.Attr(`[data-shape="circle"]`, "height: var(--c-icon); width: var(--c-icon); border-radius: var(--fw-radius-full)"),
+			ds.Calm())
+	}}
+	bones = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; font-size: var(--c-text)")
+	}}
 )
 
 // Skeleton holds the place of content that is on its way, so the page does not
@@ -97,10 +105,10 @@ func Skeleton(ctx context.Context, o SkeletonOpts) h.Node {
 	if label.Zero() {
 		label = kit.Msg("wg.loading")
 	}
-	items := box(ctx, o.Common, id, bones)
+	items := box(ctx, o.Common, id, bones.Sheet())
 	items = append(items, h.Aria("busy", "true"), h.Span(ds.SrOnly, label.Node(ctx)))
 	for i := range n {
-		row := []h.Item{bone, h.Aria("hidden", "true"), h.Attr("data-shape", shape)}
+		row := []h.Item{bone.Sheet(), h.Aria("hidden", "true"), h.Attr("data-shape", shape)}
 		if i == n-1 && n > 1 {
 			row = append(row, h.Attr("data-last", "true"))
 		}
@@ -128,10 +136,14 @@ type EmptyOpts struct {
 }
 
 var (
-	emptyStyle = sized("display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xl) var(--fw-space-md); text-align: center; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)",
-		ds.Attr(`[data-compact="true"]`, "padding: var(--fw-space-md); gap: var(--fw-space-xs)"),
-		ds.Attr(`[data-bordered="true"]`, "border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)"))
-	emptyIcon = ds.SX("font-size: var(--fw-size-symbol); line-height: var(--fw-leading-none); color: var(--fw-muted)")
+	emptyStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xl) var(--fw-space-md); text-align: center; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)",
+			ds.Attr(`[data-compact="true"]`, "padding: var(--fw-space-md); gap: var(--fw-space-xs)"),
+			ds.Attr(`[data-bordered="true"]`, "border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)"))
+	}}
+	emptyIcon = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-size: var(--fw-size-symbol); line-height: var(--fw-leading-none); color: var(--fw-muted)")
+	}}
 )
 
 // EmptyState explains why there is nothing to show and offers the way forward.
@@ -144,7 +156,7 @@ func EmptyState(ctx context.Context, o EmptyOpts) h.Node {
 		warn("EmptyState", o.Common, p)
 	}
 	id := o.ElementID(ctx, "empty")
-	items := box(ctx, o.Common, id, emptyStyle)
+	items := box(ctx, o.Common, id, emptyStyle.Sheet())
 	if o.Compact {
 		items = append(items, h.Attr("data-compact", "true"))
 	}
@@ -152,14 +164,14 @@ func EmptyState(ctx context.Context, o EmptyOpts) h.Node {
 		items = append(items, h.Attr("data-bordered", "true"))
 	}
 	if o.Icon != "" {
-		items = append(items, glyph(o.Icon, emptyIcon))
+		items = append(items, glyph(o.Icon, emptyIcon.Sheet()))
 	}
 	if !o.Title.Zero() {
-		items = append(items, heading(o.HeadingLevel, titleStyle, o.Title.Node(ctx)))
+		items = append(items, heading(o.HeadingLevel, titleStyle.Sheet(), o.Title.Node(ctx)))
 	}
-	items = append(items, text(ctx, o.Text, "p", subStyle), hint(ctx, o.Common, id))
+	items = append(items, text(ctx, o.Text, "p", subStyle.Sheet()), hint(ctx, o.Common, id))
 	if len(o.Actions) > 0 {
-		items = append(items, h.Div(append([]h.Item{rowWrap}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
+		items = append(items, h.Div(append([]h.Item{rowWrap.Sheet()}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
 	}
 	return o.Themed(h.Div(items...), true)
 }
@@ -191,15 +203,21 @@ type BadgeOpts struct {
 }
 
 var (
-	badgeStyle = sized("display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--c-text); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-normal); overflow-wrap: break-word; color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-full)",
-		append(toneRules(),
-			ds.Attr(`[data-variant="soft"]`, "background: var(--w-tint)"),
-			ds.Attr(`[data-variant="solid"]`, "background: var(--w-solid, var(--fw-fg)); color: var(--fw-bg)"),
-			ds.Attr(`[data-variant="outline"]`, "border-color: var(--w-tone)"),
-			ds.Attr(`[data-square="true"]`, "border-radius: var(--fw-radius-sm)"),
-			ds.Attr(`[data-hidden="true"]`, "display: none"))...)
-	badgeDot    = ds.SX("flex: none; width: var(--fw-size-dot); height: var(--fw-size-dot); border-radius: var(--fw-radius-full); background: var(--w-tone)")
-	badgeRemove = plainButton("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none)", ds.Hover("background: var(--fw-subtle-hover)"), ds.TouchChip())
+	badgeStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--c-text); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-normal); overflow-wrap: break-word; color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-full)",
+			append(toneRules(),
+				ds.Attr(`[data-variant="soft"]`, "background: var(--w-tint)"),
+				ds.Attr(`[data-variant="solid"]`, "background: var(--w-solid, var(--fw-fg)); color: var(--fw-bg)"),
+				ds.Attr(`[data-variant="outline"]`, "border-color: var(--w-tone)"),
+				ds.Attr(`[data-square="true"]`, "border-radius: var(--fw-radius-sm)"),
+				ds.Attr(`[data-hidden="true"]`, "display: none"))...)
+	}}
+	badgeDot = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: none; width: var(--fw-size-dot); height: var(--fw-size-dot); border-radius: var(--fw-radius-full); background: var(--w-tone)")
+	}}
+	badgeRemove = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none)", ds.Hover("background: var(--fw-subtle-hover)"), ds.TouchChip())
+	}}
 )
 
 func count(n, limit int) string {
@@ -226,7 +244,7 @@ func Badge(ctx context.Context, o BadgeOpts) h.Node {
 	if variant == "" {
 		variant = "soft"
 	}
-	items := box(ctx, o.Common, id, badgeStyle)
+	items := box(ctx, o.Common, id, badgeStyle.Sheet())
 	items = append(items, o.Tone.attr(), h.Attr("data-variant", variant))
 	if o.Square {
 		items = append(items, h.Attr("data-square", "true"))
@@ -235,14 +253,14 @@ func Badge(ctx context.Context, o BadgeOpts) h.Node {
 		items = append(items, h.BindAttr("data-hidden", flag(func(t *rx.Track) bool { return o.Count(t) == 0 })))
 	}
 	if o.Dot {
-		items = append(items, h.Span(badgeDot, h.Aria("hidden", "true")))
+		items = append(items, h.Span(badgeDot.Sheet(), h.Aria("hidden", "true")))
 	}
 	items = append(items, text(ctx, o.Label, "span"))
 	if o.Count != nil {
 		items = append(items, h.Span(ds.TNum, h.Text(func(t *rx.Track) string { return count(o.Count(t), o.Max) })))
 	}
 	if o.OnRemove != nil {
-		button := []h.Item{badgeRemove, h.Type("button"), o.SizeAttr(), kit.Msg("wg.remove", i18n.Str("item", o.Label.Resolve(ctx))).Attr(ctx, "aria-label"), h.Click(o.OnRemove), h.T("\u00d7")}
+		button := []h.Item{badgeRemove.Sheet(), h.Type("button"), o.SizeAttr(), kit.Msg("wg.remove", i18n.Str("item", o.Label.Resolve(ctx))).Attr(ctx, "aria-label"), h.Click(o.OnRemove), h.T("\u00d7")}
 		if o.Disabled != nil {
 			button = append(button, h.DisabledIf(o.Disabled))
 		}
@@ -264,10 +282,16 @@ type AvatarOpts struct {
 }
 
 var (
-	avatarStyle = sized("position: relative; display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--c-text); background: var(--fw-surface-alt); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-full)",
-		ds.Attr(`[data-square="true"]`, "border-radius: var(--fw-radius-md)"))
-	avatarImage  = ds.SX("position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit")
-	avatarStatus = ds.SX("position: absolute; inset-inline-end: 0; bottom: 0; width: var(--fw-size-handle); height: var(--fw-size-handle); border-radius: var(--fw-radius-full); background: var(--w-tone); border: var(--fw-border-width) solid var(--fw-bg)", toneRules()...)
+	avatarStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("position: relative; display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--c-text); background: var(--fw-surface-alt); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-full)",
+			ds.Attr(`[data-square="true"]`, "border-radius: var(--fw-radius-md)"))
+	}}
+	avatarImage = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit")
+	}}
+	avatarStatus = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: absolute; inset-inline-end: 0; bottom: 0; width: var(--fw-size-handle); height: var(--fw-size-handle); border-radius: var(--fw-radius-full); background: var(--w-tone); border: var(--fw-border-width) solid var(--fw-bg)", toneRules()...)
+	}}
 )
 
 // initials is the first letter of the first and last words of a name.
@@ -301,7 +325,7 @@ func Avatar(ctx context.Context, o AvatarOpts) h.Node {
 		name = kit.Lit(o.Name)
 	}
 	status, named := o.StatusLabel.Getter(ctx), name.Getter(ctx)
-	items := []h.Item{avatarStyle, h.ID(id), o.SizeAttr(), h.Role("img"), h.BindAttr("aria-label", func(t *rx.Track) string {
+	items := []h.Item{avatarStyle.Sheet(), h.ID(id), o.SizeAttr(), h.Role("img"), h.BindAttr("aria-label", func(t *rx.Track) string {
 		if s := status(t); s != "" {
 			return named(t) + ", " + s
 		}
@@ -313,10 +337,10 @@ func Avatar(ctx context.Context, o AvatarOpts) h.Node {
 	items = append(items, o.Attrs...)
 	items = append(items, glyph(initials(o.Name)))
 	if o.Src != "" {
-		items = append(items, h.Img(avatarImage, h.Src(o.Src), h.Alt("")))
+		items = append(items, h.Img(avatarImage.Sheet(), h.Src(o.Src), h.Alt("")))
 	}
 	if o.Status != ToneNeutral {
-		items = append(items, h.Span(avatarStatus, o.Status.attr(), h.Aria("hidden", "true")))
+		items = append(items, h.Span(avatarStatus.Sheet(), o.Status.attr(), h.Aria("hidden", "true")))
 	}
 	return o.Themed(h.Span(items...), false)
 }

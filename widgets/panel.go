@@ -61,23 +61,37 @@ type PanelOpts struct {
 }
 
 var (
-	panelStyle = sized("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); --w-pad: var(--fw-space-md)",
-		append(toneRules(),
-			ds.Attr(`[data-variant="raised"]`, "background: var(--fw-surface-elev); box-shadow: var(--fw-shadow-md)"),
-			ds.Attr(`[data-variant="filled"]`, "background: var(--fw-surface-alt); border-color: transparent"),
-			ds.Attr(`[data-variant="plain"]`, "background: transparent; border-color: transparent"),
-			ds.Attr(`[data-pad="none"]`, "--w-pad: 0px"),
-			ds.Attr(`[data-pad="sm"]`, "--w-pad: var(--fw-space-xs)"),
-			ds.Attr(`[data-pad="lg"]`, "--w-pad: var(--fw-space-lg)"),
-			ds.Attr(`[data-edge="true"]`, "border-top: var(--fw-border-width-accent) solid var(--w-tone)"))...)
-	panelHead   = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--w-pad)")
-	panelTitle  = ds.SX("flex: 1; min-width: 0; margin: 0; font: inherit")
-	panelName   = ds.SX("display: block; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)")
-	panelToggle = plainButton("display: flex; align-items: center; gap: var(--fw-space-xs); width: 100%; min-height: var(--c-icon); padding: 0; border-radius: var(--fw-radius-sm)")
-	panelBody   = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-pad)",
-		ds.Attr(`[data-scroll="true"]`, "max-height: var(--fw-size-table); overflow: auto"))
-	panelFoot = ds.SX("padding: var(--fw-space-sm) var(--w-pad); border-top: var(--fw-line-subtle)", rowEnd)
-	ruled     = ds.SX("border-bottom: var(--fw-line-subtle)", ds.Attr(`[data-open="false"]`, "border-bottom: none"))
+	panelStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); --w-pad: var(--fw-space-md)",
+			append(toneRules(),
+				ds.Attr(`[data-variant="raised"]`, "background: var(--fw-surface-elev); box-shadow: var(--fw-shadow-md)"),
+				ds.Attr(`[data-variant="filled"]`, "background: var(--fw-surface-alt); border-color: transparent"),
+				ds.Attr(`[data-variant="plain"]`, "background: transparent; border-color: transparent"),
+				ds.Attr(`[data-pad="none"]`, "--w-pad: 0px"),
+				ds.Attr(`[data-pad="sm"]`, "--w-pad: var(--fw-space-xs)"),
+				ds.Attr(`[data-pad="lg"]`, "--w-pad: var(--fw-space-lg)"),
+				ds.Attr(`[data-edge="true"]`, "border-top: var(--fw-border-width-accent) solid var(--w-tone)"))...)
+	}}
+	panelHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--w-pad)")
+	}}
+	panelTitle = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0; margin: 0; font: inherit") }}
+	panelName  = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: block; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)")
+	}}
+	panelToggle = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("display: flex; align-items: center; gap: var(--fw-space-xs); width: 100%; min-height: var(--c-icon); padding: 0; border-radius: var(--fw-radius-sm)")
+	}}
+	panelBody = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-pad)",
+			ds.Attr(`[data-scroll="true"]`, "max-height: var(--fw-size-table); overflow: auto"))
+	}}
+	panelFoot = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-sm) var(--w-pad); border-top: var(--fw-line-subtle)", rowEnd.Sheet())
+	}}
+	ruled = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("border-bottom: var(--fw-line-subtle)", ds.Attr(`[data-open="false"]`, "border-bottom: none"))
+	}}
 )
 
 // Panel is a titled box of content with its own commands.
@@ -94,7 +108,7 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 	open := signal(o.Open, true)
 	shown := func(t *rx.Track) bool { return !o.Collapsible || open.Get(t) }
 
-	items := box(ctx, o.Common, id, panelStyle)
+	items := box(ctx, o.Common, id, panelStyle.Sheet())
 	if !o.Title.Zero() {
 		items = append(items, h.Aria("labelledby", id+"-title"))
 	}
@@ -108,14 +122,14 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 		items = append(items, o.Tone.attr(), h.Attr("data-edge", "true"))
 	}
 	if !o.Title.Zero() {
-		name := []h.Item{h.Span(grow, h.Span(panelName, h.ID(id+"-title"), o.Title.Node(ctx)), text(ctx, o.Subtitle, "span", subStyle))}
+		name := []h.Item{h.Span(grow.Sheet(), h.Span(panelName.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)), text(ctx, o.Subtitle, "span", subStyle.Sheet()))}
 		if o.Icon != "" {
 			name = append([]h.Item{glyph(o.Icon)}, name...)
 		}
-		name = append(name, text(ctx, o.Badge, "span", tabBadge))
-		title := []h.Item{panelTitle}
+		name = append(name, text(ctx, o.Badge, "span", tabBadge.Sheet()))
+		title := []h.Item{panelTitle.Sheet()}
 		if o.Collapsible {
-			button := []h.Item{panelToggle, h.Type("button"), o.SizeAttr(), h.Aria("controls", id+"-body"), h.BindAttr("aria-expanded", flag(open.Get)),
+			button := []h.Item{panelToggle.Sheet(), h.Type("button"), o.SizeAttr(), h.Aria("controls", id+"-body"), h.BindAttr("aria-expanded", flag(open.Get)),
 				h.Click(func() {
 					next := !open.Peek()
 					open.Set(next)
@@ -123,7 +137,7 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 						o.OnToggle(next)
 					}
 				}),
-				h.Span(accMark, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+				h.Span(accMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 					if open.Get(t) {
 						return "\u25b4"
 					}
@@ -134,19 +148,19 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 			}
 			title = append(title, h.Button(append(button, name...)...))
 		} else {
-			title = append(title, h.Span(rowWrap, h.Span(append([]h.Item{rowWrap, grow}, name...)...)))
+			title = append(title, h.Span(rowWrap.Sheet(), h.Span(append([]h.Item{rowWrap.Sheet(), grow.Sheet()}, name...)...)))
 		}
-		head := []h.Item{panelHead, ruled, h.BindAttr("data-open", flag(shown)), heading(o.HeadingLevel, title...)}
+		head := []h.Item{panelHead.Sheet(), ruled.Sheet(), h.BindAttr("data-open", flag(shown)), heading(o.HeadingLevel, title...)}
 		if len(o.Header) > 0 {
 			small := o.Common
 			small.Size, small.SizeFn = kit.SizeSm, nil
-			head = append(head, h.Div(append([]h.Item{rowWrap}, actions(ctx, o.Header, small, nil, o.OnAction)...)...))
+			head = append(head, h.Div(append([]h.Item{rowWrap.Sheet()}, actions(ctx, o.Header, small, nil, o.OnAction)...)...))
 		}
 		items = append(items, h.Div(head...))
 	}
 
 	body := func(ctx context.Context) h.Node {
-		part := []h.Item{panelBody}
+		part := []h.Item{panelBody.Sheet()}
 		if o.Scroll {
 			part = append(part, h.Attr("data-scroll", "true"), h.TabIndex(0))
 		}
@@ -160,7 +174,7 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 		}
 		rows := []h.Item{h.Div(part...)}
 		if len(o.Footer) > 0 {
-			rows = append(rows, h.Div(append([]h.Item{panelFoot}, actions(ctx, o.Footer, o.Common, nil, o.OnAction)...)...))
+			rows = append(rows, h.Div(append([]h.Item{panelFoot.Sheet()}, actions(ctx, o.Footer, o.Common, nil, o.OnAction)...)...))
 		}
 		return h.Fragment(rows...)
 	}
@@ -190,14 +204,20 @@ type SplitOpts struct {
 }
 
 var (
-	splitStyle = ds.SX("display: grid; grid-template-columns: minmax(0, var(--w-split)) auto minmax(0, 1fr); min-width: 0; height: var(--fw-size-split); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
-		ds.Attr(`[data-vertical="true"]`, "grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, var(--w-split)) auto minmax(0, 1fr)"))
-	splitPane   = ds.SX("min-width: 0; min-height: 0; overflow: auto; padding: var(--fw-space-md); overflow-wrap: break-word")
-	splitHandle = sized("display: grid; place-items: center; width: var(--fw-size-handle); background: var(--fw-surface-alt); border: none; cursor: col-resize; touch-action: none; transition: var(--fw-transition-fill)",
-		ds.Hover("background: var(--fw-border-strong)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
-		ds.Attr(`[aria-orientation="horizontal"]`, "width: auto; height: var(--fw-size-handle); cursor: row-resize"),
-		css.Media(ds.Coarse, ds.Decl("width: var(--fw-space-lg)")...),
-		css.Media(ds.Coarse, css.AttrSel(`[aria-orientation="horizontal"]`, ds.Decl("width: auto; height: var(--fw-space-lg)")...)))
+	splitStyle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: grid; grid-template-columns: minmax(0, var(--w-split)) auto minmax(0, 1fr); min-width: 0; height: var(--fw-size-split); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+			ds.Attr(`[data-vertical="true"]`, "grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, var(--w-split)) auto minmax(0, 1fr)"))
+	}}
+	splitPane = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("min-width: 0; min-height: 0; overflow: auto; padding: var(--fw-space-md); overflow-wrap: break-word")
+	}}
+	splitHandle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: grid; place-items: center; width: var(--fw-size-handle); background: var(--fw-surface-alt); border: none; cursor: col-resize; touch-action: none; transition: var(--fw-transition-fill)",
+			ds.Hover("background: var(--fw-border-strong)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+			ds.Attr(`[aria-orientation="horizontal"]`, "width: auto; height: var(--fw-size-handle); cursor: row-resize"),
+			css.Media(ds.Coarse, ds.Decl("width: var(--fw-space-lg)")...),
+			css.Media(ds.Coarse, css.AttrSel(`[aria-orientation="horizontal"]`, ds.Decl("width: auto; height: var(--fw-space-lg)")...)))
+	}}
 )
 
 // SplitPane divides a space in two, with a divider the pointer or the arrow keys
@@ -273,11 +293,11 @@ func SplitPane(ctx context.Context, o SplitOpts) h.Node {
 	}
 	value := func(t *rx.Track) string { return strconv.Itoa(int(clamp(size.Get(t)) + 0.5)) }
 
-	items := []h.Item{splitStyle, h.Ref(area), h.BindAttr("data-vertical", flag(func(*rx.Track) bool { return o.Vertical })),
+	items := []h.Item{splitStyle.Sheet(), h.Ref(area), h.BindAttr("data-vertical", flag(func(*rx.Track) bool { return o.Vertical })),
 		css.BindPercent("--w-split", func(t *rx.Track) float64 { return clamp(size.Get(t)) }),
 		h.OnWindow("pointermove", drag), h.OnWindow("pointerup", stop), h.OnWindow("pointercancel", stop),
-		h.Div(splitPane, h.ID(id+"-start"), h.TabIndex(0), content(ctx, o.Start)),
-		h.Button(splitHandle, h.Ref(handle), h.Type("button"), h.ID(id+"-handle"), h.Role("separator"), name.Attr(ctx, "aria-label"),
+		h.Div(splitPane.Sheet(), h.ID(id+"-start"), h.TabIndex(0), content(ctx, o.Start)),
+		h.Button(splitHandle.Sheet(), h.Ref(handle), h.Type("button"), h.ID(id+"-handle"), h.Role("separator"), name.Attr(ctx, "aria-label"),
 			h.Aria("orientation", orientation), h.Aria("controls", id+"-start"),
 			h.Aria("valuemin", strconv.Itoa(int(o.Min))), h.Aria("valuemax", strconv.Itoa(int(o.Max))), h.BindAttr("aria-valuenow", value),
 			h.On("pointerdown", func(e h.Event) {
@@ -306,9 +326,9 @@ func SplitPane(ctx context.Context, o SplitOpts) h.Node {
 				e.PreventDefault()
 				set(v)
 			})),
-		h.Div(splitPane, h.TabIndex(0), content(ctx, o.End)),
+		h.Div(splitPane.Sheet(), h.TabIndex(0), content(ctx, o.End)),
 	}
-	outer := box(ctx, o.Common, id, root)
+	outer := box(ctx, o.Common, id, root.Sheet())
 	outer = append(outer, hint(ctx, o.Common, id), h.Div(items...))
 	return o.Themed(h.Div(outer...), true)
 }

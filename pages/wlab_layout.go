@@ -4,6 +4,7 @@ package pages
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"time"
 
@@ -19,14 +20,16 @@ var fits = map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.Fi
 
 var fitCode = map[string]string{"reading": "widgets.FitReading", "wide": "widgets.FitWide", "full": "widgets.FitFull"}
 
-var tile = ds.SX("padding: var(--fw-space-sm); text-align: center; background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)")
+var tile = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("padding: var(--fw-space-sm); text-align: center; background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)")
+}}
 
 // tiles are n small blocks to lay out.
 func tiles(n int) []func(context.Context) h.Node {
 	out := make([]func(context.Context) h.Node, n)
 	for i := range out {
 		label := strconv.Itoa(i + 1)
-		out[i] = func(context.Context) h.Node { return h.Div(tile, h.T(label)) }
+		out[i] = func(context.Context) h.Node { return h.Div(tile.Sheet(), h.T(label)) }
 	}
 	return out
 }
@@ -39,7 +42,7 @@ func containerLab() *lab {
 	return widgetLab("layout", "container", "Container", events(params),
 		func(ctx context.Context, l *lab) h.Node {
 			return wide(widgets.Container(ctx, widgets.ContainerOpts{Common: demo(l), Fit: fits[l.s("fit")], Tag: l.s("tag"),
-				Body: func(ctx context.Context) h.Node { return h.Div(tile, h.T("Content in the column")) }}))
+				Body: func(ctx context.Context) h.Node { return h.Div(tile.Sheet(), h.T("Content in the column")) }}))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
@@ -306,7 +309,7 @@ func carouselLab() *lab {
 			for i := range slides {
 				name := names[i]
 				slides[i] = widgets.Slide{Label: kit.Lit(name), Body: func(ctx context.Context) h.Node {
-					return h.Div(tile, h.T(name))
+					return h.Div(tile.Sheet(), h.T(name))
 				}}
 			}
 			o := widgets.CarouselOpts{Common: demo(l), Label: l.text("label"), Slides: slides, Interval: intervals[l.s("interval")], Autoplay: l.b("autoplay"),

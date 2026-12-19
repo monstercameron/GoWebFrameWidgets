@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -72,7 +73,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 	}
 	max := strconv.Itoa(n)
 
-	stars := []h.Item{cStars, h.Role("radiogroup"), h.Aria("labelledby", labelID), h.BindAttr("aria-readonly", boolStr(func(t *rx.Track) bool { return orFalse(o.ReadOnly, t) })),
+	stars := []h.Item{cStars.Sheet(), h.Role("radiogroup"), h.Aria("labelledby", labelID), h.BindAttr("aria-readonly", boolStr(func(t *rx.Track) bool { return orFalse(o.ReadOnly, t) })),
 		h.OnPointerLeave(func(h.Event) { hover.Set(0) })}
 	if !o.AriaLabel.Zero() {
 		stars = append(stars, o.AriaLabel.Attr(ctx, "aria-label"))
@@ -93,7 +94,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 			return i <= o.Value.Get(t)
 		}
 		name := Msg("kit.rating.value", i18n.Int("value", i), i18n.Str("max", max))
-		star := []h.Item{cStar, h.ID(id + "-" + strconv.Itoa(i)), h.Type("button"), h.Role("radio"), o.SizeAttr(), h.Ref(&refs[i-1]), name.Attr(ctx, "aria-label"),
+		star := []h.Item{cStar.Sheet(), h.ID(id + "-" + strconv.Itoa(i)), h.Type("button"), h.Role("radio"), o.SizeAttr(), h.Ref(&refs[i-1]), name.Attr(ctx, "aria-label"),
 			h.BindAttr("aria-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == i) }),
 			// Only one star is in the tab order: the chosen one, or the first.
 			h.BindAttr("tabindex", func(t *rx.Track) string {
@@ -137,7 +138,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 				}
 				e.PreventDefault()
 			}),
-			h.Span(cText, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			h.Span(cText.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				if lit(t) {
 					return "\u2605"
 				}
@@ -146,28 +147,34 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 		star = append(star, o.disabledItems()...)
 		stars = append(stars, h.Button(star...))
 	}
-	label := []h.Item{cLabel, h.ID(labelID), o.Label.Node(ctx)}
+	label := []h.Item{cLabel.Sheet(), h.ID(labelID), o.Label.Node(ctx)}
 	if o.Required {
-		label = append(label, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
-	row := []h.Item{cStarRow, h.Div(stars...)}
+	row := []h.Item{cStarRow.Sheet(), h.Div(stars...)}
 	if o.Clearable {
-		row = append(row, h.Button(cStarClear, h.Type("button"), h.ID(id+"-clear"), o.SizeAttr(), Msg("kit.rating.clear").Attr(ctx, "aria-label"),
+		row = append(row, h.Button(cStarClear.Sheet(), h.Type("button"), h.ID(id+"-clear"), o.SizeAttr(), Msg("kit.rating.clear").Attr(ctx, "aria-label"),
 			h.Click(func() { set(0) }),
 			h.BindBoolAttr("hidden", func(t *rx.Track) bool { return o.Value.Get(t) == 0 || locked(t) }),
 			h.T("\u00d7")))
 	}
-	return o.Themed(h.Div(cField, h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
 }
 
 var (
-	cStarRow = ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0")
-	cStars   = ds.SX("display: inline-flex; flex-wrap: wrap; min-width: 0")
-	cStar    = tcsx(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)",
-		ds.Attr(`[data-on="true"]`, "color: var(--fw-fg)"),
-		ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-2xl)"),
-		ds.Attr(`[data-size="sm"]`, "font-size: var(--fw-text-lg)"),
-		ds.FocusRing, ds.Attr(`[disabled]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
-	cStarClear = tcsx(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
-		ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing)
+	cStarRow = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0")
+	}}
+	cStars = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: inline-flex; flex-wrap: wrap; min-width: 0") }}
+	cStar  = ds.Lazy{Build: func() css.Sheet {
+		return tcsx(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)",
+			ds.Attr(`[data-on="true"]`, "color: var(--fw-fg)"),
+			ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-2xl)"),
+			ds.Attr(`[data-size="sm"]`, "font-size: var(--fw-text-lg)"),
+			ds.FocusRing, ds.Attr(`[disabled]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
+	}}
+	cStarClear = ds.Lazy{Build: func() css.Sheet {
+		return tcsx(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
+			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing)
+	}}
 )

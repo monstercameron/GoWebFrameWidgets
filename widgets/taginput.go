@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"slices"
 	"strings"
 
@@ -30,13 +31,23 @@ type TagInputOpts struct {
 }
 
 var (
-	tagBox = sized("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); transition: var(--fw-transition-focus)",
-		ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"))
-	tagChips = ds.SX("display: contents")
-	tagChip  = ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); max-width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 0 var(--fw-space-2xs) 0 var(--fw-space-xs); background: var(--fw-surface-alt); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm)")
-	tagField = ds.SX("flex: 1; min-width: var(--fw-size-chip-input); padding: 0 var(--fw-space-2xs); font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: transparent; border: none", ds.FocusRing, ds.Touch())
-	tagError = ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red)")
-	tagLabel = ds.SX("font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	tagBox = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); transition: var(--fw-transition-focus)",
+			ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"))
+	}}
+	tagChips = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: contents") }}
+	tagChip  = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); max-width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 0 var(--fw-space-2xs) 0 var(--fw-space-xs); background: var(--fw-surface-alt); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm)")
+	}}
+	tagField = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: 1; min-width: var(--fw-size-chip-input); padding: 0 var(--fw-space-2xs); font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: transparent; border: none", ds.FocusRing, ds.Touch())
+	}}
+	tagError = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red)")
+	}}
+	tagLabel = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	}}
 )
 
 // TagInput collects short words: type and press Enter or a comma; Backspace on
@@ -92,7 +103,7 @@ func TagInput(ctx context.Context, o TagInputOpts) h.Node {
 	}
 
 	invalid := func(t *rx.Track) bool { return refused.Get(t) != "" }
-	field := []h.Item{tagField, h.ID(id + "-field"), h.Type("text"), h.BindValue(draft), h.Attr("enterkeyhint", "enter"),
+	field := []h.Item{tagField.Sheet(), h.ID(id + "-field"), h.Type("text"), h.BindValue(draft), h.Attr("enterkeyhint", "enter"),
 		h.BindAttr("aria-invalid", flag(invalid)), h.DisabledIf(o.IsDisabled),
 		h.OnInput(func(e h.Event) {
 			refused.Set("")
@@ -132,18 +143,18 @@ func TagInput(ctx context.Context, o TagInputOpts) h.Node {
 	flip := anim.FLIPOpts{Duration: ds.Duration("--fw-duration-slow"), Easing: ds.Value("--fw-ease"), Enter: &trans, Exit: &trans, PopLayout: true}
 	rows := anim.ForFLIP(list, flip, func(ctx context.Context, row rx.Read[string], _ rx.Read[int]) h.Node {
 		tag := row.Peek()
-		return h.Span(tagChip, h.Span(tag0, h.T(tag)), h.If(func(t *rx.Track) bool { return !locked(t) }, func(ctx context.Context) h.Node {
-			return h.Button(badgeRemove, h.Type("button"), o.SizeAttr(), kit.Msg("wg.remove", i18n.Str("item", tag)).Attr(ctx, "aria-label"),
+		return h.Span(tagChip.Sheet(), h.Span(tag0.Sheet(), h.T(tag)), h.If(func(t *rx.Track) bool { return !locked(t) }, func(ctx context.Context) h.Node {
+			return h.Button(badgeRemove.Sheet(), h.Type("button"), o.SizeAttr(), kit.Msg("wg.remove", i18n.Str("item", tag)).Attr(ctx, "aria-label"),
 				h.Click(func() { chips.RemoveValue(tag) }), h.T("\u00d7"))
 		}))
 	})
 
-	items := []h.Item{root, o.SizeAttr()}
+	items := []h.Item{root.Sheet(), o.SizeAttr()}
 	items = append(items, o.Attrs...)
 	if !o.Label.Zero() {
-		items = append(items, h.Label(tagLabel, h.HtmlFor(id+"-field"), o.Label.Node(ctx)))
+		items = append(items, h.Label(tagLabel.Sheet(), h.HtmlFor(id+"-field"), o.Label.Node(ctx)))
 	}
-	items = append(items, h.Div(tagBox, h.ID(id), o.SizeAttr(), h.BindAttr("aria-invalid", flag(invalid)), h.Span(tagChips, rows), h.Input(field...)))
+	items = append(items, h.Div(tagBox.Sheet(), h.ID(id), o.SizeAttr(), h.BindAttr("aria-invalid", flag(invalid)), h.Span(tagChips.Sheet(), rows), h.Input(field...)))
 	if len(o.Suggestions) > 0 {
 		options := []h.Item{h.ID(id + "-list")}
 		for _, s := range o.Suggestions {
@@ -152,12 +163,12 @@ func TagInput(ctx context.Context, o TagInputOpts) h.Node {
 		items = append(items, h.Elem("datalist", options...))
 	}
 	items = append(items, hint(ctx, o.Common, id), h.Div(h.Aria("live", "polite"), h.If(invalid, func(ctx context.Context) h.Node {
-		return h.P(tagError, reason.Node(ctx))
+		return h.P(tagError.Sheet(), reason.Node(ctx))
 	})))
 	return o.Themed(h.Div(items...), true)
 }
 
-var tag0 = ds.SX("min-width: 0")
+var tag0 = ds.Lazy{Build: func() css.Sheet { return ds.SX("min-width: 0") }}
 
 // unique drops repeats, which a keyed list cannot hold.
 func unique(list []string) []string {

@@ -60,17 +60,17 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 			o.OnChange(next)
 		}
 	}
-	boxItems := []h.Item{cCheckBox, h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Text(checkGlyph(state))}
+	boxItems := []h.Item{cCheckBox.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Text(checkGlyph(state))}
 	if o.Invalid != nil {
 		boxItems = append(boxItems, h.BindAttr("data-invalid", boolStr(o.Invalid)))
 	}
-	btn := []h.Item{cCheckRow, h.ID(id), h.Type("button"), h.Role("checkbox"), o.SizeAttr(), h.BindAttr("aria-checked", state), h.Click(toggle),
-		h.Span(boxItems...), h.Span(cText, o.Label.Node(ctx))}
+	btn := []h.Item{cCheckRow.Sheet(), h.ID(id), h.Type("button"), h.Role("checkbox"), o.SizeAttr(), h.BindAttr("aria-checked", state), h.Click(toggle),
+		h.Span(boxItems...), h.Span(cText.Sheet(), o.Label.Node(ctx))}
 	if !o.AriaLabel.Zero() {
 		btn = append(btn, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	if o.Required {
-		btn = append(btn, h.Aria("required", "true"), h.Span(cReq, h.Aria("hidden", "true"), h.T("*")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		btn = append(btn, h.Aria("required", "true"), h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T("*")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
 	if o.Invalid != nil {
 		btn = append(btn, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
@@ -78,5 +78,5 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 	btn = append(btn, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
 	btn = append(btn, o.disabledItems()...)
 	btn = append(btn, o.Attrs...)
-	return o.Themed(h.Div(cField, h.Button(btn...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(cField.Sheet(), h.Button(btn...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
 }

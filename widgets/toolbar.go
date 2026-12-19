@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -35,10 +36,14 @@ type ToolbarOpts struct {
 }
 
 var (
-	toolStyle = sized("display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; padding: var(--fw-space-2xs); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
-		ds.Attr(`[aria-orientation="vertical"]`, "flex-direction: column; align-items: stretch"))
-	toolSep = ds.SX("align-self: stretch; width: var(--fw-border-width); background: var(--fw-border)",
-		ds.Attr(`[data-vertical="true"]`, "width: auto; height: var(--fw-border-width)"))
+	toolStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; padding: var(--fw-space-2xs); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+			ds.Attr(`[aria-orientation="vertical"]`, "flex-direction: column; align-items: stretch"))
+	}}
+	toolSep = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("align-self: stretch; width: var(--fw-border-width); background: var(--fw-border)",
+			ds.Attr(`[data-vertical="true"]`, "width: auto; height: var(--fw-border-width)"))
+	}}
 )
 
 // Toolbar groups commands into one tab stop; the arrow keys move between them.
@@ -70,13 +75,13 @@ func Toolbar(ctx context.Context, o ToolbarOpts) h.Node {
 		name = o.AriaLabel
 	}
 	bar := a11y.NewToolbar(ctx, a11y.ToolbarOptions{Count: len(buttons), Label: name.Resolve(ctx), Orientation: orientation, Loop: &loop, DisabledFn: off})
-	items := []h.Item{toolStyle, bar.Toolbar(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+	items := []h.Item{toolStyle.Sheet(), bar.Toolbar(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 	items = append(items, o.Attrs...)
 	n := 0
 	for _, it := range o.Items {
 		it := it
 		if it.Separator {
-			items = append(items, h.Span(toolSep, h.Role("separator"), h.Attr("data-vertical", vertical)))
+			items = append(items, h.Span(toolSep.Sheet(), h.Role("separator"), h.Attr("data-vertical", vertical)))
 			continue
 		}
 		i := n
@@ -101,5 +106,5 @@ func Toolbar(ctx context.Context, o ToolbarOpts) h.Node {
 		}
 		items = append(items, kit.Button(ctx, opts))
 	}
-	return o.Themed(h.Div(colTight, h.Div(items...), hint(ctx, o.Common, id)), true)
+	return o.Themed(h.Div(colTight.Sheet(), h.Div(items...), hint(ctx, o.Common, id)), true)
 }

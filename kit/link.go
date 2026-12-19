@@ -29,7 +29,7 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 		warn("Link", o.Common, o.Label, o.problems())
 	}
 	id := o.ElementID(ctx, "ln")
-	items := []h.Item{cLink, h.ID(id), o.SizeAttr()}
+	items := []h.Item{cLink.Sheet(), h.ID(id), o.SizeAttr()}
 	if o.Quiet {
 		items = append(items, h.Attr("data-quiet", "true"))
 	}
@@ -44,14 +44,14 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 		items = append(items, h.BindAttr("aria-disabled", boolStr(o.Disabled)), h.BindAttr("data-disabled", boolStr(o.Disabled)))
 	}
 	items = append(items, o.Attrs...)
-	body := []h.Item{h.Span(cText, o.Label.Node(ctx))}
+	body := []h.Item{h.Span(cText.Sheet(), o.Label.Node(ctx))}
 	if o.External {
 		items = append(items, h.Target("_blank"), h.Rel("noopener noreferrer"))
-		body = append(body, h.Span(cLinkMark, h.Aria("hidden", "true"), h.T("\u2197")), h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
+		body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")), h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
 	}
 	if o.Href == "" {
 		// Without a destination an anchor is not a link, so it is a plain span.
-		return o.Themed(h.Span(append(append([]h.Item{cLink, h.ID(id), o.SizeAttr(), h.Attr("data-disabled", "true")}, o.Attrs...), body...)...), false)
+		return o.Themed(h.Span(append(append([]h.Item{cLink.Sheet(), h.ID(id), o.SizeAttr(), h.Attr("data-disabled", "true")}, o.Attrs...), body...)...), false)
 	}
 	node := router.Link(o.Href, append(items, body...)...)
 	if !o.Description.Zero() {
@@ -61,12 +61,16 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 }
 
 var (
-	cLink = csx("display: inline; min-width: 0; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); text-decoration: underline; text-decoration-color: var(--fw-steel); text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-color)",
-		ds.Hover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
-		ds.Attr(`[data-quiet="true"]`, "text-decoration-color: transparent; color: inherit"),
-		css.AttrSel(`[data-quiet="true"]`, css.Hover(ds.Decl("text-decoration-color: currentColor")...)),
-		ds.Attr(`[aria-current="page"]`, "font-weight: var(--fw-weight-bold)"),
-		ds.Attr(`[data-disabled="true"]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed; text-decoration: none; pointer-events: none"),
-		ds.Touch())
-	cLinkMark = ds.SX("display: inline-block; padding-inline-start: var(--fw-space-2xs); font-size: var(--fw-text-sm); text-decoration: none")
+	cLink = ds.Lazy{Build: func() css.Sheet {
+		return csx("display: inline; min-width: 0; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); text-decoration: underline; text-decoration-color: var(--fw-steel); text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-color)",
+			ds.Hover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
+			ds.Attr(`[data-quiet="true"]`, "text-decoration-color: transparent; color: inherit"),
+			css.AttrSel(`[data-quiet="true"]`, css.Hover(ds.Decl("text-decoration-color: currentColor")...)),
+			ds.Attr(`[aria-current="page"]`, "font-weight: var(--fw-weight-bold)"),
+			ds.Attr(`[data-disabled="true"]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed; text-decoration: none; pointer-events: none"),
+			ds.Touch())
+	}}
+	cLinkMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-block; padding-inline-start: var(--fw-space-2xs); font-size: var(--fw-text-sm); text-decoration: none")
+	}}
 )

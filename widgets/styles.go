@@ -24,26 +24,42 @@ func toneRules() []css.Rule {
 // Shared pieces. A widget sets no margin around itself: whatever lays it out
 // spaces it.
 var (
-	hintStyle = ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)")
+	hintStyle = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
 
 	// root is a widget that fills its container.
-	root = sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)")
+	root = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)")
+	}}
 	// fit is a widget that keeps its own size.
-	fit = sized("display: inline-flex; width: fit-content; height: fit-content; max-width: 100%; min-width: 0; font-size: var(--c-text); color: var(--fw-fg)")
+	fit = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: inline-flex; width: fit-content; height: fit-content; max-width: 100%; min-width: 0; font-size: var(--c-text); color: var(--fw-fg)")
+	}}
 
-	rowWrap  = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)")
-	rowEnd   = ds.SX("justify-content: flex-end", rowWrap)
-	rowSplit = ds.SX("justify-content: space-between; flex-wrap: nowrap; align-items: flex-start", rowWrap)
-	colTight = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0")
-	grow     = ds.SX("flex: 1; min-width: 0")
+	rowWrap = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)")
+	}}
+	rowEnd   = ds.Lazy{Build: func() css.Sheet { return ds.SX("justify-content: flex-end", rowWrap.Sheet()) }}
+	rowSplit = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("justify-content: space-between; flex-wrap: nowrap; align-items: flex-start", rowWrap.Sheet())
+	}}
+	colTight = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0")
+	}}
+	grow = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0") }}
 
-	titleStyle = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight); overflow-wrap: break-word")
-	subStyle   = ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)")
-	bodyStyle  = ds.SX("margin: 0; color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+	titleStyle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight); overflow-wrap: break-word")
+	}}
+	subStyle  = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
+	bodyStyle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+	}}
 
 	// floating is a popup placed by a11y.PositionOverlay, fixed to the viewport
 	// so a scrolling or clipping parent cannot cut it off.
-	floating = sized("z-index: var(--fw-z-overlay); box-sizing: border-box; max-width: var(--fw-size-drawer); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); text-align: start")
+	floating = ds.Lazy{Build: func() css.Sheet {
+		return sized("z-index: var(--fw-z-overlay); box-sizing: border-box; max-width: var(--fw-size-drawer); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); text-align: start")
+	}}
 
 	disabledLook = "opacity: var(--fw-opacity-disabled); cursor: not-allowed"
 )

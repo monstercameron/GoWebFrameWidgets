@@ -129,7 +129,7 @@ func hint(ctx context.Context, c kit.Common, id string) h.Node {
 	if c.Description.Zero() {
 		return h.Fragment()
 	}
-	return h.P(hintStyle, h.ID(id+"-desc"), c.Description.Node(ctx))
+	return h.P(hintStyle.Sheet(), h.ID(id+"-desc"), c.Description.Node(ctx))
 }
 
 // warn reports options that cannot work as written. Call it under ds.Dev.

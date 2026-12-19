@@ -29,9 +29,9 @@ func ToggleGroup(ctx context.Context, o ToggleGroupOpts) h.Node {
 		warn("ToggleGroup", o.Common, o.Label, o.problems())
 	}
 	o.Values = listSignal(o.Values)
-	group, button := cGroup, cGroupBtn
+	group, button := cGroup.Sheet(), cGroupBtn.Sheet()
 	if o.Wrap {
-		group, button = cChips, cChipBtn
+		group, button = cChips.Sheet(), cChipBtn.Sheet()
 	}
 	items := []h.Item{group, h.Role("group")}
 	if name := nameOf(o.AriaLabel, o.Label); !name.Zero() {
@@ -61,7 +61,7 @@ func ToggleGroup(ctx context.Context, o ToggleGroupOpts) h.Node {
 				}
 			}),
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(pressed(t)) }),
-			h.Span(cText, opt.Label.Node(ctx))}
+			h.Span(cText.Sheet(), opt.Label.Node(ctx))}
 		b = append(b, o.disabledItems()...)
 		if opt.Disabled {
 			b = append(b, h.Disabled(true))

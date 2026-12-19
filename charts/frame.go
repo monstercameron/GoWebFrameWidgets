@@ -74,7 +74,7 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 	tableKey := rx.NewMemo(ctx, func(t *rx.Track) string { return f.mm.Get(t).table.key })
 
 	id := f.id
-	items := []h.Item{chFigure, h.ID(id), sp.c.SizeAttr(), h.Attr("data-chart", sp.kind)}
+	items := []h.Item{chFigure.Sheet(), h.ID(id), sp.c.SizeAttr(), h.Attr("data-chart", sp.kind)}
 	if !sp.c.AriaLabel.Zero() {
 		items = append(items, sp.c.AriaLabel.Attr(ctx, "aria-label"))
 	} else if !sp.title.Zero() {
@@ -89,12 +89,12 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 	items = append(items, h.Aria("describedby", desc))
 
 	if !sp.compact {
-		caption := []h.Item{chCaption}
+		caption := []h.Item{chCaption.Sheet()}
 		if !sp.title.Zero() {
-			caption = append(caption, h.P(chTitle, h.ID(id+"-title"), sp.title.Node(ctx)))
+			caption = append(caption, h.P(chTitle.Sheet(), h.ID(id+"-title"), sp.title.Node(ctx)))
 		}
 		if !sp.c.Description.Zero() {
-			caption = append(caption, h.P(chDesc, h.ID(id+"-desc"), sp.c.Description.Node(ctx)))
+			caption = append(caption, h.P(chDesc.Sheet(), h.ID(id+"-desc"), sp.c.Description.Node(ctx)))
 		}
 		if len(caption) > 1 {
 			items = append(items, h.Div(caption...))
@@ -104,8 +104,8 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		f.legendNode(ctx, legendKey.Get, LegendTop),
 		f.plotNode(ctx),
 		f.legendNode(ctx, legendKey.Get, LegendBottom),
-		h.Div(chSr, h.ID(id+"-auto"), h.Text(func(t *rx.Track) string { return f.mm.Get(t).desc })),
-		h.Div(chSr, h.Role("status"), h.Aria("live", "polite"), h.Aria("atomic", "true"), h.Text(func(t *rx.Track) string {
+		h.Div(chSr.Sheet(), h.ID(id+"-auto"), h.Text(func(t *rx.Track) string { return f.mm.Get(t).desc })),
+		h.Div(chSr.Sheet(), h.Role("status"), h.Aria("live", "polite"), h.Aria("atomic", "true"), h.Text(func(t *rx.Track) string {
 			p := f.act.Get(t)
 			if c, ok := f.mm.Get(t).at(p); ok && p.kbd {
 				return c.say
@@ -146,7 +146,7 @@ func (f *frame) plotNode(ctx context.Context) h.Node {
 			entered = true
 			return f.svg(row.Peek(), first)
 		})
-	items := []h.Item{chPlot, h.ID(id + "-plot"), h.Role("group"), h.TabIndex(0),
+	items := []h.Item{chPlot.Sheet(), h.ID(id + "-plot"), h.Role("group"), h.TabIndex(0),
 		h.BindAttr("aria-label", f.name(ctx)), h.Aria("describedby", id+"-hint"),
 		h.BindAttr("data-disabled", func(*rx.Track) string { return strconv.FormatBool(f.disabled()) }),
 		h.OnMount(func(mctx context.Context, el *h.ElRef) {
@@ -165,7 +165,7 @@ func (f *frame) plotNode(ctx context.Context) h.Node {
 		}),
 		h.OnBlur(func(h.Event) { f.set(pos{}) }),
 		region,
-		h.Span(chSr, h.ID(id+"-hint"), kit.Msg("ch.hint").Node(ctx))}
+		h.Span(chSr.Sheet(), h.ID(id+"-hint"), kit.Msg("ch.hint").Node(ctx))}
 	return h.Div(items...)
 }
 
@@ -244,13 +244,13 @@ func (f *frame) pointer(e h.Event) {
 
 // svg draws one model.
 func (f *frame) svg(m *model, first bool) h.Node {
-	items := []h.Item{chSvg, at("viewBox", "0 0 "+num(m.w)+" "+num(m.h)), at("focusable", "false"), h.Aria("hidden", "true")}
+	items := []h.Item{chSvg.Sheet(), at("viewBox", "0 0 "+num(m.w)+" "+num(m.h)), at("focusable", "false"), h.Aria("hidden", "true")}
 	if first {
 		items = append(items, at("data-enter", "true"))
 	}
 	items = append(items, m.body...)
 	items = append(items, f.activeLayer(m),
-		h.SVGRect(chHit, at("x", "0"), at("y", "0"), atf("width", m.w), atf("height", m.h),
+		h.SVGRect(chHit.Sheet(), at("x", "0"), at("y", "0"), atf("width", m.w), atf("height", m.h),
 			h.OnPointerMove(f.pointer, h.Throttle(ds.Duration("--fw-delay-short"))), h.OnPointerDown(f.pointer),
 			h.OnPointerLeave(func(h.Event) {
 				if !f.act.Peek().kbd {
@@ -272,14 +272,14 @@ func (f *frame) activeLayer(m *model) h.Node {
 			return ""
 		}
 	}
-	items := []h.Item{chLayer, h.BindAttr("data-on", func(t *rx.Track) string { _, ok := cur(t); return strconv.FormatBool(ok) })}
+	items := []h.Item{chLayer.Sheet(), h.BindAttr("data-on", func(t *rx.Track) string { _, ok := cur(t); return strconv.FormatBool(ok) })}
 	if m.cross {
-		items = append(items, h.Line(chCross, atf("y1", m.plot[1]), atf("y2", m.plot[3]),
+		items = append(items, h.Line(chCross.Sheet(), atf("y1", m.plot[1]), atf("y2", m.plot[3]),
 			h.BindAttr("x1", val(func(c cell) string { return num(c.x) })), h.BindAttr("x2", val(func(c cell) string { return num(c.x) }))))
 	}
 	items = append(items,
-		h.Path(chHl, h.BindAttr("d", val(func(c cell) string { return c.hl }))),
-		h.Circle(chDot, h.BindAttr("cx", val(func(c cell) string { return num(c.x) })), h.BindAttr("cy", val(func(c cell) string { return num(c.y) })),
+		h.Path(chHl.Sheet(), h.BindAttr("d", val(func(c cell) string { return c.hl }))),
+		h.Circle(chDot.Sheet(), h.BindAttr("cx", val(func(c cell) string { return num(c.x) })), h.BindAttr("cy", val(func(c cell) string { return num(c.y) })),
 			h.BindAttr("r", val(func(c cell) string {
 				if c.hl != "" {
 					return "0"
@@ -291,11 +291,11 @@ func (f *frame) activeLayer(m *model) h.Node {
 		x, y, _, _ := box(c)
 		return "translate(" + num(x) + " " + num(y) + ")"
 	})),
-		h.SVGRect(chTipBg, at("rx", num(ds.Pixels("--fw-radius-sm"))),
+		h.SVGRect(chTipBg.Sheet(), at("rx", num(ds.Pixels("--fw-radius-sm"))),
 			h.BindAttr("width", val(func(c cell) string { _, _, w, _ := box(c); return num(w) })),
 			h.BindAttr("height", val(func(c cell) string { _, _, _, hh := box(c); return num(hh) }))),
-		h.Elem("text", chTipHd, atf("x", mt.tipPd), atf("y", mt.tipPd+mt.tick/2), at("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.head }))),
-		h.Elem("text", chTipTx, atf("x", mt.tipPd), atf("y", mt.tipPd+mt.tick+mt.tight+mt.label/2), at("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.line })))))
+		h.Elem("text", chTipHd.Sheet(), atf("x", mt.tipPd), atf("y", mt.tipPd+mt.tick/2), at("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.head }))),
+		h.Elem("text", chTipTx.Sheet(), atf("x", mt.tipPd), atf("y", mt.tipPd+mt.tick+mt.tight+mt.label/2), at("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.line })))))
 	return h.G(items...)
 }
 

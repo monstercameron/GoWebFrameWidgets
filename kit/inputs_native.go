@@ -36,7 +36,7 @@ func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
 		o.Value = rx.New(tokenColor("--fw-fg"))
 	}
 	id := o.ElementID(ctx, "cf")
-	in := []h.Item{colorInput, h.ID(id), h.Type("color"), o.SizeAttr(), h.BindValue(o.Value)}
+	in := []h.Item{colorInput.Sheet(), h.ID(id), h.Type("color"), o.SizeAttr(), h.BindValue(o.Value)}
 	if !o.AriaLabel.Zero() {
 		in = append(in, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
@@ -44,16 +44,16 @@ func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
 	in = append(in, o.disabledItems()...)
 	in = append(in, valueEvents(o.OnInput, o.OnChange)...)
 	in = append(in, o.Attrs...)
-	row := []h.Item{colorRow, h.Input(in...)}
+	row := []h.Item{colorRow.Sheet(), h.Input(in...)}
 	if o.ShowHex {
-		row = append(row, h.Span(colorHex, cText, h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return strings.ToUpper(o.Value.Get(t)) })))
+		row = append(row, h.Span(colorHex.Sheet(), cText.Sheet(), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return strings.ToUpper(o.Value.Get(t)) })))
 	}
-	parts := []h.Item{cField, fieldLabel(ctx, id, o.Label, false), h.Div(row...)}
+	parts := []h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, false), h.Div(row...)}
 	if len(o.Presets) > 0 {
-		sw := []h.Item{colorRow, h.Role("group"), Msg("kit.presets").Attr(ctx, "aria-label")}
+		sw := []h.Item{colorRow.Sheet(), h.Role("group"), Msg("kit.presets").Attr(ctx, "aria-label")}
 		for _, hex := range o.Presets {
 			hex := strings.ToLower(hex)
-			swatch := []h.Item{colorSwatch, ds.SX("background: " + hex), h.Type("button"), o.SizeAttr(), h.TitleAttr(strings.ToUpper(hex)),
+			swatch := []h.Item{colorSwatch.Sheet(), ds.SX("background: " + hex), h.Type("button"), o.SizeAttr(), h.TitleAttr(strings.ToUpper(hex)),
 				h.Aria("label", strings.ToUpper(hex)), h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(strings.ToLower(o.Value.Get(t)) == hex) }),
 				h.Click(func() {
 					changed := strings.ToLower(o.Value.Peek()) != hex
@@ -129,10 +129,10 @@ func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 	in = append(in, o.Attrs...)
 
 	summary := kit1Plural(ctx, count)
-	picker := h.Label(fileButton, h.HtmlFor(id), o.SizeAttr(), h.BindAttr("data-disabled", boolStr(func(t *rx.Track) bool { return orFalse(o.Disabled, t) })),
-		h.Input(in...), h.Span(cText, prompt.Node(ctx)))
-	return o.Themed(h.Div(cField, h.Span(cLabel, o.Label.Node(ctx), requiredMark(ctx, o.Required)),
-		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText, h.Aria("live", "polite"), h.Text(summary))), descNode(ctx, id, o.Common)), true)
+	picker := h.Label(fileButton.Sheet(), h.HtmlFor(id), o.SizeAttr(), h.BindAttr("data-disabled", boolStr(func(t *rx.Track) bool { return orFalse(o.Disabled, t) })),
+		h.Input(in...), h.Span(cText.Sheet(), prompt.Node(ctx)))
+	return o.Themed(h.Div(cField.Sheet(), h.Span(cLabel.Sheet(), o.Label.Node(ctx), requiredMark(ctx, o.Required)),
+		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText.Sheet(), h.Aria("live", "polite"), h.Text(summary))), descNode(ctx, id, o.Common)), true)
 }
 
 // kit1Plural is the translated "no file chosen" or "n files chosen" text.
@@ -160,7 +160,7 @@ func requiredMark(ctx context.Context, required bool) h.Node {
 	if !required {
 		return h.Fragment()
 	}
-	return h.Fragment(h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+	return h.Fragment(h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 }
 
 // ---- Progress and meter -----------------------------------------------------
@@ -188,7 +188,7 @@ func Progress(ctx context.Context, o ProgressOpts) h.Node {
 	if max == 0 {
 		max = 100
 	}
-	in := []h.Item{progressBar, h.ID(id), o.SizeAttr(), h.Attr("max", formatNum(max))}
+	in := []h.Item{progressBar.Sheet(), h.ID(id), o.SizeAttr(), h.Attr("max", formatNum(max))}
 	if !o.Indeterminate {
 		in = append(in, h.BindAttr("value", func(t *rx.Track) string { return formatNum(o.Value(t)) }))
 	}
@@ -197,11 +197,11 @@ func Progress(ctx context.Context, o ProgressOpts) h.Node {
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.Attrs...)
-	head := []h.Item{ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx))}
+	head := []h.Item{ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx))}
 	if o.ShowValue && !o.Indeterminate {
-		head = append(head, h.Span(ds.TNum, cText, h.Text(percent(ctx, func(t *rx.Track) float64 { return o.Value(t) / max }))))
+		head = append(head, h.Span(ds.TNum, cText.Sheet(), h.Text(percent(ctx, func(t *rx.Track) float64 { return o.Value(t) / max }))))
 	}
-	return o.Themed(h.Div(cField, h.Div(head...), h.Elem("progress", in...), descNode(ctx, id, o.Common)), true)
+	return o.Themed(h.Div(cField.Sheet(), h.Div(head...), h.Elem("progress", in...), descNode(ctx, id, o.Common)), true)
 }
 
 // MeterOpts parameterises Meter.
@@ -229,7 +229,7 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	if max == 0 {
 		max = 100
 	}
-	in := []h.Item{progressBar, h.ID(id), o.SizeAttr(), h.Attr("min", formatNum(o.Min)), h.Attr("max", formatNum(max)),
+	in := []h.Item{progressBar.Sheet(), h.ID(id), o.SizeAttr(), h.Attr("min", formatNum(o.Min)), h.Attr("max", formatNum(max)),
 		h.BindAttr("value", func(t *rx.Track) string { return formatNum(o.Value(t)) })}
 	for name, v := range map[string]*float64{"low": o.Low, "high": o.High, "optimum": o.Optimum} {
 		if v != nil {
@@ -241,18 +241,28 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.Attrs...)
-	head := h.Div(ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText, h.Text(numberText(ctx, o.Value))))
-	return o.Themed(h.Div(cField, head, h.Elem("meter", in...), descNode(ctx, id, o.Common)), true)
+	head := h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText.Sheet(), h.Text(numberText(ctx, o.Value))))
+	return o.Themed(h.Div(cField.Sheet(), head, h.Elem("meter", in...), descNode(ctx, id, o.Common)), true)
 }
 
 var (
-	colorInput  = csx("width: calc(var(--c-icon) * var(--fw-ratio-well)); height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)", ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...))
-	colorRow    = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)")
-	colorHex    = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg-soft)")
-	colorSwatch = csx("width: var(--c-icon); height: var(--c-icon); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full); cursor: pointer; transition: var(--fw-transition-spring), var(--fw-transition-shadow)", ds.FocusRing, ds.Hover("transform: scale(var(--fw-scale-hover))"), css.Disabled(ds.Decl(ctlDisabled+"; transform: none")...),
-		ds.Attr(`[aria-pressed="true"]`, "box-shadow: 0 0 0 var(--fw-focus-width) var(--fw-bg), 0 0 0 calc(var(--fw-focus-width) * 2) var(--fw-fg)"))
-	fileButton = csx(ctlBase+"background: var(--fw-surface-elev); color: var(--fw-fg); border: var(--fw-line-default); box-shadow: var(--fw-shadow-sm)",
-		ds.Hover("background: var(--fw-surface-hover)"),
-		css.FocusWithin(ds.Decl("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")...), ds.Attr(`[data-disabled="true"]`, ctlDisabled))
-	progressBar = csx("width: 100%; height: var(--fw-space-md); accent-color: var(--fw-red)")
+	colorInput = ds.Lazy{Build: func() css.Sheet {
+		return csx("width: calc(var(--c-icon) * var(--fw-ratio-well)); height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)", ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...))
+	}}
+	colorRow = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)")
+	}}
+	colorHex = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg-soft)")
+	}}
+	colorSwatch = ds.Lazy{Build: func() css.Sheet {
+		return csx("width: var(--c-icon); height: var(--c-icon); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full); cursor: pointer; transition: var(--fw-transition-spring), var(--fw-transition-shadow)", ds.FocusRing, ds.Hover("transform: scale(var(--fw-scale-hover))"), css.Disabled(ds.Decl(ctlDisabled+"; transform: none")...),
+			ds.Attr(`[aria-pressed="true"]`, "box-shadow: 0 0 0 var(--fw-focus-width) var(--fw-bg), 0 0 0 calc(var(--fw-focus-width) * 2) var(--fw-fg)"))
+	}}
+	fileButton = ds.Lazy{Build: func() css.Sheet {
+		return csx(ctlBase+"background: var(--fw-surface-elev); color: var(--fw-fg); border: var(--fw-line-default); box-shadow: var(--fw-shadow-sm)",
+			ds.Hover("background: var(--fw-surface-hover)"),
+			css.FocusWithin(ds.Decl("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")...), ds.Attr(`[data-disabled="true"]`, ctlDisabled))
+	}}
+	progressBar = ds.Lazy{Build: func() css.Sheet { return csx("width: 100%; height: var(--fw-space-md); accent-color: var(--fw-red)") }}
 )

@@ -131,8 +131,17 @@ func TestWidgetsSetNoMargins(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		exempt := false // inside the menuSep declaration, which spans two lines
 		for line := range strings.Lines(string(src)) {
-			if strings.Contains(line, "menuSep ") || strings.Contains(line, `[data-guides="true"]`) {
+			if exempt {
+				exempt = false
+				continue
+			}
+			if strings.Contains(line, "menuSep ") {
+				exempt = true
+				continue
+			}
+			if strings.Contains(line, `[data-guides="true"]`) {
 				continue
 			}
 			for _, m := range margin.FindAllStringSubmatch(line, -1) {

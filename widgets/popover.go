@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
@@ -30,7 +31,9 @@ type PopoverOpts struct {
 	OnAction      func(id string)
 }
 
-var popoverStyle = ds.SX("width: var(--fw-size-popover); min-width: var(--c-pop-w, 0); padding: var(--fw-space-md); display: flex; flex-direction: column; gap: var(--fw-space-xs)", floating)
+var popoverStyle = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("width: var(--fw-size-popover); min-width: var(--c-pop-w, 0); padding: var(--fw-space-md); display: flex; flex-direction: column; gap: var(--fw-space-xs)", floating.Sheet())
+}}
 
 // Popover is a panel anchored to a button, for details and small forms that do
 // not need to stop the rest of the page.
@@ -66,16 +69,16 @@ func Popover(ctx context.Context, o PopoverOpts) h.Node {
 		OnClick: func() { set(!open.Peek()) },
 	})
 	panel := anim.If(open.Get, ds.FadeTrans, func(ctx context.Context) h.Node {
-		items := []h.Item{popoverStyle, h.ID(id + "-panel"), h.Role("dialog"), h.TabIndex(-1), o.SizeAttr()}
+		items := []h.Item{popoverStyle.Sheet(), h.ID(id + "-panel"), h.Role("dialog"), h.TabIndex(-1), o.SizeAttr()}
 		items = append(items, place(ctx, anchor, o.Placement, o.MatchWidth)...)
 		if o.Title.Zero() {
 			items = append(items, o.Label.Attr(ctx, "aria-label"))
 		} else {
-			items = append(items, h.Aria("labelledby", id+"-title"), h.P(titleStyle, h.ID(id+"-title"), o.Title.Node(ctx)))
+			items = append(items, h.Aria("labelledby", id+"-title"), h.P(titleStyle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)))
 		}
 		items = append(items, hint(ctx, o.Common, id), content(ctx, o.Body))
 		if len(o.Footer) > 0 {
-			items = append(items, h.Div(append([]h.Item{rowEnd}, actions(ctx, o.Footer, o.Common, func() { set(false) }, o.OnAction)...)...))
+			items = append(items, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Footer, o.Common, func() { set(false) }, o.OnAction)...)...))
 		}
 		return h.Div(items...)
 	})
@@ -84,7 +87,7 @@ func Popover(ctx context.Context, o PopoverOpts) h.Node {
 			set(false)
 		}
 	}
-	items := []h.Item{fit, h.Ref(anchor), o.SizeAttr()}
+	items := []h.Item{fit.Sheet(), h.Ref(anchor), o.SizeAttr()}
 	items = append(items, dismissal(open.Peek, outside, nil)...)
 	// Escape closes it even when presses outside do not.
 	if o.KeepOnOutside {
@@ -113,7 +116,9 @@ type TooltipOpts struct {
 	OnOpenChange func(open bool)
 }
 
-var tooltipStyle = ds.SX("max-width: var(--fw-size-tooltip); padding: var(--fw-space-xs) var(--fw-space-sm); background: var(--fw-fg); color: var(--fw-bg); font-size: var(--fw-text-sm); border-radius: var(--fw-radius-sm); pointer-events: none", floating)
+var tooltipStyle = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("max-width: var(--fw-size-tooltip); padding: var(--fw-space-xs) var(--fw-space-sm); background: var(--fw-fg); color: var(--fw-bg); font-size: var(--fw-text-sm); border-radius: var(--fw-radius-sm); pointer-events: none", floating.Sheet())
+}}
 
 // Tooltip names or explains a control on hover and keyboard focus. Escape hides
 // it.
@@ -182,7 +187,7 @@ func Tooltip(ctx context.Context, o TooltipOpts) h.Node {
 	// The description has to exist for aria-describedby even while hidden.
 	said := h.Span(ds.SrOnly, h.ID(id+"-tip"), h.Role("tooltip"), o.Text.Node(ctx))
 	bubble := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
-		return h.Span(append([]h.Item{tooltipStyle, h.Aria("hidden", "true"), o.SizeAttr(), o.Text.Node(ctx)}, place(ctx, anchor, at, false)...)...)
+		return h.Span(append([]h.Item{tooltipStyle.Sheet(), h.Aria("hidden", "true"), o.SizeAttr(), o.Text.Node(ctx)}, place(ctx, anchor, at, false)...)...)
 	})
-	return o.Themed(h.Span(fit, h.Ref(anchor), o.SizeAttr(), trigger, said, bubble), false)
+	return o.Themed(h.Span(fit.Sheet(), h.Ref(anchor), o.SizeAttr(), trigger, said, bubble), false)
 }

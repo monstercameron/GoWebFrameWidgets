@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
@@ -48,22 +49,32 @@ type TabsOpts struct {
 }
 
 var (
-	tabsRoot = sized("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)",
-		ds.Attr(`[data-vertical="true"]`, "flex-direction: row; align-items: flex-start; flex-wrap: wrap"))
-	tabList = ds.SX("display: flex; gap: var(--fw-space-2xs); min-width: 0; max-width: 100%; overflow-x: auto",
-		ds.Attr(`[data-variant="line"]`, "border-bottom: var(--fw-line-subtle)"),
-		ds.Attr(`[data-variant="boxed"]`, "gap: 0; border-bottom: var(--fw-line-default)"),
-		ds.Attr(`[data-variant="pill"]`, "padding: var(--fw-space-2xs); background: var(--fw-surface-alt); border-radius: var(--fw-radius-md)"),
-		ds.Attr(`[aria-orientation="vertical"]`, "flex-direction: column; overflow-x: visible; flex: none; border-bottom: none"))
-	tabButton = plainButton("flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); white-space: nowrap; font-weight: var(--fw-weight-medium); border-bottom: var(--fw-border-width-accent) solid transparent; color: var(--fw-muted)",
-		ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
-		ds.Attr(`[data-block="true"]`, "flex: 1"),
-		ds.Attr(`[data-variant="line"]`, "--w-on-line: var(--fw-fg)"),
-		ds.Attr(`[data-variant="pill"]`, "border-radius: var(--fw-radius-sm); border-bottom: none; --w-on-fg: var(--fw-bg); --w-on-bg: var(--fw-fg)"),
-		ds.Attr(`[data-variant="boxed"]`, "border: var(--fw-line-clear); border-radius: var(--fw-radius-md) var(--fw-radius-md) 0 0; --w-on-bg: var(--fw-surface); --w-on-edge: var(--fw-border-strong); --w-on-line: var(--fw-surface)"),
-		ds.Attr(`[aria-selected="true"]`, "color: var(--w-on-fg, var(--fw-fg)); background: var(--w-on-bg, transparent); border-color: var(--w-on-edge, transparent); border-bottom-color: var(--w-on-line, transparent)"))
-	tabBadge = ds.SX("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-2xs); font-size: var(--fw-text-xs); text-align: center; border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); color: var(--fw-fg)")
-	tabPanel = ds.SX("flex: 1; min-width: 0; overflow-wrap: break-word", ds.FocusRing, ds.Attr(`[data-active="false"]`, "display: none"))
+	tabsRoot = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)",
+			ds.Attr(`[data-vertical="true"]`, "flex-direction: row; align-items: flex-start; flex-wrap: wrap"))
+	}}
+	tabList = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; gap: var(--fw-space-2xs); min-width: 0; max-width: 100%; overflow-x: auto",
+			ds.Attr(`[data-variant="line"]`, "border-bottom: var(--fw-line-subtle)"),
+			ds.Attr(`[data-variant="boxed"]`, "gap: 0; border-bottom: var(--fw-line-default)"),
+			ds.Attr(`[data-variant="pill"]`, "padding: var(--fw-space-2xs); background: var(--fw-surface-alt); border-radius: var(--fw-radius-md)"),
+			ds.Attr(`[aria-orientation="vertical"]`, "flex-direction: column; overflow-x: visible; flex: none; border-bottom: none"))
+	}}
+	tabButton = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); white-space: nowrap; font-weight: var(--fw-weight-medium); border-bottom: var(--fw-border-width-accent) solid transparent; color: var(--fw-muted)",
+			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			ds.Attr(`[data-block="true"]`, "flex: 1"),
+			ds.Attr(`[data-variant="line"]`, "--w-on-line: var(--fw-fg)"),
+			ds.Attr(`[data-variant="pill"]`, "border-radius: var(--fw-radius-sm); border-bottom: none; --w-on-fg: var(--fw-bg); --w-on-bg: var(--fw-fg)"),
+			ds.Attr(`[data-variant="boxed"]`, "border: var(--fw-line-clear); border-radius: var(--fw-radius-md) var(--fw-radius-md) 0 0; --w-on-bg: var(--fw-surface); --w-on-edge: var(--fw-border-strong); --w-on-line: var(--fw-surface)"),
+			ds.Attr(`[aria-selected="true"]`, "color: var(--w-on-fg, var(--fw-fg)); background: var(--w-on-bg, transparent); border-color: var(--w-on-edge, transparent); border-bottom-color: var(--w-on-line, transparent)"))
+	}}
+	tabBadge = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-2xs); font-size: var(--fw-text-xs); text-align: center; border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); color: var(--fw-fg)")
+	}}
+	tabPanel = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: 1; min-width: 0; overflow-wrap: break-word", ds.FocusRing, ds.Attr(`[data-active="false"]`, "display: none"))
+	}}
 )
 
 // Tabs shows one panel at a time, chosen from a row or column of tabs.
@@ -124,7 +135,7 @@ func tabs(ctx context.Context, o TabsOpts) h.Node {
 		}
 	})
 
-	list := []h.Item{tabList, tabs.List(), h.Attr("data-variant", variant)}
+	list := []h.Item{tabList.Sheet(), tabs.List(), h.Attr("data-variant", variant)}
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
@@ -136,7 +147,7 @@ func tabs(ctx context.Context, o TabsOpts) h.Node {
 	trans := anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-base")))
 	for i, tab := range o.Tabs {
 		i, tab := i, tab
-		button := []h.Item{tabButton, h.Type("button"), o.SizeAttr(), tabs.Tab(i), h.Attr("data-variant", variant)}
+		button := []h.Item{tabButton.Sheet(), h.Type("button"), o.SizeAttr(), tabs.Tab(i), h.Attr("data-variant", variant)}
 		if o.Block {
 			button = append(button, h.Attr("data-block", "true"))
 		}
@@ -146,11 +157,11 @@ func tabs(ctx context.Context, o TabsOpts) h.Node {
 		if tab.Icon != "" {
 			button = append(button, glyph(tab.Icon))
 		}
-		button = append(button, h.Span(tab.Label.Node(ctx)), text(ctx, tab.Badge, "span", tabBadge))
+		button = append(button, h.Span(tab.Label.Node(ctx)), text(ctx, tab.Badge, "span", tabBadge.Sheet()))
 		list = append(list, h.Button(button...))
 
 		active := func(t *rx.Track) bool { return tabs.ActiveIndex(t) == i }
-		panel := []h.Item{tabPanel, tabs.Panel(i), h.TabIndex(0), h.BindAttr("data-active", flag(active))}
+		panel := []h.Item{tabPanel.Sheet(), tabs.Panel(i), h.TabIndex(0), h.BindAttr("data-active", flag(active))}
 		if o.KeepMounted {
 			panel = append(panel, content(ctx, tab.Body))
 		} else {
@@ -158,7 +169,7 @@ func tabs(ctx context.Context, o TabsOpts) h.Node {
 		}
 		panels = append(panels, h.Div(panel...))
 	}
-	outer := box(ctx, o.Common, id, tabsRoot)
+	outer := box(ctx, o.Common, id, tabsRoot.Sheet())
 	if o.Vertical {
 		outer = append(outer, h.Attr("data-vertical", "true"))
 	}

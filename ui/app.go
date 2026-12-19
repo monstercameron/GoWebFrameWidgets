@@ -17,7 +17,9 @@ import (
 
 // rootStyle paints the whole page. The shell carries the colour mode, so it
 // also sets the colour scheme of native parts such as scrollbars and pickers.
-var rootStyle = ds.SX("min-height: 100vh; background: var(--fw-bg); color: var(--fw-fg); color-scheme: var(--fw-color-scheme); font-family: var(--fw-font-body); line-height: var(--fw-leading-normal); transition: var(--fw-transition-fill)")
+var rootStyle = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("min-height: 100vh; background: var(--fw-bg); color: var(--fw-fg); color-scheme: var(--fw-color-scheme); font-family: var(--fw-font-body); line-height: var(--fw-leading-normal); transition: var(--fw-transition-fill)")
+}}
 
 // theme is the design the site runs on: the stock one. An application tunes
 // its own here; the Controls page tunes a copy live.
@@ -46,7 +48,7 @@ func NewApp(opts ...router.MuxOption) *app.App {
 // (FRAMEWORK_ERRORS.md, FW-015).
 func shell(ctx context.Context, rc *router.Context, page string, filter *pages.Filter, mode *colourMode, body h.Node) h.Node {
 	i18n.SyncDocumentLang(ctx)
-	return h.Div(rootStyle, h.Attr("data-shell", ""), h.BindAttr("data-theme", mode.Current),
+	return h.Div(rootStyle.Sheet(), h.Attr("data-shell", ""), h.BindAttr("data-theme", mode.Current),
 		head.BindTitle(kit.Msg("bar.title."+page).Getter(ctx)),
 		TopBar(ctx, rc, page, filter, mode),
 		body,

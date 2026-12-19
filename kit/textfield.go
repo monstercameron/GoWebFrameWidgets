@@ -65,11 +65,11 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	if kind == "" {
 		kind = KindText
 	}
-	label := []h.Item{cLabel, h.HtmlFor(id), o.Label.Node(ctx)}
+	label := []h.Item{cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)}
 	if o.Required {
-		label = append(label, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
-	in := []h.Item{cInput, h.ID(id), o.SizeAttr(), h.BindValue(o.Value)}
+	in := []h.Item{cInput.Sheet(), h.ID(id), o.SizeAttr(), h.BindValue(o.Value)}
 	shown := rx.New(false)
 	reveal := o.Revealable && kind == KindPassword && !o.Multiline
 	clearable := o.Clearable && !o.Multiline && !reveal
@@ -81,7 +81,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	}
 	switch {
 	case o.Multiline:
-		in = append(in, cTextarea)
+		in = append(in, cTextarea.Sheet())
 		if o.Rows > 0 {
 			in = append(in, h.Attr("rows", strconv.Itoa(o.Rows)))
 		}
@@ -149,7 +149,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	} else {
 		field = h.Input(in...)
 	}
-	wrap := []h.Item{cWrapRel, field}
+	wrap := []h.Item{cWrapRel.Sheet(), field}
 	if len(o.Suggestions) > 0 {
 		var opts []h.Item
 		for _, s := range o.Suggestions {
@@ -159,7 +159,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	}
 	if reveal {
 		showLabel, hideLabel := Msg("kit.show").Getter(ctx), Msg("kit.hide").Getter(ctx)
-		toggle := []h.Item{cReveal, h.Type("button"), h.Aria("controls", id),
+		toggle := []h.Item{cReveal.Sheet(), h.Type("button"), h.Aria("controls", id),
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(shown.Get(t)) }),
 			h.Click(func() { shown.Update(func(v bool) bool { return !v }) }),
 			h.Text(func(t *rx.Track) string {
@@ -177,13 +177,13 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 			emit(o.OnChange, "")
 		}))
 	}
-	parts := []h.Item{cField, h.Label(label...), h.Div(wrap...), descNode(ctx, id, o.Common)}
+	parts := []h.Item{cField.Sheet(), h.Label(label...), h.Div(wrap...), descNode(ctx, id, o.Common)}
 	if o.MaxLength > 0 {
 		number := localNumber(ctx)
 		counter := filled(ctx, "kit.count", []string{"count", "max"}, func(t *rx.Track) []string {
 			return []string{number(t, float64(len([]rune(o.Value.Get(t))))), number(t, float64(o.MaxLength))}
 		})
-		parts = append(parts, h.P(cCount, h.ID(countID(id)), h.Text(counter)))
+		parts = append(parts, h.P(cCount.Sheet(), h.ID(countID(id)), h.Text(counter)))
 	}
 	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error))
 	return o.Themed(h.Div(parts...), true)

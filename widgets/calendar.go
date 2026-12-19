@@ -29,19 +29,31 @@ type CalendarOpts struct {
 }
 
 var (
-	calStyle = sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); width: var(--fw-size-calendar); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
-	calBox   = ds.SX("padding: var(--fw-space-sm); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)")
-	calPop   = ds.SX("padding: var(--fw-space-sm)", floating)
-	calHead  = ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs)")
-	calTitle = ds.SX("font-weight: var(--fw-weight-semibold); text-align: center")
-	calGrid  = ds.SX("width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center")
-	calDow   = ds.SX("padding: var(--fw-space-2xs) 0; font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
-	calDay   = sized("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums; transition: var(--fw-transition-fill)",
-		ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
-		ds.Attr(`[data-out="true"]`, "color: var(--fw-muted)"),
-		ds.Attr(`[aria-current="date"]`, "border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)"),
-		ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
-		ds.Attr(`[aria-disabled="true"]`, disabledLook+"; text-decoration: line-through"))
+	calStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); width: var(--fw-size-calendar); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+	}}
+	calBox = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-sm); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)")
+	}}
+	calPop  = ds.Lazy{Build: func() css.Sheet { return ds.SX("padding: var(--fw-space-sm)", floating.Sheet()) }}
+	calHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs)")
+	}}
+	calTitle = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-weight: var(--fw-weight-semibold); text-align: center") }}
+	calGrid  = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center")
+	}}
+	calDow = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-2xs) 0; font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
+	}}
+	calDay = ds.Lazy{Build: func() css.Sheet {
+		return sized("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums; transition: var(--fw-transition-fill)",
+			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+			ds.Attr(`[data-out="true"]`, "color: var(--fw-muted)"),
+			ds.Attr(`[aria-current="date"]`, "border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)"),
+			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
+			ds.Attr(`[aria-disabled="true"]`, disabledLook+"; text-decoration: line-through"))
+	}}
 )
 
 // Calendar picks a day from a month grid. The arrow keys move by day and week,
@@ -115,11 +127,11 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 	}
 
 	body := func(context.Context) h.Node {
-		head := h.Div(calHead, nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle, h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title)), nav("wg.nextmonth", next, picker.NextMonth))
+		head := h.Div(calHead.Sheet(), nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle.Sheet(), h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title)), nav("wg.nextmonth", next, picker.NextMonth))
 		days := []h.Item{}
 		for i := range 7 {
 			n := (int(first) + i) % 7
-			days = append(days, h.Th(calDow, h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return word(t, "wg.day."+strconv.Itoa(n)) })))
+			days = append(days, h.Th(calDow.Sheet(), h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return word(t, "wg.day."+strconv.Itoa(n)) })))
 		}
 		weeks := h.ForSlice(func(t *rx.Track) []string { return []string{picker.ViewMonth(t).ISO()} },
 			func(s string) string { return s }, func(a, b string) bool { return a == b },
@@ -130,7 +142,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 					row := make([]h.Item, 0, 7)
 					for _, c := range cells[week : week+7] {
 						out := strconv.FormatBool(!c.InMonth)
-						row = append(row, h.Td(calDay, o.SizeAttr(), h.Attr("data-out", out), picker.Cell(c.Date), h.OnKeyDown(func(e h.Event) {
+						row = append(row, h.Td(calDay.Sheet(), o.SizeAttr(), h.Attr("data-out", out), picker.Cell(c.Date), h.OnKeyDown(func(e h.Event) {
 							if e.Key() == "Enter" || e.Key() == " " {
 								e.PreventDefault()
 								picker.Select(c.Date)
@@ -141,16 +153,16 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 				}
 				return h.Tbody(rows...)
 			})
-		return h.Fragment(head, h.Table(calGrid, picker.Grid(), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks))
+		return h.Fragment(head, h.Table(calGrid.Sheet(), picker.Grid(), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks))
 	}
 
-	items := box(ctx, o.Common, id, calStyle)
+	items := box(ctx, o.Common, id, calStyle.Sheet())
 	items = append(items, h.Role("group"))
 	if !o.Popup {
 		if !name.Zero() {
 			items = append(items, name.Attr(ctx, "aria-label"), h.Span(ds.Strong, name.Node(ctx)))
 		}
-		items = append(items, h.Div(calBox, colTight, body(ctx)), hint(ctx, o.Common, id))
+		items = append(items, h.Div(calBox.Sheet(), colTight.Sheet(), body(ctx)), hint(ctx, o.Common, id))
 		return o.Themed(h.Div(items...), false)
 	}
 
@@ -178,11 +190,11 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		OnClick: func() { open.Set(!open.Peek()) },
 	})
 	panel := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
-		attrs := []h.Item{calPop, calStyle, o.SizeAttr(), h.Role("dialog"), h.Aria("labelledby", id+"-month")}
+		attrs := []h.Item{calPop.Sheet(), calStyle.Sheet(), o.SizeAttr(), h.Role("dialog"), h.Aria("labelledby", id+"-month")}
 		attrs = append(attrs, place(ctx, anchor, a11y.BottomStart, false)...)
 		return h.Div(append(attrs, body(ctx))...)
 	})
-	wrap := []h.Item{fit, h.ID(id), h.Ref(anchor), o.SizeAttr()}
+	wrap := []h.Item{fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr()}
 	wrap = append(wrap, dismissal(open.Peek, func() { open.Set(false) }, anchor)...)
 	return o.Themed(h.Span(append(wrap, trigger, panel)...), false)
 }

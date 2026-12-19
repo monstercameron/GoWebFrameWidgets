@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"strings"
 
@@ -23,10 +24,10 @@ func chartLabs() []*lab {
 	return []*lab{lineLab(), areaLab(), barLab(), pieLab(), sparklabLab(), scatterLab(), gaugeLab(), heatLab(), histLab(), radarLab(), funnelLab()}
 }
 
-var wideChart = ds.SX("align-self: stretch; min-width: 0")
+var wideChart = ds.Lazy{Build: func() css.Sheet { return ds.SX("align-self: stretch; min-width: 0") }}
 
 // cwide gives a chart the whole width of the stage.
-func cwide(items ...h.Item) h.Node { return h.Div(append([]h.Item{wideChart}, items...)...) }
+func cwide(items ...h.Item) h.Node { return h.Div(append([]h.Item{wideChart.Sheet()}, items...)...) }
 
 // cdemo is the Common of the previewed chart. Its ID differs from the lab's, so
 // the chart's inner ids never collide with the ids of the parameter inputs.

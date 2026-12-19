@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,9 +48,13 @@ type DataTableOpts[T any] struct {
 }
 
 var (
-	dtBar    = ds.SX("display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fw-space-sm); min-width: 0")
-	dtField  = ds.SX("flex: 1 1 var(--fw-size-col-form); min-width: 0")
-	dtStatus = ds.SX("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-xs) var(--fw-space-md); min-width: 0; min-height: var(--fw-control-icon-sm)")
+	dtBar = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fw-space-sm); min-width: 0")
+	}}
+	dtField  = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1 1 var(--fw-size-col-form); min-width: 0") }}
+	dtStatus = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-xs) var(--fw-space-md); min-width: 0; min-height: var(--fw-control-icon-sm)")
+	}}
 )
 
 // DataTable is a Table with its working parts: search, filters, paging, counts
@@ -100,9 +105,9 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	matching := func(t *rx.Track) int { return len(view(filtered.Get(t), o.Columns, query.Get(t), "", false)) }
 	locale := i18n.Locale(ctx)
 
-	bar := []h.Item{dtBar}
+	bar := []h.Item{dtBar.Sheet()}
 	if o.Searchable {
-		bar = append(bar, h.Div(dtField, kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
+		bar = append(bar, h.Div(dtField.Sheet(), kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
 			Label: kit.Msg("wg.search"), Value: query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true})))
 	}
 	for _, c := range facetColumns {
@@ -121,7 +126,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 			slices.SortFunc(out, compareText)
 			return out
 		}
-		bar = append(bar, h.Div(dtField, h.ForSlice(func(t *rx.Track) []string {
+		bar = append(bar, h.Div(dtField.Sheet(), h.ForSlice(func(t *rx.Track) []string {
 			return []string{strings.Join(values(t), "\x00") + "|" + locale(t)}
 		},
 			func(s string) string { return s }, func(a, b string) bool { return a == b },
@@ -144,7 +149,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		for _, n := range o.PageSizes {
 			opts = append(opts, kit.Option{Value: strconv.Itoa(n), Label: kit.Lit(strconv.Itoa(n))})
 		}
-		bar = append(bar, h.Div(dtField, kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-size", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
+		bar = append(bar, h.Div(dtField.Sheet(), kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-size", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
 			Label: kit.Msg("wg.dt.perpage"), Value: size, Options: opts})))
 	}
 
@@ -157,7 +162,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		}
 		return line
 	}
-	status := []h.Item{dtStatus, h.P(ds.Muted, h.Role("status"), h.Text(counts))}
+	status := []h.Item{dtStatus.Sheet(), h.P(ds.Muted, h.Role("status"), h.Text(counts))}
 	if len(o.Actions) > 0 && o.Selection != SelectNone {
 		acts := make([]Action, len(o.Actions))
 		for i, a := range o.Actions {
@@ -168,7 +173,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 			a.Keep = true
 			acts[i] = a
 		}
-		status = append(status, h.Div(append([]h.Item{rowWrap}, actions(ctx, acts, o.Common, nil, func(aid string) {
+		status = append(status, h.Div(append([]h.Item{rowWrap.Sheet()}, actions(ctx, acts, o.Common, nil, func(aid string) {
 			if o.OnAction != nil {
 				o.OnAction(aid, slices.Clone(selected.Peek()))
 			}
@@ -188,7 +193,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 					}
 				}, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage})
 		})
-	items := box(ctx, o.Common, id, root)
+	items := box(ctx, o.Common, id, root.Sheet())
 	if len(bar) > 1 {
 		items = append(items, h.Div(bar...))
 	}

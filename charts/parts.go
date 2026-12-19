@@ -20,7 +20,7 @@ func hatchID(id string, series int) string { return id + "-hatch-" + strconv.Ito
 // patterns only show in the contrast mode (--fw-chart-hatch).
 func hatchDefs(id string) h.Node {
 	pats := make([]h.Item, 0, 9)
-	pats = append(pats, chDefs, at("focusable", "false"), h.Aria("hidden", "true"), at("width", "0"), at("height", "0"))
+	pats = append(pats, chDefs.Sheet(), at("focusable", "false"), h.Aria("hidden", "true"), at("width", "0"), at("height", "0"))
 	defs := []h.Item{}
 	for i, a := range hatchAngles {
 		defs = append(defs, el("pattern", at("id", hatchID(id, i)), at("patternUnits", "userSpaceOnUse"), atf("width", mt.hatch), atf("height", mt.hatch),
@@ -52,7 +52,7 @@ func (f *frame) legendNode(ctx context.Context, key rx.Getter[string], where Leg
 		func(_ context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node {
 			m := f.mm.Peek()
 			btns := make([]h.Item, 0, len(m.legend)+3)
-			btns = append(btns, chLegend, h.Role("group"), kit.Msg("ch.legend").Attr(ctx, "aria-label"))
+			btns = append(btns, chLegend.Sheet(), h.Role("group"), kit.Msg("ch.legend").Attr(ctx, "aria-label"))
 			for _, it := range m.legend {
 				btns = append(btns, f.legendButton(ctx, it))
 			}
@@ -64,14 +64,14 @@ func (f *frame) legendButton(ctx context.Context, it legendItem) h.Node {
 	i := it.index
 	bit := uint64(1) << uint(i%64)
 	visible := func(t *rx.Track) bool { return f.hidden.Get(t)&bit == 0 }
-	sw := []h.Item{chSwatch, chSeries, seriesAttr(i), at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
+	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), seriesAttr(i), at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
 		h.BindAttr("data-off", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) })}
 	if f.sp.boxy {
-		sw = append(sw, h.SVGRect(chSolid, at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14")),
-			h.SVGRect(chHatch, at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, i)+")")))
+		sw = append(sw, h.SVGRect(chSolid.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14")),
+			h.SVGRect(chHatch.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, i)+")")))
 	} else {
-		sw = append(sw, h.Line(chLine, at("x1", "0"), at("y1", "8"), at("x2", "16"), at("y2", "8")),
-			h.Path(chMark, at("data-on", "true"), at("d", marker(i, 8, 8, 3.5))))
+		sw = append(sw, h.Line(chLine.Sheet(), at("x1", "0"), at("y1", "8"), at("x2", "16"), at("y2", "8")),
+			h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(i, 8, 8, 3.5))))
 	}
 	return kit.Button(ctx, kit.ButtonOpts{
 		Common:  kit.Common{ID: f.id + "-legend-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: f.sp.c.Disabled, Attrs: []h.Item{h.Svg(sw...)}},
@@ -113,19 +113,19 @@ func (f *frame) tableNode(ctx context.Context, key rx.Getter[string]) h.Node {
 		func(_ context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node {
 			td := f.mm.Peek().table
 			head := make([]h.Item, 0, len(td.head)+1)
-			head = append(head, h.Th(chTh, at("scope", "col"), h.T(td.corner)))
+			head = append(head, h.Th(chTh.Sheet(), at("scope", "col"), h.T(td.corner)))
 			for _, s := range td.head {
-				head = append(head, h.Th(chTh, at("scope", "col"), h.T(s)))
+				head = append(head, h.Th(chTh.Sheet(), at("scope", "col"), h.T(s)))
 			}
 			body := make([]h.Item, 0, len(td.rows))
 			for _, r := range td.rows {
 				cells := make([]h.Item, 0, len(r))
 				for j, s := range r {
 					if j == 0 {
-						cells = append(cells, h.Th(chTd, at("scope", "row"), h.T(s)))
+						cells = append(cells, h.Th(chTd.Sheet(), at("scope", "row"), h.T(s)))
 						continue
 					}
-					cells = append(cells, h.Td(chTd, h.T(s)))
+					cells = append(cells, h.Td(chTd.Sheet(), h.T(s)))
 				}
 				body = append(body, h.Tr(cells...))
 			}
@@ -133,14 +133,14 @@ func (f *frame) tableNode(ctx context.Context, key rx.Getter[string]) h.Node {
 			if !f.sp.title.Zero() {
 				caption = f.sp.title.Node(ctx)
 			}
-			return h.Table(chTable, h.Elem("caption", chCap, caption), h.Thead(h.Tr(head...)), h.Tbody(body...))
+			return h.Table(chTable.Sheet(), h.Elem("caption", chCap.Sheet(), caption), h.Thead(h.Tr(head...)), h.Tbody(body...))
 		})
-	items := []h.Item{h.Div(chTableWrap, h.ID(id+"-table"),
+	items := []h.Item{h.Div(chTableWrap.Sheet(), h.ID(id+"-table"),
 		h.BindAttr("data-open", func(t *rx.Track) string { return strconv.FormatBool(f.open.Get(t)) }), table)}
 	if !f.sp.toggle {
 		return h.Fragment(items...)
 	}
 	sw := kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id + "-show", Size: kit.SizeSm, Attrs: []h.Item{h.Aria("controls", id+"-table")}},
 		Label: kit.Msg("ch.showdata"), On: f.open})
-	return h.Fragment(h.Div(chToolbar, sw), items[0])
+	return h.Fragment(h.Div(chToolbar.Sheet(), sw), items[0])
 }

@@ -81,7 +81,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 	label := o.Label.Getter(ctx)
 	thumb := func(suffix string, name Text, get func(*rx.Track) float64, set func(float64)) h.Node {
 		named := name.Getter(ctx)
-		items := []h.Item{cRange, h.ID(id + suffix), h.Type("range"), o.SizeAttr(),
+		items := []h.Item{cRange.Sheet(), h.ID(id + suffix), h.Type("range"), o.SizeAttr(),
 			h.Attr("min", num(o.Min)), h.Attr("max", num(o.Max)), h.Attr("step", num(step)),
 			h.BindAttr("aria-label", func(t *rx.Track) string {
 				if o.AriaLabel.Zero() {
@@ -94,16 +94,16 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 		items = append(items, o.disabledItems()...)
 		return h.Input(items...)
 	}
-	readout := h.Span(ds.TNum, cText, h.Text(filled(ctx, "kit.range.value", []string{"low", "high"}, func(t *rx.Track) []string {
+	readout := h.Span(ds.TNum, cText.Sheet(), h.Text(filled(ctx, "kit.range.value", []string{"low", "high"}, func(t *rx.Track) []string {
 		return []string{format(o.Low.Get(t)), format(o.High.Get(t))}
 	})))
-	bar := h.Span(cRangeBar, h.Aria("hidden", "true"),
-		h.Span(cRangeFill, css.BindProp("--c-from", func(t *rx.Track) string { return percent(o.Low.Get(t)) }),
+	bar := h.Span(cRangeBar.Sheet(), h.Aria("hidden", "true"),
+		h.Span(cRangeFill.Sheet(), css.BindProp("--c-from", func(t *rx.Track) string { return percent(o.Low.Get(t)) }),
 			css.BindProp("--c-to", func(t *rx.Track) string { return percent(o.High.Get(t)) })))
-	group := []h.Item{cRangeGroup, h.Role("group"), h.Aria("labelledby", id+"-label"), bar,
+	group := []h.Item{cRangeGroup.Sheet(), h.Role("group"), h.Aria("labelledby", id+"-label"), bar,
 		thumb("-low", o.LowLabel, o.Low.Get, setLow), thumb("-high", o.HighLabel, o.High.Get, setHigh)}
-	return o.Themed(h.Div(cField,
-		h.Div(ds.RowBetween, h.Span(cLabel, h.ID(id+"-label"), o.Label.Node(ctx)), readout),
+	return o.Themed(h.Div(cField.Sheet(),
+		h.Div(ds.RowBetween, h.Span(cLabel.Sheet(), h.ID(id+"-label"), o.Label.Node(ctx)), readout),
 		h.Div(group...), descNode(ctx, id, o.Common)), true)
 }
 
@@ -115,7 +115,13 @@ func emit2(fn func(a, b float64), a, b float64) {
 }
 
 var (
-	cRangeGroup = ds.SX("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0")
-	cRangeBar   = ds.SX("position: relative; display: block; height: var(--fw-size-bar-thin); background: var(--fw-surface-alt); border-radius: var(--fw-radius-full); overflow: hidden")
-	cRangeFill  = ds.SX("position: absolute; inset-block: 0; inset-inline-start: var(--c-from); inset-inline-end: calc(100% - var(--c-to)); background: var(--fw-red)")
+	cRangeGroup = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0")
+	}}
+	cRangeBar = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: relative; display: block; height: var(--fw-size-bar-thin); background: var(--fw-surface-alt); border-radius: var(--fw-radius-full); overflow: hidden")
+	}}
+	cRangeFill = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: absolute; inset-block: 0; inset-inline-start: var(--c-from); inset-inline-end: calc(100% - var(--c-to)); background: var(--fw-red)")
+	}}
 )

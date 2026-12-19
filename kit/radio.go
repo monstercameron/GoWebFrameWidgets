@@ -52,14 +52,14 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 			o.OnChange(v)
 		}
 	}
-	list := []h.Item{cOptions}
+	list := []h.Item{cOptions.Sheet()}
 	if o.Layout == RadioInline {
-		list = []h.Item{cInline}
+		list = []h.Item{cInline.Sheet()}
 	}
 	for i, opt := range o.Options {
 		opt := opt
 		oid := id + "-" + strconv.Itoa(i)
-		in := []h.Item{cRadioIn, h.ID(oid), h.Type("radio"), h.Name(name), h.Value(opt.Value), o.SizeAttr(),
+		in := []h.Item{cRadioIn.Sheet(), h.ID(oid), h.Type("radio"), h.Name(name), h.Value(opt.Value), o.SizeAttr(),
 			h.CheckedIf(func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }),
 			h.OnChange(func(h.Event) { set(opt.Value) })}
 		if opt.Disabled {
@@ -72,15 +72,15 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 			var desc h.Node = h.Fragment()
 			if !opt.Description.Zero() {
 				in = append(in, h.Aria("describedby", oid+"-desc"))
-				desc = h.Span(cHint, h.ID(oid+"-desc"), opt.Description.Node(ctx))
+				desc = h.Span(cHint.Sheet(), h.ID(oid+"-desc"), opt.Description.Node(ctx))
 			}
-			list = append(list, h.Label(cCardRadio, o.SizeAttr(), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
-				h.Input(in...), h.Div(ds.ColTight, cText, h.Strong(ds.Strong, opt.Label.Node(ctx)), desc)))
+			list = append(list, h.Label(cCardRadio.Sheet(), o.SizeAttr(), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
+				h.Input(in...), h.Div(ds.ColTight, cText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc)))
 			continue
 		}
-		list = append(list, h.Label(cRadioRow, o.SizeAttr(), h.Input(in...), h.Span(cText, opt.Label.Node(ctx))))
+		list = append(list, h.Label(cRadioRow.Sheet(), o.SizeAttr(), h.Input(in...), h.Span(cText.Sheet(), opt.Label.Node(ctx))))
 	}
-	fs := []h.Item{cFieldset, h.ID(id), h.Legend(cLegend, o.Legend.Node(ctx))}
+	fs := []h.Item{cFieldset.Sheet(), h.ID(id), h.Legend(cLegend.Sheet(), o.Legend.Node(ctx))}
 	if o.Required {
 		fs = append(fs, h.Aria("required", "true"))
 	}

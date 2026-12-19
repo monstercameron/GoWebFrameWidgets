@@ -100,7 +100,7 @@ func (o PieOpts) build(e *env) *model {
 	m.desc = e.msg("ch.auto", "kind", e.msg("ch.kind."+kind), "n", strconv.Itoa(len(vals)), "min", fv(minOf(vals)), "max", fv(maxOf(vals)))
 	if total <= 0 {
 		m.empty = true
-		m.body = []h.Item{txt(chEmpty, m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 
@@ -125,9 +125,9 @@ func (o PieOpts) build(e *env) *model {
 		a0, a1 := angle, angle+span
 		angle = a1
 		d := arcPath(cx, cy, r0, r1, a0, a1)
-		body = append(body, h.G(chSeries, seriesAttr(i),
-			h.Path(chSolid, at("d", d)),
-			h.Path(chHatch, at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))))
+		body = append(body, h.G(chSeries.Sheet(), seriesAttr(i),
+			h.Path(chSolid.Sheet(), at("d", d)),
+			h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))))
 		mid := (a0 + a1) / 2
 		anchor := polar(cx, cy, (r0+r1)/2, mid)
 		if o.ShowPercent && span/(2*math.Pi) >= 0.04 {
@@ -139,7 +139,7 @@ func (o PieOpts) build(e *env) *model {
 			case s < -0.15:
 				side = "end"
 			}
-			body = append(body, txt(chTick, p.x, p.y, side, e.percent(v/total)))
+			body = append(body, txt(chTick.Sheet(), p.x, p.y, side, e.percent(v/total)))
 		}
 		share := e.percent(v / total)
 		row = append(row, cell{x: anchor.x, y: anchor.y, hl: d, head: names[i], line: fv(v) + " (" + share + ")",
@@ -150,7 +150,7 @@ func (o PieOpts) build(e *env) *model {
 		if o.CenterLabel.Zero() {
 			caption = e.msg("ch.total")
 		}
-		body = append(body, txt(chBig, cx, cy-mt.tick/2, "middle", fv(total)), txt(chTick, cx, cy+mt.big/2, "middle", caption))
+		body = append(body, txt(chBig.Sheet(), cx, cy-mt.tick/2, "middle", fv(total)), txt(chTick.Sheet(), cx, cy+mt.big/2, "middle", caption))
 	}
 	m.body = body
 	m.grid = [][]cell{row}
@@ -253,12 +253,12 @@ func (o SparklineOpts) build(e *env) *model {
 		px[j] = pt{x, sy.at(p.Y)}
 		row[j] = cell{x: px[j].x, y: px[j].y, head: strconv.Itoa(int(p.X)), line: fv(p.Y), say: e.say(strconv.Itoa(int(p.X)), name, fv(p.Y)), index: j, val: p.Y}
 	}
-	g := []h.Item{chSeries, seriesAttr(0)}
+	g := []h.Item{chSeries.Sheet(), seriesAttr(0)}
 	if o.Area {
-		g = append(g, h.Path(chArea, at("d", areaPath(px, o.Curve, m.h-pad, nil))))
+		g = append(g, h.Path(chArea.Sheet(), at("d", areaPath(px, o.Curve, m.h-pad, nil))))
 	}
 	last := px[len(px)-1]
-	g = append(g, h.Path(chLine, at("d", linePath(px, o.Curve))), h.Path(chMark, at("data-on", "true"), at("d", marker(0, last.x, last.y, mt.point*1.2))))
+	g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))), h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(0, last.x, last.y, mt.point*1.2))))
 	m.body = []h.Item{h.G(g...)}
 	m.grid = [][]cell{row}
 	return m

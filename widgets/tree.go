@@ -36,14 +36,18 @@ type TreeOpts struct {
 }
 
 var (
-	treeList  = ds.SX("margin: 0; padding: 0; list-style: none")
-	treeGroup = ds.SX("margin: 0; padding: 0; padding-inline-start: var(--fw-space-lg); list-style: none",
-		ds.Attr(`[data-guides="true"]`, "margin-inline-start: var(--fw-space-sm); padding-inline-start: var(--fw-space-sm); border-inline-start: var(--fw-line-subtle)"))
-	treeRow = sized("display: flex; align-items: center; gap: var(--fw-space-xs); min-height: var(--c-icon); min-width: 0; padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: break-word; transition: var(--fw-transition-fill)",
-		ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
-		ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
-		ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch())
-	treeMark = ds.SX("flex: none; width: var(--fw-text-lg); text-align: center")
+	treeList  = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; padding: 0; list-style: none") }}
+	treeGroup = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; padding: 0; padding-inline-start: var(--fw-space-lg); list-style: none",
+			ds.Attr(`[data-guides="true"]`, "margin-inline-start: var(--fw-space-sm); padding-inline-start: var(--fw-space-sm); border-inline-start: var(--fw-line-subtle)"))
+	}}
+	treeRow = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; align-items: center; gap: var(--fw-space-xs); min-height: var(--c-icon); min-width: 0; padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: break-word; transition: var(--fw-transition-fill)",
+			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
+			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch())
+	}}
+	treeMark = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: none; width: var(--fw-text-lg); text-align: center") }}
 )
 
 // Tree shows a hierarchy that opens and closes, with the arrow keys and
@@ -87,7 +91,7 @@ func tree(ctx context.Context, o TreeOpts) h.Node {
 		for _, n := range nodes {
 			n := n
 			open := func(t *rx.Track) bool { return tree.IsExpanded(t, n.ID) }
-			mark := h.Span(treeMark, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			mark := h.Span(treeMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				switch {
 				case len(n.Children) == 0:
 					return ""
@@ -96,22 +100,22 @@ func tree(ctx context.Context, o TreeOpts) h.Node {
 				}
 				return closed
 			}))
-			row := []h.Item{treeRow, o.SizeAttr(), tree.Item(n.ID), mark}
+			row := []h.Item{treeRow.Sheet(), o.SizeAttr(), tree.Item(n.ID), mark}
 			if n.Icon != "" {
 				row = append(row, glyph(n.Icon))
 			}
-			li := []h.Item{h.Role("none"), h.Div(append(row, h.Span(grow, n.Label.Node(ctx)))...)}
+			li := []h.Item{h.Role("none"), h.Div(append(row, h.Span(grow.Sheet(), n.Label.Node(ctx)))...)}
 			if len(n.Children) > 0 {
 				li = append(li, anim.If(open, anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse-sm")))), func(context.Context) h.Node {
-					return h.Ul(append([]h.Item{treeGroup, h.Role("group"), h.Attr("data-guides", guides)}, rows(n.Children)...)...)
+					return h.Ul(append([]h.Item{treeGroup.Sheet(), h.Role("group"), h.Attr("data-guides", guides)}, rows(n.Children)...)...)
 				}))
 			}
 			out = append(out, h.Li(li...))
 		}
 		return out
 	}
-	list := []h.Item{treeList, tree.Tree(), name.Attr(ctx, "aria-label")}
-	items := box(ctx, o.Common, id, root)
+	list := []h.Item{treeList.Sheet(), tree.Tree(), name.Attr(ctx, "aria-label")}
+	items := box(ctx, o.Common, id, root.Sheet())
 	items = append(items, hint(ctx, o.Common, id), h.Ul(append(list, rows(o.Nodes)...)...))
 	return o.Themed(h.Div(items...), true)
 }

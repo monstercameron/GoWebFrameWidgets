@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -57,7 +58,7 @@ func (c *copier) label(ctx context.Context, own, done kit.Text) kit.Text {
 
 // status is the line that says whether the copy worked, in a polite live region.
 func (c *copier) status(ctx context.Context) h.Node {
-	return h.P(hintStyle, h.Role("status"), h.Text(func(t *rx.Track) string {
+	return h.P(hintStyle.Sheet(), h.Role("status"), h.Text(func(t *rx.Track) string {
 		switch c.state.Get(t) {
 		case "ok":
 			return kit.Msg("wg.copied.note").Resolve(ctx)
@@ -83,10 +84,18 @@ type CopyFieldOpts struct {
 }
 
 var (
-	installStyle = sized("display: flex; align-items: center; gap: var(--fw-space-sm); box-sizing: border-box; min-width: 0; max-width: var(--fw-size-install); padding: var(--fw-space-xs); padding-inline-start: var(--fw-space-cell); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm); font-size: var(--c-text); " + codeScope)
-	installCode  = ds.SX("flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-family: var(--fw-font-code); font-size: var(--fw-text-sm)", ds.FocusRing)
-	installArt   = ds.SX("color: var(--fw-code-fg); opacity: var(--fw-opacity-hint); user-select: none")
-	installWrap  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; max-width: 100%")
+	installStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); box-sizing: border-box; min-width: 0; max-width: var(--fw-size-install); padding: var(--fw-space-xs); padding-inline-start: var(--fw-space-cell); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm); font-size: var(--c-text); " + codeScope)
+	}}
+	installCode = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-family: var(--fw-font-code); font-size: var(--fw-text-sm)", ds.FocusRing)
+	}}
+	installArt = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("color: var(--fw-code-fg); opacity: var(--fw-opacity-hint); user-select: none")
+	}}
+	installWrap = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; max-width: 100%")
+	}}
 )
 
 // CopyField is the install strip: a one-line command in the code colours with a
@@ -112,14 +121,14 @@ func CopyField(ctx context.Context, o CopyFieldOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 	}
-	line := []h.Item{installCode, h.ID(id + "-line"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label")}
+	line := []h.Item{installCode.Sheet(), h.ID(id + "-line"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label")}
 	if prompt != "" {
-		line = append(line, h.Span(installArt, h.Aria("hidden", "true"), h.T(prompt)))
+		line = append(line, h.Span(installArt.Sheet(), h.Aria("hidden", "true"), h.T(prompt)))
 	}
 	line = append(line, h.T(o.Value))
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-button", Size: kit.SizeSm, Disabled: o.Disabled},
 		Label: c.label(ctx, o.CopyLabel, o.CopiedLabel), Variant: kit.Secondary, OnClick: func() { c.copy(ctx, o.Value) }})
-	items := append(box(ctx, o.Common, id, installWrap), h.Div(installStyle, o.SizeAttr(), h.Code(line...), button), c.status(ctx))
+	items := append(box(ctx, o.Common, id, installWrap.Sheet()), h.Div(installStyle.Sheet(), o.SizeAttr(), h.Code(line...), button), c.status(ctx))
 	return o.Themed(h.Div(items...), true)
 }
 
@@ -138,12 +147,20 @@ type CodeBlockOpts struct {
 }
 
 var (
-	blockStyle = sized("margin: 0; display: flex; flex-direction: column; min-width: 0; max-width: 100%; background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); font-size: var(--c-text); " + codeScope)
-	blockHead  = ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-pad-code); border-bottom: var(--fw-line-subtle)")
-	blockLang  = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); text-transform: lowercase")
-	blockPre   = ds.SX("margin: 0; padding: var(--fw-pad-code); overflow: auto; font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); white-space: pre; tab-size: 4",
-		ds.Attr(`[data-wrap="true"]`, "white-space: pre-wrap; overflow-wrap: anywhere"),
-		ds.Attr(`[data-tall="true"]`, "max-height: var(--fw-size-code)"), ds.FocusRing)
+	blockStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("margin: 0; display: flex; flex-direction: column; min-width: 0; max-width: 100%; background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); font-size: var(--c-text); " + codeScope)
+	}}
+	blockHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-pad-code); border-bottom: var(--fw-line-subtle)")
+	}}
+	blockLang = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); text-transform: lowercase")
+	}}
+	blockPre = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; padding: var(--fw-pad-code); overflow: auto; font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); white-space: pre; tab-size: 4",
+			ds.Attr(`[data-wrap="true"]`, "white-space: pre-wrap; overflow-wrap: anywhere"),
+			ds.Attr(`[data-tall="true"]`, "max-height: var(--fw-size-code)"), ds.FocusRing)
+	}}
 )
 
 // CodeBlock shows code in the site's code colours, with an optional language
@@ -166,17 +183,17 @@ func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.code")
 	}
-	items := box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, blockStyle)
+	items := box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, blockStyle.Sheet())
 	if o.Language != "" || !o.NoCopy {
-		head := []h.Item{blockHead}
-		head = append(head, h.Span(blockLang, h.T(o.Language)))
+		head := []h.Item{blockHead.Sheet()}
+		head = append(head, h.Span(blockLang.Sheet(), h.T(o.Language)))
 		if !o.NoCopy {
 			head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-copy", Size: kit.SizeSm, Disabled: o.Disabled},
 				Label: c.label(ctx, kit.Text{}, kit.Text{}), Variant: kit.Ghost, OnClick: func() { c.copy(ctx, o.Code) }}))
 		}
 		items = append(items, h.Div(head...))
 	}
-	items = append(items, h.Pre(blockPre, h.ID(id+"-pre"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label"),
+	items = append(items, h.Pre(blockPre.Sheet(), h.ID(id+"-pre"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label"),
 		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-tall", strconv.FormatBool(o.Tall)), h.Code(h.T(o.Code))), c.status(ctx))
 	return o.Themed(h.Elem("figure", items...), true)
 }

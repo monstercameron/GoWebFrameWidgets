@@ -31,7 +31,7 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "sw")
 	st := func(t *rx.Track) string { return cbState(o.On.Get(t)) }
-	items := []h.Item{cSwitch, h.ID(id), h.Type("button"), h.Role("switch"), o.SizeAttr(), h.BindAttr("aria-checked", st),
+	items := []h.Item{cSwitch.Sheet(), h.ID(id), h.Type("button"), h.Role("switch"), o.SizeAttr(), h.BindAttr("aria-checked", st),
 		h.Click(func() {
 			next := !o.On.Peek()
 			o.On.Set(next)
@@ -39,11 +39,11 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 				o.OnChange(next)
 			}
 		}),
-		h.Span(cSwTrack, h.Aria("hidden", "true"), h.BindAttr("data-on", st), h.Span(cSwKnob, h.BindAttr("data-on", st))),
-		h.Span(cText, o.Label.Node(ctx))}
+		h.Span(cSwTrack.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-on", st), h.Span(cSwKnob.Sheet(), h.BindAttr("data-on", st))),
+		h.Span(cText.Sheet(), o.Label.Node(ctx))}
 	if !o.OnText.Zero() || !o.OffText.Zero() {
 		on, off := o.OnText.Getter(ctx), o.OffText.Getter(ctx)
-		items = append(items, h.Span(cHint, h.Text(func(t *rx.Track) string {
+		items = append(items, h.Span(cHint.Sheet(), h.Text(func(t *rx.Track) string {
 			if o.On.Get(t) {
 				return on(t)
 			}
@@ -56,5 +56,5 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 	items = append(items, describedBy(id, o.Common, false))
 	items = append(items, o.disabledItems()...)
 	items = append(items, o.Attrs...)
-	return o.Themed(h.Div(cField, h.Button(items...), descNode(ctx, id, o.Common)), false)
+	return o.Themed(h.Div(cField.Sheet(), h.Button(items...), descNode(ctx, id, o.Common)), false)
 }

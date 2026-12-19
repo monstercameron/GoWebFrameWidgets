@@ -76,33 +76,55 @@ type TableOpts[T any] struct {
 }
 
 var (
-	tableWrap = ds.SX("position: relative; max-width: 100%; overflow-x: auto; border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
-		ds.Attr(`[data-sticky="true"]`, "max-height: var(--fw-size-table); overflow-y: auto"))
-	tableStyle = sized("width: 100%; border-collapse: collapse; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-sm)",
-		ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"),
-		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
-	tableCaption = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
-	tableHeadRow = ds.SX("background: var(--fw-surface-alt)")
-	tableTh      = ds.SX("position: relative; padding: var(--w-cell) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); white-space: nowrap; background: var(--fw-surface-alt); border-bottom: var(--fw-line-default)",
-		ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
-		ds.Attr(`[data-sticky="true"]`, "position: sticky; top: 0; z-index: var(--fw-z-raised)"))
-	tableTd = ds.SX("padding: var(--w-cell) var(--fw-space-sm); text-align: start; vertical-align: middle; border-bottom: var(--fw-line-subtle)",
-		ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
-		ds.Attr(`[data-numeric="true"]`, "font-variant-numeric: tabular-nums"),
-		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: flex; justify-content: space-between; gap: var(--fw-space-sm); border-bottom: none; padding-block: var(--fw-space-2xs); text-align: end")...)),
-		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, css.Before(ds.Decl("content: attr(data-label); font-weight: var(--fw-weight-semibold); color: var(--fw-muted); text-align: start")...))))
-	tableHead  = ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.SrOnly)))
-	tableGroup = ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
-	tableRow   = ds.SX("transition: var(--fw-transition-fill)",
-		css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block; padding-block: var(--fw-space-sm); border-bottom: var(--fw-line-subtle)")...)),
-		ds.Attr(`[data-clickable="true"]`, "cursor: pointer"),
-		ds.Attr(`[data-stripe="true"]`, "background: var(--fw-surface)"),
-		ds.Hover("background: var(--fw-subtle-hover)"),
-		ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"),
-		ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...))
-	sortButton = plainButton("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); padding: 0; font-weight: var(--fw-weight-semibold); border-radius: var(--fw-radius-sm)", ds.Hover("color: var(--fw-blue)"))
-	tableCheck = ds.SX("width: var(--c-check); height: var(--c-check); accent-color: var(--fw-fg); cursor: pointer", ds.FocusRing, ds.TouchChip())
-	tableNone  = ds.SX("padding: var(--fw-space-lg); text-align: center; color: var(--fw-muted)")
+	tableWrap = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: relative; max-width: 100%; overflow-x: auto; border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+			ds.Attr(`[data-sticky="true"]`, "max-height: var(--fw-size-table); overflow-y: auto"))
+	}}
+	tableStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("width: 100%; border-collapse: collapse; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-sm)",
+			ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
+	}}
+	tableCaption = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	}}
+	tableHeadRow = ds.Lazy{Build: func() css.Sheet { return ds.SX("background: var(--fw-surface-alt)") }}
+	tableTh      = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: relative; padding: var(--w-cell) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); white-space: nowrap; background: var(--fw-surface-alt); border-bottom: var(--fw-line-default)",
+			ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
+			ds.Attr(`[data-sticky="true"]`, "position: sticky; top: 0; z-index: var(--fw-z-raised)"))
+	}}
+	tableTd = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--w-cell) var(--fw-space-sm); text-align: start; vertical-align: middle; border-bottom: var(--fw-line-subtle)",
+			ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
+			ds.Attr(`[data-numeric="true"]`, "font-variant-numeric: tabular-nums"),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: flex; justify-content: space-between; gap: var(--fw-space-sm); border-bottom: none; padding-block: var(--fw-space-2xs); text-align: end")...)),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, css.Before(ds.Decl("content: attr(data-label); font-weight: var(--fw-weight-semibold); color: var(--fw-muted); text-align: start")...))))
+	}}
+	tableHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.SrOnly)))
+	}}
+	tableGroup = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
+	}}
+	tableRow = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("transition: var(--fw-transition-fill)",
+			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block; padding-block: var(--fw-space-sm); border-bottom: var(--fw-line-subtle)")...)),
+			ds.Attr(`[data-clickable="true"]`, "cursor: pointer"),
+			ds.Attr(`[data-stripe="true"]`, "background: var(--fw-surface)"),
+			ds.Hover("background: var(--fw-subtle-hover)"),
+			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"),
+			ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...))
+	}}
+	sortButton = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); padding: 0; font-weight: var(--fw-weight-semibold); border-radius: var(--fw-radius-sm)", ds.Hover("color: var(--fw-blue)"))
+	}}
+	tableCheck = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("width: var(--c-check); height: var(--c-check); accent-color: var(--fw-fg); cursor: pointer", ds.FocusRing, ds.TouchChip())
+	}}
+	tableNone = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-lg); text-align: center; color: var(--fw-muted)")
+	}}
 )
 
 // compareText orders numbers by value and everything else by its letters,
@@ -246,7 +268,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		return h.Fragment()
 	}
 
-	head := []h.Item{tableHeadRow, as("row")}
+	head := []h.Item{tableHeadRow.Sheet(), as("row")}
 	switch o.Selection {
 	case SelectMultiple:
 		every := func(t *rx.Track) bool {
@@ -258,7 +280,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			}
 			return len(shown) > 0
 		}
-		box := []h.Item{tableCheck, h.Type("checkbox"), o.SizeAttr(), kit.Msg("wg.selectall").Attr(ctx, "aria-label"), h.BindAttr("checked", func(t *rx.Track) string {
+		box := []h.Item{tableCheck.Sheet(), h.Type("checkbox"), o.SizeAttr(), kit.Msg("wg.selectall").Attr(ctx, "aria-label"), h.BindAttr("checked", func(t *rx.Track) string {
 			if every(t) {
 				return "checked"
 			}
@@ -275,9 +297,9 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			}
 			pick(next)
 		})}
-		head = append(head, h.Th(tableTh, as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Input(box...)))
+		head = append(head, h.Th(tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Input(box...)))
 	case SelectSingle:
-		head = append(head, h.Th(tableTh, as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Span(ds.SrOnly, kit.Msg("wg.select").Node(ctx))))
+		head = append(head, h.Th(tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Span(ds.SrOnly, kit.Msg("wg.select").Node(ctx))))
 	}
 	for _, c := range o.Columns {
 		c := c
@@ -285,7 +307,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		if c.Numeric && align == AlignStart {
 			align = AlignEnd
 		}
-		th := []h.Item{tableTh, as("columnheader"), h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky)}
+		th := []h.Item{tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky)}
 		if !c.Sortable {
 			head = append(head, h.Th(append(th, c.Title.Node(ctx))...))
 			continue
@@ -296,7 +318,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			}
 			return ""
 		}))
-		head = append(head, h.Th(append(th, h.Button(sortButton, h.Type("button"), o.SizeAttr(), h.Click(func() {
+		head = append(head, h.Th(append(th, h.Button(sortButton.Sheet(), h.Type("button"), o.SizeAttr(), h.Click(func() {
 			order.Toggle(c.ID)
 			if o.OnSort != nil {
 				st := order.State(rx.Untracked())
@@ -324,7 +346,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		row := item.Peek()
 		k := key(row)
 		chosen := func(t *rx.Track) bool { return slices.Contains(selected.Get(t), k) }
-		tr := []h.Item{tableRow, as("row"), h.Attr("data-stack", stack)}
+		tr := []h.Item{tableRow.Sheet(), as("row"), h.Attr("data-stack", stack)}
 		if o.Striped {
 			tr = append(tr, h.BindAttr("data-stripe", flag(func(t *rx.Track) bool { return at.Get(t)%2 == 1 })))
 		}
@@ -348,7 +370,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			if len(o.Columns) > 0 && o.Columns[0].Text != nil {
 				name = o.Columns[0].Text(row)
 			}
-			tr = append(tr, h.Td(tableTd, as("cell"), h.Attr("data-stack", stack), h.Input(tableCheck, h.Type(kind), h.Attr("data-size", "md"), h.BindAttr("aria-label", kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)),
+			tr = append(tr, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Input(tableCheck.Sheet(), h.Type(kind), h.Attr("data-size", "md"), h.BindAttr("aria-label", kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)),
 				h.BindAttr("checked", func(t *rx.Track) string {
 					if chosen(t) {
 						return "checked"
@@ -360,7 +382,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		}
 		for _, c := range o.Columns {
 			align := c.Align
-			td := []h.Item{tableTd, as("cell"), h.Attr("data-stack", stack)}
+			td := []h.Item{tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack)}
 			if o.Stack {
 				td = append(td, c.Title.Attr(ctx, "data-label"))
 			}
@@ -387,7 +409,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	}
 	loading := func(t *rx.Track) bool { return o.Loading != nil && o.Loading(t) }
 	status := h.If(func(t *rx.Track) bool { return loading(t) || len(matching(t)) == 0 }, func(ctx context.Context) h.Node {
-		return h.Tr(as("row"), h.Td(tableNone, as("cell"), h.Attr("colspan", strconv.Itoa(columns)), h.Role("status"), h.Text(func(t *rx.Track) string {
+		return h.Tr(as("row"), h.Td(tableNone.Sheet(), as("cell"), h.Attr("colspan", strconv.Itoa(columns)), h.Role("status"), h.Text(func(t *rx.Track) string {
 			if loading(t) {
 				return kit.Msg("wg.loading").Resolve(ctx)
 			}
@@ -395,7 +417,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		})))
 	})
 
-	table := []h.Item{tableStyle, o.SizeAttr()}
+	table := []h.Item{tableStyle.Sheet(), o.SizeAttr()}
 	if o.Dense {
 		table = append(table, h.Attr("data-dense", "true"))
 	}
@@ -404,13 +426,13 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		name = o.AriaLabel
 		table = append(table, name.Attr(ctx, "aria-label"))
 	}
-	table = append(table, h.Attr("data-stack", stack), as("table"), text(ctx, o.Caption, "caption", tableCaption),
-		h.Thead(tableHead, h.Attr("data-stack", stack), as("rowgroup"), h.Tr(head...)), h.Tbody(tableGroup, h.Attr("data-stack", stack), as("rowgroup"), status, body))
-	wrap := []h.Item{tableWrap, h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky)}
+	table = append(table, h.Attr("data-stack", stack), as("table"), text(ctx, o.Caption, "caption", tableCaption.Sheet()),
+		h.Thead(tableHead.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), h.Tr(head...)), h.Tbody(tableGroup.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), status, body))
+	wrap := []h.Item{tableWrap.Sheet(), h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky)}
 	if !name.Zero() {
 		wrap = append(wrap, name.Attr(ctx, "aria-label"))
 	}
-	items := []h.Item{root, h.ID(id), o.SizeAttr()}
+	items := []h.Item{root.Sheet(), h.ID(id), o.SizeAttr()}
 	items = append(items, o.Attrs...)
 	items = append(items, hint(ctx, o.Common, id))
 	if o.Searchable {

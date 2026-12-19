@@ -47,15 +47,27 @@ type MenuOpts struct {
 }
 
 var (
-	menuStyle = ds.SX("min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none", floating)
-	menuRow   = sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; white-space: nowrap; transition: var(--fw-transition-fill)",
-		ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
-		ds.Attr(`[data-tone="danger"]`, "color: var(--fw-rose)"),
-		ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch())
-	menuLead    = ds.SX("display: inline-block; width: var(--fw-text-lg); flex: none; text-align: center")
-	menuHint    = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--w-hint, var(--fw-muted))")
-	menuSep     = ds.SX("height: var(--fw-border-width); margin: var(--fw-space-2xs) 0; background: var(--fw-border)")
-	menuHeading = ds.SX("padding: var(--fw-space-2xs) var(--fw-space-sm); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
+	menuStyle = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none", floating.Sheet())
+	}}
+	menuRow = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; white-space: nowrap; transition: var(--fw-transition-fill)",
+			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+			ds.Attr(`[data-tone="danger"]`, "color: var(--fw-rose)"),
+			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch())
+	}}
+	menuLead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-block; width: var(--fw-text-lg); flex: none; text-align: center")
+	}}
+	menuHint = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--w-hint, var(--fw-muted))")
+	}}
+	menuSep = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("height: var(--fw-border-width); margin: var(--fw-space-2xs) 0; background: var(--fw-border)")
+	}}
+	menuHeading = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-2xs) var(--fw-space-sm); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
+	}}
 )
 
 // menuModel turns entries into the framework's items. before[i] holds the
@@ -93,29 +105,29 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 		e := e
 		for _, b := range before[i] {
 			if b.Heading {
-				rows = append(rows, h.Li(menuHeading, h.Role("presentation"), b.Label.Node(ctx)))
+				rows = append(rows, h.Li(menuHeading.Sheet(), h.Role("presentation"), b.Label.Node(ctx)))
 			} else {
-				rows = append(rows, h.Li(menuSep, h.Role("separator")))
+				rows = append(rows, h.Li(menuSep.Sheet(), h.Role("separator")))
 			}
 		}
-		row := []h.Item{menuRow, item(i), h.Attr("data-size", "md")}
+		row := []h.Item{menuRow.Sheet(), item(i), h.Attr("data-size", "md")}
 		if e.Tone != ToneNeutral {
 			row = append(row, e.Tone.attr())
 		}
 		switch {
 		case e.Checked != nil:
-			row = append(row, h.Span(menuLead, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			row = append(row, h.Span(menuLead.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				if e.Checked(t) {
 					return "\u2713"
 				}
 				return e.Icon
 			})))
 		case lead:
-			row = append(row, glyph(e.Icon, menuLead))
+			row = append(row, glyph(e.Icon, menuLead.Sheet()))
 		}
-		row = append(row, h.Span(grow, e.Label.Node(ctx)))
+		row = append(row, h.Span(grow.Sheet(), e.Label.Node(ctx)))
 		if e.Shortcut != "" {
-			row = append(row, h.Span(menuHint, h.Aria("hidden", "true"), h.T(e.Shortcut)))
+			row = append(row, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(e.Shortcut)))
 		}
 		rows = append(rows, h.Li(row...))
 	}
@@ -125,7 +137,7 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 // menuPanel is the popup of a button menu, mounted while open.
 func menuPanel(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string]) h.Node {
 	return anim.If(menu.OpenSignal().Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
-		attrs := []h.Item{menuStyle, menu.Menu(), h.Attr("data-size", "md")}
+		attrs := []h.Item{menuStyle.Sheet(), menu.Menu(), h.Attr("data-size", "md")}
 		if mode != nil {
 			attrs = append(attrs, h.BindAttr("data-theme", mode))
 		}
@@ -161,7 +173,7 @@ func menu(ctx context.Context, o MenuOpts) h.Node {
 	if o.Icon == "" && !o.NoCaret && !o.IconOnly {
 		opts.Icon, opts.IconPos = "\u25be", kit.IconEnd
 	}
-	return o.Themed(h.Span(fit, h.ID(id), h.Ref(anchor), o.SizeAttr(),
+	return o.Themed(h.Span(fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr(),
 		kit.Button(ctx, opts),
 		menuPanel(menu, commands, before, anchor, o.Placement, o.MatchWidth, o.Mode)), false)
 }
@@ -177,8 +189,12 @@ type ContextMenuOpts struct {
 }
 
 var (
-	contextArea = ds.SX("display: block; min-width: 0; border-radius: var(--fw-radius-md); -webkit-touch-callout: default", ds.FocusRing)
-	contextPin  = ds.SX("position: fixed; left: var(--c-x); top: var(--c-y); width: 0; height: 0; pointer-events: none")
+	contextArea = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: block; min-width: 0; border-radius: var(--fw-radius-md); -webkit-touch-callout: default", ds.FocusRing)
+	}}
+	contextPin = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: fixed; left: var(--c-x); top: var(--c-y); width: 0; height: 0; pointer-events: none")
+	}}
 )
 
 // ContextMenu opens a list of commands where an area is right clicked, long
@@ -203,7 +219,7 @@ func contextMenu(ctx context.Context, o ContextMenuOpts) h.Node {
 	items, commands, before := menuModel(ctx, o.Items, o.OnSelect)
 	cm := a11y.NewContextMenu(ctx, a11y.ContextMenuOptions{Items: items, OnOpenChange: o.OnOpenChange})
 	disabled := o.IsDisabled(rx.Untracked())
-	area := []h.Item{contextArea, h.TabIndex(0), h.Role("group")}
+	area := []h.Item{contextArea.Sheet(), h.TabIndex(0), h.Role("group")}
 	if !o.Label.Zero() {
 		area = append(area, o.Label.Attr(ctx, "aria-label"))
 	}
@@ -216,18 +232,18 @@ func contextMenu(ctx context.Context, o ContextMenuOpts) h.Node {
 	popup := anim.If(open, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
 		pin := &h.ElRef{}
 		// The plain menu's attributes, not cm.List(): see FRAMEWORK_ERRORS.md FW-010.
-		attrs := []h.Item{menuStyle, cm.Menu().Menu(), h.Attr("data-size", "md")}
+		attrs := []h.Item{menuStyle.Sheet(), cm.Menu().Menu(), h.Attr("data-size", "md")}
 		if o.Mode != nil {
 			attrs = append(attrs, h.BindAttr("data-theme", o.Mode))
 		}
 		attrs = append(attrs, place(ctx, pin, a11y.BottomStart, false)...)
 		return h.Fragment(
-			h.Span(contextPin, h.Aria("hidden", "true"), h.Ref(pin),
+			h.Span(contextPin.Sheet(), h.Aria("hidden", "true"), h.Ref(pin),
 				css.BindPx("--c-x", func(t *rx.Track) float64 { return cm.Position(t).X }),
 				css.BindPx("--c-y", func(t *rx.Track) float64 { return cm.Position(t).Y })),
 			h.Ul(append(attrs, menuRows(ctx, commands, before, cm.Item)...)...))
 	})
-	return o.Themed(h.Div(root, h.ID(id), o.SizeAttr(), h.Div(area...), hint(ctx, o.Common, id), popup), true)
+	return o.Themed(h.Div(root.Sheet(), h.ID(id), o.SizeAttr(), h.Div(area...), hint(ctx, o.Common, id), popup), true)
 }
 
 // BarMenu is one menu of a Menubar.
@@ -247,9 +263,13 @@ type MenubarOpts struct {
 }
 
 var (
-	barStyle = sized("display: flex; flex-wrap: wrap; gap: var(--fw-space-2xs); padding: var(--fw-space-2xs); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)")
-	barItem  = plainButton("min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm)",
-		ds.Hover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-expanded="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"))
+	barStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-wrap: wrap; gap: var(--fw-space-2xs); padding: var(--fw-space-2xs); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)")
+	}}
+	barItem = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm)",
+			ds.Hover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-expanded="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"))
+	}}
 )
 
 // Menubar is a row of menus, as in a desktop application: left and right move
@@ -292,7 +312,7 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 		}})
 	}
 	bar := a11y.NewMenubar(ctx, a11y.MenubarOptions{Menus: menus, Label: o.Label.Resolve(ctx)})
-	items := []h.Item{barStyle, bar.Bar(), h.ID(id), o.SizeAttr()}
+	items := []h.Item{barStyle.Sheet(), bar.Bar(), h.ID(id), o.SizeAttr()}
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
@@ -301,12 +321,12 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 	items = append(items, o.Attrs...)
 	for i, m := range o.Menus {
 		anchor := &h.ElRef{}
-		button := []h.Item{barItem, h.Type("button"), o.SizeAttr(), bar.TriggerWrap(i), menus[i].Trigger(), m.Label.Node(ctx)}
+		button := []h.Item{barItem.Sheet(), h.Type("button"), o.SizeAttr(), bar.TriggerWrap(i), menus[i].Trigger(), m.Label.Node(ctx)}
 		if o.Disabled != nil {
 			button = append(button, h.DisabledIf(o.Disabled))
 		}
-		items = append(items, h.Span(fit, h.Ref(anchor), h.Role("none"), h.Button(button...),
+		items = append(items, h.Span(fit.Sheet(), h.Ref(anchor), h.Role("none"), h.Button(button...),
 			menuPanel(menus[i], commands[i], before[i], anchor, a11y.BottomStart, false, o.Mode)))
 	}
-	return o.Themed(h.Div(root, o.SizeAttr(), h.Div(items...), hint(ctx, o.Common, id)), true)
+	return o.Themed(h.Div(root.Sheet(), o.SizeAttr(), h.Div(items...), hint(ctx, o.Common, id)), true)
 }

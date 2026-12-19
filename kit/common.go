@@ -95,7 +95,7 @@ func descNode(ctx context.Context, id string, c Common) h.Node {
 	if c.Description.Zero() {
 		return h.Fragment()
 	}
-	return h.P(cHint, h.ID(descID(id)), c.Description.Node(ctx))
+	return h.P(cHint.Sheet(), h.ID(descID(id)), c.Description.Node(ctx))
 }
 
 // errorRegion is a polite live region that shows the error text while invalid.
@@ -104,7 +104,7 @@ func errorRegion(ctx context.Context, id string, invalid rx.Getter[bool], msg Te
 		return h.Fragment()
 	}
 	return h.Div(h.Aria("live", "polite"), h.If(invalid, func(context.Context) h.Node {
-		return h.P(cError, h.ID(errID(id)), msg.Node(ctx))
+		return h.P(cError.Sheet(), h.ID(errID(id)), msg.Node(ctx))
 	}))
 }
 
@@ -120,9 +120,9 @@ func (c Common) Themed(n h.Node, block bool) h.Node {
 	if c.Mode == nil {
 		return n
 	}
-	stage := stageInline
+	stage := stageInline.Sheet()
 	if block {
-		stage = stageBlock
+		stage = stageBlock.Sheet()
 	}
 	return h.Div(stage, h.BindAttr("data-theme", c.Mode), n)
 }

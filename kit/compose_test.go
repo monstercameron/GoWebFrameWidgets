@@ -90,8 +90,14 @@ func TestKitSetsNoMargins(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		exempt := false // inside the cLegend declaration, which spans two lines
 		for line := range strings.Lines(string(src)) {
 			if strings.Contains(line, "cLegend ") {
+				exempt = true
+				continue
+			}
+			if exempt {
+				exempt = false
 				continue
 			}
 			for _, m := range margin.FindAllStringSubmatch(line, -1) {

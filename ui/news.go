@@ -26,7 +26,7 @@ func newsDrawer(ctx context.Context) h.Node {
 		}
 	}
 	return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: widgets.SurfaceOpts{
-		Common:         kit.Common{ID: "news", Size: kit.SizeSm, Attrs: []h.Item{h.Span(newsBadge, h.T(strconv.Itoa(len(newsItems))))}},
+		Common:         kit.Common{ID: "news", Size: kit.SizeSm, Attrs: []h.Item{h.Span(newsBadge.Sheet(), h.T(strconv.Itoa(len(newsItems))))}},
 		TriggerLabel:   kit.Msg("bar.news"),
 		TriggerVariant: kit.Secondary,
 		Title:          kit.Msg("bar.news"),

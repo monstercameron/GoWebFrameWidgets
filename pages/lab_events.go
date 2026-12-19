@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"math"
 	"strconv"
 	"strings"
@@ -158,15 +159,17 @@ func rawEventsCode(t *rx.Track, l *lab) string {
 	return "kit.ButtonEvents{\n" + strings.Join(lines, "\n") + "\n\t}"
 }
 
-var dropStyle = ds.SX("padding: var(--fw-space-md); text-align: center; font-size: var(--fw-text-md); color: var(--fw-muted); border: var(--fw-border-width-strong) dashed var(--fw-border-strong); border-radius: var(--fw-radius-md)",
-	ds.Attr(`[data-over="true"]`, "color: var(--fw-fg); border-color: var(--fw-red); background: var(--fw-accent-tint)"))
+var dropStyle = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("padding: var(--fw-space-md); text-align: center; font-size: var(--fw-text-md); color: var(--fw-muted); border: var(--fw-border-width-strong) dashed var(--fw-border-strong); border-radius: var(--fw-radius-md)",
+		ds.Attr(`[data-over="true"]`, "color: var(--fw-fg); border-color: var(--fw-red); background: var(--fw-accent-tint)"))
+}}
 
 // dropZone is a drop target for the draggable button; it exercises the button's
 // drag source events and shows the target-side ones.
 func dropZone(ctx context.Context, l *lab) h.Node {
 	over := rx.New(false)
 	on := l.logEvent()
-	return h.Div(dropStyle,
+	return h.Div(dropStyle.Sheet(),
 		h.BindAttr("data-over", func(t *rx.Track) string { return strconv.FormatBool(over.Get(t)) }),
 		h.OnDragEnter(func(e h.Event) { e.PreventDefault(); over.Set(true); on(e) }),
 		h.OnDragOver(func(e h.Event) { e.PreventDefault() }),

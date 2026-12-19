@@ -17,10 +17,16 @@ import (
 // values as custom properties on its <main>, so every control on it is drawn
 // with the configuration while the top bar keeps the site's own.
 var (
-	themeForm   = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs)")
-	themeLabel  = ds.SX("margin-top: var(--fw-space-xs); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
-	themeCodeHd = ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)")
-	themeCodeT  = ds.SX("margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	themeForm  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs)") }}
+	themeLabel = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin-top: var(--fw-space-xs); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	}}
+	themeCodeHd = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)")
+	}}
+	themeCodeT = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	}}
 )
 
 // themeLab holds the choices of the theme lab.
@@ -85,11 +91,11 @@ func (l *themeLab) form(ctx context.Context, copy func(string)) h.Node {
 			opts[i] = kit.Option{Value: v, Label: kit.Msg("theme." + id + "." + v)}
 		}
 		return []h.Item{
-			h.Span(themeLabel, h.ID("theme-"+id+"-label"), kit.Msg(label).Node(ctx)),
+			h.Span(themeLabel.Sheet(), h.ID("theme-"+id+"-label"), kit.Msg(label).Node(ctx)),
 			kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: "theme-" + id}, Label: kit.Msg(label), Value: sig, Options: opts, Wrap: true}),
 		}
 	}
-	form := []h.Item{themeForm}
+	form := []h.Item{themeForm.Sheet()}
 	form = append(form, row("accent", "theme.accent", l.accent, presetIDs(ds.Accents))...)
 	form = append(form, row("signal", "theme.signal", l.signal, presetIDs(ds.Signals))...)
 	form = append(form, row("corners", "theme.corners", l.corners, cornerIDs)...)
@@ -99,8 +105,8 @@ func (l *themeLab) form(ctx context.Context, copy func(string)) h.Node {
 	return h.Div(ds.ColStack,
 		h.Div(form...),
 		h.Div(ds.ColTight,
-			h.Div(themeCodeHd,
-				h.H3(themeCodeT, kit.Msg("lab.code").Node(ctx)),
+			h.Div(themeCodeHd.Sheet(),
+				h.H3(themeCodeT.Sheet(), kit.Msg("lab.code").Node(ctx)),
 				h.Div(ds.RowWrap,
 					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "theme-reset", Size: kit.SizeSm}, Variant: kit.Ghost, Label: kit.Msg("theme.reset"),
 						OnClick: func() {
@@ -113,7 +119,7 @@ func (l *themeLab) form(ctx context.Context, copy func(string)) h.Node {
 						}}),
 					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "theme-copy", Size: kit.SizeSm}, Variant: kit.Secondary, Label: kit.Msg("lab.copy"),
 						OnClick: func() { copy(l.code(rx.Untracked())) }}))),
-			h.Pre(labCode, h.Code(h.Text(code)))))
+			h.Pre(labCode.Sheet(), h.Code(h.Text(code)))))
 }
 
 // code is the Go that sets up the chosen theme.

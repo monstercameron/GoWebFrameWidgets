@@ -12,9 +12,9 @@ import (
 // fieldLabel is the visible label of a form control, with the required marker
 // for sighted users and a spoken hint for screen readers.
 func fieldLabel(ctx context.Context, id string, label Text, required bool) h.Node {
-	items := []h.Item{cLabel, h.HtmlFor(id), label.Node(ctx)}
+	items := []h.Item{cLabel.Sheet(), h.HtmlFor(id), label.Node(ctx)}
 	if required {
-		items = append(items, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		items = append(items, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
 	return h.Label(items...)
 }
@@ -22,7 +22,7 @@ func fieldLabel(ctx context.Context, id string, label Text, required bool) h.Nod
 // inputBase is the attribute set every native input shares: id, size, accessible
 // name, required and invalid state, description wiring, disabled state, extras.
 func inputBase(ctx context.Context, id string, c Common, required bool, invalid rx.Getter[bool], hasErr bool) []h.Item {
-	items := []h.Item{cInput, h.ID(id), c.SizeAttr()}
+	items := []h.Item{cInput.Sheet(), h.ID(id), c.SizeAttr()}
 	if !c.AriaLabel.Zero() {
 		items = append(items, c.AriaLabel.Attr(ctx, "aria-label"))
 	}
@@ -51,6 +51,6 @@ func readOnlyItem(ro rx.Getter[bool]) h.Item {
 func clearButton(ctx context.Context, id string, c Common, readOnly, has rx.Getter[bool], clear func()) h.Node {
 	show := func(t *rx.Track) bool { return !orFalse(c.Disabled, t) && !orFalse(readOnly, t) && has(t) }
 	return h.If(show, func(context.Context) h.Node {
-		return h.Button(cClear, h.Type("button"), Msg("kit.clear").Attr(ctx, "aria-label"), h.Click(clear), h.Aria("controls", id), h.T("\u00d7"))
+		return h.Button(cClear.Sheet(), h.Type("button"), Msg("kit.clear").Attr(ctx, "aria-label"), h.Click(clear), h.Aria("controls", id), h.T("\u00d7"))
 	})
 }

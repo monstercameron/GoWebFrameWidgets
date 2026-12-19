@@ -41,18 +41,28 @@ type ListOpts struct {
 }
 
 var (
-	listStyle = sized("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-xs)",
-		ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"),
-		ds.Attr(`[data-bordered="true"]`, "border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"))
-	listItem = ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-cell) var(--fw-space-sm); text-align: start; overflow-wrap: break-word; transition: var(--fw-transition-fill)",
-		ds.Attr(`[data-divided="true"]`, "border-bottom: var(--fw-line-subtle)"),
-		ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.FocusRing,
-		css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...), ds.Touch())
+	listStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-xs)",
+			ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"),
+			ds.Attr(`[data-bordered="true"]`, "border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"))
+	}}
+	listItem = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-cell) var(--fw-space-sm); text-align: start; overflow-wrap: break-word; transition: var(--fw-transition-fill)",
+			ds.Attr(`[data-divided="true"]`, "border-bottom: var(--fw-line-subtle)"),
+			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.FocusRing,
+			css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...), ds.Touch())
+	}}
 	// listPick is added to the items of a list that can be chosen from.
-	listPick = ds.SX("cursor: pointer", ds.Hover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"))
-	listMain = ds.SX("display: flex; flex: 1; flex-direction: column; min-width: 0")
-	listMeta = ds.SX("flex: none; font-size: var(--fw-text-sm); color: var(--fw-muted); font-variant-numeric: tabular-nums")
-	listTick = ds.SX("flex: none; width: var(--fw-size-badge); text-align: center; font-weight: var(--fw-weight-bold); color: var(--fw-blue)")
+	listPick = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("cursor: pointer", ds.Hover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"))
+	}}
+	listMain = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex: 1; flex-direction: column; min-width: 0") }}
+	listMeta = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: none; font-size: var(--fw-text-sm); color: var(--fw-muted); font-variant-numeric: tabular-nums")
+	}}
+	listTick = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: none; width: var(--fw-size-badge); text-align: center; font-weight: var(--fw-weight-bold); color: var(--fw-blue)")
+	}}
 )
 
 // List is a vertical list of items. With Selection or OnActivate it is a
@@ -176,7 +186,7 @@ func List(ctx context.Context, o ListOpts) h.Node {
 		}
 	})
 
-	items := box(ctx, o.Common, id, listStyle)
+	items := box(ctx, o.Common, id, listStyle.Sheet())
 	items = append(items, h.Attr("data-dense", strconv.FormatBool(o.Dense)), h.Attr("data-bordered", strconv.FormatBool(o.Bordered)))
 	name := o.Label
 	if !o.AriaLabel.Zero() {
@@ -196,13 +206,13 @@ func List(ctx context.Context, o ListOpts) h.Node {
 		if empty.Zero() {
 			empty = kit.Msg("wg.nodata")
 		}
-		items = append(items, h.Li(listItem, h.Role("presentation"), empty.Node(ctx)))
+		items = append(items, h.Li(listItem.Sheet(), h.Role("presentation"), empty.Node(ctx)))
 	}
 	for i, it := range o.Items {
 		i, it := i, it
-		row := []h.Item{listItem, h.Attr("data-divided", strconv.FormatBool(o.Divided && i < n-1))}
+		row := []h.Item{listItem.Sheet(), h.Attr("data-divided", strconv.FormatBool(o.Divided && i < n-1))}
 		if interactive {
-			row = append(row, listPick, h.Role("option"), h.Ref(refs[i]), h.Attr("aria-disabled", strconv.FormatBool(it.Disabled)),
+			row = append(row, listPick.Sheet(), h.Role("option"), h.Ref(refs[i]), h.Attr("aria-disabled", strconv.FormatBool(it.Disabled)),
 				h.BindAttr("tabindex", func(t *rx.Track) string {
 					if enabled(i) && active.Get(t) == i {
 						return "0"
@@ -232,7 +242,7 @@ func List(ctx context.Context, o ListOpts) h.Node {
 			}
 		}
 		if o.Selection != SelectNone {
-			row = append(row, h.Span(listTick, h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			row = append(row, h.Span(listTick.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				if slices.Contains(selected.Get(t), it.ID) {
 					return "✓"
 				}
@@ -242,8 +252,8 @@ func List(ctx context.Context, o ListOpts) h.Node {
 		if it.Icon != "" {
 			row = append(row, glyph(it.Icon))
 		}
-		row = append(row, h.Div(listMain, h.Span(it.Label.Node(ctx)), text(ctx, it.Text, "span", subStyle)), text(ctx, it.Meta, "span", listMeta))
+		row = append(row, h.Div(listMain.Sheet(), h.Span(it.Label.Node(ctx)), text(ctx, it.Text, "span", subStyle.Sheet())), text(ctx, it.Meta, "span", listMeta.Sheet()))
 		items = append(items, h.Li(row...))
 	}
-	return o.Themed(h.Div(colTight, h.Ul(items...), hint(ctx, o.Common, id)), true)
+	return o.Themed(h.Div(colTight.Sheet(), h.Ul(items...), hint(ctx, o.Common, id)), true)
 }

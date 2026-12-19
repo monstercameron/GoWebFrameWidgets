@@ -36,9 +36,9 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		o.Value = rx.New("")
 	}
 	id := o.ElementID(ctx, "sel")
-	label := []h.Item{cLabel, h.HtmlFor(id), o.Label.Node(ctx)}
+	label := []h.Item{cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)}
 	if o.Required {
-		label = append(label, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
 	common := []h.Item{h.ID(id), o.SizeAttr()}
 	if !o.AriaLabel.Zero() {
@@ -63,7 +63,7 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 			func(a, b string) bool { return a == b },
 			func(ctx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node { return o.combobox(ctx, common) })
 	} else {
-		sel := append([]h.Item{cInput, cSelect, h.BindSelect(o.Value)}, common...)
+		sel := append([]h.Item{cInput.Sheet(), cSelect.Sheet(), h.BindSelect(o.Value)}, common...)
 		if o.OnChange != nil {
 			sel = append(sel, h.OnChange(func(e h.Event) { o.OnChange(e.Value()) }))
 		}
@@ -99,7 +99,7 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		flush()
 		control = h.Select(sel...)
 	}
-	return o.Themed(h.Div(cField, h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField.Sheet(), h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }
 
 // combobox is the searchable form of Select in the current locale.
@@ -126,9 +126,9 @@ func (o SelectOpts) combobox(ctx context.Context, common []h.Item) h.Node {
 		}
 		cb.QuerySignal().Set(label)
 	}
-	in := append([]h.Item{cInput, h.Type("text"), cb.Input(), h.Ref(&list.field), h.OnBlur(leave)}, common...)
+	in := append([]h.Item{cInput.Sheet(), h.Type("text"), cb.Input(), h.Ref(&list.field), h.OnBlur(leave)}, common...)
 	if !o.Placeholder.Zero() {
 		in = append(in, o.Placeholder.Attr(ctx, "placeholder"))
 	}
-	return h.Div(cWrapRel, h.Input(in...), list.panel(ctx, opts))
+	return h.Div(cWrapRel.Sheet(), h.Input(in...), list.panel(ctx, opts))
 }

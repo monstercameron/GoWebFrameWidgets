@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 
@@ -25,7 +26,7 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 		warn("Disclosure", o.Common, o.Summary, o.problems())
 	}
 	id := o.ElementID(ctx, "dc")
-	items := []h.Item{discBox, h.ID(id), o.SizeAttr()}
+	items := []h.Item{discBox.Sheet(), h.ID(id), o.SizeAttr()}
 	if o.Open {
 		items = append(items, h.Open(true))
 	}
@@ -48,12 +49,18 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 		}))
 	}
 	items = append(items, o.Attrs...)
-	items = append(items, h.Summary(discSummary, o.Summary.Node(ctx)), h.Div(append([]h.Item{discBody}, o.Body...)...))
+	items = append(items, h.Summary(discSummary.Sheet(), o.Summary.Node(ctx)), h.Div(append([]h.Item{discBody.Sheet()}, o.Body...)...))
 	return o.Themed(h.Details(items...), true)
 }
 
 var (
-	discBox     = csx("min-width: 0; overflow-wrap: break-word; background: var(--fw-surface-elev); color: var(--fw-fg); font-size: var(--c-text); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)")
-	discSummary = ds.SX("padding: var(--c-pad); font-weight: var(--fw-weight-semibold); cursor: pointer; transition: var(--fw-transition-fill)", ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch())
-	discBody    = ds.SX("padding: var(--c-pad); border-top: var(--fw-line-subtle); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal); animation: var(--fw-anim-rise)", ds.Calm())
+	discBox = ds.Lazy{Build: func() css.Sheet {
+		return csx("min-width: 0; overflow-wrap: break-word; background: var(--fw-surface-elev); color: var(--fw-fg); font-size: var(--c-text); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)")
+	}}
+	discSummary = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--c-pad); font-weight: var(--fw-weight-semibold); cursor: pointer; transition: var(--fw-transition-fill)", ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch())
+	}}
+	discBody = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--c-pad); border-top: var(--fw-line-subtle); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal); animation: var(--fw-anim-rise)", ds.Calm())
+	}}
 )

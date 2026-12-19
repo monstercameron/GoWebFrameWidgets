@@ -201,16 +201,28 @@ func check(f Field, value string, values func(string) string) kit.Text {
 }
 
 var (
-	formStyle = sized("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; font-size: var(--c-text); color: var(--fw-fg)")
-	formGrid  = ds.SX("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); gap: var(--fw-space-md); align-items: start",
-		ds.Attr(`[data-columns="2"]`, "--w-columns: 2"), ds.Attr(`[data-columns="3"]`, "--w-columns: 3"),
-		css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, ds.Decl("--w-columns: 1")...)))
-	formCell = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0",
-		ds.Attr(`[data-span="2"]`, "grid-column: span 2"), ds.Attr(`[data-span="all"]`, "grid-column: 1 / -1"),
-		css.Media(ds.BelowMD, css.AttrSel(`[data-span]`, ds.Decl("grid-column: 1 / -1")...)))
-	formHeading = ds.SX("margin: 0; padding-bottom: var(--fw-space-2xs); font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold); border-bottom: var(--fw-line-subtle)")
-	formSummary = ds.SX("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)", colTight)
-	summaryLink = plainButton("padding: 0; text-decoration: underline; border-radius: var(--fw-radius-sm)")
+	formStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; font-size: var(--c-text); color: var(--fw-fg)")
+	}}
+	formGrid = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); gap: var(--fw-space-md); align-items: start",
+			ds.Attr(`[data-columns="2"]`, "--w-columns: 2"), ds.Attr(`[data-columns="3"]`, "--w-columns: 3"),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, ds.Decl("--w-columns: 1")...)))
+	}}
+	formCell = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0",
+			ds.Attr(`[data-span="2"]`, "grid-column: span 2"), ds.Attr(`[data-span="all"]`, "grid-column: 1 / -1"),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-span]`, ds.Decl("grid-column: 1 / -1")...)))
+	}}
+	formHeading = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; padding-bottom: var(--fw-space-2xs); font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold); border-bottom: var(--fw-line-subtle)")
+	}}
+	formSummary = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)", colTight.Sheet())
+	}}
+	summaryLink = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("padding: 0; text-decoration: underline; border-radius: var(--fw-radius-sm)")
+	}}
 )
 
 // Form builds a whole form from a list of fields, checks it, and hands you the
@@ -286,12 +298,12 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 	}
 
 	labels := map[string]kit.Text{}
-	grid := []h.Item{formGrid, h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3)))}
+	grid := []h.Item{formGrid.Sheet(), h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3)))}
 	for _, f := range o.Fields {
 		f := f
 		labels[f.Name] = f.Label
 		if f.Kind == FieldHeading {
-			grid = append(grid, h.Div(formCell, h.Attr("data-span", "all"), h.H4(formHeading, f.Label.Node(ctx))))
+			grid = append(grid, h.Div(formCell.Sheet(), h.Attr("data-span", "all"), h.H4(formHeading.Sheet(), f.Label.Node(ctx))))
 			continue
 		}
 		span := "1"
@@ -306,20 +318,20 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 		}
 		cell := func(ctx context.Context) h.Node { return o.field(ctx, f, state, fieldID(f.Name)) }
 		if f.Hidden == nil {
-			grid = append(grid, h.Div(formCell, h.Attr("data-span", span), cell(ctx)))
+			grid = append(grid, h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx)))
 			continue
 		}
 		grid = append(grid, h.If(func(t *rx.Track) bool { return !hidden(f, t) }, func(ctx context.Context) h.Node {
-			return h.Div(formCell, h.Attr("data-span", span), cell(ctx))
+			return h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
 		}))
 	}
 
-	items := box(ctx, o.Common, id, formStyle)
+	items := box(ctx, o.Common, id, formStyle.Sheet())
 	items = append(items, h.Ref(form), h.Attr("novalidate", ""), h.Submit(submit))
 	if !o.Title.Zero() {
-		items = append(items, h.Aria("labelledby", id+"-title"), h.H3(titleStyle, h.ID(id+"-title"), o.Title.Node(ctx)))
+		items = append(items, h.Aria("labelledby", id+"-title"), h.H3(titleStyle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)))
 	}
-	items = append(items, text(ctx, o.Text, "p", subStyle), hint(ctx, o.Common, id))
+	items = append(items, text(ctx, o.Text, "p", subStyle.Sheet()), hint(ctx, o.Common, id))
 	if o.ErrorSummary {
 		items = append(items, h.ForSlice(func(t *rx.Track) []string {
 			if s := summary.Get(t); s != "" {
@@ -329,14 +341,14 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 		}, func(s string) string { return s }, func(a, b string) bool { return a == b },
 			func(ctx context.Context, row rx.Read[string], _ rx.Read[int]) h.Node {
 				names := strings.Split(row.Peek(), "\x00")
-				list := []h.Item{formSummary, h.Role("alert"), h.Strong(ds.Strong, kit.Msg("wg.err.summary", i18n.Str("n", strconv.Itoa(len(names)))).Node(ctx))}
+				list := []h.Item{formSummary.Sheet(), h.Role("alert"), h.Strong(ds.Strong, kit.Msg("wg.err.summary", i18n.Str("n", strconv.Itoa(len(names)))).Node(ctx))}
 				for _, name := range names {
 					name := name
 					label := labels[name]
 					if label.Zero() {
 						label = kit.Lit(name)
 					}
-					list = append(list, h.Div(h.Button(summaryLink, h.Type("button"), h.Attr("data-size", "md"), h.Click(func() { focusField(name) }), label.Node(ctx))))
+					list = append(list, h.Div(h.Button(summaryLink.Sheet(), h.Type("button"), h.Attr("data-size", "md"), h.Click(func() { focusField(name) }), label.Node(ctx))))
 				}
 				return h.Div(list...)
 			}))
@@ -347,7 +359,7 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 	if submitLabel.Zero() {
 		submitLabel = kit.Msg("wg.submit")
 	}
-	buttons := []h.Item{rowEnd}
+	buttons := []h.Item{rowEnd.Sheet()}
 	if !o.CancelLabel.Zero() {
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.CancelLabel, Variant: kit.Ghost, OnClick: o.OnCancel}))
 	}
@@ -400,7 +412,7 @@ func (o FormOpts) field(ctx context.Context, f Field, state *FormState, id strin
 	// below is the error line for controls that have none of their own.
 	below := func(control h.Node) h.Node {
 		return h.Fragment(control, h.Div(h.Aria("live", "polite"), h.If(invalid, func(ctx context.Context) h.Node {
-			return h.P(tagError, h.Text(why.Getter(ctx)))
+			return h.P(tagError.Sheet(), h.Text(why.Getter(ctx)))
 		})))
 	}
 	// number and yes mirror the text value for controls that hold other types.

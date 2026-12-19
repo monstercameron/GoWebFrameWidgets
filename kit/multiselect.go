@@ -55,7 +55,7 @@ func MultiSelect(ctx context.Context, o MultiSelectOpts) h.Node {
 	common = append(common, o.disabledItems()...)
 	common = append(common, o.Attrs...)
 	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, id, common) })
-	return o.Themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }
 
 func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) h.Node {
@@ -115,7 +115,7 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 				}})
 		})
 
-	in := append([]h.Item{cMultiIn, h.Type("text"), h.Ref(&list.field),
+	in := append([]h.Item{cMultiIn.Sheet(), h.Type("text"), h.Ref(&list.field),
 		h.OnKeyDown(func(e h.Event) {
 			cur := o.Values.Peek()
 			if e.Key() == "Backspace" && query.Peek() == "" && len(cur) > 0 && !locked(rx.Untracked()) {
@@ -137,14 +137,18 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 		}))
 	}
 	// Presentational: the click only moves focus to the input, which has the keyboard.
-	box := h.Div(cMultiBox, h.Role("presentation"), h.On("click", func(h.Event) { list.field.Focus() }), chips, h.Input(in...))
-	return h.Div(cWrapRel, box, list.panel(ctx, opts), h.Div(ds.SrOnly, h.Aria("live", "polite"), h.Text(status.Get)))
+	box := h.Div(cMultiBox.Sheet(), h.Role("presentation"), h.On("click", func(h.Event) { list.field.Focus() }), chips, h.Input(in...))
+	return h.Div(cWrapRel.Sheet(), box, list.panel(ctx, opts), h.Div(ds.SrOnly, h.Aria("live", "polite"), h.Text(status.Get)))
 }
 
 var (
-	cMultiBox = csx("flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text; transition: var(--fw-transition-focus)",
-		css.FocusWithin(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...))
+	cMultiBox = ds.Lazy{Build: func() css.Sheet {
+		return csx("flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text; transition: var(--fw-transition-focus)",
+			css.FocusWithin(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...))
+	}}
 	// The field inside the box has no frame of its own: the box is the frame.
-	cMultiIn = csx("flex: 1; min-width: var(--fw-size-chip-input); padding: var(--fw-space-2xs); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; outline: none",
-		css.Media(ds.Coarse, ds.Decl("font-size: var(--fw-text-lg)")...))
+	cMultiIn = ds.Lazy{Build: func() css.Sheet {
+		return csx("flex: 1; min-width: var(--fw-size-chip-input); padding: var(--fw-space-2xs); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; outline: none",
+			css.Media(ds.Coarse, ds.Decl("font-size: var(--fw-text-lg)")...))
+	}}
 )

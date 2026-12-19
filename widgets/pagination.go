@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -28,9 +29,13 @@ type PaginationOpts struct {
 }
 
 var (
-	pageList = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); margin: 0; padding: 0; list-style: none")
-	pageGap  = ds.SX("display: inline-block; min-width: var(--c-icon); text-align: center; color: var(--fw-muted)")
-	pageNow  = ds.SX("padding: 0 var(--fw-space-xs); font-variant-numeric: tabular-nums")
+	pageList = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); margin: 0; padding: 0; list-style: none")
+	}}
+	pageGap = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-block; min-width: var(--c-icon); text-align: center; color: var(--fw-muted)")
+	}}
+	pageNow = ds.Lazy{Build: func() css.Sheet { return ds.SX("padding: 0 var(--fw-space-xs); font-variant-numeric: tabular-nums") }}
 )
 
 // pageNumbers lists the pages to offer, 0 standing for a gap. A gap only hides
@@ -110,7 +115,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 		prev, next, first, last = next, prev, last, first
 	}
 
-	list := []h.Item{pageList}
+	list := []h.Item{pageList.Sheet()}
 	if o.FirstLast {
 		list = append(list, step("wg.first", first, func() int { return 1 }, atStart))
 	}
@@ -119,7 +124,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 	}
 	if o.Compact {
 		locale := i18n.Locale(ctx)
-		list = append(list, h.Li(pageNow, h.Aria("live", "polite"), h.Text(func(t *rx.Track) string {
+		list = append(list, h.Li(pageNow.Sheet(), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string {
 			locale(t)
 			return kit.Msg("wg.pageof", i18n.Str("page", strconv.Itoa(current(t))), i18n.Str("pages", strconv.Itoa(total(t)))).Resolve(ctx)
 		})))
@@ -137,7 +142,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 			func(ctx context.Context, row rx.Read[int], _ rx.Read[int]) h.Node {
 				n := row.Peek()
 				if n < 0 {
-					return h.Li(pageGap, h.Aria("hidden", "true"), o.SizeAttr(), h.T("\u2026"))
+					return h.Li(pageGap.Sheet(), h.Aria("hidden", "true"), o.SizeAttr(), h.T("\u2026"))
 				}
 				here := func(t *rx.Track) bool { return current(t) == n }
 				return h.Li(kit.Button(ctx, kit.ButtonOpts{
@@ -166,7 +171,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.pagination")
 	}
-	nav := []h.Item{root, h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+	nav := []h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 	nav = append(nav, o.Attrs...)
 	nav = append(nav, h.Ul(list...), hint(ctx, o.Common, id))
 	return o.Themed(h.Nav(nav...), true)

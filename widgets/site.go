@@ -47,22 +47,40 @@ type NavBarOpts struct {
 }
 
 var (
-	navBarStyle = sized("display: flex; justify-content: center; position: relative; z-index: var(--fw-z-sticky); background: var(--fw-bg); border-bottom: var(--fw-line-subtle); color: var(--fw-fg); font-size: var(--c-text)",
-		ds.Attr(`[data-sticky="true"]`, "position: sticky; top: 0"))
-	navBarInner = ds.SX("display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; column-gap: var(--fw-space-nav); min-height: var(--fw-size-bar); min-width: 0; max-width: var(--fw-size-page-site); box-sizing: border-box; padding-inline: var(--fw-gutter-site)",
-		css.Media(belowSplit, ds.Decl("padding-top: var(--fw-space-sm)")...))
-	navBarBrand = ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-sm); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)", ds.FocusRing)
-	navBarMark  = ds.SX("flex: none; width: var(--fw-size-bar-mark); height: var(--fw-size-bar-mark)")
-	navBarVer   = ds.SX("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)")
-	navBarLinks = ds.SX("display: flex; flex: 1; justify-content: flex-end; align-items: center; gap: var(--fw-space-2xs); min-width: 0",
-		css.Media(belowSplit, ds.Decl("order: 3; flex: none; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-space-xs)")...))
+	navBarStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; justify-content: center; position: relative; z-index: var(--fw-z-sticky); background: var(--fw-bg); border-bottom: var(--fw-line-subtle); color: var(--fw-fg); font-size: var(--c-text)",
+			ds.Attr(`[data-sticky="true"]`, "position: sticky; top: 0"))
+	}}
+	navBarInner = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; column-gap: var(--fw-space-nav); min-height: var(--fw-size-bar); min-width: 0; max-width: var(--fw-size-page-site); box-sizing: border-box; padding-inline: var(--fw-gutter-site)",
+			css.Media(belowSplit, ds.Decl("padding-top: var(--fw-space-sm)")...))
+	}}
+	navBarBrand = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-sm); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)", ds.FocusRing)
+	}}
+	navBarMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: none; width: var(--fw-size-bar-mark); height: var(--fw-size-bar-mark)")
+	}}
+	navBarVer = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)")
+	}}
+	navBarLinks = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex: 1; justify-content: flex-end; align-items: center; gap: var(--fw-space-2xs); min-width: 0",
+			css.Media(belowSplit, ds.Decl("order: 3; flex: none; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-space-xs)")...))
+	}}
 	// navBarGap pushes the actions to the end once the links have their own row.
-	navBarGap  = ds.SX("display: none", css.Media(belowSplit, ds.Decl("display: block; flex: 1")...))
-	navBarLink = ds.SX("padding: var(--fw-pad-nav-link); color: var(--fw-fg-soft); text-decoration: none; font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); border-radius: var(--fw-radius-sm); white-space: nowrap",
-		css.Media(below("--fw-bp-narrow"), ds.Decl("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")...),
-		ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
-		ds.Attr(`[aria-current="page"]`, "color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"), ds.FocusRing, ds.Touch())
-	navBarActions = ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline-start: var(--fw-space-xs)")
+	navBarGap = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: none", css.Media(belowSplit, ds.Decl("display: block; flex: 1")...))
+	}}
+	navBarLink = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("padding: var(--fw-pad-nav-link); color: var(--fw-fg-soft); text-decoration: none; font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); border-radius: var(--fw-radius-sm); white-space: nowrap",
+			css.Media(below("--fw-bp-narrow"), ds.Decl("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")...),
+			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			ds.Attr(`[aria-current="page"]`, "color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"), ds.FocusRing, ds.Touch())
+	}}
+	navBarActions = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline-start: var(--fw-space-xs)")
+	}}
 )
 
 // dial is the gauge the library's own bar uses as its mark.
@@ -77,7 +95,7 @@ func dial() h.Node {
 		return out
 	}
 	el := func(tag, a string) h.Node { return h.Elem(tag, attr(a)...) }
-	return h.Elem("svg", append(attr("viewBox=0 0 32 32"), h.Attr("viewBox", "0 0 32 32"), navBarMark, h.Aria("hidden", "true"),
+	return h.Elem("svg", append(attr("viewBox=0 0 32 32"), h.Attr("viewBox", "0 0 32 32"), navBarMark.Sheet(), h.Aria("hidden", "true"),
 		el("circle", "cx=16 cy=16 r=14 fill=none stroke=currentColor stroke-width=2"),
 		el("line", "x1=16 y1=16 x2=23 y2=7 stroke=var(--fw-red) stroke-width=2.5 stroke-linecap=round"),
 		el("circle", "cx=16 cy=16 r=2.5 fill=currentColor"))...)
@@ -109,9 +127,9 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	if home == "" && o.BrandHref == "" {
 		home = "/"
 	}
-	brand := []h.Item{navBarBrand, kit.Msg("wg.home").Attr(ctx, "aria-label")}
+	brand := []h.Item{navBarBrand.Sheet(), kit.Msg("wg.home").Attr(ctx, "aria-label")}
 	if !o.AriaLabel.Zero() {
-		brand = []h.Item{navBarBrand, o.AriaLabel.Attr(ctx, "aria-label")}
+		brand = []h.Item{navBarBrand.Sheet(), o.AriaLabel.Attr(ctx, "aria-label")}
 	}
 	if !o.NoMark {
 		if o.Mark != nil {
@@ -120,7 +138,7 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			brand = append(brand, dial())
 		}
 	}
-	brand = append(brand, o.Brand.Node(ctx), text(ctx, o.Version, "span", navBarVer))
+	brand = append(brand, o.Brand.Node(ctx), text(ctx, o.Version, "span", navBarVer.Sheet()))
 	var logo h.Node
 	if home != "" {
 		logo = router.Link(home, brand...)
@@ -131,9 +149,9 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.nav.primary")
 	}
-	links := []h.Item{navBarLinks, name.Attr(ctx, "aria-label")}
+	links := []h.Item{navBarLinks.Sheet(), name.Attr(ctx, "aria-label")}
 	for _, l := range o.Links {
-		a := []h.Item{navBarLink, l.Label.Node(ctx)}
+		a := []h.Item{navBarLink.Sheet(), l.Label.Node(ctx)}
 		if l.OnClick != nil {
 			a = append(a, h.Click(l.OnClick))
 		}
@@ -155,11 +173,11 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			links = append(links, h.A(append(a, h.Href(l.Href))...))
 		}
 	}
-	inner := []h.Item{navBarInner, logo, h.Span(navBarGap, h.Aria("hidden", "true")), h.Nav(links...)}
+	inner := []h.Item{navBarInner.Sheet(), logo, h.Span(navBarGap.Sheet(), h.Aria("hidden", "true")), h.Nav(links...)}
 	if o.Actions != nil {
-		inner = append(inner, h.Div(navBarActions, o.Actions(ctx)))
+		inner = append(inner, h.Div(navBarActions.Sheet(), o.Actions(ctx)))
 	}
-	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, navBarStyle),
+	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, navBarStyle.Sheet()),
 		h.Attr("data-sticky", strconv.FormatBool(o.Sticky)), h.Div(inner...))
 	return o.Themed(h.Header(items...), true)
 }
@@ -191,13 +209,23 @@ type FooterOpts struct {
 }
 
 var (
-	footStyle = sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; padding-block: var(--fw-space-block); color: var(--fw-fg); font-size: var(--c-text)")
-	footBlock = ds.SX("display: grid; grid-template-columns: var(--fw-cols-cells); gap: var(--fw-border-width); background: var(--fw-border); border: var(--fw-line-rule)")
-	footCell  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; padding: var(--fw-space-sm) var(--fw-space-cell); background: var(--fw-bg); overflow-wrap: break-word",
-		css.Media(atLeast("--fw-bp-title"), css.AttrSel(`[data-wide="true"]`, ds.Decl("grid-column: span 2")...)))
-	footLabel = ds.SX("margin: 0; font-size: var(--fw-text-xs); color: var(--fw-muted)")
-	footValue = ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-medium); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
-	footLinks = ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none; font-family: var(--fw-font-body); font-weight: var(--fw-weight-regular)")
+	footStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; padding-block: var(--fw-space-block); color: var(--fw-fg); font-size: var(--c-text)")
+	}}
+	footBlock = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: grid; grid-template-columns: var(--fw-cols-cells); gap: var(--fw-border-width); background: var(--fw-border); border: var(--fw-line-rule)")
+	}}
+	footCell = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; padding: var(--fw-space-sm) var(--fw-space-cell); background: var(--fw-bg); overflow-wrap: break-word",
+			css.Media(atLeast("--fw-bp-title"), css.AttrSel(`[data-wide="true"]`, ds.Decl("grid-column: span 2")...)))
+	}}
+	footLabel = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-xs); color: var(--fw-muted)") }}
+	footValue = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-medium); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
+	}}
+	footLinks = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none; font-family: var(--fw-font-body); font-weight: var(--fw-weight-regular)")
+	}}
 )
 
 // Footer is the site's title block: a framed grid of labelled cells on hairline
@@ -220,14 +248,14 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.titleblock")
 	}
-	grid := []h.Item{footBlock, h.Role("group"), name.Attr(ctx, "aria-label")}
+	grid := []h.Item{footBlock.Sheet(), h.Role("group"), name.Attr(ctx, "aria-label")}
 	for _, c := range o.Cells {
-		cell := []h.Item{footCell, h.Attr("data-wide", strconv.FormatBool(c.Wide)), h.P(footLabel, c.Label.Node(ctx))}
+		cell := []h.Item{footCell.Sheet(), h.Attr("data-wide", strconv.FormatBool(c.Wide)), h.P(footLabel.Sheet(), c.Label.Node(ctx))}
 		if !c.Value.Zero() {
-			cell = append(cell, h.P(footValue, c.Value.Node(ctx)))
+			cell = append(cell, h.P(footValue.Sheet(), c.Value.Node(ctx)))
 		}
 		if len(c.Links) > 0 {
-			list := []h.Item{footLinks, footValue}
+			list := []h.Item{footLinks.Sheet(), footValue.Sheet()}
 			for _, l := range c.Links {
 				list = append(list, h.Li(kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size}, Label: l.Label, Href: cmp.Or(l.Route, l.Href), External: l.External})))
 			}
@@ -235,7 +263,7 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 		}
 		grid = append(grid, h.Div(cell...))
 	}
-	items := append(box(ctx, o.Common, id, footStyle), h.Div(grid...), text(ctx, o.Note, "p", hintStyle))
+	items := append(box(ctx, o.Common, id, footStyle.Sheet()), h.Div(grid...), text(ctx, o.Note, "p", hintStyle.Sheet()))
 	return o.Themed(h.Footer(items...), true)
 }
 
@@ -253,10 +281,18 @@ type AppShellOpts struct {
 }
 
 var (
-	shellStyle = sized("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)")
-	shellBody  = ds.SX("display: flex; flex: 1; align-items: flex-start; min-width: 0", css.Media(belowSplit, ds.Decl("flex-direction: column; align-items: stretch")...))
-	shellMain  = ds.SX("flex: 1; min-width: 0; padding-block: var(--fw-space-column); outline: none")
-	shellSkip  = ds.SX("position: absolute; inset-inline-start: var(--fw-space-md); top: calc(-1 * var(--fw-size-bar)); z-index: var(--fw-z-toast)", css.Focus(ds.Decl("top: var(--fw-space-sm)")...))
+	shellStyle = ds.Lazy{Build: func() css.Sheet {
+		return sized("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)")
+	}}
+	shellBody = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex: 1; align-items: flex-start; min-width: 0", css.Media(belowSplit, ds.Decl("flex-direction: column; align-items: stretch")...))
+	}}
+	shellMain = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: 1; min-width: 0; padding-block: var(--fw-space-column); outline: none")
+	}}
+	shellSkip = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("position: absolute; inset-inline-start: var(--fw-space-md); top: calc(-1 * var(--fw-size-bar)); z-index: var(--fw-z-toast)", css.Focus(ds.Decl("top: var(--fw-space-sm)")...))
+	}}
 )
 
 // AppShell is the frame of a page: a skip link, the header, an optional side
@@ -276,14 +312,14 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	if skip.Zero() {
 		skip = kit.Msg("wg.skip")
 	}
-	items := append(box(ctx, o.Common, id, shellStyle),
-		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-skip", Attrs: []h.Item{shellSkip}}, Label: skip, OnClick: func() { main.Focus() }}),
+	items := append(box(ctx, o.Common, id, shellStyle.Sheet()),
+		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-skip", Attrs: []h.Item{shellSkip.Sheet()}}, Label: skip, OnClick: func() { main.Focus() }}),
 		content(ctx, o.Header))
-	body := []h.Item{shellBody}
+	body := []h.Item{shellBody.Sheet()}
 	if o.Side != nil {
 		body = append(body, o.Side(ctx))
 	}
-	body = append(body, h.Main(shellMain, h.ID(id+"-main"), h.TabIndex(-1), h.Ref(&main),
+	body = append(body, h.Main(shellMain.Sheet(), h.ID(id+"-main"), h.TabIndex(-1), h.Ref(&main),
 		Container(ctx, ContainerOpts{Fit: o.Fit, Body: o.Main})))
 	items = append(items, h.Div(body...), content(ctx, o.Footer))
 	return o.Themed(h.Div(items...), true)

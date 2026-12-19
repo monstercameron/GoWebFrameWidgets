@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -28,12 +29,20 @@ type BreadcrumbsOpts struct {
 }
 
 var (
-	crumbList = ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); margin: 0; padding: 0; list-style: none")
-	crumbItem = ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: break-word")
-	crumbLink = sized("color: var(--fw-blue); border-radius: var(--fw-radius-sm)", ds.Hover("color: var(--fw-fg)"), ds.FocusRing, ds.Touch())
-	crumbHere = ds.SX("font-weight: var(--fw-weight-semibold)")
-	crumbSep  = ds.SX("color: var(--fw-muted)")
-	crumbMore = plainButton("padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); color: var(--fw-blue)", ds.Hover("background: var(--fw-subtle-hover)"))
+	crumbList = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); margin: 0; padding: 0; list-style: none")
+	}}
+	crumbItem = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: break-word")
+	}}
+	crumbLink = ds.Lazy{Build: func() css.Sheet {
+		return sized("color: var(--fw-blue); border-radius: var(--fw-radius-sm)", ds.Hover("color: var(--fw-fg)"), ds.FocusRing, ds.Touch())
+	}}
+	crumbHere = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-weight: var(--fw-weight-semibold)") }}
+	crumbSep  = ds.Lazy{Build: func() css.Sheet { return ds.SX("color: var(--fw-muted)") }}
+	crumbMore = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); color: var(--fw-blue)", ds.Hover("background: var(--fw-subtle-hover)"))
+	}}
 )
 
 // trail is the indexes to show of n crumbs, -1 standing for the hidden middle.
@@ -79,23 +88,23 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 	}, func(i int) int { return i }, func(a, b int) bool { return a == b },
 		func(ctx context.Context, row rx.Read[int], _ rx.Read[int]) h.Node {
 			i := row.Peek()
-			item := []h.Item{crumbItem}
+			item := []h.Item{crumbItem.Sheet()}
 			if i != 0 {
-				item = append(item, glyph(sep, crumbSep))
+				item = append(item, glyph(sep, crumbSep.Sheet()))
 			}
 			if i < 0 {
-				return h.Li(append(item, h.Button(crumbMore, h.Type("button"), o.SizeAttr(), kit.Msg("wg.more").Attr(ctx, "aria-label"),
+				return h.Li(append(item, h.Button(crumbMore.Sheet(), h.Type("button"), o.SizeAttr(), kit.Msg("wg.more").Attr(ctx, "aria-label"),
 					h.Click(func() { all.Set(true) }), h.T("\u2026")))...)
 			}
 			c := o.Items[i]
 			if i == len(o.Items)-1 {
-				return h.Li(append(item, h.Span(crumbHere, h.Aria("current", "page"), c.Label.Node(ctx)))...)
+				return h.Li(append(item, h.Span(crumbHere.Sheet(), h.Aria("current", "page"), c.Label.Node(ctx)))...)
 			}
 			href := c.Href
 			if href == "" {
 				href = "#"
 			}
-			return h.Li(append(item, h.A(crumbLink, h.Href(href), o.SizeAttr(), h.On("click", func(e h.Event) {
+			return h.Li(append(item, h.A(crumbLink.Sheet(), h.Href(href), o.SizeAttr(), h.On("click", func(e h.Event) {
 				if c.OnClick != nil {
 					e.PreventDefault()
 					c.OnClick()
@@ -105,8 +114,8 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 				}
 			}), c.Label.Node(ctx)))...)
 		})
-	nav := []h.Item{root, h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+	nav := []h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 	nav = append(nav, o.Attrs...)
-	nav = append(nav, h.Ol(crumbList, list), hint(ctx, o.Common, id))
+	nav = append(nav, h.Ol(crumbList.Sheet(), list), hint(ctx, o.Common, id))
 	return o.Themed(h.Nav(nav...), true)
 }

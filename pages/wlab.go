@@ -5,6 +5,7 @@ package pages
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"strings"
 
@@ -42,14 +43,14 @@ func widgetLab(category, id, name string, specific []*param, preview func(contex
 // so a widget's inner IDs never collide with those of the parameter inputs.
 func demo(l *lab) kit.Common { return withID(l.common(), "demo-"+l.id) }
 
-var wideStyle = ds.SX("align-self: stretch; min-width: 0")
+var wideStyle = ds.Lazy{Build: func() css.Sheet { return ds.SX("align-self: stretch; min-width: 0") }}
 
 // wide gives a block widget the whole width of the stage.
-func wide(items ...h.Item) h.Node { return h.Div(append([]h.Item{wideStyle}, items...)...) }
+func wide(items ...h.Item) h.Node { return h.Div(append([]h.Item{wideStyle.Sheet()}, items...)...) }
 
 // para is a body of plain text for surfaces that need one.
 func para(text kit.Text) func(context.Context) h.Node {
-	return func(ctx context.Context) h.Node { return h.P(ds.Soft, flush, text.Node(ctx)) }
+	return func(ctx context.Context) h.Node { return h.P(ds.Soft, flush.Sheet(), text.Node(ctx)) }
 }
 
 // num reads a numeric choice.

@@ -18,9 +18,9 @@ import (
 // legendNode is a group's legend, with the required marker for sighted users
 // and a spoken hint for screen readers.
 func legendNode(ctx context.Context, label Text, required bool) h.Node {
-	items := []h.Item{cLegend, label.Node(ctx)}
+	items := []h.Item{cLegend.Sheet(), label.Node(ctx)}
 	if required {
-		items = append(items, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		items = append(items, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
 	return h.Legend(items...)
 }

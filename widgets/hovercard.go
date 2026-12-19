@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
@@ -28,8 +29,12 @@ type HoverCardOpts struct {
 }
 
 var (
-	hoverTrigger = plainButton("display: inline; padding: 0; color: var(--fw-fg); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--fw-border-strong); text-underline-offset: var(--fw-size-underline-offset)", ds.Hover("color: var(--fw-blue)"))
-	hoverCard    = ds.SX("width: var(--fw-size-hovercard); padding: var(--fw-space-md); display: flex; flex-direction: column; gap: var(--fw-space-xs)", floating)
+	hoverTrigger = ds.Lazy{Build: func() css.Sheet {
+		return plainButton("display: inline; padding: 0; color: var(--fw-fg); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--fw-border-strong); text-underline-offset: var(--fw-size-underline-offset)", ds.Hover("color: var(--fw-blue)"))
+	}}
+	hoverCard = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("width: var(--fw-size-hovercard); padding: var(--fw-space-md); display: flex; flex-direction: column; gap: var(--fw-space-xs)", floating.Sheet())
+	}}
 )
 
 // HoverCard shows a card of detail when the pointer rests on its trigger or the
@@ -82,7 +87,7 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 	}
 	hide := func(h.Event) { later(false, o.CloseDelay, ds.Duration("--fw-delay-short")) }
 	anchor := &h.ElRef{}
-	trigger := []h.Item{hoverTrigger, o.SizeAttr(), h.ID(id), h.Aria("describedby", id+"-card"), h.BindAttr("aria-expanded", flag(open.Get)),
+	trigger := []h.Item{hoverTrigger.Sheet(), o.SizeAttr(), h.ID(id), h.Aria("describedby", id+"-card"), h.BindAttr("aria-expanded", flag(open.Get)),
 		h.On("mouseenter", show), h.On("mouseleave", hide), h.On("focus", func(h.Event) { set(true) }), h.On("blur", hide), o.Label.Node(ctx)}
 	trigger = append(trigger, o.Attrs...)
 	var link h.Node
@@ -92,14 +97,14 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 		link = h.Button(append(trigger, h.Type("button"))...)
 	}
 	card := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
-		items := []h.Item{hoverCard, h.ID(id + "-card"), h.Role("group"), o.Label.Attr(ctx, "aria-label"), o.SizeAttr(),
+		items := []h.Item{hoverCard.Sheet(), h.ID(id + "-card"), h.Role("group"), o.Label.Attr(ctx, "aria-label"), o.SizeAttr(),
 			h.On("mouseenter", keep), h.On("mouseleave", hide),
 			h.OnFocusIn(keep), h.OnFocusOut(hide)}
 		items = append(items, place(ctx, anchor, o.Placement, false)...)
-		items = append(items, text(ctx, o.Title, "strong", ds.Strong), text(ctx, o.Text, "span", bodyStyle), content(ctx, o.Body), hint(ctx, o.Common, id))
+		items = append(items, text(ctx, o.Title, "strong", ds.Strong), text(ctx, o.Text, "span", bodyStyle.Sheet()), content(ctx, o.Body), hint(ctx, o.Common, id))
 		return h.Div(items...)
 	})
-	wrap := []h.Item{fit, h.Ref(anchor), o.SizeAttr(), h.OnKeyDown(func(e h.Event) {
+	wrap := []h.Item{fit.Sheet(), h.Ref(anchor), o.SizeAttr(), h.OnKeyDown(func(e h.Event) {
 		if e.Key() == "Escape" && open.Peek() {
 			e.PreventDefault()
 			e.StopPropagation()
