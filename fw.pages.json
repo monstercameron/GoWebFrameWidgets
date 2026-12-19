@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "serverPkg": "./cmd/server",
+    "clientPkg": "./cmd/pages",
+    "publicDir": "./public",
+    "outDir": "./dist-pages"
+  },
+  "build": {
+    "compiler": "go"
+  },
+  "features": {
+    "ssrMode": "csr",
+    "hashMode": true,
+    "viewTransitions": true
+  }
+}
