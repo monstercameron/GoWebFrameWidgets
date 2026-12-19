@@ -1,0 +1,27 @@
+# Client build output. fw dev and fw build write here and the server embeds it.
+# dist/.gitkeep stays tracked so the go:embed pattern matches on a fresh clone.
+/dist/*
+!/dist/.gitkeep
+
+# fw dev state: process lock, port and a local access token.
+/.fw/
+
+# Local tools: the fw binary and one-off scripts. Commit a script only when it
+# is portable (no machine-specific paths) and documented in AGENTS.md.
+/.tools/*
+!/.tools/fiximports.ps1
+
+# Binaries, test and profiling output.
+*.exe
+*.wasm
+*.test
+*.out
+*.prof
+coverage.*
+
+# Editors and operating systems.
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

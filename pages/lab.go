@@ -1,0 +1,326 @@
+package pages
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/monstercameron/GoWebFrameWerks/css"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"gowebframewidgets/ds"
+	"gowebframewidgets/kit"
+)
+
+// A lab is one control as a form: the rendered control on the left, the
+// parameters that configure it on the right, and the generated Go code below
+// with a copy button. Parameter names are API field names, so they stay in
+// English; the lab's own chrome is translated.
+
+type paramKind int
+
+const (
+	pText paramKind = iota
+	pFlag
+	pChoice
+)
+
+// param is one adjustable control parameter.
+type param struct {
+	key, label string
+	kind       paramKind
+	opts       []kit.Option // pChoice
+	remount    bool         // changing it rebuilds the preview (structural options)
+	str        *rx.Signal[string]
+	on         *rx.Signal[bool]
+	group      string // form section: content, appearance, motion, states, behaviour, events, common
+}
+
+// in places the parameter in a form section.
+func (p *param) in(group string) *param {
+	p.group = group
+	return p
+}
+
+func textParam(key, label, def string, remount bool) *param {
+	return &param{key: key, label: label, kind: pText, remount: remount, str: rx.New(def)}
+}
+
+func flagParam(key, label string, def, remount bool) *param {
+	return &param{key: key, label: label, kind: pFlag, remount: remount, on: rx.New(def)}
+}
+
+func choiceParam(key, label, def string, remount bool, values ...string) *param {
+	p := &param{key: key, label: label, kind: pChoice, remount: remount, str: rx.New(def)}
+	for _, v := range values {
+		p.opts = append(p.opts, kit.Option{Value: v, Label: kit.Lit(v)})
+	}
+	return p
+}
+
+// lab is one control's form.
+type lab struct {
+	id, name string
+	params   []*param
+	byKey    map[string]*param
+	preview  func(ctx context.Context, l *lab) h.Node
+	code     func(t *rx.Track, l *lab) string
+
+	events bool               // the preview fires events; show the event log
+	log    *rx.Signal[string] // event log, newest first
+	seq    int
+}
+
+// logf records an event in the log shown beside the preview.
+func (l *lab) logf(event string) {
+	l.seq++
+	entry := strconv.Itoa(l.seq) + "  " + event
+	l.log.Update(func(s string) string {
+		lines := []string{entry}
+		if s != "" {
+			lines = append(lines, strings.Split(s, "\n")...)
+		}
+		if len(lines) > 12 {
+			lines = lines[:12]
+		}
+		return strings.Join(lines, "\n")
+	})
+}
+
+// standardParams are shared by every control.
+func standardParams() []*param {
+	return []*param{
+		choiceParam("size", "Size", "md", false, "sm", "md", "lg").in("common"),
+		choiceParam("mode", "Mode", "inherit", false, "inherit", "light", "dark", "contrast").in("common"),
+		flagParam("disabled", "Disabled", false, false).in("common"),
+		textParam("description", "Description", "", true).in("common"),
+		textParam("ariaLabel", "AriaLabel", "", true).in("common"),
+	}
+}
+
+func newLab(id, name string, specific []*param, preview func(context.Context, *lab) h.Node, code func(*rx.Track, *lab) string) *lab {
+	l := &lab{id: id, name: name, params: append(specific, standardParams()...), byKey: map[string]*param{}, preview: preview, code: code, log: rx.New("")}
+	for _, p := range l.params {
+		l.byKey[p.key] = p
+	}
+	return l
+}
+
+// Value accessors. The plain forms read once (for options fixed at mount); the
+// T forms track a signal; the Fn forms return getters for reactive fields.
+func (l *lab) s(key string) string               { return l.byKey[key].str.Peek() }
+func (l *lab) b(key string) bool                 { return l.byKey[key].on.Peek() }
+func (l *lab) sT(t *rx.Track, key string) string { return l.byKey[key].str.Get(t) }
+func (l *lab) bT(t *rx.Track, key string) bool   { return l.byKey[key].on.Get(t) }
+func (l *lab) sFn(key string) rx.Getter[string] {
+	return func(t *rx.Track) string { return l.sT(t, key) }
+}
+func (l *lab) bFn(key string) rx.Getter[bool] { return func(t *rx.Track) bool { return l.bT(t, key) } }
+func (l *lab) text(key string) kit.Text       { return kit.Fn(l.sFn(key)) }
+
+// revision changes whenever a structural parameter does, which rebuilds the
+// preview. Everything else is reactive and updates in place.
+func (l *lab) revision(t *rx.Track) string {
+	var b strings.Builder
+	for _, p := range l.params {
+		if !p.remount {
+			continue
+		}
+		b.WriteString(p.key)
+		b.WriteByte('=')
+		if p.kind == pFlag {
+			b.WriteString(strconv.FormatBool(p.on.Get(t)))
+		} else {
+			b.WriteString(p.str.Get(t))
+		}
+		b.WriteByte(';')
+	}
+	return b.String()
+}
+
+// common builds the shared options from the standard parameters.
+func (l *lab) common() kit.Common {
+	c := kit.Common{
+		ID:       "lab-" + l.id,
+		SizeFn:   l.sFn("size"),
+		Disabled: l.bFn("disabled"),
+		Mode: func(t *rx.Track) string {
+			if m := l.sT(t, "mode"); m != "inherit" {
+				return m
+			}
+			return ""
+		},
+	}
+	if d := l.s("description"); d != "" {
+		c.Description = kit.Lit(d)
+	}
+	if a := l.s("ariaLabel"); a != "" {
+		c.AriaLabel = kit.Lit(a)
+	}
+	return c
+}
+
+// ---- generated code ----------------------------------------------------------
+
+// literal collects the fields of a generated Go struct literal.
+type literal struct{ lines []string }
+
+func (g *literal) add(name, val string) {
+	// A trailing comment belongs after the comma so the snippet stays valid Go.
+	if i := strings.Index(val, " // "); i >= 0 {
+		g.lines = append(g.lines, "\t"+name+": "+val[:i]+","+val[i:])
+		return
+	}
+	g.lines = append(g.lines, "\t"+name+": "+val+",")
+}
+
+func (g *literal) render(call string) string {
+	return call + "{\n" + strings.Join(g.lines, "\n") + "\n})"
+}
+
+func quote(s string) string { return "kit.Lit(" + strconv.Quote(s) + ")" }
+
+// commonCode returns the Common field for the non-default standard parameters.
+func (l *lab) commonCode(t *rx.Track) string {
+	var parts []string
+	parts = append(parts, "ID: "+strconv.Quote(l.id))
+	switch sz := l.sT(t, "size"); sz {
+	case "sm":
+		parts = append(parts, "Size: kit.SizeSm")
+	case "lg":
+		parts = append(parts, "Size: kit.SizeLg")
+	}
+	if l.bT(t, "disabled") {
+		parts = append(parts, "Disabled: disabled // rx.Getter[bool]")
+	}
+	if m := l.sT(t, "mode"); m != "inherit" {
+		parts = append(parts, "Mode: func(*rx.Track) string { return "+strconv.Quote(m)+" }")
+	}
+	if d := l.sT(t, "description"); d != "" {
+		parts = append(parts, "Description: "+quote(d))
+	}
+	if a := l.sT(t, "ariaLabel"); a != "" {
+		parts = append(parts, "AriaLabel: "+quote(a))
+	}
+	return "kit.Common{" + strings.Join(parts, ", ") + "}"
+}
+
+// ---- the form ----------------------------------------------------------------
+
+var (
+	// On phones the grid becomes one flex column, and the preview column dissolves
+	// into it, so the preview itself can stick over all the parameters.
+	labGrid = ds.SX("display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--fw-space-md); align-items: start", mediaNarrow("display: flex; flex-direction: column; align-items: stretch"), css.Media(ds.At2XL, ds.Decl("grid-template-columns: minmax(0, 2fr) minmax(0, 3fr)")...))
+	// The preview column sticks below the top bar while the parameters scroll.
+	// The bar wraps onto two rows below the LG breakpoint, and scrolls away on
+	// short screens.
+	labLeft = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); position: sticky; top: calc(var(--fw-control-icon) * 1.6 + var(--fw-space-md))",
+		css.Media(ds.BelowLG, ds.Decl("top: calc(var(--fw-control-icon) * 2.5 + var(--fw-space-md))")...),
+		css.Media(ds.Short, ds.Decl("top: var(--fw-space-xs)")...),
+		mediaNarrow("display: contents"))
+	labGroup = ds.SX("grid-column: 1 / -1; margin: var(--fw-space-sm) 0 0; padding-top: var(--fw-space-sm); border-top: var(--fw-border-width) solid var(--fw-border); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
+	labLog   = ds.SX("margin: 0; min-height: calc(var(--fw-control-icon) * 3); max-height: calc(var(--fw-control-icon) * 4); overflow-y: auto; padding: var(--fw-space-sm) var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); white-space: pre",
+		css.Media(ds.Short, ds.Decl("min-height: var(--fw-control-icon); max-height: calc(var(--fw-control-icon) * 2)")...))
+	labStage = ds.SX("display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--fw-space-sm); min-height: calc(var(--fw-control-icon) * 5); padding: var(--fw-space-lg); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)",
+		mediaNarrow("min-height: calc(var(--fw-control-icon) * 3); padding: var(--fw-space-md)"),
+		css.Media(ds.Short, ds.Decl("min-height: calc(var(--fw-control-icon) * 3); padding: var(--fw-space-sm)")...),
+		// Only tall phones can spare the room for a pinned preview.
+		css.Media(ds.TallPhone, ds.Decl("position: sticky; top: 0; z-index: var(--fw-z-raised)")...))
+	labConfig  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); padding: var(--fw-space-md); background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)", css.Media(ds.At2XL, ds.Decl("display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); align-items: start")...))
+	labHeading = ds.SX("grid-column: 1 / -1; margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+	labCode    = ds.SX("margin: 0; padding: var(--fw-space-md); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); overflow-x: auto; white-space: pre")
+	labHidden  = ds.SX("", ds.Attr(`[data-hidden="true"]`, "display: none"))
+
+	apiWrap  = ds.SX("position: relative; overflow-x: auto; border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)")
+	apiTable = ds.SX("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)")
+	apiHead  = ds.SX("text-align: start; padding: var(--fw-space-xs) var(--fw-space-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft); background: var(--fw-surface-alt); border-bottom: var(--fw-border-width) solid var(--fw-border-strong); white-space: nowrap")
+	apiCell  = ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); vertical-align: top; border-bottom: var(--fw-border-width) solid var(--fw-border)")
+	apiCode  = ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); white-space: nowrap")
+	apiLive  = ds.SX("color: var(--fw-red); text-align: center")
+)
+
+// form renders one lab: preview and configuration side by side, then the code.
+func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(string)) h.Node {
+	var fields []h.Item
+	fields = append(fields, labConfig, h.P(labHeading, kit.Msg("lab.config").Node(ctx)))
+	var order []string
+	byGroup := map[string][]*param{}
+	for _, p := range l.params {
+		g := p.group
+		if g == "" {
+			g = "general"
+		}
+		if _, seen := byGroup[g]; !seen {
+			order = append(order, g)
+		}
+		byGroup[g] = append(byGroup[g], p)
+	}
+	for _, g := range order {
+		if len(order) > 1 || g != "general" {
+			fields = append(fields, h.P(labGroup, kit.Msg("lab.group."+g).Node(ctx)))
+		}
+		for _, p := range byGroup[g] {
+			fields = append(fields, paramInput(ctx, l, p))
+		}
+	}
+
+	codeText := func(t *rx.Track) string { return l.code(t, l) }
+	preview := h.ForSlice(func(t *rx.Track) []string { return []string{l.revision(t)} },
+		func(s string) string { return s }, func(a, b string) bool { return a == b },
+		func(rowCtx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node { return l.preview(rowCtx, l) })
+
+	copied := rx.New(false)
+	var cancel func()
+	copyLabel, copiedLabel := i18n.BindT(ctx, "lab.copy"), i18n.BindT(ctx, "lab.copied")
+
+	left := []h.Item{labLeft, h.Div(labStage, h.P(labHeading, kit.Msg("lab.preview").Node(ctx)), preview)}
+	if l.events {
+		left = append(left, h.Div(ds.ColTight,
+			h.Div(ds.RowBetween, h.P(labHeading, kit.Msg("lab.log").Node(ctx)),
+				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "clear-" + l.id, Size: kit.SizeSm}, Variant: kit.Ghost, Label: kit.Msg("lab.clear"),
+					OnClick: func() { l.log.Set("") }})),
+			h.Pre(labLog, h.Aria("live", "off"), h.Text(l.log.Get))))
+	}
+
+	return h.Section(labHidden, h.BindAttr("data-hidden", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
+		h.Div(ds.ColStack,
+			h.Div(labGrid,
+				h.Div(left...),
+				h.Div(fields...)),
+			h.Div(ds.ColTight,
+				h.Div(ds.RowBetween, h.P(labHeading, kit.Msg("lab.code").Node(ctx)),
+					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "copy-" + l.id, Size: kit.SizeSm}, Variant: kit.Secondary,
+						Label: kit.Fn(func(t *rx.Track) string {
+							if copied.Get(t) {
+								return copiedLabel(t)
+							}
+							return copyLabel(t)
+						}),
+						OnClick: func() {
+							copy(codeText(rx.Untracked()))
+							copied.Set(true)
+							if cancel != nil {
+								cancel()
+							}
+							cancel = rx.After(ctx, 1800*time.Millisecond, func() { copied.Set(false) })
+						}})),
+				h.Pre(labCode, h.Text(codeText))),
+			l.apiTable(ctx)))
+}
+
+// paramInput renders the right kind of input for a parameter, using the kit's
+// own controls.
+func paramInput(ctx context.Context, l *lab, p *param) h.Node {
+	id := "lab-" + l.id + "-" + p.key
+	switch p.kind {
+	case pFlag:
+		return kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), On: p.on})
+	case pChoice:
+		return h.Div(ds.ColTight, h.Span(labHeading, h.T(p.label)),
+			kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), Value: p.str, Options: p.opts, Wrap: true}))
+	}
+	return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), Value: p.str})
+}

@@ -1,0 +1,384 @@
+package kit
+
+import (
+	"context"
+	"time"
+
+	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
+
+	"gowebframewidgets/ds"
+)
+
+// ---- Button ----------------------------------------------------------------
+//
+// The button is the kit's full-court control. Beyond the shared Common options
+// it takes content (label, icon and its position, badge, shortcut), appearance
+// (variant, shape, width), motion (hover, press and click effects, spinner),
+// behaviour (type, link, confirm step, debounce) and events (click, double
+// click, long press, hover and focus changes).
+
+// ButtonType is the HTML button type.
+type ButtonType string
+
+const (
+	TypeButton ButtonType = "button"
+	TypeSubmit ButtonType = "submit"
+	TypeReset  ButtonType = "reset"
+)
+
+// Spinner is the busy indicator.
+type Spinner string
+
+const (
+	SpinnerNone Spinner = ""
+	SpinnerRing Spinner = "ring"
+	SpinnerDots Spinner = "dots"
+)
+
+// IconPos is where the icon sits relative to the label.
+type IconPos string
+
+const (
+	IconStart IconPos = ""
+	IconEnd   IconPos = "end"
+)
+
+// Shape is the button's corner treatment.
+type Shape string
+
+const (
+	ShapeDefault Shape = ""
+	ShapePill    Shape = "pill"
+	ShapeSquare  Shape = "square"
+)
+
+// HoverFX is the pointer-over effect.
+type HoverFX string
+
+const (
+	HoverNone HoverFX = ""
+	HoverLift HoverFX = "lift"
+	HoverGrow HoverFX = "grow"
+	HoverGlow HoverFX = "glow"
+)
+
+// PressFX is the effect while the button is held down.
+type PressFX string
+
+const (
+	PressNone   PressFX = ""
+	PressSquash PressFX = "squash"
+)
+
+// ClickFX is the one-shot effect played when the button is activated. It runs
+// through the framework's web/graphics.Animate and is skipped when the user
+// prefers reduced motion.
+type ClickFX string
+
+const (
+	ClickNone   ClickFX = ""
+	ClickPulse  ClickFX = "pulse"
+	ClickSquash ClickFX = "squash"
+	ClickShake  ClickFX = "shake"
+)
+
+// ButtonOpts parameterises Button.
+type ButtonOpts struct {
+	Common
+
+	// Content.
+	Label    Text
+	Icon     string  // decorative glyph, hidden from assistive tech
+	IconPos  IconPos // IconStart (default) or IconEnd
+	IconOnly bool    // square icon button; set AriaLabel (falls back to Label)
+	Badge    Text    // small count or tag after the label
+	Shortcut string  // shown as a hint and exposed as aria-keyshortcuts
+
+	// Appearance.
+	Variant Variant
+	Shape   Shape
+	Block   bool // fill the container width
+
+	// Motion.
+	HoverFX HoverFX
+	PressFX PressFX
+	ClickFX ClickFX
+	Spinner Spinner // indicator shown while Busy
+
+	// States.
+	Pressed   rx.Getter[bool] // non-nil makes it a toggle button (aria-pressed)
+	Busy      rx.Getter[bool] // disables the button and sets aria-busy
+	BusyLabel Text            // label shown while Busy
+
+	// Behaviour.
+	Type          ButtonType    // TypeButton (default), TypeSubmit or TypeReset
+	Href          string        // renders a link that looks like a button
+	Target        string        // link target, for example _blank
+	ConfirmLabel  Text          // first click shows this; a second click within ConfirmWindow activates
+	ConfirmWindow time.Duration // default 2.5s
+	Debounce      time.Duration // ignore activations closer together than this
+	LongPress     time.Duration // hold this long to fire OnLongPress
+
+	// Events.
+	OnClick       func()
+	OnDoubleClick func()
+	OnRightClick  func() // secondary button or menu key; the native menu is suppressed
+	OnLongPress   func()
+	OnHover       func(over bool)
+	OnFocus       func(focused bool)
+
+	// Events are the raw browser events: mouse, pointer, keyboard, touch, wheel,
+	// drag and drop. See ButtonEvents.
+	Events ButtonEvents
+}
+
+// Button renders a button, or a link styled as one when Href is set.
+func Button(ctx context.Context, o ButtonOpts) h.Node {
+	var ref h.ElRef
+	reduced := anim.MotionPreference(ctx)
+	confirming := rx.New(false)
+
+	items := []h.Item{btnSheets[o.Variant], o.sizeItem(), h.Ref(&ref)}
+	id := o.ID
+	if id != "" {
+		items = append(items, h.ID(id))
+	}
+	if o.Shape != ShapeDefault {
+		items = append(items, h.Attr("data-shape", string(o.Shape)))
+	}
+	if o.HoverFX != HoverNone {
+		items = append(items, h.Attr("data-hover", string(o.HoverFX)))
+	}
+	if o.PressFX != PressNone {
+		items = append(items, h.Attr("data-press", string(o.PressFX)))
+	}
+	if o.IconOnly {
+		items = append(items, h.Attr("data-icon", "true"))
+	}
+	if o.Block {
+		items = append(items, h.Attr("data-block", "true"))
+	}
+	if o.Shortcut != "" {
+		items = append(items, h.Attr("aria-keyshortcuts", o.Shortcut))
+	}
+
+	aria := o.AriaLabel
+	if aria.Zero() && o.IconOnly {
+		aria = o.Label
+	}
+	if !aria.Zero() {
+		items = append(items, aria.Attr(ctx, "aria-label"))
+	}
+
+	// Enabled state: Disabled, or Busy, switches the control off.
+	dis := o.Disabled
+	if o.Busy != nil {
+		base, busy := o.Disabled, o.Busy
+		dis = func(t *rx.Track) bool { return orFalse(base, t) || busy(t) }
+		items = append(items, h.BindAttr("aria-busy", boolStr(busy)))
+	}
+	isDisabled := func(t *rx.Track) bool { return orFalse(dis, t) }
+
+	if o.Href != "" {
+		// A link has no disabled attribute: drop the href and say so with aria.
+		href, target := o.Href, o.Target
+		items = append(items,
+			h.BindAttr("href", func(t *rx.Track) string {
+				if isDisabled(t) {
+					return ""
+				}
+				return href
+			}),
+			h.BindAttr("aria-disabled", func(t *rx.Track) string {
+				if isDisabled(t) {
+					return "true"
+				}
+				return ""
+			}))
+		if target != "" {
+			items = append(items, h.Attr("target", target), h.Attr("rel", "noopener noreferrer"))
+		}
+	} else {
+		typ := o.Type
+		if typ == "" {
+			typ = TypeButton
+		}
+		items = append(items, h.Type(string(typ)))
+		if dis != nil {
+			items = append(items, h.DisabledIf(dis))
+		}
+	}
+	if o.Pressed != nil {
+		items = append(items, h.BindAttr("aria-pressed", boolStr(o.Pressed)))
+	}
+	if !o.Description.Zero() && id != "" {
+		items = append(items, h.Aria("describedby", descID(id)))
+	}
+
+	// Activation: debounce, the confirm step, long-press suppression, effect, handler.
+	var lastClick time.Time
+	longFired := false
+	var cancelConfirm, cancelLong func()
+	window := o.ConfirmWindow
+	if window == 0 {
+		window = 2500 * time.Millisecond
+	}
+	activate := func() {
+		if orFalse(dis, rx.Untracked()) {
+			return
+		}
+		if longFired {
+			longFired = false
+			return
+		}
+		if o.Debounce > 0 && time.Since(lastClick) < o.Debounce {
+			return
+		}
+		lastClick = time.Now()
+		if !o.ConfirmLabel.Zero() && !confirming.Peek() {
+			confirming.Set(true)
+			if cancelConfirm != nil {
+				cancelConfirm()
+			}
+			cancelConfirm = rx.After(ctx, window, func() { confirming.Set(false) })
+			return
+		}
+		confirming.Set(false)
+		if !reduced(rx.Untracked()) {
+			playClick(o.ClickFX, &ref)
+		}
+		if o.OnClick != nil {
+			o.OnClick()
+		}
+	}
+	items = append(items, h.Click(activate))
+	if o.OnDoubleClick != nil {
+		items = append(items, h.On("dblclick", func(h.Event) {
+			if !orFalse(dis, rx.Untracked()) {
+				o.OnDoubleClick()
+			}
+		}))
+	}
+	if o.OnRightClick != nil {
+		items = append(items, h.OnRightClick(func(h.Event) {
+			if !orFalse(dis, rx.Untracked()) {
+				o.OnRightClick()
+			}
+		}))
+	}
+	if o.LongPress > 0 && o.OnLongPress != nil {
+		stop := func() {
+			if cancelLong != nil {
+				cancelLong()
+				cancelLong = nil
+			}
+		}
+		items = append(items,
+			h.On("pointerdown", func(h.Event) {
+				longFired = false
+				stop()
+				cancelLong = rx.After(ctx, o.LongPress, func() {
+					longFired = true
+					o.OnLongPress()
+				})
+			}),
+			h.On("pointerup", func(h.Event) { stop() }), h.On("pointerleave", func(h.Event) { stop() }), h.On("pointercancel", func(h.Event) { stop() }))
+	}
+	if o.OnHover != nil {
+		items = append(items,
+			h.On("mouseenter", func(h.Event) { o.OnHover(true) }),
+			h.On("mouseleave", func(h.Event) { o.OnHover(false) }))
+	}
+	if o.OnFocus != nil {
+		items = append(items,
+			h.On("focus", func(h.Event) { o.OnFocus(true) }),
+			h.On("blur", func(h.Event) { o.OnFocus(false) }))
+	}
+
+	// Content: indicator or icon, label, badge, shortcut.
+	var lead, trail []h.Item
+	icon := func() h.Node { return h.Span(h.Aria("hidden", "true"), h.T(o.Icon)) }
+	busy := o.Busy
+	if busy != nil && o.Spinner != SpinnerNone {
+		spin := h.If(busy, func(context.Context) h.Node { return spinnerNode(o.Spinner) })
+		if o.Icon != "" {
+			// The spinner stands in for the icon while busy.
+			lead = append(lead, spin, h.If(func(t *rx.Track) bool { return !busy(t) }, func(context.Context) h.Node { return icon() }))
+		} else {
+			lead = append(lead, spin)
+		}
+	} else if o.Icon != "" {
+		if o.IconPos == IconEnd && !o.IconOnly {
+			trail = append(trail, icon())
+		} else {
+			lead = append(lead, icon())
+		}
+	}
+	items = append(items, o.Events.items()...)
+	items = append(items, lead...)
+	if !o.IconOnly {
+		label, confirm := o.Label.Getter(ctx), o.ConfirmLabel.Getter(ctx)
+		busyLabel := o.BusyLabel.Getter(ctx)
+		hasBusy, hasConfirm := busy != nil && !o.BusyLabel.Zero(), !o.ConfirmLabel.Zero()
+		items = append(items, h.Text(func(t *rx.Track) string {
+			if hasBusy && busy(t) {
+				return busyLabel(t)
+			}
+			if hasConfirm && confirming.Get(t) {
+				return confirm(t)
+			}
+			return label(t)
+		}))
+		if !o.Badge.Zero() {
+			items = append(items, h.Span(btnBadge, o.Badge.Node(ctx)))
+		}
+		if o.Shortcut != "" {
+			items = append(items, h.Span(btnKbd, h.Aria("hidden", "true"), h.T(o.Shortcut)))
+		}
+	}
+	items = append(items, trail...)
+	items = append(items, o.Attrs...)
+
+	var node h.Node
+	if o.Href != "" {
+		node = h.A(items...)
+	} else {
+		node = h.Button(items...)
+	}
+	if !o.Description.Zero() && id != "" {
+		return o.themed(h.Fragment(node, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx))), false)
+	}
+	return o.themed(node, false)
+}
+
+func spinnerNode(kind Spinner) h.Node {
+	if kind == SpinnerDots {
+		return h.Span(btnDots, h.Aria("hidden", "true"), h.Span(btnDot1), h.Span(btnDot2), h.Span(btnDot3))
+	}
+	return h.Span(btnRing, h.Aria("hidden", "true"))
+}
+
+// playClick runs the one-shot click effect through the framework's own
+// animation API.
+func playClick(fx ClickFX, ref *h.ElRef) {
+	var frames []graphics.Keyframe
+	var dur time.Duration
+	switch fx {
+	case ClickPulse:
+		frames = []graphics.Keyframe{{"transform": "scale(1)"}, {"transform": "scale(1.08)"}, {"transform": "scale(1)"}}
+		dur = 240 * time.Millisecond
+	case ClickSquash:
+		frames = []graphics.Keyframe{{"transform": "scale(1, 1)"}, {"transform": "scale(1.06, 0.88)"}, {"transform": "scale(0.97, 1.05)"}, {"transform": "scale(1, 1)"}}
+		dur = 260 * time.Millisecond
+	case ClickShake:
+		frames = []graphics.Keyframe{{"transform": "translateX(0)"}, {"transform": "translateX(-6px)"}, {"transform": "translateX(6px)"},
+			{"transform": "translateX(-4px)"}, {"transform": "translateX(4px)"}, {"transform": "translateX(0)"}}
+		dur = 340 * time.Millisecond
+	default:
+		return
+	}
+	graphics.Animate(ref, frames, graphics.AnimOptions{Duration: dur, Easing: "cubic-bezier(0.2, 0, 0, 1)"})
+}

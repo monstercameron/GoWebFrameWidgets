@@ -1,0 +1,164 @@
+package kit
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"gowebframewidgets/ds"
+)
+
+// ---- Text field -------------------------------------------------------------
+
+// TextKind is a text field's input type.
+type TextKind string
+
+const (
+	KindText     TextKind = "text"
+	KindEmail    TextKind = "email"
+	KindNumber   TextKind = "number"
+	KindPassword TextKind = "password"
+	KindSearch   TextKind = "search"
+	KindTel      TextKind = "tel"
+	KindURL      TextKind = "url"
+)
+
+// TextFieldOpts parameterises TextField.
+type TextFieldOpts struct {
+	Common
+	Label        Text
+	Value        *rx.Signal[string]
+	Kind         TextKind
+	Multiline    bool
+	Placeholder  Text
+	Required     bool
+	ReadOnly     rx.Getter[bool]
+	Clearable    bool // shows a localized clear button while the field has text
+	MaxLength    int  // 0 means no limit; shows a live counter
+	Autocomplete string
+	Pattern      string   // regular expression the value must match
+	MinLength    int      // 0 means none
+	InputMode    string   // virtual keyboard hint: numeric, decimal, tel, email, url, search
+	NoSpellcheck bool     // turn off spellchecking
+	Suggestions  []Option // browser autocomplete list, rendered as a datalist
+	Revealable   bool     // password only: translated show and hide button
+	Invalid      rx.Getter[bool]
+	Error        Text
+}
+
+// TextField renders a labelled input or textarea.
+func TextField(ctx context.Context, o TextFieldOpts) h.Node {
+	id := o.id("tf", o.Label)
+	kind := o.Kind
+	if kind == "" {
+		kind = KindText
+	}
+	label := []h.Item{cLabel, h.Attr("for", id), o.Label.Node(ctx)}
+	if o.Required {
+		label = append(label, h.Span(cReq, h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+	}
+	in := []h.Item{cInput, h.ID(id), o.sizeItem(), h.BindValue(o.Value)}
+	shown := rx.New(false)
+	reveal := o.Revealable && kind == KindPassword && !o.Multiline
+	switch {
+	case o.Multiline:
+		in = append(in, cTextarea)
+	case reveal:
+		in = append(in, h.BindAttr("type", func(t *rx.Track) string {
+			if shown.Get(t) {
+				return "text"
+			}
+			return "password"
+		}))
+	default:
+		in = append(in, h.Type(string(kind)))
+	}
+	if o.Pattern != "" {
+		in = append(in, h.Attr("pattern", o.Pattern))
+	}
+	if o.MinLength > 0 {
+		in = append(in, h.Attr("minlength", strconv.Itoa(o.MinLength)))
+	}
+	if o.InputMode != "" {
+		in = append(in, h.Attr("inputmode", o.InputMode))
+	}
+	if o.NoSpellcheck {
+		in = append(in, h.Attr("spellcheck", "false"))
+	}
+	listID := id + "-list"
+	if len(o.Suggestions) > 0 {
+		in = append(in, h.Attr("list", listID))
+	}
+	if !o.Placeholder.Zero() {
+		in = append(in, o.Placeholder.Attr(ctx, "placeholder"))
+	}
+	if !o.AriaLabel.Zero() {
+		in = append(in, o.AriaLabel.Attr(ctx, "aria-label"))
+	}
+	if o.Required {
+		in = append(in, h.Required(true))
+	}
+	if o.ReadOnly != nil {
+		in = append(in, h.BindAttr("readonly", func(t *rx.Track) string {
+			if o.ReadOnly(t) {
+				return "readonly"
+			}
+			return ""
+		}))
+	}
+	if o.MaxLength > 0 {
+		in = append(in, h.Attr("maxlength", strconv.Itoa(o.MaxLength)))
+	}
+	if o.Autocomplete != "" {
+		in = append(in, h.Attr("autocomplete", o.Autocomplete))
+	}
+	if o.Invalid != nil {
+		in = append(in, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
+	}
+	in = append(in, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
+	in = append(in, o.disabledItems()...)
+	in = append(in, o.Attrs...)
+	var field h.Node
+	if o.Multiline {
+		field = h.Textarea(in...)
+	} else {
+		field = h.Input(in...)
+	}
+	wrap := []h.Item{cWrapRel, field}
+	if len(o.Suggestions) > 0 {
+		var opts []h.Item
+		for _, s := range o.Suggestions {
+			opts = append(opts, h.Option(h.Value(s.Value), h.Attr("label", s.Label.Resolve(ctx))))
+		}
+		wrap = append(wrap, h.Elem("datalist", append([]h.Item{h.ID(listID)}, opts...)...))
+	}
+	if reveal {
+		showLabel, hideLabel := i18n.BindT(ctx, "kit.show"), i18n.BindT(ctx, "kit.hide")
+		wrap = append(wrap, h.Button(cReveal, h.Type("button"), h.Aria("controls", id),
+			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(shown.Get(t)) }),
+			h.Click(func() { shown.Update(func(v bool) bool { return !v }) }),
+			h.Text(func(t *rx.Track) string {
+				if shown.Get(t) {
+					return hideLabel(t)
+				}
+				return showLabel(t)
+			})))
+	}
+	if o.Clearable && !o.Multiline && !reveal {
+		wrap = append(wrap, h.If(func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func(context.Context) h.Node {
+			return h.Button(cClear, h.Type("button"), Msg("kit.clear").Attr(ctx, "aria-label"), h.Click(func() { o.Value.Set("") }), h.Aria("controls", id), h.T("\u00d7"))
+		}))
+	}
+	parts := []h.Item{cField, h.Label(label...), h.Div(wrap...), descNode(ctx, id, o.Common)}
+	if o.MaxLength > 0 {
+		max := o.MaxLength
+		parts = append(parts, h.P(cCount, h.Text(func(t *rx.Track) string {
+			return strconv.Itoa(len([]rune(o.Value.Get(t)))) + " / " + strconv.Itoa(max)
+		})))
+	}
+	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error))
+	return o.themed(h.Div(parts...), true)
+}

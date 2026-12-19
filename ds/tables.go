@@ -1,0 +1,224 @@
+package ds
+
+// The token tables are the single source of truth for the design system.
+// Each line is name|light|dark (themed) or name|value (fixed) or name|value
+// (contrast override). Every consumer, from the generated CSS to the Design
+// tokens page, reads these tables.
+
+// themedTable holds the colour tokens that change per mode.
+const themedTable = `--fw-bg|#E8ECEA|#1F2427
+--fw-surface|#F2F4F3|#262C30
+--fw-surface-alt|#DDE2E0|#2C3337
+--fw-surface-elev|#F7F8F7|#30383C
+--fw-surface-hover|#D3DAD8|#384146
+--fw-code-bg|#1D2327|#171B1E
+--fw-code-fg|#DCE3DF|#DCE3DF
+--fw-steel|#C2C9CB|#3A4347
+--fw-border|#C2C9CB|#3A4347
+--fw-border-strong|#5B666C|#8A979D
+--fw-fg|#1D2327|#E2E7E1
+--fw-fg-soft|#38434A|#C4CDC8
+--fw-muted|#59656B|#98A5A9
+--fw-cyan|#1D2327|#E2E7E1
+--fw-cyan-hi|#2148A0|#8FA9F0
+--fw-cyan-ink|#F2F4F3|#1F2427
+--fw-blue|#2148A0|#8FA9F0
+--fw-cobalt|#2148A0|#8FA9F0
+--fw-red|#D2291C|#FF5B45
+--fw-emerald|#2D7A4C|#6FBF8A
+--fw-emerald-hi|#226239|#93D7AA
+--fw-amber|#A86A12|#E0A84A
+--fw-amber-hi|#84520B|#F0C27A
+--fw-rose|#D2291C|#FF5B45
+--fw-rose-hi|#A91F14|#FF8A78
+--fw-accent-tint|rgba(33, 72, 160, 0.10)|rgba(143, 169, 240, 0.14)
+--fw-emerald-tint|rgba(45, 122, 76, 0.12)|rgba(111, 191, 138, 0.14)
+--fw-amber-tint|rgba(168, 106, 18, 0.13)|rgba(224, 168, 74, 0.14)
+--fw-rose-tint|rgba(210, 41, 28, 0.10)|rgba(255, 91, 69, 0.14)
+--fw-subtle-hover|rgba(29, 35, 39, 0.06)|rgba(226, 231, 225, 0.07)
+--fw-shadow-float|0 24px 48px -20px rgba(20, 26, 30, 0.45), 0 2px 6px rgba(20, 26, 30, 0.12)|0 24px 48px -16px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3)
+--fw-dial-face|#F4F6F5|#252B2F
+--fw-focus|#2148A0|#8FA9F0
+--fw-red-ink|#F2F4F3|#1F2427
+--fw-scrim|rgba(20, 26, 30, 0.42)|rgba(0, 0, 0, 0.6)
+--fw-bar-bg|#1D2327|#171B1E
+--fw-bar-fg|#DCE3DF|#DCE3DF
+--fw-bar-dim|rgba(220, 227, 223, 0.62)|rgba(220, 227, 223, 0.62)
+--fw-bar-line|rgba(220, 227, 223, 0.18)|rgba(220, 227, 223, 0.18)
+--fw-bar-well|rgba(0, 0, 0, 0.35)|rgba(0, 0, 0, 0.35)
+--fw-bar-hover|rgba(220, 227, 223, 0.08)|rgba(220, 227, 223, 0.08)
+--fw-bar-press|rgba(220, 227, 223, 0.12)|rgba(220, 227, 223, 0.12)
+--fw-shadow-sm|0 1px 2px rgba(20, 26, 30, 0.18)|0 1px 2px rgba(0, 0, 0, 0.5)
+--fw-shadow-md|0 4px 10px -2px rgba(20, 26, 30, 0.25), 0 2px 4px rgba(20, 26, 30, 0.12)|0 4px 10px -2px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.3)
+--fw-shadow-inset|inset 0 2px 4px rgba(20, 26, 30, 0.25)|inset 0 2px 4px rgba(0, 0, 0, 0.5)`
+
+// fixedTable holds the tokens that do not change per mode: type, space, radius,
+// sizing, borders, focus, motion and layers.
+const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiCondensed", "Arial Narrow", sans-serif
+--fw-font-body|"Barlow", "Bahnschrift", "Segoe UI", system-ui, sans-serif
+--fw-font-code|"Cascadia Code", "JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace
+--fw-space-xs|0.375rem
+--fw-space-sm|0.625rem
+--fw-space-md|1rem
+--fw-space-lg|1.5rem
+--fw-space-xl|clamp(2.5rem, 6vw, 5rem)
+--fw-radius-sm|3px
+--fw-radius-md|4px
+--fw-radius-lg|4px
+--fw-space-2xs|0.25rem
+--fw-text-xs|0.75rem
+--fw-text-sm|0.8125rem
+--fw-text-md|0.875rem
+--fw-text-base|0.9375rem
+--fw-text-lg|1.0625rem
+--fw-text-xl|1.25rem
+--fw-text-2xl|1.625rem
+--fw-weight-regular|400
+--fw-weight-medium|500
+--fw-weight-semibold|600
+--fw-weight-bold|700
+--fw-leading-tight|1.2
+--fw-leading-normal|1.5
+--fw-control-px-sm|0.6rem
+--fw-control-px-md|0.95rem
+--fw-control-px-lg|1.35rem
+--fw-control-py-sm|0.3rem
+--fw-control-py-md|0.5rem
+--fw-control-py-lg|0.7rem
+--fw-control-icon|2.4rem
+--fw-check-size|1.2rem
+--fw-switch-w|2.6rem
+--fw-switch-h|1.4rem
+--fw-control-icon-sm|2rem
+--fw-control-icon-lg|3rem
+--fw-check-size-sm|1rem
+--fw-check-size-lg|1.5rem
+--fw-switch-w-sm|2.1rem
+--fw-switch-h-sm|1.15rem
+--fw-switch-w-lg|3.2rem
+--fw-switch-h-lg|1.75rem
+--fw-radius-full|999px
+--fw-border-width|1px
+--fw-border-width-strong|2px
+--fw-focus-width|2px
+--fw-focus-offset|2px
+--fw-focus-halo|0 0 0 3px var(--fw-accent-tint)
+--fw-opacity-disabled|0.45
+--fw-filter-hover|brightness(1.15)
+--fw-filter-press|brightness(0.9)
+--fw-duration-fast|120ms
+--fw-duration-base|160ms
+--fw-duration-slow|240ms
+--fw-duration-spin|800ms
+--fw-duration-instant|60ms
+--fw-duration-quick|90ms
+--fw-duration-moderate|200ms
+--fw-duration-long|320ms
+--fw-duration-pulse|1600ms
+--fw-ease-out|cubic-bezier(0.16, 1, 0.3, 1)
+--fw-ease-in|cubic-bezier(0.7, 0, 0.84, 0)
+--fw-ease-in-out|cubic-bezier(0.65, 0, 0.35, 1)
+--fw-ease-spring|cubic-bezier(0.34, 1.56, 0.64, 1)
+--fw-ease-linear|linear
+--fw-delay-short|50ms
+--fw-delay-stagger|40ms
+--fw-motion-lift|-0.125rem
+--fw-motion-nudge|0.125rem
+--fw-motion-rise|0.375rem
+--fw-scale-press|0.97
+--fw-scale-hover|1.03
+--fw-scale-pop|1.08
+--fw-scale-enter|0.96
+--fw-transition-color|color var(--fw-duration-fast) var(--fw-ease)
+--fw-transition-fill|background-color var(--fw-duration-fast) var(--fw-ease), border-color var(--fw-duration-fast) var(--fw-ease), color var(--fw-duration-fast) var(--fw-ease)
+--fw-transition-transform|transform var(--fw-duration-base) var(--fw-ease-out)
+--fw-transition-spring|transform var(--fw-duration-moderate) var(--fw-ease-spring)
+--fw-transition-shadow|box-shadow var(--fw-duration-base) var(--fw-ease)
+--fw-transition-opacity|opacity var(--fw-duration-base) var(--fw-ease)
+--fw-transition-focus|border-color var(--fw-duration-quick) var(--fw-ease), box-shadow var(--fw-duration-quick) var(--fw-ease)
+--fw-transition-slide|inset-inline-start var(--fw-duration-moderate) var(--fw-ease-spring), background-color var(--fw-duration-fast) var(--fw-ease)
+--fw-transition-control|background-color var(--fw-duration-fast) var(--fw-ease), border-color var(--fw-duration-fast) var(--fw-ease), color var(--fw-duration-fast) var(--fw-ease), box-shadow var(--fw-duration-base) var(--fw-ease), transform var(--fw-duration-base) var(--fw-ease-out), filter var(--fw-duration-fast) var(--fw-ease)
+--fw-anim-pop|fw-pop var(--fw-duration-moderate) var(--fw-ease-spring) both
+--fw-anim-rise|fw-rise var(--fw-duration-base) var(--fw-ease-out) both
+--fw-anim-fade|fw-fade var(--fw-duration-base) var(--fw-ease) both
+--fw-anim-spin|fw-spin var(--fw-duration-spin) linear infinite
+--fw-anim-pulse|fw-pulse var(--fw-duration-pulse) var(--fw-ease-in-out) infinite
+--fw-bp-sm|30rem
+--fw-bp-md|48rem
+--fw-bp-lg|64rem
+--fw-bp-xl|90rem
+--fw-bp-2xl|120rem
+--fw-bp-3xl|160rem
+--fw-gutter|clamp(0.75rem, 3vw, 3rem)
+--fw-inset-x|max(var(--fw-gutter), env(safe-area-inset-left), env(safe-area-inset-right))
+--fw-touch-target|2.75rem
+--fw-page-max|75rem
+--fw-page-wide|100rem
+--fw-page-ultra|130rem
+--fw-ease|cubic-bezier(0.2, 0, 0, 1)
+--fw-z-raised|10
+--fw-z-sticky|50
+--fw-z-overlay|60
+--fw-z-toast|70
+--fw-shadow-glow|0 0 0 0.25rem var(--fw-accent-tint), 0 0 1rem var(--fw-accent-tint)
+--fw-line-clear|var(--fw-border-width) solid transparent
+--fw-line-subtle|var(--fw-border-width) solid var(--fw-border)
+--fw-line-default|var(--fw-border-width) solid var(--fw-border-strong)
+--fw-line-heavy|var(--fw-border-width-strong) solid var(--fw-border-strong)
+--fw-line-dashed|var(--fw-border-width-strong) dashed var(--fw-border-strong)
+--fw-line-focus|var(--fw-focus-width) solid var(--fw-focus)
+--fw-pad-inset-xs|var(--fw-space-xs)
+--fw-pad-inset-sm|var(--fw-space-sm)
+--fw-pad-inset-md|var(--fw-space-md)
+--fw-pad-inset-lg|var(--fw-space-lg)
+--fw-pad-control-sm|var(--fw-control-py-sm) var(--fw-control-px-sm)
+--fw-pad-control-md|var(--fw-control-py-md) var(--fw-control-px-md)
+--fw-pad-control-lg|var(--fw-control-py-lg) var(--fw-control-px-lg)`
+
+// contrastTable overrides the themed tokens for data-theme="contrast". A token
+// missing here falls back to its light value.
+const contrastTable = `--fw-bg|#000000
+--fw-surface|#0B0B0B
+--fw-surface-alt|#1A1A1A
+--fw-surface-elev|#111111
+--fw-surface-hover|#262626
+--fw-code-bg|#000000
+--fw-code-fg|#FFFFFF
+--fw-steel|#FFFFFF
+--fw-border|#FFFFFF
+--fw-border-strong|#FFFFFF
+--fw-fg|#FFFFFF
+--fw-fg-soft|#F2F2F2
+--fw-muted|#D9D9D9
+--fw-cyan|#FFFFFF
+--fw-cyan-hi|#FFE14D
+--fw-cyan-ink|#000000
+--fw-blue|#FFE14D
+--fw-cobalt|#FFE14D
+--fw-red|#FF5A4D
+--fw-emerald|#4DFF9A
+--fw-emerald-hi|#7DFFB5
+--fw-amber|#FFD60A
+--fw-amber-hi|#FFE680
+--fw-rose|#FF6B5E
+--fw-rose-hi|#FF9A90
+--fw-accent-tint|rgba(255, 225, 77, 0.22)
+--fw-emerald-tint|rgba(77, 255, 154, 0.20)
+--fw-amber-tint|rgba(255, 214, 10, 0.20)
+--fw-rose-tint|rgba(255, 90, 77, 0.22)
+--fw-subtle-hover|rgba(255, 255, 255, 0.16)
+--fw-shadow-float|0 0 0 2px #FFFFFF
+--fw-dial-face|#000000
+--fw-focus|#FFE14D
+--fw-red-ink|#000000
+--fw-scrim|rgba(0, 0, 0, 0.85)
+--fw-bar-bg|#000000
+--fw-bar-fg|#FFFFFF
+--fw-bar-dim|rgba(255, 255, 255, 0.8)
+--fw-bar-line|#FFFFFF
+--fw-bar-well|#000000
+--fw-bar-hover|rgba(255, 255, 255, 0.2)
+--fw-bar-press|rgba(255, 255, 255, 0.3)
+--fw-shadow-sm|0 0 0 1px #FFFFFF
+--fw-shadow-md|0 0 0 2px #FFFFFF
+--fw-shadow-inset|inset 0 0 0 2px #FFFFFF`

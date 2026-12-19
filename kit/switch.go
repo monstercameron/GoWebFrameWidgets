@@ -1,0 +1,52 @@
+package kit
+
+import (
+	"context"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+)
+
+// ---- Switch -----------------------------------------------------------------
+
+// SwitchOpts parameterises Switch.
+type SwitchOpts struct {
+	Common
+	Label    Text
+	On       *rx.Signal[bool]
+	OnText   Text // optional state text shown when on
+	OffText  Text // optional state text shown when off
+	OnChange func(bool)
+}
+
+// Switch renders an immediate on or off control (role="switch").
+func Switch(ctx context.Context, o SwitchOpts) h.Node {
+	id := o.id("sw", o.Label)
+	st := func(t *rx.Track) string { return cbState(o.On.Get(t)) }
+	items := []h.Item{cSwitch, h.ID(id), h.Type("button"), h.Role("switch"), o.sizeItem(), h.BindAttr("aria-checked", st),
+		h.Click(func() {
+			next := !o.On.Peek()
+			o.On.Set(next)
+			if o.OnChange != nil {
+				o.OnChange(next)
+			}
+		}),
+		h.Span(cSwTrack, h.Aria("hidden", "true"), h.BindAttr("data-on", st), h.Span(cSwKnob, h.BindAttr("data-on", st))),
+		h.Span(o.Label.Node(ctx))}
+	if !o.OnText.Zero() || !o.OffText.Zero() {
+		on, off := o.OnText.Getter(ctx), o.OffText.Getter(ctx)
+		items = append(items, h.Span(cHint, h.Text(func(t *rx.Track) string {
+			if o.On.Get(t) {
+				return on(t)
+			}
+			return off(t)
+		})))
+	}
+	if !o.AriaLabel.Zero() {
+		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
+	}
+	items = append(items, describedBy(id, o.Common, false))
+	items = append(items, o.disabledItems()...)
+	items = append(items, o.Attrs...)
+	return o.themed(h.Div(cField, h.Button(items...), descNode(ctx, id, o.Common)), false)
+}

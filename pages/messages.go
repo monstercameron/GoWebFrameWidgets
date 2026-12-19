@@ -1,0 +1,55 @@
+package pages
+
+// Catalog returns the page strings for a locale. Merge it into the
+// application's i18n bundle.
+func Catalog(locale string) map[string]string {
+	switch locale {
+	case "es":
+		return messagesES
+	case "ar":
+		return messagesAR
+	}
+	return messagesEN
+}
+
+var messagesEN = map[string]string{
+	"ctl.title": "Controls",
+	"ctl.lead":  "Pick a control, adjust every parameter at runtime, and copy the Go code that builds it.",
+
+	"lab.title": "Control lab", "lab.note": "The rendered control is on the left and its parameters are on the right. The code below follows your changes.",
+	"lab.pick": "Control", "lab.preview": "Preview", "lab.config": "Parameters", "lab.code": "Go code", "lab.copy": "Copy code", "lab.copied": "Copied",
+	"lab.api": "API", "lab.col.field": "Field", "lab.col.type": "Type", "lab.col.default": "Default", "lab.col.doc": "What it does", "lab.col.live": "Adjustable", "lab.yes": "yes",
+	"lab.group.general": "General", "lab.group.content": "Content", "lab.group.appearance": "Appearance", "lab.group.motion": "Motion",
+	"lab.group.states": "States", "lab.group.behaviour": "Behaviour", "lab.group.events": "Events", "lab.group.common": "Common to every control",
+	"lab.log": "Event log", "lab.clear": "Clear",
+	"lab.group.rawevents": "Raw browser events", "lab.dropzone": "Drag the button onto this zone",
+	"lab.value": "Value:", "lab.group.range": "Range", "lab.group.rules": "Rules", "lab.group.thresholds": "Thresholds",
+}
+
+var messagesES = map[string]string{
+	"ctl.title": "Controles",
+	"ctl.lead":  "Elige un control, ajusta cada parámetro en tiempo de ejecución y copia el código Go que lo construye.",
+
+	"lab.title": "Laboratorio de controles", "lab.note": "El control renderizado está a la izquierda y sus parámetros a la derecha. El código de abajo sigue tus cambios.",
+	"lab.pick": "Control", "lab.preview": "Vista previa", "lab.config": "Parámetros", "lab.code": "Código Go", "lab.copy": "Copiar código", "lab.copied": "Copiado",
+	"lab.api": "API", "lab.col.field": "Campo", "lab.col.type": "Tipo", "lab.col.default": "Valor por defecto", "lab.col.doc": "Qué hace", "lab.col.live": "Ajustable", "lab.yes": "sí",
+	"lab.group.general": "General", "lab.group.content": "Contenido", "lab.group.appearance": "Apariencia", "lab.group.motion": "Movimiento",
+	"lab.group.states": "Estados", "lab.group.behaviour": "Comportamiento", "lab.group.events": "Eventos", "lab.group.common": "Común a todos los controles",
+	"lab.log": "Registro de eventos", "lab.clear": "Borrar",
+	"lab.group.rawevents": "Eventos sin procesar del navegador", "lab.dropzone": "Arrastra el botón a esta zona",
+	"lab.value": "Valor:", "lab.group.range": "Intervalo", "lab.group.rules": "Reglas", "lab.group.thresholds": "Umbrales",
+}
+
+var messagesAR = map[string]string{
+	"ctl.title": "عناصر التحكم",
+	"ctl.lead":  "اختر عنصر تحكم، واضبط كل معامل أثناء التشغيل، وانسخ شيفرة Go التي تبنيه.",
+
+	"lab.title": "مختبر عناصر التحكم", "lab.note": "عنصر التحكم المعروض على اليسار ومعاملاته على اليمين. تتبع الشيفرة أدناه تغييراتك.",
+	"lab.pick": "عنصر التحكم", "lab.preview": "المعاينة", "lab.config": "المعاملات", "lab.code": "شيفرة Go", "lab.copy": "نسخ الشيفرة", "lab.copied": "تم النسخ",
+	"lab.api": "واجهة البرمجة", "lab.col.field": "الحقل", "lab.col.type": "النوع", "lab.col.default": "الافتراضي", "lab.col.doc": "وظيفته", "lab.col.live": "قابل للضبط", "lab.yes": "نعم",
+	"lab.group.general": "عام", "lab.group.content": "المحتوى", "lab.group.appearance": "المظهر", "lab.group.motion": "الحركة",
+	"lab.group.states": "الحالات", "lab.group.behaviour": "السلوك", "lab.group.events": "الأحداث", "lab.group.common": "مشترك بين كل عناصر التحكم",
+	"lab.log": "سجل الأحداث", "lab.clear": "مسح",
+	"lab.group.rawevents": "أحداث المتصفح الخام", "lab.dropzone": "اسحب الزر إلى هذه المنطقة",
+	"lab.value": "القيمة:", "lab.group.range": "النطاق", "lab.group.rules": "القواعد", "lab.group.thresholds": "العتبات",
+}
