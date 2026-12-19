@@ -76,7 +76,7 @@ func (c Common) ElementID(ctx context.Context, prefix string) string {
 func descID(id string) string { return id + "-desc" }
 func errID(id string) string  { return id + "-err" }
 
-func describedBy(id string, c Common, hasErr bool) h.Item {
+func describedBy(id string, c Common, hasErr bool, extra ...string) h.Item {
 	var ids []string
 	if !c.Description.Zero() {
 		ids = append(ids, descID(id))
@@ -84,6 +84,7 @@ func describedBy(id string, c Common, hasErr bool) h.Item {
 	if hasErr {
 		ids = append(ids, errID(id))
 	}
+	ids = append(ids, extra...)
 	if len(ids) == 0 {
 		return h.Fragment()
 	}

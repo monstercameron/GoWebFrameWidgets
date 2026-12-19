@@ -2,7 +2,6 @@ package kit
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -41,14 +40,15 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 	if step <= 0 {
 		step = 1
 	}
-	format := o.Format
-	if format == nil {
-		format = func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	num := formatNum
+	// Without a Format the value reads in the active language, digits included.
+	shown := numberText(ctx, o.Value.Get)
+	if o.Format != nil {
+		shown = func(t *rx.Track) string { return o.Format(o.Value.Get(t)) }
 	}
-	num := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 	in := []h.Item{cRange, h.ID(id), h.Type("range"), o.SizeAttr(),
 		h.Attr("min", num(o.Min)), h.Attr("max", num(o.Max)), h.Attr("step", num(step)),
-		h.BindAttr("aria-valuetext", func(t *rx.Track) string { return format(o.Value.Get(t)) }),
+		h.BindAttr("aria-valuetext", shown),
 		h.BindFloatValueFn(o.Value.Get, o.Value.Set)}
 	if !o.AriaLabel.Zero() {
 		in = append(in, o.AriaLabel.Attr(ctx, "aria-label"))
@@ -58,6 +58,6 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 	in = append(in, valueEvents(floatFunc(o.OnInput), floatFunc(o.OnChange))...)
 	in = append(in, o.Attrs...)
 	return o.Themed(h.Div(cField,
-		h.Div(ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText, h.Text(func(t *rx.Track) string { return format(o.Value.Get(t)) }))),
+		h.Div(ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText, h.Text(shown))),
 		h.Input(in...), descNode(ctx, id, o.Common)), true)
 }

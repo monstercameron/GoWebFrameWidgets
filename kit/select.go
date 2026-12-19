@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -105,13 +104,10 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 
 // combobox is the searchable form of Select in the current locale.
 func (o SelectOpts) combobox(ctx context.Context, common []h.Item) h.Node {
-	opts := make([]a11y.ComboboxOption, len(o.Options))
+	opts := newComboOptions(ctx, o.Options)
 	shown, selected := "", o.Value.Peek()
-	for i, op := range o.Options {
-		opts[i] = a11y.ComboboxOption{Value: op.Value, Label: op.Label.Resolve(ctx), Disabled: op.Disabled}
-		if op.Value == selected {
-			shown = opts[i].Label
-		}
+	if i := indexOf(opts, selected); i >= 0 {
+		shown = opts[i].Label
 	}
 	cb := a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: opts, InitialValue: selected, InitialQuery: shown, OnSelect: func(opt a11y.ComboboxOption) {
 		o.Value.Set(opt.Value)
@@ -119,52 +115,20 @@ func (o SelectOpts) combobox(ctx context.Context, common []h.Item) h.Node {
 			o.OnChange(opt.Value)
 		}
 	}})
-	// The popup is placed against the field, outside whatever box they are in.
-	var field, popup h.ElRef
-	width := rx.New(0.0)
-	place := a11y.PositionOverlay(ctx, &field, &popup, a11y.PositionOptions{Placement: a11y.BottomStart, Offset: ds.Pixels("--fw-space-2xs"), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true})
-	// Typing changes the popup's height, and the arrow keys can leave the
-	// highlighted option outside its scroll box.
-	follow := func(run func()) { rx.After(ctx, 0, run) }
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		cb.Filtered(t)
-		follow(place.Update)
-	})
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		if i := cb.ActiveIndex(t); i >= 0 {
-			follow(func() { popup.Find("#" + cb.OptionID(i)).ScrollIntoView(h.ScrollOpts{Block: "nearest"}) })
-		}
-	})
+	list := &comboList{cb: cb, noResults: Msg("kit.nomatches")}
 	// Leaving the field closes the popup and puts the chosen label back.
 	leave := func(h.Event) {
 		cb.Close()
 		cb.ActiveIndexSignal().Set(-1)
-		now := o.Value.Peek()
 		label := ""
-		for _, opt := range opts {
-			if opt.Value == now {
-				label = opt.Label
-			}
+		if i := indexOf(opts, o.Value.Peek()); i >= 0 {
+			label = opts[i].Label
 		}
 		cb.QuerySignal().Set(label)
 	}
-
-	in := append([]h.Item{cInput, h.Type("text"), cb.Input(), h.Ref(&field), h.OnBlur(leave)}, common...)
+	in := append([]h.Item{cInput, h.Type("text"), cb.Input(), h.Ref(&list.field), h.OnBlur(leave)}, common...)
 	if !o.Placeholder.Zero() {
 		in = append(in, o.Placeholder.Attr(ctx, "placeholder"))
 	}
-	return h.Div(cWrapRel, h.Input(in...), cb.Panel(func(idx int, opt a11y.ComboboxOption) h.Node {
-		item := []h.Item{cOption, cb.Option(idx), h.T(opt.Label)}
-		if opt.Disabled {
-			item = append(item, h.Aria("disabled", "true"))
-		}
-		return h.Li(item...)
-	}, cMenuPanel, h.Ref(&popup), place.Style(), css.BindPx("--c-pop-w", width.Get),
-		// A press in the list must not move focus, or the field would close it
-		// before the click lands.
-		h.On("mousedown", func(h.Event) {}, h.Prevent()),
-		h.OnMount(func(context.Context, *h.ElRef) {
-			width.Set(field.BoundingRect().Width)
-			place.Update()
-		})))
+	return h.Div(cWrapRel, h.Input(in...), list.panel(ctx, opts))
 }

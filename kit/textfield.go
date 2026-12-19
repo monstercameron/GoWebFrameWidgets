@@ -32,6 +32,8 @@ type TextFieldOpts struct {
 	Value        *rx.Signal[string]
 	Kind         TextKind
 	Multiline    bool
+	Rows         int  // Multiline only: visible lines before it scrolls or grows; 0 means the default height
+	AutoGrow     bool // Multiline only: grows with its text instead of scrolling
 	Placeholder  Text
 	Required     bool
 	ReadOnly     rx.Getter[bool]
@@ -80,6 +82,12 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	switch {
 	case o.Multiline:
 		in = append(in, cTextarea)
+		if o.Rows > 0 {
+			in = append(in, h.Attr("rows", strconv.Itoa(o.Rows)))
+		}
+		if o.AutoGrow {
+			in = append(in, h.Attr("data-grow", "true"))
+		}
 	case reveal:
 		in = append(in, h.BindAttr("type", func(t *rx.Track) string {
 			if shown.Get(t) {
@@ -127,7 +135,11 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	if o.Invalid != nil {
 		in = append(in, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
 	}
-	in = append(in, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
+	var counted []string
+	if o.MaxLength > 0 {
+		counted = []string{countID(id)}
+	}
+	in = append(in, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero(), counted...))
 	in = append(in, o.disabledItems()...)
 	in = append(in, valueEvents(o.OnInput, o.OnChange)...)
 	in = append(in, o.Attrs...)
@@ -167,10 +179,11 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	}
 	parts := []h.Item{cField, h.Label(label...), h.Div(wrap...), descNode(ctx, id, o.Common)}
 	if o.MaxLength > 0 {
-		max := o.MaxLength
-		parts = append(parts, h.P(cCount, h.Text(func(t *rx.Track) string {
-			return strconv.Itoa(len([]rune(o.Value.Get(t)))) + " / " + strconv.Itoa(max)
-		})))
+		number := localNumber(ctx)
+		counter := filled(ctx, "kit.count", []string{"count", "max"}, func(t *rx.Track) []string {
+			return []string{number(t, float64(len([]rune(o.Value.Get(t))))), number(t, float64(o.MaxLength))}
+		})
+		parts = append(parts, h.P(cCount, h.ID(countID(id)), h.Text(counter)))
 	}
 	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error))
 	return o.Themed(h.Div(parts...), true)

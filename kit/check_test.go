@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 )
 
@@ -70,6 +71,62 @@ func TestProblems(t *testing.T) {
 		{"meter thresholds", MeterOpts{Label: label, Value: func(*rx.Track) float64 { return 5 }, Low: F(90), High: F(120)}.problems(),
 			[]string{"High 120 is above"}},
 		{"disclosure", DisclosureOpts{Common: named}.problems(), []string{"no accessible name", "Body is empty"}},
+
+		{"search ok", SearchFieldOpts{Label: label, Value: text(), Submit: true, Debounce: 1, OnSearch: func(string) {}}.problems(), nil},
+		{"search inert", SearchFieldOpts{Label: label, Value: text(), Submit: true, Debounce: 1}.problems(), []string{"Debounce does nothing", "Submit shows a button"}},
+		{"search nil and negative", SearchFieldOpts{Debounce: -1}.problems(), []string{"no accessible name", "Value is nil", "Debounce is negative"}},
+
+		{"rating ok", RatingOpts{Label: label, Value: rx.New(3), Max: 5}.problems(), nil},
+		{"rating bad", RatingOpts{Label: label, Value: rx.New(7), Max: 5, Error: label}.problems(), []string{"Value 7 is outside 0 to 5", "without Invalid"}},
+		{"rating too many", RatingOpts{Label: label, Value: rx.New(0), Max: 40}.problems(), []string{"Max 40"}},
+		{"rating nil", RatingOpts{Label: label, Max: -1}.problems(), []string{"Max is negative", "Value is nil"}},
+
+		{"range ok", RangeSliderOpts{Label: label, Low: number(10), High: number(90), MinGap: 5}.problems(), nil},
+		{"range crossed", RangeSliderOpts{Label: label, Low: number(80), High: number(20)}.problems(), []string{"Low is greater than High"}},
+		{"range nil", RangeSliderOpts{Label: label, MinGap: -1, Step: -1}.problems(), []string{"Low is nil", "High is nil", "Step is negative", "MinGap is negative"}},
+		{"range gap too wide", RangeSliderOpts{Label: label, Low: number(0), High: number(100), MinGap: 100}.problems(), []string{"MinGap is as wide"}},
+		{"range reversed", RangeSliderOpts{Label: label, Min: 10, Max: 5}.problems(), []string{"greater than Min"}},
+
+		{"combobox ok", ComboboxOpts{Label: label, Value: text(), Options: options}.problems(), nil},
+		{"combobox custom ok", ComboboxOpts{Label: label, Value: rx.New("anything"), AllowCustom: true}.problems(), nil},
+		{"combobox empty", ComboboxOpts{Label: label, Value: text()}.problems(), []string{"Options is empty and AllowCustom is off"}},
+		{"combobox stray", ComboboxOpts{Label: label, Value: rx.New("z"), Options: options}.problems(), []string{`"z" matches no option`}},
+
+		{"multiselect ok", MultiSelectOpts{Label: label, Values: NewList("a"), Options: options, Max: 2}.problems(), nil},
+		{"multiselect bad", MultiSelectOpts{Label: label, Values: NewList("a", "a", "z"), Options: options, Max: 2}.problems(), []string{`repeats "a"`, `"z", which matches no option`, "more than Max 2"}},
+		{"multiselect nil", MultiSelectOpts{Max: -1}.problems(), []string{"no accessible name", "Options is empty", "Values is nil", "Max is negative"}},
+
+		{"pin ok", PinInputOpts{Label: label, Value: rx.New("123"), Length: 4}.problems(), nil},
+		{"pin letters", PinInputOpts{Label: label, Value: rx.New("12ab"), Length: 3}.problems(), []string{"characters the cells refuse", "longer than Length 3"}},
+		{"pin alphanumeric ok", PinInputOpts{Label: label, Value: rx.New("12ab"), Length: 4, Alphanumeric: true}.problems(), nil},
+		{"pin size", PinInputOpts{Label: label, Value: text(), Length: 40}.problems(), []string{"Length 40"}},
+
+		{"toggle ok", ToggleGroupOpts{Label: label, Values: NewList("a"), Options: options}.problems(), nil},
+		{"toggle single holds many", ToggleGroupOpts{Label: label, Values: NewList("a", "b"), Options: options}.problems(), []string{"Multiple is off"}},
+		{"toggle description", ToggleGroupOpts{Common: Common{Description: label}, Label: label, Values: NewList(), Options: options}.problems(), []string{"Description is not shown"}},
+
+		{"checkboxes ok", CheckboxGroupOpts{Legend: label, Values: NewList("b"), Options: options, SelectAll: true}.problems(), nil},
+		{"checkboxes bad", CheckboxGroupOpts{Legend: label, Values: NewList("z"), Options: options[:1], SelectAll: true, Layout: 7}.problems(), []string{"Layout 7", "matches no option", "SelectAll needs"}},
+
+		{"chip ok", ChipOpts{Label: label, Removable: true, OnRemove: func() {}}.problems(), nil},
+		{"chip inert", ChipOpts{Label: label, Removable: true, OnChange: func(bool) {}, OnRemove: nil}.problems(), []string{"Removable shows a remove button", "OnChange never fires"}},
+		{"chip remove without flag", ChipOpts{Label: label, OnRemove: func() {}}.problems(), []string{"OnRemove never fires"}},
+
+		{"link ok", LinkOpts{Label: label, Href: "/docs"}.problems(), nil},
+		{"link external ok", LinkOpts{Label: label, Href: "https://example.com", External: true}.problems(), nil},
+		{"link no href", LinkOpts{Label: label}.problems(), []string{"Href is empty"}},
+		{"link url not external", LinkOpts{Label: label, Href: "https://example.com"}.problems(), []string{"External is off"}},
+		{"link path external", LinkOpts{Label: label, Href: "/docs", External: true}.problems(), []string{"External is set"}},
+
+		{"fieldset ok", FieldsetOpts{Legend: label, Body: []h.Item{h.T("x")}}.problems(), nil},
+		{"fieldset empty", FieldsetOpts{Layout: "wide", Error: label}.problems(), []string{"no accessible name", `Layout "wide"`, "Body is empty", "without Invalid"}},
+
+		{"kbd ok", KbdOpts{Keys: "Ctrl+K"}.problems(), nil},
+		{"kbd bad", KbdOpts{Keys: "Ctrl K"}.problems(), []string{"space"}},
+		{"kbd empty", KbdOpts{}.problems(), []string{"Keys is empty"}},
+
+		{"text rows ok", TextFieldOpts{Label: label, Value: text(), Multiline: true, Rows: 4, AutoGrow: true}.problems(), nil},
+		{"text rows single line", TextFieldOpts{Label: label, Value: text(), Rows: 4, AutoGrow: true}.problems(), []string{"Rows and AutoGrow apply only"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

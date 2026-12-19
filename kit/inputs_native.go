@@ -199,7 +199,7 @@ func Progress(ctx context.Context, o ProgressOpts) h.Node {
 	in = append(in, o.Attrs...)
 	head := []h.Item{ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx))}
 	if o.ShowValue && !o.Indeterminate {
-		head = append(head, h.Span(ds.TNum, cText, h.Text(func(t *rx.Track) string { return strconv.Itoa(int(o.Value(t)*100/max+0.5)) + "%" })))
+		head = append(head, h.Span(ds.TNum, cText, h.Text(percent(ctx, func(t *rx.Track) float64 { return o.Value(t) / max }))))
 	}
 	return o.Themed(h.Div(cField, h.Div(head...), h.Elem("progress", in...), descNode(ctx, id, o.Common)), true)
 }
@@ -241,7 +241,7 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.Attrs...)
-	head := h.Div(ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText, h.Text(func(t *rx.Track) string { return formatNum(o.Value(t)) })))
+	head := h.Div(ds.RowBetween, h.Label(cLabel, h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText, h.Text(numberText(ctx, o.Value))))
 	return o.Themed(h.Div(cField, head, h.Elem("meter", in...), descNode(ctx, id, o.Common)), true)
 }
 

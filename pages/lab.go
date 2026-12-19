@@ -322,9 +322,10 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 }
 
 // paramInput renders the right kind of input for a parameter, using the kit's
-// own controls.
+// own controls. Their ids start with "param-", which no control id does: a
+// control derives its own ids (label, hint, count) from "lab-<id>".
 func paramInput(ctx context.Context, l *lab, p *param) h.Node {
-	id := "lab-" + l.id + "-" + p.key
+	id := "param-" + l.id + "-" + p.key
 	switch p.kind {
 	case pFlag:
 		return kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), On: p.on})
