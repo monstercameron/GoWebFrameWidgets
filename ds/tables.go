@@ -194,6 +194,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-spinner|1em
 --fw-size-dot|0.35em
 --fw-size-badge|1.5em
+--fw-size-underline-offset|0.22em
 --fw-size-mark|1.75rem
 --fw-size-reveal|4.8rem
 --fw-size-textarea|5.4rem

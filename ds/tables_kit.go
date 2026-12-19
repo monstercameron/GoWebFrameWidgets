@@ -9,7 +9,6 @@ const kitThemedTable = ``
 
 const kitFixedTable = `--fw-size-pin|3rem
 --fw-size-bar-thin|0.25rem
---fw-size-underline-offset|0.2em
 --fw-size-keycap|1.5em`
 
 const kitContrastTable = ``
