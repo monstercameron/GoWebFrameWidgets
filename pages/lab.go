@@ -280,7 +280,7 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 	}
 
 	codeText := func(t *rx.Track) string { return l.code(t, l) }
-	preview := h.ForSlice(func(t *rx.Track) []string { return []string{l.revision(t)} },
+	preview := h.ForSlice(func(t *rx.Track) []string { return []string{scopeKey(l.revision(t))} },
 		func(s string) string { return s }, func(a, b string) bool { return a == b },
 		func(rowCtx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node { return l.preview(rowCtx, l) })
 
@@ -333,4 +333,23 @@ func paramInput(ctx context.Context, l *lab, p *param) h.Node {
 			kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), Value: p.str, Options: p.opts, Wrap: true}))
 	}
 	return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id, Size: kit.SizeSm}, Label: kit.Lit(p.label), Value: p.str})
+}
+
+// scopeKey makes the preview's row key safe for the server renderer, which
+// builds style scopes from keys and accepts only letters, digits and a few
+// marks. Every other byte becomes "-" and its hex value.
+func scopeKey(s string) string {
+	const hex = "0123456789abcdef"
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte('-')
+		b.WriteByte(hex[c>>4])
+		b.WriteByte(hex[c&15])
+	}
+	return b.String()
 }
