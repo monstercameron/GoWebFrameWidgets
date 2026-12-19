@@ -1,0 +1,202 @@
+package charts
+
+import (
+	"context"
+	"math"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/intl"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// metrics are the lengths and ratios the geometry needs, read once from the
+// tokens. SVG geometry is numbers, so the Go side reads the same tables the CSS
+// is generated from.
+type metrics struct {
+	tick, label, big       float64 // font sizes in px
+	glyph                  float64 // average glyph width as a fraction of the font size
+	tickX, tickY           float64 // px per tick on each axis
+	point, pointActive     float64
+	pad, gap, tight, tipPd float64
+	barGap, donut          float64
+	heatLow                float64
+	arc, tipMax            float64
+	hatch                  float64
+	sparkH, sparkW, widthD float64
+	widthMin               float64
+	height                 map[kit.Size]float64
+}
+
+var mt = metrics{
+	tick: ds.Pixels("--fw-text-xs"), label: ds.Pixels("--fw-text-sm"), big: ds.Pixels("--fw-text-2xl"),
+	glyph: ds.Number("--fw-chart-glyph"), tickX: ds.Pixels("--fw-chart-tick-x"), tickY: ds.Pixels("--fw-chart-tick-y"),
+	point: ds.Pixels("--fw-chart-point"), pointActive: ds.Pixels("--fw-chart-point-active"),
+	pad: ds.Pixels("--fw-space-md"), gap: ds.Pixels("--fw-space-xs"), tight: ds.Pixels("--fw-space-2xs"), tipPd: ds.Pixels("--fw-chart-tip-pad"),
+	barGap: ds.Number("--fw-chart-bar-gap"), donut: ds.Number("--fw-chart-donut"), heatLow: ds.Number("--fw-chart-heat-low"),
+	arc: ds.Pixels("--fw-chart-arc-width"), tipMax: ds.Pixels("--fw-chart-tip-width"), hatch: ds.Pixels("--fw-chart-hatch-size"),
+	sparkH: ds.Pixels("--fw-chart-spark"), sparkW: ds.Pixels("--fw-chart-spark-width"), widthD: ds.Pixels("--fw-chart-width"),
+	widthMin: ds.Pixels("--fw-chart-width-min"),
+	height: map[kit.Size]float64{
+		kit.SizeSm: ds.Pixels("--fw-chart-height-sm"),
+		kit.SizeMd: ds.Pixels("--fw-chart-height-md"),
+		kit.SizeLg: ds.Pixels("--fw-chart-height-lg"),
+	},
+}
+
+// textW estimates the width of s in px at a font size.
+func textW(s string, font float64) float64 {
+	return float64(utf8.RuneCountInString(s)) * font * mt.glyph
+}
+
+// env is what a chart builds from: the width it was measured at, which series
+// are hidden, the locale and the reactive tracker, so everything the build
+// reads is a dependency of the model.
+type env struct {
+	ctx    context.Context
+	t      *rx.Track
+	w      float64
+	size   kit.Size
+	hidden uint64
+	locale string
+	id     string // the figure id, which the hatch patterns live under
+	rtl    bool
+}
+
+func (e *env) hiddenAt(i int) bool { return i < 64 && e.hidden&(1<<uint(i)) != 0 }
+
+// tx resolves a text for the active locale and tracks it.
+func (e *env) tx(t kit.Text) string { return t.Getter(e.ctx)(e.t) }
+
+// msg resolves a catalogue message with named arguments.
+func (e *env) msg(key string, kv ...string) string {
+	args := make([]i18n.Arg, 0, len(kv)/2)
+	for i := 0; i+1 < len(kv); i += 2 {
+		args = append(args, i18n.Str(kv[i], kv[i+1]))
+	}
+	return kit.Msg(key, args...).Getter(e.ctx)(e.t)
+}
+
+// name is a series' name, or "Series n" when it has none.
+func (e *env) name(t kit.Text, i int) string {
+	if t.Zero() {
+		return e.msg("ch.series", "n", strconv.Itoa(i+1))
+	}
+	return e.tx(t)
+}
+
+// number formats v with at most dec fraction digits for the locale.
+func (e *env) number(v float64, dec int) string {
+	if dec < 0 {
+		dec = 0
+	}
+	p := math.Pow(10, float64(dec))
+	v = math.Round(v*p) / p
+	if v == 0 {
+		v = 0 // no negative zero
+	}
+	// Use only the digits the value needs, so 12.5 is not shown as 12.50. The
+	// fixed digit count also keeps the native and browser formatters in step.
+	need := 0
+	for ; need < dec; need++ {
+		q := math.Pow(10, float64(need))
+		if math.Abs(math.Round(v*q)/q-v) < 1e-9 {
+			break
+		}
+	}
+	return intl.FormatNumber(e.locale, v, intl.NumberOptions{MinimumFractionDigits: need, MaximumFractionDigits: need})
+}
+
+// value formats a data value for a tooltip or table: up to two decimals.
+func (e *env) value(v float64) string { return e.number(v, 2) }
+
+// percent formats a fraction as a percentage.
+func (e *env) percent(f float64) string {
+	tenths := math.Round(f * 1000)
+	need := 1
+	if math.Mod(tenths, 10) == 0 {
+		need = 0
+	}
+	return intl.FormatNumber(e.locale, tenths/1000, intl.NumberOptions{Style: "percent", MinimumFractionDigits: need, MaximumFractionDigits: need})
+}
+
+// tickFormatter returns the default axis label format for ticks step apart.
+func (e *env) tickFormatter(step float64) func(float64) string {
+	dec := decimals(step)
+	return func(v float64) string { return e.number(v, dec) }
+}
+
+// timeLabel formats a time tick: the clock for short steps, the date for longer ones.
+func (e *env) timeLabel(v, step float64) string {
+	t := time0(v)
+	opts := intl.DateTimeOptions{TimeZone: "UTC"}
+	switch {
+	case step < day:
+		opts.TimeStyle = "short"
+	case step >= 28*day:
+		opts.DateStyle = "medium"
+	default:
+		opts.DateStyle = "short"
+	}
+	return intl.FormatDateTime(e.locale, t, opts)
+}
+
+// height is the plot height: the size's token, shrunk on narrow containers so a
+// phone does not get a tall, thin chart.
+func (e *env) height() float64 {
+	base := mt.height[e.size]
+	if base == 0 {
+		base = mt.height[kit.SizeMd]
+	}
+	return math.Min(base, math.Max(e.w*0.75, base*0.6))
+}
+
+// say is what the screen reader announces for a value.
+func (e *env) say(head, name, value string) string {
+	switch {
+	case head != "" && name != "":
+		return e.msg("ch.point", "label", head, "name", name, "value", value)
+	case head != "":
+		return e.msg("ch.value", "name", head, "value", value)
+	}
+	return e.msg("ch.value", "name", name, "value", value)
+}
+
+// ---- svg helpers ---------------------------------------------------------------
+
+func at(k, v string) h.Item             { return h.Attr(k, v) }
+func atf(k string, v float64) h.Item    { return h.Attr(k, num(v)) }
+func el(tag string, i ...h.Item) h.Node { return h.Elem(tag, i...) }
+
+// txt is an SVG text element.
+func txt(style h.Item, x, y float64, anchor, s string) h.Node {
+	return h.Elem("text", style, atf("x", x), atf("y", y), at("text-anchor", anchor), at("dominant-baseline", "central"), h.T(s))
+}
+
+// seriesAttr is the data-s number of series i.
+func seriesAttr(i int) h.Item { return h.Attr("data-s", strconv.Itoa(i%8+1)) }
+
+// truncate shortens s to about px wide with an ellipsis.
+func truncate(s string, px, font float64) string {
+	if textW(s, font) <= px {
+		return s
+	}
+	keep := int(px/(font*mt.glyph)) - 1
+	if keep < 1 {
+		return ""
+	}
+	r := []rune(s)
+	if keep >= len(r) {
+		return s
+	}
+	return strings.TrimSpace(string(r[:keep])) + "\u2026"
+}
+
+// finite reports whether v can be drawn.
+func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
