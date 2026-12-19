@@ -136,7 +136,8 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 			return o.Placeholder.Getter(ctx)(t)
 		}))
 	}
-	box := h.Div(cMultiBox, h.On("click", func(h.Event) { list.field.Focus() }), chips, h.Input(in...))
+	// Presentational: the click only moves focus to the input, which has the keyboard.
+	box := h.Div(cMultiBox, h.Role("presentation"), h.On("click", func(h.Event) { list.field.Focus() }), chips, h.Input(in...))
 	return h.Div(cWrapRel, box, list.panel(ctx, opts), h.Div(ds.SrOnly, h.Aria("live", "polite"), h.Text(status.Get)))
 }
 

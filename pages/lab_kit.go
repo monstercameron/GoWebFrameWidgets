@@ -110,7 +110,7 @@ func ratingLab() *lab {
 		}
 		g.add("Invalid", "invalid // rx.Getter[bool]")
 		g.add("Error", quote(l.sT(t, "error")))
-		l.addCallback(t, g, "onChange", "OnChange", "func(stars int) { /* 0 when cleared */ }")
+		l.addCallback(t, g, "onChange", "OnChange", "func(stars int) { /* zero when cleared */ }")
 		return g.render("kit.Rating(ctx, kit.RatingOpts")
 	})
 }
