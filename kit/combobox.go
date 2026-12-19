@@ -1,0 +1,153 @@
+package kit
+
+import (
+	"context"
+	"strings"
+
+	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+)
+
+// ComboboxOpts parameterises Combobox.
+type ComboboxOpts struct {
+	Common
+	Label       Text
+	Value       *rx.Signal[string] // the chosen option's value; with AllowCustom, the text as typed
+	Options     []Option           // suggestions, filtered as the user types
+	Placeholder Text
+	AllowCustom bool // text that matches no option is a valid value
+	Required    bool
+	Invalid     rx.Getter[bool]
+	Error       Text
+	NoResults   Text         // shown when nothing matches; default "No matches"
+	OnInput     func(string) // every edit of the text, for suggestions that load as the user types
+	OnChange    func(string) // a value was committed: an option chosen, or text accepted
+}
+
+// Combobox renders a text field with a popup list of suggestions that narrows
+// as the user types (WAI-ARIA combobox with a listbox). Without AllowCustom it
+// is a searchable select; with it, a text field that offers suggestions.
+// Arrow keys move through the list, Enter chooses, Escape closes.
+func Combobox(ctx context.Context, o ComboboxOpts) h.Node {
+	if ds.Dev {
+		warn("Combobox", o.Common, o.Label, o.problems())
+	}
+	if o.Value == nil {
+		o.Value = rx.New("")
+	}
+	if o.NoResults.Zero() {
+		o.NoResults = Msg("kit.nomatches")
+	}
+	id := o.ElementID(ctx, "cbx")
+	common := []h.Item{h.ID(id), o.SizeAttr(), h.AutoComplete("off")}
+	if !o.AriaLabel.Zero() {
+		common = append(common, o.AriaLabel.Attr(ctx, "aria-label"))
+	}
+	if o.Required {
+		common = append(common, h.Aria("required", "true"))
+	}
+	if o.Invalid != nil {
+		common = append(common, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
+	}
+	common = append(common, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
+	common = append(common, o.disabledItems()...)
+	common = append(common, o.Attrs...)
+	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, id, common) })
+	return o.Themed(h.Div(cField, fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+}
+
+// build is the field and popup in the current language.
+func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.Node {
+	opts := newComboOptions(ctx, o.Options)
+	// shown is what the field says for a value: the option's label, or the text
+	// itself when custom text is allowed.
+	shown := func(v string) string {
+		if i := indexOf(opts, v); i >= 0 {
+			return opts[i].Label
+		}
+		if o.AllowCustom {
+			return v
+		}
+		return ""
+	}
+	commit := func(v string) {
+		if o.Value.Peek() == v {
+			return
+		}
+		o.Value.Set(v)
+		emit(o.OnChange, v)
+	}
+	cb := a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: opts, InitialValue: o.Value.Peek(), InitialQuery: shown(o.Value.Peek()),
+		OnSelect: func(opt a11y.ComboboxOption) { commit(opt.Value) }})
+	list := &comboList{cb: cb, noResults: o.NoResults}
+	query := cb.QuerySignal()
+
+	// A value set by code shows in the field.
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		v := o.Value.Get(t)
+		if want := shown(v); query.Peek() != want {
+			query.Set(want)
+		}
+		cb.SelectedSignal().Set(v)
+	})
+	// accept turns what is typed into the value: the option with that label, or
+	// the text when that is allowed, or nothing when the field was emptied.
+	accept := func() {
+		q := strings.TrimSpace(query.Peek())
+		switch i := slicesIndexLabel(opts, q); {
+		case q == "":
+			commit("")
+		case i >= 0:
+			commit(opts[i].Value)
+			query.Set(opts[i].Label)
+		case o.AllowCustom:
+			commit(q)
+		default:
+			query.Set(shown(o.Value.Peek()))
+		}
+	}
+	leave := func(h.Event) {
+		cb.Close()
+		cb.ActiveIndexSignal().Set(-1)
+		accept()
+	}
+
+	in := append([]h.Item{cInput, h.Type("text"), h.Attr("data-trail", "clear"), h.Ref(&list.field),
+		// This runs before the model's handler, so it sees whether an option was
+		// highlighted when Enter was pressed.
+		h.OnKeyDown(func(e h.Event) {
+			if e.Key() == "Enter" && !e.IsComposing() && (!cb.OpenSignal().Peek() || cb.ActiveIndexSignal().Peek() < 0) {
+				accept()
+				cb.Close()
+				e.PreventDefault()
+			}
+		}),
+		cb.Input(), h.OnBlur(leave),
+		h.OnInput(func(e h.Event) { emit(o.OnInput, e.Value()) })}, common...)
+	if !o.Placeholder.Zero() {
+		in = append(in, o.Placeholder.Attr(ctx, "placeholder"))
+	}
+	toggle := []h.Item{cChevron, h.Type("button"), h.TabIndex(-1), h.Aria("controls", cb.ListboxID()), Msg("kit.options").Attr(ctx, "aria-label"),
+		h.BindAttr("aria-expanded", func(t *rx.Track) string { return cbState(cb.OpenSignal().Get(t)) }),
+		// Pressing the button must not take focus from the field.
+		h.On("mousedown", func(h.Event) {}, h.Prevent()),
+		h.Click(func() {
+			list.field.Focus()
+			cb.Toggle()
+		}), h.T("\u25be")}
+	toggle = append(toggle, o.disabledItems()...)
+	return h.Div(cWrapRel, h.Input(in...), h.Button(toggle...), list.panel(ctx, opts))
+}
+
+// slicesIndexLabel finds the option whose label equals text, ignoring case.
+func slicesIndexLabel(options []a11y.ComboboxOption, text string) int {
+	for i, o := range options {
+		if !o.Disabled && strings.EqualFold(o.Label, text) {
+			return i
+		}
+	}
+	return -1
+}

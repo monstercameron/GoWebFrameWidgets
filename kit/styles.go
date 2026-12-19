@@ -112,7 +112,7 @@ var (
 		ds.Attr(`[readonly]`, "background: var(--fw-surface-alt)"),
 		// Phones zoom the page when a focused field's text is under 16px.
 		css.Media(ds.Coarse, ds.Decl("font-size: var(--fw-text-lg)")...))
-	cTextarea = ds.SX("resize: vertical", ds.Attr(`[data-size]`, "min-height: var(--fw-size-textarea)"))
+	cTextarea = ds.SX("resize: vertical", ds.Attr(`[data-grow="true"]`, "field-sizing: content; resize: none"), ds.Attr(`[data-size]`, "min-height: var(--fw-size-textarea)"))
 	cSelect   = ds.SX("appearance: auto; cursor: pointer")
 	cRange    = ds.SX("width: 100%; margin: 0; accent-color: var(--fw-red); cursor: pointer", ds.FocusRing)
 	cWrapRel  = ds.SX("position: relative; display: flex; align-items: center")

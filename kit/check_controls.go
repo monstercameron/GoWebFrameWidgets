@@ -4,6 +4,7 @@ package kit
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -114,6 +115,9 @@ func (o TextFieldOpts) problems() []string {
 		p = append(p, nilSignal("Value", `rx.New("")`))
 	}
 	p = append(p, unknown("Kind", o.Kind, "", KindText, KindEmail, KindNumber, KindPassword, KindSearch, KindTel, KindURL)...)
+	if o.Rows < 0 {
+		p = append(p, "Rows is negative, so the default height is used")
+	}
 	if o.MaxLength > 0 && o.MinLength > o.MaxLength {
 		p = append(p, "MinLength is greater than MaxLength, so no text is valid")
 	}
@@ -136,6 +140,8 @@ func (o TextFieldOpts) problems() []string {
 		if len(o.Suggestions) > 0 {
 			p = append(p, "Suggestions are ignored on a Multiline field")
 		}
+	} else if o.Rows != 0 || o.AutoGrow {
+		p = append(p, "Rows and AutoGrow apply only to a Multiline field")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -329,6 +335,250 @@ func (o DisclosureOpts) problems() []string {
 	}
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by Disclosure; put the text in Body")
+	}
+	return p
+}
+
+func (o SearchFieldOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	if o.Value == nil {
+		p = append(p, nilSignal("Value", `rx.New("")`))
+	}
+	if o.Debounce < 0 {
+		p = append(p, "Debounce is negative, so it is ignored")
+	}
+	if o.Debounce > 0 && o.OnSearch == nil {
+		p = append(p, "Debounce does nothing without OnSearch")
+	}
+	if o.Submit && o.OnSearch == nil {
+		p = append(p, "Submit shows a button that does nothing without OnSearch")
+	}
+	return p
+}
+
+func (o RatingOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	if o.Max < 0 {
+		p = append(p, "Max is negative, so 5 stars are shown")
+	}
+	if o.Max > maxStars {
+		p = append(p, "Max "+strconv.Itoa(o.Max)+" is more stars than fit a row to choose from; "+strconv.Itoa(maxStars)+" is the most that is easy to use")
+	}
+	if o.Value == nil {
+		return append(p, nilSignal("Value", "rx.New(0)"))
+	}
+	n := o.Max
+	if n <= 0 {
+		n = 5
+	}
+	if v := o.Value.Peek(); v < 0 || v > n {
+		p = append(p, "Value "+strconv.Itoa(v)+" is outside 0 to "+strconv.Itoa(n)+", so no star shows as chosen")
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
+}
+
+// maxStars is the most stars Rating is meant for.
+const maxStars = 10
+
+func (o RangeSliderOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	unset := o.Min == 0 && o.Max == 0
+	low, high := o.Min, o.Max
+	if unset {
+		high = 100
+	}
+	if !unset && o.Max <= o.Min {
+		return append(p, "Max must be greater than Min, so the range is Min to Min+100")
+	}
+	if o.Low == nil {
+		p = append(p, nilSignal("Low", "rx.New(0.0)"))
+	} else {
+		p = append(p, outside("Low", o.Low.Peek(), &low, &high)...)
+	}
+	if o.High == nil {
+		p = append(p, nilSignal("High", "rx.New(100.0)"))
+	} else {
+		p = append(p, outside("High", o.High.Peek(), &low, &high)...)
+	}
+	if o.Low != nil && o.High != nil && o.Low.Peek() > o.High.Peek() {
+		p = append(p, "Low is greater than High, so the thumbs start crossed")
+	}
+	if o.Step < 0 {
+		p = append(p, "Step is negative, so 1 is used")
+	}
+	if o.MinGap < 0 {
+		p = append(p, "MinGap is negative, so 0 is used")
+	}
+	if o.MinGap >= high-low {
+		p = append(p, "MinGap is as wide as the range, so the thumbs cannot move")
+	}
+	return p
+}
+
+func (o ComboboxOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	if o.Value == nil {
+		p = append(p, nilSignal("Value", `rx.New("")`))
+	}
+	if len(o.Options) == 0 && !o.AllowCustom {
+		p = append(p, "Options is empty and AllowCustom is off, so there is nothing to choose")
+	}
+	if len(o.Options) > 0 {
+		p = append(p, optionProblems(o.Options)...)
+	}
+	if !o.AllowCustom {
+		p = append(p, strayValue(o.Value, o.Options)...)
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
+}
+
+func (o MultiSelectOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	p = append(p, optionProblems(o.Options)...)
+	if o.Values == nil {
+		p = append(p, nilSignal("Values", "kit.NewList()"))
+	} else {
+		p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+		if o.Max > 0 && len(o.Values.Peek()) > o.Max {
+			p = append(p, "Values holds "+strconv.Itoa(len(o.Values.Peek()))+" values, more than Max "+strconv.Itoa(o.Max))
+		}
+	}
+	if o.Max < 0 {
+		p = append(p, "Max is negative, so there is no limit")
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
+}
+
+// strayValues reports chosen values that no option carries or that repeat.
+func strayValues(values []string, options []Option) []string {
+	var p []string
+	seen := map[string]bool{}
+	for _, v := range values {
+		switch {
+		case seen[v]:
+			p = append(p, "Values repeats "+strconv.Quote(v))
+		case len(options) > 0 && !hasValue(options, v):
+			p = append(p, "Values has "+strconv.Quote(v)+", which matches no option, so it shows as a chip no list entry can remove")
+		}
+		seen[v] = true
+	}
+	return p
+}
+
+func (o PinInputOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	if o.Value == nil {
+		p = append(p, nilSignal("Value", `rx.New("")`))
+	}
+	if o.Length < 0 {
+		p = append(p, "Length is negative, so 6 cells are shown")
+	}
+	if o.Length > maxPin {
+		p = append(p, "Length "+strconv.Itoa(o.Length)+" is more cells than fit a row on a phone; "+strconv.Itoa(maxPin)+" is the most that is easy to use")
+	}
+	n := o.Length
+	if n <= 0 {
+		n = 6
+	}
+	if o.Value != nil {
+		v := o.Value.Peek()
+		for _, r := range v {
+			if !(r >= '0' && r <= '9') && !(o.Alphanumeric && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')) {
+				p = append(p, "Value "+strconv.Quote(v)+" holds characters the cells refuse, so they are dropped; set Alphanumeric for letters")
+				break
+			}
+		}
+		if len([]rune(v)) > n {
+			p = append(p, "Value is longer than Length "+strconv.Itoa(n)+", so the extra characters are dropped")
+		}
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
+}
+
+// maxPin is the most cells PinInput is meant for.
+const maxPin = 12
+
+func (o ToggleGroupOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	p = append(p, optionProblems(o.Options)...)
+	if o.Values == nil {
+		return append(p, nilSignal("Values", "kit.NewList()"))
+	}
+	p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+	if !o.Multiple && len(o.Values.Peek()) > 1 {
+		p = append(p, "Values holds several values but Multiple is off, so the first press replaces them")
+	}
+	if !o.Description.Zero() {
+		p = append(p, "Description is not shown by ToggleGroup; put the text beside it")
+	}
+	return p
+}
+
+func (o CheckboxGroupOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
+	p = append(p, optionProblems(o.Options)...)
+	p = append(p, unknownLayout("Layout", o.Layout)...)
+	if o.Values == nil {
+		p = append(p, nilSignal("Values", "kit.NewList()"))
+	} else {
+		p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+	}
+	if o.SelectAll && len(o.Options) < 2 {
+		p = append(p, "SelectAll needs at least two options to be useful")
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
+}
+
+func unknownLayout(field string, l RadioLayout) []string {
+	if l < RadioStack || l > RadioCards {
+		return []string{field + " " + strconv.Itoa(int(l)) + " is not RadioStack, RadioInline or RadioCards"}
+	}
+	return nil
+}
+
+func (o ChipOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	if o.Removable && o.OnRemove == nil {
+		p = append(p, "Removable shows a remove button that does nothing without OnRemove; drop the chip there")
+	}
+	if !o.Removable && o.OnRemove != nil {
+		p = append(p, "OnRemove never fires without Removable")
+	}
+	if o.OnChange != nil && o.Selected == nil {
+		p = append(p, "OnChange never fires without Selected, which makes the chip a toggle")
+	}
+	return p
+}
+
+func (o LinkOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
+	switch {
+	case o.Href == "":
+		p = append(p, "Href is empty, so this is plain text and not a link")
+	case !o.External && strings.Contains(o.Href, "://"):
+		p = append(p, "Href is a full URL but External is off, so it opens in this tab with no hint")
+	case o.External && !strings.Contains(o.Href, "://"):
+		p = append(p, "External is set but Href is a path in this app, which opens in a new tab and loses its state")
+	}
+	return p
+}
+
+func (o FieldsetOpts) problems() []string {
+	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
+	p = append(p, unknown("Layout", o.Layout, FieldsetStack, FieldsetInline, FieldsetGrid)...)
+	if len(o.Body) == 0 {
+		p = append(p, "Body is empty, so the group has nothing in it")
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
+}
+
+func (o KbdOpts) problems() []string {
+	p := o.Common.Problems()
+	if strings.TrimSpace(o.Keys) == "" {
+		p = append(p, "Keys is empty, so nothing is drawn")
+	}
+	if strings.Contains(o.Keys, " ") {
+		p = append(p, "Keys has a space; separate the keys of a combination with +, as in Ctrl+K")
 	}
 	return p
 }
