@@ -360,3 +360,45 @@ func TestCatalogsHaveTheSameKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestNoMatchesKeepsTheListAndTheText(t *testing.T) {
+	options := []Option{{Value: "ber", Label: Lit("Berlin")}, {Value: "cai", Label: Lit("Cairo")}}
+	builders := map[string]func(ctx context.Context) h.Node{
+		"combobox": func(ctx context.Context) h.Node {
+			return Combobox(ctx, ComboboxOpts{Label: Lit("City"), Value: rx.New(""), Options: options})
+		},
+		"multiselect": func(ctx context.Context) h.Node {
+			return MultiSelect(ctx, MultiSelectOpts{Label: Lit("Cities"), Values: NewList(), Options: options})
+		},
+		"select": func(ctx context.Context) h.Node {
+			return Select(ctx, SelectOpts{Label: Lit("City"), Value: rx.New(""), Options: options, Searchable: true})
+		},
+	}
+	for name, build := range builders {
+		t.Run(name, func(t *testing.T) {
+			dom := testkit.Mount(t, build)
+			in := dom.ByRole("combobox")
+			in.Input("zzz")
+			if v := attrOf(t, in, "aria-expanded"); v != "true" {
+				t.Fatalf("got aria-expanded %q after typing, want true", v)
+			}
+			if n := len(dom.QueryAll(`[role="listbox"]`)); n != 1 {
+				t.Errorf("got %d listboxes while expanded with no match, want 1", n)
+			}
+			if id := attrOf(t, in, "aria-controls"); len(dom.QueryAll("#"+id)) != 1 {
+				t.Errorf("aria-controls %q points at nothing", id)
+			}
+			if n := len(dom.QueryAll(`[aria-live="polite"]`)); n == 0 {
+				t.Error("no polite live region")
+			}
+			if !dom.ByText("No matches").Exists() {
+				t.Error("the no-matches message is not shown")
+			}
+			in.KeyDown("ArrowDown")
+			in.KeyDown("Enter")
+			if got := in.Value(); got != "zzz" {
+				t.Errorf("got %q after ArrowDown and Enter, want the typed text kept", got)
+			}
+		})
+	}
+}

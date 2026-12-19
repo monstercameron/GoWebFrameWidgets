@@ -120,6 +120,13 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 		// highlighted when Enter was pressed.
 		h.OnKeyDown(func(e h.Event) {
 			if e.Key() == "Enter" && !e.IsComposing() && (!cb.OpenSignal().Peek() || cb.ActiveIndexSignal().Peek() < 0) {
+				// Text that matches nothing stays in the field, with the "no
+				// matches" row showing, until the user edits it or leaves; Enter
+				// must not wipe what was typed.
+				if q := strings.TrimSpace(query.Peek()); q != "" && !o.AllowCustom && slicesIndexLabel(opts, q) < 0 {
+					e.PreventDefault()
+					return
+				}
 				accept()
 				cb.Close()
 				e.PreventDefault()
