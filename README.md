@@ -74,7 +74,7 @@ func NewApp() *app.App {
   merged, not replaced. Without the catalogue the kit's own strings show in
   English.
 - Build with `-tags production` to leave the development warnings out.
-- Needs GoWebFrameWerks v1.6.27 or newer; `go get` raises yours if it is older.
+- Needs GoWebFrameWerks v1.6.28 or newer; `go get` raises yours if it is older.
 
 ### Widgets
 
@@ -112,7 +112,7 @@ return h.Main(
 Requirements: Go 1.25 or newer, and a Chromium, Firefox or Safari browser.
 
 ```sh
-go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.6.27
+go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.6.28
 fw dev        # builds the client and serves http://127.0.0.1:3000
 ```
 
