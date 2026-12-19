@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"cmp"
 	"context"
 	"strconv"
 	"strings"
@@ -14,86 +15,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-// The pieces a site is made of: links, the bar at the top, the colour mode
+// The pieces a site is made of: the bar at the top, the colour mode
 // button, the title block at the bottom and the shell around them.
-
-// ---- Link ----------------------------------------------------------------------
-
-// LinkOpts parameterises Link.
-type LinkOpts struct {
-	kit.Common
-	Label    kit.Text
-	Href     string // a plain address
-	Route    string // a page of this app; wins over Href and navigates without a reload
-	External bool   // opens in a new tab and says so to screen readers
-	Quiet    bool   // no underline until hovered
-	OnClick  func()
-}
-
-var linkStyle = sized("color: var(--fw-fg); font-size: var(--c-text); text-decoration-line: underline; text-decoration-color: var(--fw-steel); text-underline-offset: var(--fw-size-underline-offset); text-decoration-thickness: var(--fw-border-width); border-radius: var(--fw-radius-sm); overflow-wrap: break-word; transition: var(--fw-transition-fill)",
-	ds.Hover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
-	ds.Attr(`[data-quiet="true"]`, "text-decoration-line: none"),
-	ds.Attr(`[data-disabled="true"]`, disabledLook))
-
-// Link is the site's text link: underlined in steel, blue on hover.
-func Link(ctx context.Context, o LinkOpts) h.Node {
-	if ds.Dev {
-		var p []string
-		if o.Href == "" && o.Route == "" && o.OnClick == nil {
-			p = append(p, "has no Href or Route, so it goes nowhere")
-		}
-		if o.Label.Zero() && o.AriaLabel.Zero() {
-			p = append(p, "has no Label")
-		}
-		warn("Link", o.Common, p)
-	}
-	id := o.ElementID(ctx, "link")
-	items := append(box(ctx, o.Common, id, linkStyle), h.Attr("data-quiet", strconv.FormatBool(o.Quiet)))
-	if o.OnClick != nil {
-		items = append(items, h.Click(o.OnClick))
-	}
-	items = append(items, o.Label.Node(ctx))
-	if o.External {
-		items = append(items, h.Target("_blank"), h.Rel("noopener noreferrer"), h.Span(ds.SrOnly, kit.Msg("wg.newtab").Node(ctx)))
-	}
-	if o.Route != "" {
-		return o.Themed(router.Link(o.Route, items...), false)
-	}
-	return o.Themed(h.A(append(items, h.Href(o.Href))...), false)
-}
-
-// ---- Kbd -----------------------------------------------------------------------
-
-// KbdOpts parameterises Kbd.
-type KbdOpts struct {
-	kit.Common
-	Keys []string // one key cap each, such as "Ctrl" and "K"
-}
-
-var (
-	kbdWrap = sized("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); font-size: var(--fw-text-sm); color: var(--fw-muted)")
-	kbdKey  = ds.SX("display: inline-block; min-width: var(--fw-size-key); padding: 0 var(--fw-space-xs); text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-tight); color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-subtle); border-bottom-width: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm)")
-)
-
-// Kbd shows a keyboard shortcut as key caps.
-func Kbd(ctx context.Context, o KbdOpts) h.Node {
-	if ds.Dev {
-		var p []string
-		if len(o.Keys) == 0 {
-			p = append(p, "Keys is empty")
-		}
-		warn("Kbd", o.Common, p)
-	}
-	id := o.ElementID(ctx, "kbd")
-	items := box(ctx, o.Common, id, kbdWrap)
-	for i, k := range o.Keys {
-		if i > 0 {
-			items = append(items, glyph("+"))
-		}
-		items = append(items, h.Elem("kbd", kbdKey, h.T(k)))
-	}
-	return o.Themed(h.Span(items...), false)
-}
 
 // ---- NavBar --------------------------------------------------------------------
 
@@ -306,7 +229,7 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 		if len(c.Links) > 0 {
 			list := []h.Item{footLinks, footValue}
 			for _, l := range c.Links {
-				list = append(list, h.Li(Link(ctx, LinkOpts{Common: kit.Common{Size: o.Size}, Label: l.Label, Href: l.Href, Route: l.Route, External: l.External})))
+				list = append(list, h.Li(kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size}, Label: l.Label, Href: cmp.Or(l.Route, l.Href), External: l.External})))
 			}
 			cell = append(cell, h.Ul(list...))
 		}

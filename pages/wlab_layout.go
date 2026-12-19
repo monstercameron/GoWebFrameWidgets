@@ -213,7 +213,7 @@ func calloutLab() *lab {
 			o := widgets.CalloutOpts{Common: demo(l), Tone: tones[l.s("tone")], Title: l.text("title"), Text: l.text("text"), Icon: l.s("icon")}
 			if l.b("body") {
 				o.Body = func(ctx context.Context) h.Node {
-					return widgets.Link(ctx, widgets.LinkOpts{Common: kit.Common{ID: "demo-callout-link"}, Label: kit.Lit("See the log"), Href: "#lab-callout"})
+					return kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "demo-callout-link"}, Label: kit.Lit("See the log"), Href: "#lab-callout"})
 				}
 			}
 			return wide(widgets.Callout(ctx, o))

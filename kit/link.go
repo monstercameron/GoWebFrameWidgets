@@ -61,8 +61,8 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 }
 
 var (
-	cLink = csx("display: inline; min-width: 0; overflow-wrap: break-word; font-size: var(--c-text); font-weight: var(--fw-weight-medium); color: var(--fw-cyan-hi); text-decoration: underline; text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-color)",
-		ds.Hover("color: var(--fw-fg)"), ds.FocusRing,
+	cLink = csx("display: inline; min-width: 0; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); text-decoration: underline; text-decoration-color: var(--fw-steel); text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-color)",
+		ds.Hover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
 		ds.Attr(`[data-quiet="true"]`, "text-decoration-color: transparent; color: inherit"),
 		css.AttrSel(`[data-quiet="true"]`, css.Hover(ds.Decl("text-decoration-color: currentColor")...)),
 		ds.Attr(`[aria-current="page"]`, "font-weight: var(--fw-weight-bold)"),

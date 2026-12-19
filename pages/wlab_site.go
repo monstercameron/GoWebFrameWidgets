@@ -94,54 +94,6 @@ func modeToggleLab() *lab {
 		})
 }
 
-func linkLab() *lab {
-	params := []*param{
-		content("label", "Label", "Read the guide"),
-		content("href", "Href", "https://example.com/guide"),
-		toggle("external", "External", true),
-		toggle("quiet", "Quiet", false),
-	}
-	return widgetLab("navigation", "link", "Link", events(params, "OnClick"),
-		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.LinkOpts{Common: demo(l), Label: l.text("label"), Href: l.s("href"), External: l.b("external"), Quiet: l.b("quiet")}
-			if l.b("onClick") {
-				o.OnClick = func() { l.logf("OnClick()") }
-			}
-			return widgets.Link(ctx, o)
-		},
-		func(t *rx.Track, l *lab) string {
-			g := sourceFor(t, l)
-			g.str("label", "Label")
-			g.plain("href", "Href")
-			g.yes("external", "External")
-			g.yes("quiet", "Quiet")
-			g.on("OnClick", "func() { /* followed */ }")
-			return g.call("Link", "LinkOpts")
-		})
-}
-
-func kbdLab() *lab {
-	params := []*param{
-		content("keys", "Keys", "Ctrl K"),
-	}
-	return widgetLab("data", "kbd", "Kbd", events(params),
-		func(ctx context.Context, l *lab) h.Node {
-			return widgets.Kbd(ctx, widgets.KbdOpts{Common: demo(l), Keys: fieldsOf(l.s("keys"))})
-		},
-		func(t *rx.Track, l *lab) string {
-			g := sourceFor(t, l)
-			var keys string
-			for i, k := range fieldsOf(g.val("keys")) {
-				if i > 0 {
-					keys += ", "
-				}
-				keys += strconv.Quote(k)
-			}
-			g.add("Keys", "[]string{"+keys+"}")
-			return g.call("Kbd", "KbdOpts")
-		})
-}
-
 func footerLab() *lab {
 	params := []*param{
 		content("label", "Label", "Title block"),
@@ -314,7 +266,7 @@ func heroLab() *lab {
 			if l.b("controls") {
 				o.Controls = func(ctx context.Context) h.Node {
 					return h.Div(ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-hero-go"}, Label: kit.Lit("Get started")}),
-						widgets.Link(ctx, widgets.LinkOpts{Common: kit.Common{ID: "demo-hero-link"}, Label: kit.Lit("Read the docs"), Href: "#lab-hero"}))
+						kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "demo-hero-link"}, Label: kit.Lit("Read the docs"), Href: "#lab-hero"}))
 				}
 			}
 			if l.b("visual") {

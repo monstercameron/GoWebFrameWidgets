@@ -24,17 +24,6 @@ var siteRef = map[string][]refRow{
 		{"IconOnly", "bool", "false", "Only the icon on the button.", ""},
 		{"OnChange", "func(string)", "nil", "The visitor chose a mode; empty means the system's.", ""},
 	},
-	"link": {
-		{"Label", "kit.Text", "none", "The words of the link.", ""},
-		{"Href", "string", `""`, "A plain address.", ""},
-		{"Route", "string", `""`, "A page of this app; navigates without a reload and wins over Href.", ""},
-		{"External", "bool", "false", "Opens in a new tab and says so to screen readers.", ""},
-		{"Quiet", "bool", "false", "No underline until hovered.", ""},
-		{"OnClick", "func()", "nil", "The link was followed.", ""},
-	},
-	"kbd": {
-		{"Keys", "[]string", "none", "One key cap each, such as Ctrl and K.", ""},
-	},
 	"footer": {
 		{"Label", "kit.Text", `"Title block"`, "Names the block.", ""},
 		{"Cells", "[]widgets.FooterCell", "none", "Label, Value, Wide, Links.", ""},

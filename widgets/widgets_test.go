@@ -38,8 +38,6 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Footer":          func() h.Node { return Footer(ctx, FooterOpts{}) },
 		"Hero":            func() h.Node { return Hero(ctx, HeroOpts{}) },
 		"HoverCard":       func() h.Node { return HoverCard(ctx, HoverCardOpts{}) },
-		"Kbd":             func() h.Node { return Kbd(ctx, KbdOpts{}) },
-		"Link":            func() h.Node { return Link(ctx, LinkOpts{}) },
 		"List":            func() h.Node { return List(ctx, ListOpts{}) },
 		"ModeToggle":      func() h.Node { return NewModeToggle(ctx, ModeToggleOpts{}).Node(ctx) },
 		"NavBar":          func() h.Node { return NavBar(ctx, NavBarOpts{}) },

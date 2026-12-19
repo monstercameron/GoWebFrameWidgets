@@ -237,7 +237,7 @@ func navRailLab() *lab {
 				}
 				if l.b("footer") {
 					o.Footer = func(ctx context.Context) h.Node {
-						return widgets.Link(ctx, widgets.LinkOpts{Common: kit.Common{ID: "demo-rail-help"}, Label: kit.Lit("Help"), Href: "#lab-navrail", Quiet: true})
+						return kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "demo-rail-help"}, Label: kit.Lit("Help"), Href: "#lab-navrail", Quiet: true})
 					}
 				}
 				if l.b("onSelect") {
