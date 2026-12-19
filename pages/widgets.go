@@ -3,8 +3,11 @@ package pages
 import (
 	"context"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -32,52 +35,105 @@ func inCategory(labs []*lab, category string) []*lab {
 	return out
 }
 
-// WidgetsPage is the widget lab: one widget at a time, every option adjustable,
-// and the Go code that builds it ready to copy.
+// wbCount is the line that says how many widgets the category shows. The rest
+// of the layout is the controls page's sheets.
+var wbCount = ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)")
+
+// WidgetsPage is the widget workbench. Every widget is on the page at once, each in
+// a section of its own with its constructor, a live preview, every option as a
+// labelled input named after its Go field, the Go code and the API table. A
+// sticky sidebar filters by category and indexes the sections, so a person can
+// scan the page and an agent can read it from the text or the accessibility tree.
 func WidgetsPage(ctx context.Context, rc *router.Context, filter *Filter) h.Node {
+	toasts, copy := copier(ctx)
+	labs := widgetLabs()
+	refs := make([]h.ElRef, len(labs))
+	self := func(s string) string { return s }
+	same := func(a, b string) bool { return a == b }
+	shown := func(t *rx.Track, l *lab) bool { c := filter.Type.Get(t); return c == "all" || c == l.category }
+
+	// The index follows the category, so it only lists what the page shows.
+	list := h.ForSlice(func(t *rx.Track) []string { return []string{filter.Type.Get(t)} }, self, same,
+		func(ctx context.Context, category rx.Read[string], _ rx.Read[int]) h.Node {
+			entries := []h.Item{index, kit.Msg("wb.index").Attr(ctx, "aria-label")}
+			for _, l := range inCategory(labs, category.Peek()) {
+				at := slices.IndexFunc(labs, func(o *lab) bool { return o.id == l.id })
+				ref := &refs[at]
+				entries = append(entries, h.Li(indexItem,
+					h.Button(indexBtn, h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
+						h.Span(h.T(l.name)), h.Span(indexCtor, h.T(widgetCtor(l))))))
+			}
+			return h.Ul(entries...)
+		})
+
+	sections := make([]h.Item, 0, len(labs)+1)
+	sections = append(sections, controls)
+	for i, l := range labs {
+		ctor := widgetCtor(l)
+		title := "widget-" + l.id + "-title"
+		sections = append(sections, h.Section(ctlSect, labHidden, h.ID("widget-"+l.id), h.Aria("labelledby", title), h.Ref(&refs[i]), h.Attr("data-category", l.category),
+			h.BindAttr("data-hidden", func(t *rx.Track) string { return strconv.FormatBool(!shown(t, l)) }),
+			h.Div(ctlHead,
+				h.H2(ctlTitle, h.ID(title), h.T(l.name)),
+				h.Code(ctlSig, h.T(widgetSignature(ctor, l))),
+				h.Span(ctlParams, h.Span(kit.Msg("ctl.params").Node(ctx)), h.Span(ds.TNum, h.T(strconv.Itoa(len(l.params)))))),
+			l.form(ctx, func(*rx.Track) bool { return true }, copy)))
+	}
+
+	typeOpts := make([]kit.Option, len(Types))
+	for i, t := range Types {
+		typeOpts[i] = kit.Option{Value: t, Label: kit.Msg("wb.type." + t)}
+	}
+	count := kit.Fn(func(t *rx.Track) string {
+		return kit.Msg("wb.count", i18n.Str("shown", strconv.Itoa(len(inCategory(labs, filter.Type.Get(t))))), i18n.Str("total", strconv.Itoa(len(labs)))).Resolve(ctx)
+	})
+
 	return h.Main(ctlPage,
-		Header(ctx, kit.Msg("w.title"), kit.Msg("w.lead")),
-		WidgetLab(ctx, filter),
-	)
+		h.Header(headWrap,
+			h.P(headKick, kit.Msg("wb.kicker").Node(ctx)),
+			h.H1(headTitle, kit.Msg("w.title").Node(ctx)),
+			h.P(headLead, kit.Msg("wb.lead").Node(ctx))),
+		h.Div(bench,
+			h.Aside(side, kit.Msg("wb.side").Attr(ctx, "aria-label"),
+				h.Section(sideBlock, h.Aria("labelledby", "wb-filter-title"),
+					h.H2(sideTitle, h.ID("wb-filter-title"), kit.Msg("wb.filter").Node(ctx)),
+					kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: "wb-category", Size: kit.SizeSm}, Label: kit.Msg("wb.filter"), Value: filter.Type, Options: typeOpts, Wrap: true}),
+					h.P(wbCount, h.Role("status"), count.Node(ctx))),
+				h.Nav(sideBlock, h.Aria("labelledby", "wb-index-title"),
+					h.H2(sideTitle, h.ID("wb-index-title"), kit.Msg("wb.index").Node(ctx)),
+					list)),
+			h.Div(sections...)),
+		toasts)
 }
 
-// WidgetLab is the picker and the form of the picked widget. Only that widget is
-// built, so overlays and hotkeys of the others stay out of the page.
-func WidgetLab(ctx context.Context, filter *Filter) h.Node {
-	labs := widgetLabs()
-	selected := rx.New(labs[0].id)
-	// The picked widget stays inside the filtered category.
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		list := inCategory(labs, filter.Type.Get(t))
-		now := selected.Peek()
-		if len(list) > 0 && !slices.ContainsFunc(list, func(l *lab) bool { return l.id == now }) {
-			selected.Set(list[0].id)
-		}
-	})
-	same := func(a, b string) bool { return a == b }
-	self := func(s string) string { return s }
+// widgetCtor is the widgets function a lab's code calls, such as widgets.Dialog.
+func widgetCtor(l *lab) string {
+	code := l.code(rx.Untracked(), l)
+	if i := strings.Index(code, "widgets."); i >= 0 {
+		code = code[i:]
+	}
+	name, _, _ := strings.Cut(code, "(")
+	return name
+}
 
-	picker := h.ForSlice(func(t *rx.Track) []string { return []string{filter.Type.Get(t)} }, self, same,
-		func(ctx context.Context, category rx.Read[string], _ rx.Read[int]) h.Node {
-			list := inCategory(labs, category.Peek())
-			opts := make([]kit.Option, len(list))
-			for i, l := range list {
-				opts[i] = kit.Option{Value: l.id, Label: kit.Lit(l.name)}
-			}
-			return kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: "widget-picker"}, Label: kit.Msg("w.pick"), Value: selected, Options: opts, Wrap: true})
-		})
-
-	toasts, copy := copier(ctx)
-	form := h.ForSlice(func(t *rx.Track) []string { return []string{selected.Get(t)} }, self, same,
-		func(ctx context.Context, id rx.Read[string], _ rx.Read[int]) h.Node {
-			i := slices.IndexFunc(labs, func(l *lab) bool { return l.id == id.Peek() })
-			return labs[max(i, 0)].form(ctx, func(*rx.Track) bool { return true }, copy)
-		})
-
-	return h.Section(ds.Panel, ds.ColStack,
-		h.H3(ds.PlateTitle, kit.Msg("w.lab").Node(ctx)),
-		h.P(ds.Muted, kit.Msg("lab.note").Node(ctx)),
-		picker, form, toasts)
+// widgetSignature is how the constructor is written, with its options type.
+func widgetSignature(ctor string, l *lab) string {
+	opts, result := ctor+"Opts", "h.Node"
+	switch l.id {
+	case "emptystate":
+		opts = "widgets.EmptyOpts"
+	case "splitpane":
+		opts = "widgets.SplitOpts"
+	case "command":
+		opts = "widgets.CommandOpts"
+	case "table", "datatable":
+		opts += "[T]"
+	case "toaster", "modetoggle":
+		// Their constructors return a handle; its Node method renders it.
+		opts = "widgets." + strings.TrimPrefix(ctor, "widgets.New") + "Opts"
+		result = "*widgets." + strings.TrimPrefix(ctor, "widgets.New")
+	}
+	return ctor + "(ctx context.Context, o " + opts + ") " + result
 }
 
 // copier puts code on the clipboard and says how that went in a toast.
