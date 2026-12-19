@@ -30,7 +30,7 @@ type LinkOpts struct {
 	OnClick  func()
 }
 
-var linkStyle = sized("color: var(--fw-fg); font-size: var(--c-text); text-decoration-line: underline; text-decoration-color: var(--fw-steel); text-underline-offset: 0.22em; text-decoration-thickness: var(--fw-border-width); border-radius: var(--fw-radius-sm); overflow-wrap: break-word; transition: var(--fw-transition-fill)",
+var linkStyle = sized("color: var(--fw-fg); font-size: var(--c-text); text-decoration-line: underline; text-decoration-color: var(--fw-steel); text-underline-offset: var(--fw-size-underline-offset); text-decoration-thickness: var(--fw-border-width); border-radius: var(--fw-radius-sm); overflow-wrap: break-word; transition: var(--fw-transition-fill)",
 	ds.Hover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
 	ds.Attr(`[data-quiet="true"]`, "text-decoration-line: none"),
 	ds.Attr(`[data-disabled="true"]`, disabledLook))
@@ -72,7 +72,7 @@ type KbdOpts struct {
 
 var (
 	kbdWrap = sized("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); font-size: var(--fw-text-sm); color: var(--fw-muted)")
-	kbdKey  = ds.SX("display: inline-block; min-width: 1.6em; padding: 0 var(--fw-space-xs); text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-tight); color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-subtle); border-bottom-width: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm)")
+	kbdKey  = ds.SX("display: inline-block; min-width: var(--fw-size-key); padding: 0 var(--fw-space-xs); text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-tight); color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-subtle); border-bottom-width: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm)")
 )
 
 // Kbd shows a keyboard shortcut as key caps.

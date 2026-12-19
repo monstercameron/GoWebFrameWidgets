@@ -253,7 +253,7 @@ type PageHeaderOpts struct {
 
 var (
 	pageHead  = ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; padding-bottom: var(--fw-space-lg)")
-	pageTitle = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-display); letter-spacing: var(--fw-tracking-display); max-width: 22ch; text-wrap: balance; overflow-wrap: break-word")
+	pageTitle = ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-display); letter-spacing: var(--fw-tracking-display); max-width: var(--fw-size-title); text-wrap: balance; overflow-wrap: break-word")
 	pageLead  = ds.SX("margin: 0; font-size: var(--fw-text-lead); line-height: var(--fw-leading-body); color: var(--fw-fg-soft); max-width: var(--fw-size-lead); text-wrap: pretty")
 	pageKick  = ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)")
 )
@@ -293,7 +293,8 @@ type HeroOpts struct {
 var (
 	heroStyle = sized("display: grid; grid-template-columns: var(--fw-cols-hero); grid-template-rows: auto 1fr; gap: var(--fw-space-lg) var(--fw-space-hero); min-width: 0; padding-bottom: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg)",
 		css.GridTemplateAreas(`"copy visual" "controls visual"`),
-		css.Media(belowSplit, css.GridTemplateAreas(`"copy" "visual" "controls"`), css.RawDecl("grid-template-columns", "var(--fw-cols-one)")))
+		css.Media(belowSplit, css.GridTemplateAreas(`"copy" "visual" "controls"`)),
+		css.Media(belowSplit, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))
 	heroCopy   = ds.SX("grid-area: copy; display: flex; flex-direction: column; gap: var(--fw-space-copy); min-width: 0; padding-top: var(--fw-space-md)")
 	heroCtrl   = ds.SX("grid-area: controls; display: flex; flex-direction: column; gap: var(--fw-space-lg); min-width: 0")
 	heroVisual = ds.SX("grid-area: visual; display: flex; flex-direction: column; gap: var(--fw-space-md); align-self: start; min-width: 0")

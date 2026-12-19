@@ -29,6 +29,9 @@ const widgetsFixedTable = `--fw-text-brand|1.3125rem
 --fw-pad-bar-button|0 0.7rem
 --fw-pad-code|var(--fw-space-md)
 --fw-size-hero-title|13ch
+--fw-size-title|22ch
+--fw-size-underline-offset|0.22em
+--fw-size-key|1.6em
 --fw-size-lead|62ch
 --fw-size-note|34ch
 --fw-size-install|35rem

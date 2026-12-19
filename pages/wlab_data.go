@@ -38,6 +38,7 @@ func tableLab() *lab {
 		toggle("dense", "Dense", false),
 		toggle("striped", "Striped", true),
 		toggle("sticky", "Sticky", false),
+		toggle("stack", "Stack", false),
 		flagParam("searchable", "Searchable", true, true).in("behaviour"),
 		flagParam("sortable", "Columns.Sortable", true, true).in("behaviour"),
 		flagParam("descending", "Descending", false, true).in("behaviour"),
@@ -53,7 +54,7 @@ func tableLab() *lab {
 			sortable := l.b("sortable")
 			o := widgets.TableOpts[reading]{Common: demo(l), Caption: l.text("caption"), Empty: l.text("empty"),
 				Rows: rx.NewEqual(rows, func(a, b []reading) bool { return len(a) == 0 && len(b) == 0 }), Key: func(r reading) string { return r.ID },
-				PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), Searchable: l.b("searchable"),
+				PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), Stack: l.b("stack"), Searchable: l.b("searchable"),
 				Descending: l.b("descending"), Loading: l.bFn("loading"), Columns: []widgets.Column[reading]{
 					{ID: "gauge", Title: kit.Lit("Gauge"), Text: func(r reading) string { return r.Gauge }, Sortable: sortable},
 					{ID: "value", Title: kit.Lit("mm"), Text: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: sortable,
@@ -115,6 +116,7 @@ func tableLab() *lab {
 			g.yes("dense", "Dense")
 			g.yes("striped", "Striped")
 			g.yes("sticky", "Sticky")
+			g.yes("stack", "Stack")
 			g.str("empty", "Empty")
 			g.add("Loading", "loading // rx.Getter[bool]")
 			g.on("OnSort", "func(column string, descending bool) { /* sorted */ }")
