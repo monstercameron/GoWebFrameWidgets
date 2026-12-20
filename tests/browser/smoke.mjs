@@ -1,0 +1,189 @@
+import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
+import { createRequire } from "node:module"
+import { setTimeout as delay } from "node:timers/promises"
+import { chromium } from "playwright"
+
+const require = createRequire(import.meta.url)
+const baseURL = process.env.WIDGET_URL || "http://127.0.0.1:34781"
+const routes = ["/widgets", "/controls", "/charts", "/"]
+const errors = []
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+const server = process.env.WIDGET_URL ? null : spawn(process.env.WIDGET_SERVER || "./server", [], {
+  env: { ...process.env, ADDR: new URL(baseURL).host },
+  windowsHide: true, stdio: "inherit",
+})
+
+async function ready() {
+  if (!server) return
+  for (let i = 0; i < 100; i++) {
+    assert.equal(server.exitCode, null, "Showcase server exited before startup")
+    const response = await fetch(new URL("/readyz", baseURL)).catch(() => null)
+    if (response?.ok) return
+    await delay(100)
+  }
+  assert.fail("Showcase server failed readiness check")
+}
+
+async function open(page, path) {
+  const response = await page.goto(path)
+  assert.equal(response.status(), 200, path)
+  await page.waitForFunction(() => window.__FW_WASM_READY__ === true)
+  assert.equal(await page.locator("main").count(), 1, path)
+  assert.equal(await page.locator("h1").count(), 1, path)
+  const repeated = await page.evaluate(() => {
+    const ids = new Set()
+    const duplicates = []
+    for (const { id } of document.querySelectorAll("[id]")) {
+      if (ids.has(id)) duplicates.push(id)
+      ids.add(id)
+    }
+    return duplicates
+  })
+  assert.deepEqual(repeated, [], path + " duplicate IDs")
+}
+
+async function interactions(page) {
+  const $ = selector => page.locator(selector)
+  await open(page, "/widgets?q=VirtualList")
+  const list = $("#demo-virtuallist")
+  const search = $("#wb-search")
+  assert.equal(await $("#demo-form").count(), 0)
+  assert.equal(await list.getByRole("option").count(), 9)
+  await list.press("ArrowDown")
+  assert.equal(await list.getAttribute("aria-activedescendant"), "demo-virtuallist-option-3")
+  assert.ok(await list.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"))
+  await list.press("End")
+  await list.press("Enter")
+  const last = $("#demo-virtuallist-option-10000")
+  await last.waitFor()
+  assert.equal(await last.getAttribute("aria-selected"), "true")
+  assert.ok(await last.evaluate(el => {
+    const box = el.closest("[role=listbox]").getBoundingClientRect()
+    const row = el.getBoundingClientRect()
+    return row.top >= box.top - 1 && row.bottom <= box.bottom + 1
+  }), "Last option should be in the viewport")
+  assert.ok(await list.getByRole("option").count() <= 13)
+  await search.fill("Form")
+  await $("#demo-form").waitFor()
+  const range = $("#demo-form-range")
+  await range.fill("")
+  await range.press("-")
+  assert.ok(await range.evaluate(el => el.validity.badInput))
+  await range.press("Enter")
+  assert.equal(await range.getAttribute("aria-invalid"), "true")
+  await range.fill("")
+  await range.press("Backspace")
+  await range.press("Enter")
+  assert.equal(await range.getAttribute("aria-invalid"), "false")
+  await search.fill("")
+  await last.waitFor()
+  assert.equal(await last.getAttribute("aria-selected"), "true")
+  await list.press("Home")
+  await $("#demo-virtuallist-option-1").waitFor()
+  const box = $("#demo-datatable tbody input").first()
+  await box.check()
+  assert.ok(await box.evaluate(el => document.activeElement === el))
+  await $("#demo-datatable-f-state").selectOption({ index: 1 })
+  await $("#demo-datatable-f-state").selectOption({ index: 0 })
+  assert.ok(await box.isChecked())
+  await $("#demo-toaster-show").click()
+  await $("#modal-root [data-toast-level]").waitFor()
+  await $("#demo-toaster-clear").click()
+  await $("#modal-root [data-toast-level]").waitFor({ state: "detached" })
+  await $("#demo-tabs-limits").click()
+  const tree = $("#demo-tree [role=treeitem]")
+  await tree.first().press("g")
+  assert.ok(await tree.nth(2).evaluate(el => document.activeElement === el))
+  await tree.nth(2).press("ArrowRight")
+  await page.locator("header").getByText("ES", { exact: true }).click()
+  assert.equal(await tree.nth(2).getAttribute("aria-expanded"), "true")
+  assert.equal(await $("#demo-tabs-limits").getAttribute("aria-selected"), "true")
+
+  await open(page, "/controls")
+  const number = $("#lab-number")
+  await number.fill("1.05")
+  await number.press("End")
+  await number.press("Backspace")
+  await number.press("7")
+  assert.equal(await number.inputValue(), "1.07")
+  await $("#param-select-clearable").click()
+  const select = $("#lab-select")
+  await select.selectOption({ index: 1 })
+  await $("#lab-select-clear").click()
+  assert.equal(await select.inputValue(), "")
+  await $("#param-select-searchable").click()
+  await select.press("ArrowDown")
+  await select.press("Enter")
+  assert.ok(await select.inputValue())
+  await $("#lab-select-clear").click()
+  assert.equal(await select.inputValue(), "")
+  await $("#param-link-disabled").click()
+  assert.equal(await $("#lab-link").getAttribute("href"), null)
+  assert.equal(await $("#lab-link").getAttribute("aria-disabled"), "true")
+}
+
+async function layouts(page) {
+  for (const path of routes) {
+    await open(page, path)
+    for (const language of ["EN", "ES", "AR"]) {
+      await page.locator("header").getByText(language, { exact: true }).click()
+      await page.waitForFunction(code => document.documentElement.lang === code, language.toLowerCase())
+      assert.equal(await page.locator("html").getAttribute("dir"), language === "AR" ? "rtl" : "ltr")
+      const modes = new Set()
+      for (let i = 0; i < 3; i++) {
+        await page.locator("#mode-toggle").click()
+        const theme = await page.locator("[data-shell]").getAttribute("data-theme")
+        modes.add(theme)
+        for (const width of [375, 768, 1280, 1920]) {
+          await page.setViewportSize({ width, height: 900 })
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+          assert.ok(overflow <= 0, [path, language, theme, width, overflow].join(" "))
+        }
+      }
+      assert.deepEqual(modes, new Set(["light", "dark", "contrast"]))
+    }
+    console.log("Layout passed", path)
+  }
+}
+
+async function accessibility() {
+  // Axe injects its own styles. Only this isolated audit context permits them.
+  const page = await browser.newPage({ baseURL, bypassCSP: true, viewport: { width: 375, height: 900 } })
+  await page.addInitScript({ path: require.resolve("axe-core/axe.min.js") })
+  for (const path of routes) {
+    await open(page, path)
+    const failures = await page.evaluate(async () => {
+      const result = await axe.run({
+        preload: false, runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+      })
+      return result.violations.map(v => [v.id, v.nodes.length, v.nodes[0].target, v.nodes[0].failureSummary])
+    })
+    assert.deepEqual(failures, [], path + " accessibility")
+    console.log("Axe passed", path)
+  }
+  await page.close()
+}
+
+try {
+  await ready()
+  const page = await browser.newPage({ baseURL, reducedMotion: "reduce" })
+  page.setDefaultTimeout(15000)
+  page.on("pageerror", error => errors.push(error.message))
+  page.on("console", message => {
+    if (["warning", "error"].includes(message.type())) errors.push(message.text())
+  })
+  page.on("response", response => {
+    if (response.status() >= 400) errors.push(response.status() + " " + response.url())
+  })
+  await interactions(page)
+  console.log("Interactions passed")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await layouts(page)
+  assert.deepEqual(errors, [], "Unexpected console or network errors")
+  await page.close()
+  await accessibility()
+} finally {
+  server?.kill()
+  await browser.close()
+}

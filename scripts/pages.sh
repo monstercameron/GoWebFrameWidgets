@@ -25,7 +25,7 @@ cp -R public/. "$out/"
 # its 404.html still assumes the root of a domain (FRAMEWORK_ERRORS.md, FW-013).
 # A project page sits under /<repo>/, so send a mistyped or old-style path to
 # the matching fragment route.
-sed -i 's#<title>[^<]*</title>#<title>GoWebFrame Widgets</title>#' "$out/index.html"
+sed -i 's#<title>[^<]*</title>#<title>GoWebFrame Widgets</title><link rel="icon" href="./favicon.svg">#' "$out/index.html"
 cat > "$out/404.html" <<HTML
 <!doctype html><meta charset="utf-8"><title>Redirecting</title>
 <script>var b="$base",p=location.pathname;location.replace(b+(p.indexOf(b)===0&&p.length>b.length?"#/"+p.slice(b.length):""))</script>

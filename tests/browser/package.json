@@ -1,0 +1,11 @@
+{
+  "name": "gowebframewidgets-browser-tests",
+  "private": true,
+  "scripts": {
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.1"
+  }
+}
