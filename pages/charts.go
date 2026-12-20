@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"strconv"
-	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/router"
@@ -53,13 +52,7 @@ func ChartsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 
 // chartCtor is the charts function a lab's code calls, such as charts.Line.
 func chartCtor(l *lab) string {
-	code := l.code(rx.Untracked(), l)
-	i := strings.Index(code, "charts.")
-	if i < 0 {
-		return l.name
-	}
-	name, _, _ := strings.Cut(code[i:], "(")
-	return name
+	return "charts." + l.name
 }
 
 func chartStats(ctx context.Context, n int) h.Node {

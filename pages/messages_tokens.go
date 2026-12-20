@@ -37,6 +37,7 @@ var tokensEN = map[string]string{
 
 	"tok.shadow.sm": "resting buttons and controls", "tok.shadow.md": "raised or hovered", "tok.shadow.inset": "pressed",
 	"tok.shadow.float": "floating layers: dialogs, menus, toasts", "tok.shadow.glow": "soft accent halo",
+	"tok.shadow.current": "current page indicator",
 }
 
 var tokensES = map[string]string{
@@ -74,6 +75,7 @@ var tokensES = map[string]string{
 
 	"tok.shadow.sm": "botones y controles en reposo", "tok.shadow.md": "elevado o con el puntero encima", "tok.shadow.inset": "pulsado",
 	"tok.shadow.float": "capas flotantes: diálogos, menús, avisos", "tok.shadow.glow": "halo de acento suave",
+	"tok.shadow.current": "indicador de página actual",
 }
 
 var tokensAR = map[string]string{
@@ -111,4 +113,5 @@ var tokensAR = map[string]string{
 
 	"tok.shadow.sm": "الأزرار وعناصر التحكم الساكنة", "tok.shadow.md": "مرفوع أو تحت المؤشر", "tok.shadow.inset": "مضغوط",
 	"tok.shadow.float": "الطبقات العائمة: مربعات الحوار والقوائم والإشعارات", "tok.shadow.glow": "هالة تمييز ناعمة",
+	"tok.shadow.current": "مؤشر الصفحة الحالية",
 }

@@ -20,9 +20,8 @@ import (
 // and category filter at the top of its sidebar. This file builds both for all
 // three: the pages differ only in their labs, categories and message keys.
 //
-// Filtering only flips data-hidden on the sections and the index entries, so
-// nothing rebuilds and every preview keeps its state. The query and category
-// live in the URL as ?q= and ?kind=.
+// A filtered deep link only mounts matching labs. Once revealed, a preview
+// stays mounted and keeps its state through subsequent filters.
 
 var (
 	// The search field sticks to the top of the sidebar while the rest scrolls.
@@ -243,9 +242,25 @@ func (b *browse) sections(ctx context.Context, copy func(string)) h.Node {
 				h.H2(ctlTitle.Sheet(), h.ID(title), h.T(l.name)),
 				h.Code(ctlSig.Sheet(), h.T(b.spec.sig(it.ctor, l))),
 				h.Span(ctlParams.Sheet(), h.Span(kit.Msg("ctl.params").Node(ctx)), h.Span(ds.TNum, h.T(strconv.Itoa(len(l.params)))))),
-			l.form(ctx, func(*rx.Track) bool { return true }, copy)))
+			b.preview(ctx, i, copy)))
 	}
 	return h.Div(items...)
+}
+
+func (b *browse) preview(ctx context.Context, i int, copy func(string)) h.Node {
+	build := func(ctx context.Context) h.Node {
+		return b.items[i].lab.form(ctx, func(*rx.Track) bool { return true }, copy)
+	}
+	if b.mask.Peek()[i] == '1' {
+		return build(ctx)
+	}
+	mounted := rx.New(false)
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		if !mounted.Peek() && b.mask.Get(t)[i] == '1' {
+			mounted.Set(true)
+		}
+	})
+	return h.If(mounted.Get, build)
 }
 
 // withKinds sets each lab's category from kinds, which maps lab ids to them.

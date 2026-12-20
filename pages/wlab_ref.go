@@ -33,6 +33,7 @@ func surfaceRows(own ...refRow) []refRow { return append(append([]refRow{}, surf
 
 // widgetRef documents each widget's own options, keyed by lab id.
 var widgetRef = map[string][]refRow{
+	"virtuallist": virtualListRef,
 	"dialog": surfaceRows(
 		refRow{"Top", "bool", "false", "Near the top of the window instead of centred.", ""},
 		refRow{"Alert", "bool", "false", "An alertdialog: the backdrop never closes it.", ""}),

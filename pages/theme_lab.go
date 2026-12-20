@@ -119,7 +119,7 @@ func (l *themeLab) form(ctx context.Context, copy func(string)) h.Node {
 						}}),
 					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "theme-copy", Size: kit.SizeSm}, Variant: kit.Secondary, Label: kit.Msg("lab.copy"),
 						OnClick: func() { copy(l.code(rx.Untracked())) }}))),
-			h.Pre(labCode.Sheet(), h.Code(h.Text(code)))))
+			h.Pre(labCode.Sheet(), h.TabIndex(0), h.Code(h.Text(code)))))
 }
 
 // code is the Go that sets up the chosen theme.

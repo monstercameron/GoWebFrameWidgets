@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"strings"
@@ -14,10 +15,47 @@ func checkCode(t *testing.T, l *lab, state string) string {
 	t.Helper()
 	code := l.code(rx.Untracked(), l)
 	src := "package p\nfunc _() {\n" + code + "\n}\n"
-	if _, err := parser.ParseFile(token.NewFileSet(), "", src, 0); err != nil {
+	file, err := parser.ParseFile(token.NewFileSet(), "", src, 0)
+	if err != nil {
 		t.Errorf("%s with %s: generated code does not parse: %v\n%s", l.id, state, err, code)
+		return code
 	}
+	// Parsing succeeds even if a struct literal sets the same option twice.
+	ast.Inspect(file, func(node ast.Node) bool {
+		lit, ok := node.(*ast.CompositeLit)
+		if !ok {
+			return true
+		}
+		seen := make(map[string]bool)
+		for _, elt := range lit.Elts {
+			pair, ok := elt.(*ast.KeyValueExpr)
+			if !ok {
+				continue
+			}
+			if key, ok := pair.Key.(*ast.Ident); ok {
+				if seen[key.Name] {
+					t.Errorf("%s with %s: duplicate %s in generated code", l.id, state, key.Name)
+				}
+				seen[key.Name] = true
+			}
+		}
+		return true
+	})
 	return code
+}
+
+func TestLabConstructorsMatchGeneratedCalls(t *testing.T) {
+	for _, family := range []struct {
+		labs []*lab
+		ctor func(*lab) string
+	}{{controlLabs(), constructor}, {widgetLabs(), widgetCtor}, {chartLabs(), chartCtor}} {
+		for _, l := range family.labs {
+			ctor := family.ctor(l)
+			if code := l.code(rx.Untracked(), l); !strings.Contains(code, ctor+"(ctx,") {
+				t.Errorf("%s header names %q, generated code uses %s", l.id, ctor, code)
+			}
+		}
+	}
 }
 
 func TestLabsDemonstrateEvents(t *testing.T) {

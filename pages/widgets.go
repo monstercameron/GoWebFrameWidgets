@@ -2,12 +2,11 @@ package pages
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/router"
-	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -49,12 +48,11 @@ func WidgetsPage(ctx context.Context, rc *router.Context) h.Node {
 
 // widgetCtor is the widgets function a lab's code calls, such as widgets.Dialog.
 func widgetCtor(l *lab) string {
-	code := l.code(rx.Untracked(), l)
-	if i := strings.Index(code, "widgets."); i >= 0 {
-		code = code[i:]
+	// Setup code can mention other widgets before the constructor.
+	if l.id == "toaster" || l.id == "modetoggle" {
+		return "widgets.New" + l.name
 	}
-	name, _, _ := strings.Cut(code, "(")
-	return name
+	return "widgets." + l.name
 }
 
 // widgetSignature is how the constructor is written, with its options type.

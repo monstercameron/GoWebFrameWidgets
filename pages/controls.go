@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"strconv"
-	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -158,12 +157,17 @@ func ControlsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 
 // constructor is the kit function a lab's code calls, such as kit.Button.
 func constructor(l *lab) string {
-	code := l.code(rx.Untracked(), l)
-	if i := strings.Index(code, "kit."); i >= 0 {
-		code = code[i:]
+	switch l.id {
+	case "date":
+		return "kit.DateField"
+	case "number", "color", "file":
+		return "kit." + l.name + "Field"
+	case "radio":
+		return "kit.RadioGroup"
+	case "textfield":
+		return "kit.TextField"
 	}
-	name, _, _ := strings.Cut(code, "(")
-	return name
+	return "kit." + l.name
 }
 
 // stats is the strip of figures in the header. Every figure is counted from

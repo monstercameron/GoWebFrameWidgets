@@ -75,6 +75,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Toolbar":         func() h.Node { return Toolbar(ctx, ToolbarOpts{}) },
 		"Tooltip":         func() h.Node { return Tooltip(ctx, TooltipOpts{}) },
 		"Tree":            func() h.Node { return Tree(ctx, TreeOpts{}) },
+		"VirtualList":     func() h.Node { return VirtualList(ctx, VirtualListOpts{}) },
 	}
 }
 

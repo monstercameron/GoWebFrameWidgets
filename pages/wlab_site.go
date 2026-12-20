@@ -108,7 +108,7 @@ func footerLab() *lab {
 				{Label: kit.Lit("Go"), Value: kit.Lit("1.25")},
 			}
 			if l.b("links") {
-				cells = append(cells, widgets.FooterCell{Label: kit.Lit("Source"), Links: []widgets.FooterLink{{Label: kit.Lit("Repository"), Href: "https://example.com/repo", External: true}, {Label: kit.Lit("Changelog"), Href: "https://example.com/log"}}})
+				cells = append(cells, widgets.FooterCell{Label: kit.Lit("Source"), Links: []widgets.FooterLink{{Label: kit.Lit("Repository"), Href: "https://example.com/repo", External: true}, {Label: kit.Lit("Changelog"), Href: "https://example.com/log", External: true}}})
 			}
 			return wide(widgets.Footer(ctx, widgets.FooterOpts{Common: demo(l), Label: l.text("label"), Note: l.text("note"), Cells: cells}))
 		},
@@ -122,7 +122,7 @@ func footerLab() *lab {
 			}
 			cells += "},\n\t\t{Label: kit.Lit(\"Go\"), Value: kit.Lit(\"1.25\")},"
 			if g.has("links") {
-				cells += "\n\t\t{Label: kit.Lit(\"Source\"), Links: []widgets.FooterLink{{Label: kit.Lit(\"Repository\"), Href: \"https://example.com/repo\", External: true}}},"
+				cells += "\n\t\t{Label: kit.Lit(\"Source\"), Links: []widgets.FooterLink{{Label: kit.Lit(\"Repository\"), Href: \"https://example.com/repo\", External: true}, {Label: kit.Lit(\"Changelog\"), Href: \"https://example.com/log\", External: true}}},"
 			}
 			g.add("Cells", "[]widgets.FooterCell{\n\t\t"+cells+"\n\t}")
 			return g.call("Footer", "FooterOpts")
@@ -132,6 +132,7 @@ func footerLab() *lab {
 func appShellLab() *lab {
 	params := []*param{
 		content("skipLabel", "SkipLabel", "Skip to content"),
+		toggle("embedded", "Embedded", true),
 		choose("fit", "Fit", "site", "site", "reading", "wide", "full"),
 		toggle("header", "Header", true),
 		toggle("side", "Side", true),
@@ -140,7 +141,7 @@ func appShellLab() *lab {
 	fit := map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}
 	return widgetLab("layout", "appshell", "AppShell", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.AppShellOpts{Common: demo(l), SkipLabel: l.text("skipLabel"), Fit: fit[l.s("fit")],
+			o := widgets.AppShellOpts{Common: demo(l), Embedded: l.b("embedded"), SkipLabel: l.text("skipLabel"), Fit: fit[l.s("fit")],
 				Main: func(ctx context.Context) h.Node { return h.P(ds.Soft, h.T("The page content goes here.")) }}
 			if l.b("header") {
 				o.Header = func(ctx context.Context) h.Node {
@@ -160,6 +161,7 @@ func appShellLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("skipLabel", "SkipLabel")
+			g.yes("embedded", "Embedded")
 			g.from("fit", "Fit", map[string]string{"reading": "widgets.FitReading", "wide": "widgets.FitWide", "full": "widgets.FitFull"})
 			g.add("Main", "func(ctx context.Context) h.Node { return page(ctx) }")
 			if g.has("header") {
@@ -253,7 +255,7 @@ func heroLab() *lab {
 		content("title", "Title", "Build the interface in Go"),
 		content("lead", "Lead", "Typed widgets, tokens and one small Wasm bundle."),
 		content("copy", "Copy", "Every control follows the design tokens and every colour mode."),
-		choose("headingLevel", "HeadingLevel", "1", "1", "2"),
+		choose("headingLevel", "HeadingLevel", "2", "1", "2"),
 		toggle("controls", "Controls", true),
 		toggle("visual", "Visual", true),
 	}
@@ -299,7 +301,7 @@ func pageHeaderLab() *lab {
 		content("title", "Title", "Widgets"),
 		content("lead", "Lead", "Whole pieces of an interface."),
 		content("eyebrow", "Eyebrow", "GoWebFrame Widgets"),
-		choose("headingLevel", "HeadingLevel", "1", "1", "2", "3"),
+		choose("headingLevel", "HeadingLevel", "3", "1", "2", "3"),
 		toggle("trailing", "Trailing", true),
 	}
 	return widgetLab("layout", "pageheader", "PageHeader", events(params),

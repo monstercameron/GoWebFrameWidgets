@@ -30,6 +30,7 @@ var siteRef = map[string][]refRow{
 		{"Note", "kit.Text", "none", "Small print under the block.", ""},
 	},
 	"appshell": {
+		{"Embedded", "bool", "false", "Fit inside another page without creating a second main landmark.", ""},
 		{"Header", bodyFn, "nil", "Usually a NavBar.", "header"},
 		{"Side", bodyFn, "nil", "Usually a NavRail.", "side"},
 		{"Main", bodyFn, "nil", "The page content, inside the main landmark.", ""},
