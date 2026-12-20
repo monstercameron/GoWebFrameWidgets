@@ -19,19 +19,20 @@ import (
 // CardOpts parameterises Card.
 type CardOpts struct {
 	kit.Common
-	Eyebrow      kit.Text
-	Title        kit.Text
-	Text         kit.Text
-	Icon         string
-	HeadingLevel int                          // heading level of the title, 3 when unset
-	Media        func(context.Context) h.Node // a picture or figure above the text
-	Body         func(context.Context) h.Node
-	Actions      []Action
-	Href         string // the whole card links here
-	Tone         Tone   // a coloured edge
-	Flat         bool   // no box, only the content
-	Horizontal   bool   // the media beside the text instead of above
-	OnAction     func(id string)
+	Eyebrow       kit.Text
+	Title         kit.Text
+	Text          kit.Text
+	Icon          string
+	HeadingLevel  int                          // heading level of the title, 3 when unset
+	Media         func(context.Context) h.Node // a picture or figure above the text
+	Body          func(context.Context) h.Node
+	Actions       []Action
+	HeaderActions []Action // buttons at the far end of the title row, such as Add
+	Href          string   // the whole card links here
+	Tone          Tone     // a coloured edge
+	Flat          bool     // no box, only the content
+	Horizontal    bool     // the media beside the text instead of above
+	OnAction      func(id string)
 }
 
 var (
@@ -59,6 +60,9 @@ var (
 	cardLink = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("color: inherit; text-decoration: none; border-radius: var(--fw-radius-sm)", ds.FocusRing,
 			css.After(ds.Decl("content: ''; position: absolute; inset: 0")...))
+	}}
+	cardHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm); min-width: 0")
 	}}
 	cardFoot = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("position: relative; z-index: var(--fw-z-raised); display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); flex: 1; align-items: flex-end; padding-top: var(--fw-space-xs)")
@@ -103,7 +107,11 @@ func Card(ctx context.Context, o CardOpts) h.Node {
 		if o.Icon != "" {
 			head = append(head, glyph(o.Icon), h.T(" "))
 		}
-		main = append(main, heading(headLevel(o.HeadingLevel, 3), append(head, title)...))
+		titled := heading(headLevel(o.HeadingLevel, 3), append(head, title)...)
+		if len(o.HeaderActions) > 0 {
+			titled = h.Div(append([]h.Item{cardHead.Sheet(), titled}, h.Div(append([]h.Item{rowWrap.Sheet()}, actions(ctx, o.HeaderActions, o.Common, nil, o.OnAction)...)...))...)
+		}
+		main = append(main, titled)
 	}
 	main = append(main, text(ctx, o.Text, "p", bodyStyle.Sheet()), content(ctx, o.Body), hint(ctx, o.Common, id))
 	if len(o.Actions) > 0 {
@@ -297,6 +305,8 @@ type StatItem struct {
 	Label kit.Text
 	Value kit.Text
 	Unit  kit.Text
+	Note  kit.Text // a caption under the value that says what it counts
+	Attrs []h.Item // extra attributes of the cell, such as a test id
 }
 
 // StatGridOpts parameterises StatGrid.
@@ -319,6 +329,9 @@ var (
 	}}
 	statsValue = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-figure); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-snug); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
+	}}
+	statsNote = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: block; font-family: var(--fw-font-body); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-regular); letter-spacing: normal; color: var(--fw-muted)")
 	}}
 	statsLabel = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
 )
@@ -351,7 +364,10 @@ func StatGrid(ctx context.Context, o StatGridOpts) h.Node {
 		if !it.Unit.Zero() {
 			value = append(value, h.T(" "), h.Span(statUnit.Sheet(), it.Unit.Node(ctx)))
 		}
-		items = append(items, h.Div(statsCell.Sheet(), h.Elem("dt", statsLabel.Sheet(), it.Label.Node(ctx)), h.Elem("dd", value...)))
+		if !it.Note.Zero() {
+			value = append(value, h.Span(statsNote.Sheet(), it.Note.Node(ctx)))
+		}
+		items = append(items, h.Div(append([]h.Item{statsCell.Sheet()}, append(it.Attrs, h.Elem("dt", statsLabel.Sheet(), it.Label.Node(ctx)), h.Elem("dd", value...))...)...))
 	}
 	return o.Themed(h.Elem("dl", items...), true)
 }

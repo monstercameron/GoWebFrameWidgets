@@ -113,14 +113,14 @@ func Dialog(ctx context.Context, o DialogOpts) h.Node {
 		role, o.CloseOnOutside = "alertdialog", false
 	}
 	trans := anim.Scale(anim.WithDuration(ds.Duration("--fw-duration-moderate")))
-	return o.render(ctx, "dlg", func(ctx context.Context, attrs []h.Item, body []h.Item, open rx.Getter[bool]) h.Node {
+	return o.render(ctx, "dlg", func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
 		panel := append([]h.Item{modalBox.Sheet(), h.Attr("data-width", string(o.Width))}, attrs...)
 		panel = append(panel, h.Role(role))
 		top := h.Attr("data-top", "false")
 		if o.Top {
 			top = h.Attr("data-top", "true")
 		}
-		return h.Div(layer.Sheet(), top, anim.If(open, trans, func(context.Context) h.Node { return h.Div(append(panel, body...)...) }))
+		return h.Div(layer.Sheet(), top, anim.If(open, trans, func(ctx context.Context) h.Node { return h.Div(append(panel, body(ctx)...)...) }))
 	})
 }
 
@@ -139,15 +139,15 @@ func Drawer(ctx context.Context, o DrawerOpts) h.Node {
 		dir = map[Edge]anim.SlideDirection{"end": anim.SlideRight, EdgeStart: anim.SlideLeft}[side]
 	}
 	trans := anim.Slide(dir, anim.WithDistance(int(ds.Pixels("--fw-motion-slide-md"))), anim.WithDuration(ds.Duration("--fw-duration-slow")))
-	return o.render(ctx, "drw", func(ctx context.Context, attrs []h.Item, body []h.Item, open rx.Getter[bool]) h.Node {
+	return o.render(ctx, "drw", func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
 		panel := append([]h.Item{sheetBox.Sheet(), h.Attr("data-side", string(side)), h.Attr("data-width", string(o.Width))}, attrs...)
-		return anim.If(open, trans, func(context.Context) h.Node { return h.Aside(append(panel, body...)...) })
+		return anim.If(open, trans, func(ctx context.Context) h.Node { return h.Aside(append(panel, body(ctx)...)...) })
 	})
 }
 
 // render is the shared behaviour: the trigger, the state, the backdrop and the
 // contents. frame places the surface.
-func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx context.Context, attrs, body []h.Item, open rx.Getter[bool]) h.Node) h.Node {
+func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node) h.Node {
 	id := o.ElementID(ctx, prefix)
 	open := signal(o.Open, false)
 	portal := o.Portal
@@ -183,16 +183,21 @@ func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx c
 		if !o.AriaLabel.Zero() {
 			attrs = append(attrs, o.AriaLabel.Attr(ctx, "aria-label"))
 		}
-		head := []h.Item{rowSplit.Sheet(), h.H2(titleStyle.Sheet(), grow.Sheet(), dlg.Title(), o.Title.Node(ctx))}
-		if o.Dismissible {
-			head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", Label: kit.Msg("wg.close"), OnClick: dlg.Close}))
-		}
-		body := []h.Item{h.Div(head...), h.Div(surfaceBody.Sheet(),
-			h.P(bodyStyle.Sheet(), dlg.Desc(), o.Text.Node(ctx)),
-			hint(ctx, o.Common, id),
-			content(ctx, o.Body))}
-		if len(o.Actions) > 0 {
-			body = append(body, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Actions, o.Common, dlg.Close, o.OnAction)...)...))
+		// The contents are built when the surface opens, not when it is created, so
+		// the Body sees what is true then and nothing is mounted twice.
+		body := func(ctx context.Context) []h.Item {
+			head := []h.Item{rowSplit.Sheet(), h.H2(titleStyle.Sheet(), grow.Sheet(), dlg.Title(), o.Title.Node(ctx))}
+			if o.Dismissible {
+				head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", Label: kit.Msg("wg.close"), OnClick: dlg.Close}))
+			}
+			parts := []h.Item{h.Div(head...), h.Div(surfaceBody.Sheet(),
+				h.P(bodyStyle.Sheet(), dlg.Desc(), o.Text.Node(ctx)),
+				hint(ctx, o.Common, id),
+				content(ctx, o.Body))}
+			if len(o.Actions) > 0 {
+				parts = append(parts, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Actions, o.Common, dlg.Close, o.OnAction)...)...))
+			}
+			return parts
 		}
 		return h.Div(mode,
 			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),

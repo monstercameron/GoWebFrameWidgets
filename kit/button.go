@@ -2,10 +2,12 @@ package kit
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
 
@@ -91,11 +93,12 @@ type ButtonOpts struct {
 
 	// Content.
 	Label    Text
-	Icon     string  // decorative glyph, hidden from assistive tech
-	IconPos  IconPos // IconStart (default) or IconEnd
-	IconOnly bool    // square icon button; set AriaLabel (falls back to Label)
-	Badge    Text    // small count or tag after the label
-	Shortcut string  // shown as a hint and exposed as aria-keyshortcuts
+	Icon     string                       // decorative glyph, hidden from assistive tech
+	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
+	IconPos  IconPos                      // IconStart (default) or IconEnd
+	IconOnly bool                         // square icon button; set AriaLabel (falls back to Label)
+	Badge    Text                         // small count or tag after the label
+	Shortcut string                       // shown as a hint and exposed as aria-keyshortcuts
 
 	// Appearance.
 	Variant Variant
@@ -115,7 +118,7 @@ type ButtonOpts struct {
 
 	// Behaviour.
 	Type          ButtonType    // TypeButton (default), TypeSubmit or TypeReset
-	Href          string        // renders a link that looks like a button
+	Href          string        // renders a link that looks like a button; a path in this app (starting with /) goes through the router
 	Target        string        // link target, for example _blank
 	ConfirmLabel  Text          // first click shows this; a second click within ConfirmWindow activates
 	ConfirmWindow time.Duration // default 2.5s
@@ -194,13 +197,15 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if o.Href != "" {
 		// A link has no disabled attribute: drop the href and say so with aria.
 		href, target := o.Href, o.Target
-		items = append(items,
-			h.BindAttr("href", func(t *rx.Track) string {
+		if !localPath(href) {
+			items = append(items, h.BindAttr("href", func(t *rx.Track) string {
 				if isDisabled(t) {
 					return ""
 				}
 				return href
-			}),
+			}))
+		}
+		items = append(items,
 			h.BindAttr("aria-disabled", func(t *rx.Track) string {
 				if isDisabled(t) {
 					return "true"
@@ -309,17 +314,23 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 
 	// Content: indicator or icon, label, badge, shortcut.
 	var lead, trail []h.Item
-	icon := func() h.Node { return h.Span(h.Aria("hidden", "true"), h.T(o.Icon)) }
+	hasIcon := o.Icon != "" || o.Leading != nil
+	icon := func() h.Node {
+		if o.Leading != nil {
+			return h.Span(h.Aria("hidden", "true"), o.Leading(ctx))
+		}
+		return h.Span(h.Aria("hidden", "true"), h.T(o.Icon))
+	}
 	busy := o.Busy
 	if busy != nil && o.Spinner != SpinnerNone {
 		spin := h.If(busy, func(context.Context) h.Node { return spinnerNode(o.Spinner) })
-		if o.Icon != "" {
+		if hasIcon {
 			// The spinner stands in for the icon while busy.
 			lead = append(lead, spin, h.If(func(t *rx.Track) bool { return !busy(t) }, func(context.Context) h.Node { return icon() }))
 		} else {
 			lead = append(lead, spin)
 		}
-	} else if o.Icon != "" {
+	} else if hasIcon {
 		if o.IconPos == IconEnd && !o.IconOnly {
 			trail = append(trail, icon())
 		} else {
@@ -352,15 +363,25 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	items = append(items, o.Attrs...)
 
 	var node h.Node
-	if o.Href != "" {
+	switch {
+	case localPath(o.Href) && o.Target == "":
+		// A path in this app goes through the router: no reload, the right href
+		// in hash mode, aria-current on the page it names.
+		node = router.Link(o.Href, items...)
+	case o.Href != "":
 		node = h.A(items...)
-	} else {
+	default:
 		node = h.Button(items...)
 	}
 	if !o.Description.Zero() {
 		return o.Themed(h.Fragment(node, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx))), false)
 	}
 	return o.Themed(node, false)
+}
+
+// localPath reports whether href is a path in this app rather than a full URL.
+func localPath(href string) bool {
+	return strings.HasPrefix(href, "/") && !strings.HasPrefix(href, "//")
 }
 
 func spinnerNode(kind Spinner) h.Node {

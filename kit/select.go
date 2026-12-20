@@ -16,9 +16,13 @@ import (
 // SelectOpts parameterises Select.
 type SelectOpts struct {
 	Common
-	Label       Text
-	Value       *rx.Signal[string]
-	Options     []Option
+	Label   Text
+	Value   *rx.Signal[string]
+	Options []Option
+	// OptionsFn is the list when it changes while the select is on screen, such
+	// as the items still available. It is read reactively, takes the place of
+	// Options, and does not group or search.
+	OptionsFn   rx.Getter[[]Option]
 	Placeholder Text
 	Required    bool
 	Searchable  bool // true renders an a11y.Combobox with type-ahead filtering
@@ -70,6 +74,18 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		if !o.Placeholder.Zero() {
 			sel = append(sel, h.Option(h.Value(""), h.Disabled(true), o.Placeholder.Node(ctx)))
 		}
+		if o.OptionsFn != nil {
+			sel = append(sel, h.ForSlice(o.OptionsFn, func(op Option) string { return op.Value },
+				func(a, b Option) bool { return a.Value == b.Value && a.Disabled == b.Disabled && a.Label.same(b.Label) },
+				func(ctx context.Context, row rx.Read[Option], _ rx.Read[int]) h.Node {
+					op := row.Peek()
+					opt := append([]h.Item{h.Value(op.Value), op.Label.Node(ctx)}, op.Attrs...)
+					if op.Disabled {
+						opt = append(opt, h.Disabled(true))
+					}
+					return h.Option(opt...)
+				}))
+		}
 		var group []h.Item
 		var heading Text
 		open := false
@@ -80,7 +96,7 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 			}
 		}
 		for _, op := range o.Options {
-			opt := []h.Item{h.Value(op.Value), op.Label.Node(ctx)}
+			opt := append([]h.Item{h.Value(op.Value), op.Label.Node(ctx)}, op.Attrs...)
 			if op.Disabled {
 				opt = append(opt, h.Disabled(true))
 			}

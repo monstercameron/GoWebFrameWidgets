@@ -59,11 +59,16 @@ const (
 // Density is the padding inside controls.
 type Density int
 
-// The densities, from the stock spacing to tighter and roomier controls.
+// The densities, from the stock spacing to tighter and roomier controls, and
+// the one sized for fingers.
 const (
 	DensityStandard Density = iota
 	DensityCompact
 	DensityComfortable
+	// DensityTouch is for tablets and point-of-sale screens used with a finger:
+	// every control is at least 44 px tall whatever the pointer reports, which
+	// the stock density only guarantees on coarse pointers.
+	DensityTouch
 )
 
 // Fonts holds the three type stacks: display for headings and readouts, body
@@ -159,7 +164,7 @@ func (c Config) Overrides() []Token {
 	return out
 }
 
-// choice returns the column for choice n (1 or 2) of a name|a|b table, or
+// choice returns the column for choice n (1 to 3) of a name|a|b|c table, or
 // nothing for the stock choice 0.
 func choice(table string, n int) []Token {
 	if n <= 0 {

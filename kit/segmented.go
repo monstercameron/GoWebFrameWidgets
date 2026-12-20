@@ -18,6 +18,9 @@ type Option struct {
 	Description Text
 	Disabled    bool
 	Group       Text // optional heading; consecutive options with the same group share an optgroup (select only)
+	// Attrs are extra attributes of the option's own element (its button, or its
+	// <option> in a select), such as a test id or a data attribute.
+	Attrs []h.Item
 }
 
 // SegmentedOpts parameterises Segmented.
@@ -66,6 +69,7 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
 			h.Span(cText.Sheet(), opt.Label.Node(ctx))}
 		b = append(b, o.disabledItems()...)
+		b = append(b, opt.Attrs...)
 		if opt.Disabled {
 			b = append(b, h.Disabled(true))
 		}

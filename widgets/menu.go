@@ -35,6 +35,7 @@ type MenuOpts struct {
 	kit.Common
 	Label        kit.Text
 	Icon         string
+	Leading      func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon
 	IconOnly     bool
 	Variant      kit.Variant
 	NoCaret      bool
@@ -168,9 +169,9 @@ func menu(ctx context.Context, o MenuOpts) h.Node {
 	anchor := &h.ElRef{}
 	opts := kit.ButtonOpts{
 		Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Attrs: append([]h.Item{menu.Trigger(), h.Data("menu", id)}, o.Attrs...)},
-		Label:  o.Label, Icon: o.Icon, IconOnly: o.IconOnly, Variant: o.Variant,
+		Label:  o.Label, Icon: o.Icon, Leading: o.Leading, IconOnly: o.IconOnly, Variant: o.Variant,
 	}
-	if o.Icon == "" && !o.NoCaret && !o.IconOnly {
+	if o.Icon == "" && o.Leading == nil && !o.NoCaret && !o.IconOnly {
 		opts.Icon, opts.IconPos = "\u25be", kit.IconEnd
 	}
 	return o.Themed(h.Span(fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr(),

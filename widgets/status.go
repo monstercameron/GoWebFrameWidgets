@@ -126,6 +126,7 @@ func Skeleton(ctx context.Context, o SkeletonOpts) h.Node {
 type EmptyOpts struct {
 	kit.Common
 	Icon         string
+	Leading      func(context.Context) h.Node // a picture drawn by the caller, such as an SVG, in place of Icon
 	Title        kit.Text
 	Text         kit.Text
 	Actions      []Action
@@ -163,7 +164,9 @@ func EmptyState(ctx context.Context, o EmptyOpts) h.Node {
 	if o.Bordered {
 		items = append(items, h.Attr("data-bordered", "true"))
 	}
-	if o.Icon != "" {
+	if o.Leading != nil {
+		items = append(items, h.Span(emptyIcon.Sheet(), h.Aria("hidden", "true"), o.Leading(ctx)))
+	} else if o.Icon != "" {
 		items = append(items, glyph(o.Icon, emptyIcon.Sheet()))
 	}
 	if !o.Title.Zero() {

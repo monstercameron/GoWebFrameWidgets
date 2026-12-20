@@ -206,6 +206,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-dialog|27.5rem
 --fw-size-drawer|min(21.25rem, 88vw)
 --fw-size-toast|20rem
+--fw-inset-toast|0rem
 --fw-size-panel|25rem
 --fw-size-panel-tall|70vh
 --fw-size-viewport|100dvh
@@ -317,13 +318,16 @@ const cornerTable = `--fw-radius-sm|6px|10px
 --fw-radius-lg|12px|20px`
 
 // densityTable holds the control padding for each Density choice:
-// name|compact|comfortable.
-const densityTable = `--fw-control-px-sm|0.45rem|0.8rem
---fw-control-px-md|0.7rem|1.2rem
---fw-control-px-lg|1rem|1.7rem
---fw-control-py-sm|0.2rem|0.4rem
---fw-control-py-md|0.35rem|0.7rem
---fw-control-py-lg|0.5rem|0.95rem`
+// name|compact|comfortable|touch.
+const densityTable = `--fw-control-px-sm|0.45rem|0.8rem|0.8rem
+--fw-control-px-md|0.7rem|1.2rem|1.2rem
+--fw-control-px-lg|1rem|1.7rem|1.7rem
+--fw-control-py-sm|0.2rem|0.4rem|0.5rem
+--fw-control-py-md|0.35rem|0.7rem|0.7rem
+--fw-control-py-lg|0.5rem|0.95rem|0.95rem
+--fw-control-icon-sm|2rem|2rem|2.5rem
+--fw-control-icon|2.4rem|2.4rem|2.75rem
+--fw-control-icon-lg|3rem|3rem|3.25rem`
 
 // accentTable holds the accent presets: id|light|dark. Each passes WCAG AA as
 // text on --fw-bg in its mode. The first row is the stock accent.

@@ -105,6 +105,7 @@ var siteRef = map[string][]refRow{
 		{"Media", bodyFn, "nil", "A picture above the text.", "media"},
 		{"Body", bodyFn, "nil", "More content.", "body"},
 		{"Actions", "[]widgets.Action", "none", "Buttons along the bottom.", "actions"},
+		{"HeaderActions", "[]widgets.Action", "none", "Buttons at the far end of the title row, such as Add.", ""},
 		{"Href", "string", `""`, "The whole card links here.", ""},
 		{"Tone", "widgets.Tone", "ToneNeutral", "A coloured edge.", ""},
 		{"Flat", "bool", "false", "No box, only the content.", ""},

@@ -77,7 +77,7 @@ func TestConfigTablesAreComplete(t *testing.T) {
 		t.Errorf("the first accent is %v, want the stock --fw-cobalt", Accents[0].Colour)
 	}
 	for _, c := range []Corners{CornersSoft, CornersRound} {
-		for _, d := range []Density{DensityCompact, DensityComfortable} {
+		for _, d := range []Density{DensityCompact, DensityComfortable, DensityTouch} {
 			for _, o := range (Config{Corners: c, Density: d}).Overrides() {
 				if !slices.Contains(Configurable(), o.Name) || o.Light == "" {
 					t.Errorf("Corners %d, Density %d sets %s = %q", c, d, o.Name, o.Light)
@@ -90,5 +90,20 @@ func TestConfigTablesAreComplete(t *testing.T) {
 	}
 	if SystemFonts.Display == "" || SystemFonts.Body == "" || SystemFonts.Code == "" {
 		t.Errorf("SystemFonts = %+v, want three stacks", SystemFonts)
+	}
+}
+
+func TestTouchDensityIsFingerSized(t *testing.T) {
+	for _, tc := range []struct{ token, want string }{
+		{"--fw-control-icon", "2.75rem"},
+		{"--fw-control-icon-sm", "2.5rem"},
+		{"--fw-control-icon-lg", "3.25rem"},
+	} {
+		if got := (Config{Density: DensityTouch}).ValueIn(tc.token, "light"); got != tc.want {
+			t.Errorf("%s under DensityTouch got %q, want %q", tc.token, got, tc.want)
+		}
+		if got := (Config{}).ValueIn(tc.token, "light"); got == tc.want {
+			t.Errorf("%s in the stock density is already %q; DensityTouch changes nothing", tc.token, got)
+		}
 	}
 }

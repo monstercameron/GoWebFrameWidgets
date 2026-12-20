@@ -36,7 +36,7 @@ type themeLab struct {
 
 var (
 	cornerIDs  = []string{"square", "soft", "round"}
-	densityIDs = []string{"compact", "standard", "comfortable"}
+	densityIDs = []string{"compact", "standard", "comfortable", "touch"}
 	fontIDs    = []string{"barlow", "system"}
 )
 
@@ -60,6 +60,8 @@ func (l *themeLab) config(t *rx.Track) ds.Config {
 		c.Density = ds.DensityCompact
 	case "comfortable":
 		c.Density = ds.DensityComfortable
+	case "touch":
+		c.Density = ds.DensityTouch
 	}
 	if l.fonts.Get(t) == "system" {
 		c.Fonts = ds.SystemFonts
@@ -142,6 +144,8 @@ func (l *themeLab) code(t *rx.Track) string {
 		fields = append(fields, "Density: ds.DensityCompact,")
 	case "comfortable":
 		fields = append(fields, "Density: ds.DensityComfortable,")
+	case "touch":
+		fields = append(fields, "Density: ds.DensityTouch,")
 	}
 	if l.fonts.Get(t) == "system" {
 		fields = append(fields, "Fonts:   ds.SystemFonts,")
