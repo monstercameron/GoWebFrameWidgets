@@ -243,6 +243,48 @@ async function uploadQueue(page) {
   await page.locator("#param-uploadqueue-disabled").click()
 }
 
+async function menuBarKeys(page, rtl = false) {
+  const bar = page.locator("#demo-menubar")
+  const toolbar = page.locator("#demo-toolbar")
+  const first = page.locator("#file-trigger")
+  const middle = page.locator("#reading-trigger")
+  const last = page.locator("#view-trigger")
+  const lock = page.locator("#param-menubar-lockMiddle")
+  const forward = rtl ? "ArrowLeft" : "ArrowRight"
+  const previous = rtl ? "ArrowRight" : "ArrowLeft"
+  const focused = async button => {
+    assert.ok(await button.evaluate(el => el.tabIndex === 0 && document.activeElement === el))
+    assert.equal(await bar.locator('button[role=menuitem][tabindex="0"]').count(), 1)
+  }
+  assert.equal(await bar.getAttribute("role"), "menubar")
+  assert.equal(await toolbar.getAttribute("role"), "toolbar")
+  assert.equal(await toolbar.getAttribute("aria-orientation"), "horizontal")
+  await first.press(forward)
+  await focused(middle)
+  await middle.press("Enter")
+  assert.equal(await middle.getAttribute("aria-expanded"), "true")
+  await lock.click()
+  assert.ok(await middle.isDisabled())
+  assert.equal(await middle.getAttribute("aria-expanded"), "false")
+  await first.press(forward)
+  await focused(last)
+  await last.press(previous)
+  await focused(first)
+  await first.press("Enter")
+  await page.keyboard.press(forward)
+  assert.equal(await last.getAttribute("aria-expanded"), "true")
+  assert.equal(await middle.getAttribute("aria-expanded"), "false")
+  await page.keyboard.press("Escape")
+  await focused(last)
+  await lock.click()
+  await last.press(previous)
+  await focused(middle)
+  await page.locator("#param-menubar-disabled").click()
+  assert.equal(await bar.locator('button[tabindex="0"]').count(), 0)
+  await page.locator("#param-menubar-disabled").click()
+  assert.equal(await bar.locator('button[tabindex="0"]').count(), 1)
+}
+
 async function filterRemoval(page) {
   const filter = page.locator("#demo-filterbar")
   const search = filter.getByRole("searchbox")
@@ -474,6 +516,7 @@ async function interactions(page) {
   assert.equal(await $("#demo-contextmenu [role=menu]").count(), 0)
   await $("#param-contextmenu-disabled").click()
   assert.equal(await target.getAttribute("aria-haspopup"), "menu")
+  await menuBarKeys(page)
   await dates(page)
   await filterRemoval(page)
   await importReview(page)
@@ -842,6 +885,7 @@ async function touchExamples() {
       await amount.fill("\u0661\u066c\u0662\u0663\u0664\u066b\u0665")
       assert.match(await output.innerText(), /123450/)
     } else if (path === "/widgets") {
+      await menuBarKeys(page, true)
       await touchImport(page)
       await reviewQueue(page, true)
       await editors(page)

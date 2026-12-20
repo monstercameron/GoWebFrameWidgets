@@ -255,3 +255,24 @@ can carry that ID through the context menu options.
 uses `ElRef.JS()` in `widgets/conversation_scroll_wasm.go` to read the
 container heights and set only its own `scrollTop`. This keeps a reader's
 position while earlier turns are in view. Native rendering has no viewport.
+
+## FW-035 — Stable bar container IDs
+
+[Framework issue #113](https://github.com/monstercameron/GoWebFrameWerks/issues/113)
+
+`Menubar.Bar()` and `Toolbar.Toolbar()` always emit a generated ID.
+Adding the widget ID on that element produces conflicting attributes.
+The widgets set the container role, ID, name and toolbar orientation
+directly and keep the framework item bindings. Revisit this when the
+headless options accept an explicit root ID.
+
+## FW-036 — Disabled menubar triggers
+
+[Framework issue #114](https://github.com/monstercameron/GoWebFrameWerks/issues/114)
+
+The framework treats all non-nil menu pointers as available. With a
+disabled middle trigger, ArrowRight can leave every enabled trigger at
+`tabindex="-1"`. The widget skips locked menus when moving focus or
+opening a sibling. It updates the framework active index when a trigger
+becomes unavailable. Remove the navigation workaround when the framework
+supports reactive disabled states for individual menus.

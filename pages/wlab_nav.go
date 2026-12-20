@@ -181,7 +181,7 @@ func menubarLab() *lab {
 		content("first", "Menus[0].Label", "File"),
 		content("second", "Menus[1].Label", "Reading"),
 		content("third", "Menus[2].Label", "View"),
-		toggle("lockMiddle", "Disable middle menu", false),
+		flagParam("lockMiddle", "Disable middle menu", false, false).in("behaviour"),
 		placementParam("bottom-start"),
 		toggle("matchWidth", "MatchWidth", false),
 		toggle("checkable", "Checkable item", true),
@@ -189,10 +189,9 @@ func menubarLab() *lab {
 	return widgetLab("navigation", "menubar", "Menubar", events(params, "OnSelect", "OnOpenChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			full := rx.New(false)
-			lock := rx.New(l.b("lockMiddle"))
 			o := widgets.MenubarOpts{Common: demo(l), Label: l.text("label"), Menus: []widgets.BarMenu{
 				{ID: "file", TriggerID: "file-trigger", Label: l.text("first"), Items: []widgets.MenuEntry{{ID: "new", Label: kit.Lit("New log"), Icon: "+", Shortcut: "Ctrl+N"}, {ID: "export", Label: kit.Lit("Export"), Icon: "⇧", Shortcut: "Ctrl+E"}}},
-				{ID: "reading", TriggerID: "reading-trigger", Label: l.text("second"), Disabled: lock.Get, Items: menuEntries(l, true)},
+				{ID: "reading", TriggerID: "reading-trigger", Label: l.text("second"), Disabled: l.bFn("lockMiddle"), Items: menuEntries(l, true)},
 				{ID: "view", TriggerID: "view-trigger", Label: l.text("third"), Placement: placements[l.s("placement")], MatchWidth: l.b("matchWidth"), Items: []widgets.MenuEntry{{ID: "full", Label: kit.Lit("Full scale"), Checked: full.Get, OnSelect: func() { full.Set(!full.Peek()) }}}},
 			}}
 			if l.b("onSelect") {
@@ -208,11 +207,11 @@ func menubarLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Menus", "[]widgets.BarMenu{\n\t\t{ID: \"file\", TriggerID: \"file-trigger\", Label: "+quote(g.val("first"))+", Items: []widgets.MenuEntry{{ID: \"new\", Label: kit.Lit(\"New log\"), Icon: \"+\", Shortcut: \"Ctrl+N\", OnSelect: create}, {ID: \"export\", Label: kit.Lit(\"Export\"), Icon: \"⇧\", Shortcut: \"Ctrl+E\", OnSelect: export}}},\n\t\t{ID: \"reading\", TriggerID: \"reading-trigger\", Label: "+quote(g.val("second"))+", Disabled: disabled.Get, Items: "+
+			g.add("Menus", "[]widgets.BarMenu{\n\t\t{ID: \"file\", TriggerID: \"file-trigger\", Label: "+quote(g.val("first"))+", Items: []widgets.MenuEntry{{ID: \"new\", Label: kit.Lit(\"New log\"), Icon: \"+\", Shortcut: \"Ctrl+N\", OnSelect: create}, {ID: \"export\", Label: kit.Lit(\"Export\"), Icon: \"⇧\", Shortcut: \"Ctrl+E\", OnSelect: export}}},\n\t\t{ID: \"reading\", TriggerID: \"reading-trigger\", Label: "+quote(g.val("second"))+", Disabled: middleLocked.Get, Items: "+
 				strings.ReplaceAll(menuEntriesCode(g, true, g.has("checkable"), false), "\n", "\n\t")+"},\n\t\t{ID: \"view\", TriggerID: \"view-trigger\", Label: "+quote(g.val("third"))+", Placement: "+menuPlacementCode(g.val("placement"))+", MatchWidth: "+strconv.FormatBool(g.has("matchWidth"))+", Items: []widgets.MenuEntry{{ID: \"full\", Label: kit.Lit(\"Full scale\"), Checked: full.Get, OnSelect: toggleFull}}},\n\t}")
 			g.on("OnSelect", "func(menu, item string) { /* what was chosen */ }")
 			g.on("OnOpenChange", "func(menu string, open bool) { /* a menu opened or closed */ }")
-			return g.call("Menubar", "MenubarOpts")
+			return "middleLocked := rx.New(" + strconv.FormatBool(g.has("lockMiddle")) + ")\n" + g.call("Menubar", "MenubarOpts")
 		})
 }
 

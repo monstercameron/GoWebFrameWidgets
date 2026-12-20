@@ -529,7 +529,76 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 		}
 	}
 	bar := a11y.NewMenubar(ctx, a11y.MenubarOptions{Menus: menus, Label: o.Label.Resolve(ctx)})
-	items := []h.Item{barStyle.Sheet(), bar.Bar(), h.ID(id), o.SizeAttr()}
+	// The framework bar emits its own ID and cannot skip live disabled
+	// triggers (Werks #113 and #114). Retain its menu and focus controllers.
+	refs := make([]h.ElRef, len(menus))
+	enabled := func(t *rx.Track, i int) bool {
+		if i < 0 || i >= len(o.Menus) || o.IsDisabled(t) {
+			return false
+		}
+		off := o.Menus[i].Disabled
+		return off == nil || !off(t)
+	}
+	find := func(t *rx.Track, start, step int) int {
+		for offset := 0; offset < len(menus); offset++ {
+			i := (start + step*offset + len(menus)) % len(menus)
+			if enabled(t, i) {
+				return i
+			}
+		}
+		return -1
+	}
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		current := bar.ActiveIndex(t)
+		if !enabled(t, current) {
+			bar.ActiveIndexSignal().Set(find(t, current+1, 1))
+		}
+	})
+	keys := h.OnKeyDown(func(e h.Event) {
+		if e.DefaultPrevented() || e.CtrlKey() || e.MetaKey() || e.AltKey() || e.IsComposing() {
+			return
+		}
+		t := rx.Untracked()
+		current := bar.ActiveIndex(t)
+		if !enabled(t, current) {
+			return
+		}
+		open := bar.IsAnyOpen(t)
+		var next int
+		switch e.Key() {
+		case "ArrowRight", "ArrowLeft":
+			step := 1
+			if (e.Key() == "ArrowLeft") != rtl(ctx) {
+				step = -1
+			}
+			next = find(t, current+step, step)
+		case "Home", "End":
+			if open {
+				return
+			}
+			if e.Key() == "Home" {
+				next = find(t, 0, 1)
+			} else {
+				next = find(t, len(menus)-1, -1)
+			}
+		default:
+			if bar.HandleKeyDown(e.Key()) {
+				e.PreventDefault()
+			}
+			return
+		}
+		e.PreventDefault()
+		if next < 0 || next == current {
+			return
+		}
+		if open {
+			bar.OpenMenu(next)
+			return
+		}
+		bar.ActiveIndexSignal().Set(next)
+		refs[next].Focus()
+	})
+	items := []h.Item{barStyle.Sheet(), h.Role("menubar"), keys, h.ID(id), o.SizeAttr()}
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
@@ -538,7 +607,7 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 	items = append(items, o.Attrs...)
 	for i, m := range o.Menus {
 		anchor := &h.ElRef{}
-		button := []h.Item{barItem.Sheet(), h.Type("button"), o.SizeAttr(), bar.TriggerWrap(i), menus[i].Trigger(), m.Label.Node(ctx)}
+		button := []h.Item{barItem.Sheet(), h.Type("button"), o.SizeAttr(), bar.TriggerWrap(i), menus[i].Trigger(), h.Ref(&refs[i]), m.Label.Node(ctx)}
 		if m.Disabled != nil || o.Disabled != nil {
 			locked := func(t *rx.Track) bool {
 				return o.Disabled != nil && o.Disabled(t) || m.Disabled != nil && m.Disabled(t)

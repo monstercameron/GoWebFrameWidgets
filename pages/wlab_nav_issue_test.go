@@ -29,10 +29,15 @@ func TestMenuFamilyGeneratedSnippets(t *testing.T) {
 				}
 			}
 		case "menubar":
-			for _, want := range []string{"Placement: a11y.BottomStart", "MatchWidth: false", `Label: kit.Lit("New log")`, `Label: kit.Lit("Full scale")`, `TriggerID: "reading-trigger"`, "Disabled: disabled.Get"} {
+			for _, want := range []string{"Placement: a11y.BottomStart", "MatchWidth: false", `Label: kit.Lit("New log")`, `Label: kit.Lit("Full scale")`, `TriggerID: "reading-trigger"`, "middleLocked := rx.New(false)", "Disabled: middleLocked.Get"} {
 				if !strings.Contains(code, want) {
 					t.Errorf("menubar snippet is missing %q\n%s", want, code)
 				}
+			}
+			lab.byKey["lockMiddle"].on.Set(true)
+			locked := lab.code(rx.Untracked(), lab)
+			if !strings.Contains(locked, "middleLocked := rx.New(true)") || !strings.Contains(locked, "Disabled: middleLocked.Get") {
+				t.Errorf("menubar snippet did not bind the live lock setting:\n%s", locked)
 			}
 			if strings.Contains(code, "fileItems") || strings.Contains(code, "viewItems") {
 				t.Errorf("menubar snippet retains placeholder item variables:\n%s", code)

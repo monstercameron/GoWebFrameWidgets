@@ -187,3 +187,38 @@ func TestMenubarAllDisabledHasNoTabStop(t *testing.T) {
 		}
 	}
 }
+
+func TestMenubarTracksAvailableTriggers(t *testing.T) {
+	off := [3]*rx.Signal[bool]{rx.New(true), rx.New(false), rx.New(false)}
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		menus := make([]BarMenu, len(off))
+		for i, id := range []string{"first", "middle", "last"} {
+			menus[i] = BarMenu{ID: id, TriggerID: id + "-menu", Disabled: off[i].Get, Label: kit.Lit(id), Items: []MenuEntry{{ID: "open", Label: kit.Lit("Open")}}}
+		}
+		return Menubar(ctx, MenubarOpts{Common: kit.Common{ID: "my-menus"}, Label: kit.Lit("Tools"), Menus: menus})
+	})
+	if role, _ := dom.QueryAll("#my-menus")[0].Attr("role"); role != "menubar" {
+		t.Fatalf("got role %q, want menubar", role)
+	}
+	check := func(want int) {
+		t.Helper()
+		for i, trigger := range dom.QueryAll("#my-menus button") {
+			tab, _ := trigger.Attr("tabindex")
+			if (tab == "0") != (i == want) {
+				t.Errorf("trigger %d got tabindex %q, want active index %d", i, tab, want)
+			}
+		}
+	}
+	check(1)
+	off[1].Set(true)
+	check(2)
+	off[2].Set(true)
+	check(-1)
+	off[0].Set(false)
+	check(0)
+	off[2].Set(false)
+	dom.QueryAll("#first-menu")[0].KeyDown("ArrowRight")
+	check(2)
+	dom.QueryAll("#last-menu")[0].KeyDown("Home")
+	check(0)
+}

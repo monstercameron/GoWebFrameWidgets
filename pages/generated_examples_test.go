@@ -147,7 +147,7 @@ var exampleArgs = map[string]string{
 	"widget_importwizard":     ", saveRows func([]widgets.ImportRow), cancelDraft func(), trackMapping func(string,string)",
 	"widget_list":             ", chosen selectedKeys",
 	"widget_menu":             menuArgs,
-	"widget_menubar":          menuArgs + ", create, export, toggleFull func(), disabled, full toggle",
+	"widget_menubar":          menuArgs + ", create, export, toggleFull func(), full toggle",
 	"widget_navbar":           ", modeToggle *widgets.ModeToggle",
 	"widget_navrail":          ", current text, title, help body",
 	"widget_pageheader":       ", buttons body",

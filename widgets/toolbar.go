@@ -2,9 +2,9 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -92,7 +92,9 @@ func Toolbar(ctx context.Context, o ToolbarOpts) h.Node {
 		name = o.AriaLabel
 	}
 	bar := a11y.NewToolbar(ctx, a11y.ToolbarOptions{Count: len(buttons), Label: name.Resolve(ctx), Orientation: orientation, Loop: &loop, DisabledFn: off})
-	items := []h.Item{toolStyle.Sheet(), bar.Toolbar(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+	// Toolbar() supplies an unconditional ID (Werks #113). Item retains
+	// the framework keyboard and focus bindings.
+	items := []h.Item{toolStyle.Sheet(), h.Role("toolbar"), h.Aria("orientation", orientation.String()), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 	items = append(items, o.Attrs...)
 	n := 0
 	for _, it := range o.Items {
