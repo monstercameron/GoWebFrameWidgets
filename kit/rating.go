@@ -2,29 +2,49 @@ package kit
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // RatingOpts parameterises Rating.
 type RatingOpts struct {
 	Common
-	Label     Text
-	Value     *rx.Signal[int] // 0 means no rating yet
-	Max       int             // number of stars; 0 means 5
-	ReadOnly  rx.Getter[bool] // shows the rating without letting it change
-	Clearable bool            // choosing the current rating again, or Delete, goes back to none
-	Required  bool
-	Invalid   rx.Getter[bool]
-	Error     Text
-	OnChange  func(int) // the user chose a rating; 0 when cleared
+	Label              Text
+	Value              *rx.Signal[int]                                        // 0 means no rating yet
+	Fractional         *rx.Signal[float64]                                    // when set, enables fractional values and takes precedence over Value
+	Step               float64                                                // fractional increment; 0 defaults to 0.5 when Fractional is set
+	Symbol             RatingSymbol                                           // RatingStars (default), RatingHearts or RatingCircles
+	RenderSymbol       func(index int, active bool) h.Node                    // optional custom visual; accessible labels remain text
+	ValueLabel         func(ctx context.Context, value float64, max int) Text // localized accessible name for each choice
+	Max                int                                                    // number of stars; 0 means 5
+	ReadOnly           rx.Getter[bool]                                        // shows the rating without letting it change
+	Clearable          bool                                                   // choosing the current rating again, or Delete, goes back to none
+	Required           bool
+	Invalid            rx.Getter[bool]
+	Error              Text
+	OnChange           func(int)     // the user chose a rating; 0 when cleared
+	OnInput            func(float64) // a rating value was selected
+	OnFractionalChange func(float64) // called for fractional selections when Fractional is set
 }
+
+// RatingSymbol selects a built-in visual scale for Rating.
+type RatingSymbol uint8
+
+const (
+	// RatingStars uses the traditional star glyphs.
+	RatingStars RatingSymbol = iota
+	// RatingHearts uses heart glyphs.
+	RatingHearts
+	// RatingCircles uses filled and empty circles.
+	RatingCircles
+)
 
 // Rating renders a row of stars as a radio group: Tab reaches the chosen star,
 // the arrow keys move and choose, Home and End jump to the ends. Each star is
@@ -35,6 +55,9 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 	}
 	if o.Value == nil {
 		o.Value = rx.New(0)
+	}
+	if o.Fractional != nil {
+		return fractionalRating(ctx, o)
 	}
 	n := o.Max
 	if n <= 0 {
@@ -52,6 +75,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 			return
 		}
 		o.Value.Set(v)
+		emit(o.OnInput, float64(v))
 		emit(o.OnChange, v)
 	}
 	// Choosing the star that is already chosen clears it, when that is allowed.
@@ -138,12 +162,17 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 				}
 				e.PreventDefault()
 			}),
-			h.Span(cText.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
-				if lit(t) {
-					return "\u2605"
-				}
-				return "\u2606"
-			}))}
+		}
+		glyphItems := []h.Item{cStarGlyph.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			if lit(t) {
+				return "\u2605"
+			}
+			return "\u2606"
+		})}
+		if n <= 12 {
+			glyphItems = append(glyphItems, feedback.Change(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) >= i }, "scale"))
+		}
+		star = append(star, h.Span(glyphItems...))
 		star = append(star, o.disabledItems()...)
 		stars = append(stars, h.Button(star...))
 	}
@@ -158,23 +187,28 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 			h.BindBoolAttr("hidden", func(t *rx.Track) bool { return o.Value.Get(t) == 0 || locked(t) }),
 			h.T("\u00d7")))
 	}
-	return o.Themed(h.Div(cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), false)
 }
 
 var (
 	cStarRow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0")
+		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0"))
 	}}
-	cStars = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: inline-flex; flex-wrap: wrap; min-width: 0") }}
+	cStars = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: inline-flex; flex-wrap: wrap; min-width: 0")) }}
 	cStar  = ds.Lazy{Build: func() css.Sheet {
-		return tcsx(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)",
-			ds.Attr(`[data-on="true"]`, "color: var(--fw-fg)"),
-			ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-2xl)"),
-			ds.Attr(`[data-size="sm"]`, "font-size: var(--fw-text-lg)"),
-			ds.FocusRing, ds.Attr(`[disabled]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
+		return touchSheet(css.Decls(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
+			motion(css.Transition("var(--fw-transition-fill)")),
+			css.AttrSel(`[data-on="true"]`, css.Decls("color: var(--fw-fg); --c-star-scale: var(--fw-scale-pop)")),
+			css.AttrSel(`[data-size="lg"]`, css.Decls("font-size: var(--fw-text-2xl)")),
+			css.AttrSel(`[data-size="sm"]`, css.Decls("font-size: var(--fw-text-lg)")),
+			ds.FocusRing, css.Disabled(css.Decls(ctlDisabled+"; --c-star-scale: 1")))
+	}}
+	// Only the glyph grows. The hit target and keyboard ring stay fixed.
+	cStarGlyph = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("min-width: 0"), motion(css.Transition("var(--fw-transition-spring)"), css.Transform("scale(var(--c-star-scale, 1))")))
 	}}
 	cStarClear = ds.Lazy{Build: func() css.Sheet {
-		return tcsx(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
-			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing)
+		return touchSheet(css.Decls(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
+			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, pressFeedback())
 	}}
 )

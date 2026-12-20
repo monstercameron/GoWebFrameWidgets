@@ -1,0 +1,119 @@
+name: Release compatibility
+
+on:
+  pull_request:
+    paths:
+      - 'go.mod'
+      - 'go.sum'
+      - 'kit/**'
+      - 'widgets/**'
+      - 'charts/**'
+      - 'ds/**'
+      - 'scripts/compat/**'
+      - 'tests/compat/**'
+      - 'docs/migrations/**'
+      - 'version/**'
+      - '.github/workflows/release-compat.yml'
+  workflow_dispatch:
+    inputs:
+      base_tag:
+        description: Last released Widgets tag to compare against
+        required: true
+        type: string
+        default: v0.15.0
+
+permissions:
+  contents: read
+
+jobs:
+  api-and-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+      - name: Select the released baseline
+        id: baseline
+        env:
+          REQUESTED: ${{ inputs.base_tag }}
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED" ]]; then
+            tag="$REQUESTED"
+          elif [[ -n "$BASE_REF" ]]; then
+            tag=$(git describe --tags --abbrev=0 "$BASE_REF")
+          else
+            echo 'Set base_tag for a manual compatibility run.' >&2
+            exit 2
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a stable release tag: $tag" >&2; exit 2; }
+          git rev-parse "$tag^{commit}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Compare exported API and token inventories
+        env:
+          BASE_TAG: ${{ steps.baseline.outputs.tag }}
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/widgets-baseline"
+          mkdir -p "$baseline"
+          git archive "$BASE_TAG" | tar -x -C "$baseline"
+          version=$(sed -n 's/.*const Current = "\([^"]*\)".*/\1/p' version/version.go)
+          note="docs/migrations/v${version}.md"
+          if [[ "v$version" == "$BASE_TAG" ]]; then note="docs/migrations/unreleased.md"; fi
+          if [[ -f "$note" ]]; then migration=(-migration "$note"); else migration=(); fi
+          go run scripts/compat/manifest.go -base "$baseline" -head . "${migration[@]}"
+      - name: Test compatibility-diff failure handling
+        run: go test -count=1 ./scripts/compat
+      - name: Compile proposed downstream fixture
+        run: go test -count=1 ./tests/compat/consumer
+      - name: Compile site and restaurant fixtures before and after upgrading
+        working-directory: tests/compat/fixtures
+        run: |
+          set -euo pipefail
+          for fixture in site restaurant; do
+            echo "## $fixture fixture"
+            (
+              cd "$fixture"
+              module=github.com/monstercameron/GoWebFrameWidgets
+              go list -m -f '{{.Path}} {{.Version}}' "$module"
+              go test -count=1 ./...
+              cp go.mod "$RUNNER_TEMP/$fixture.mod"
+              cp go.sum "$RUNNER_TEMP/$fixture.sum"
+              go mod edit -modfile="$RUNNER_TEMP/$fixture.mod" -replace="$module=$GITHUB_WORKSPACE"
+              go test -count=1 -mod=mod -modfile="$RUNNER_TEMP/$fixture.mod" ./...
+            )
+          done
+      - name: Resolve the pinned framework release
+        id: framework
+        run: |
+          tag=$(go list -m -f '{{.Version}}' github.com/monstercameron/GoWebFrameWerks)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Check out the framework applications
+        uses: actions/checkout@v7
+        with:
+          repository: monstercameron/GoWebFrameWerks
+          ref: ${{ steps.framework.outputs.tag }}
+          path: .fw/consumers
+          sparse-checkout: |
+            site
+            examples/15-restaurant
+          persist-credentials: false
+      - name: Test real downstream applications before and after upgrading
+        run: bash scripts/compat/check-apps.sh .fw/consumers
+      - name: Summarize selected release pair
+        env:
+          BASE_TAG: ${{ steps.baseline.outputs.tag }}
+          CURRENT: ${{ github.sha }}
+        run: |
+          {
+            echo "## Compatibility comparison"
+            echo "- Baseline Widgets: \`$BASE_TAG\`"
+            echo "- Proposed source: \`$CURRENT\`"
+            echo '- See the API diff output for changed and added keys.'
+          } >> "$GITHUB_STEP_SUMMARY"

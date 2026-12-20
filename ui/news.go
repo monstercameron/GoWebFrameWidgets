@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.15.0.date": "20 dic 2026", "news.0.15.0.title": "Formularios tipados y animaciones al interactuar",
+			"news.0.15.0.body": "Form entrega un registro tipado. Los controles y gráficos responden a los cambios de selección. Disclosure anima la apertura y el cierre. Money muestra importes en tiempo real con ValueFn. Esta versión requiere GoWebFrameWerks v1.11.0 o posterior.",
 			"news.0.14.0.date": "20 dic 2026", "news.0.14.0.title": "Listas virtuales y acceso a los archivos seleccionados",
 			"news.0.14.0.body": "VirtualList muestra solo las filas cercanas a la vista. FileField y FileDrop entregan los archivos seleccionados mediante OnFiles. Select permite borrar la selección y NumberField conserva el texto al editar. Esta versión requiere GoWebFrameWerks v1.7.0 y valida los nombres de las propiedades CSS.",
 			"news.0.13.0.date": "20 dic 2026", "news.0.13.0.title": "Búsqueda en las páginas de componentes y opciones para aplicaciones reales",
@@ -60,6 +62,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.15.0.date": "20 ديسمبر 2026", "news.0.15.0.title": "نماذج ذات أنواع محددة وحركات تفاعلية",
+			"news.0.15.0.body": "يمرر Form سجلًا محدد النوع. تستجيب عناصر التحكم والرسوم البيانية لتغيّر التحديد. يفتح Disclosure ويغلق بحركة سلسة، ويعرض Money المبالغ المتغيرة عبر ValueFn. يتطلب هذا الإصدار GoWebFrameWerks v1.11.0 أو أحدث.",
 			"news.0.14.0.date": "20 ديسمبر 2026", "news.0.14.0.title": "قوائم افتراضية وإمكانية الوصول إلى الملفات المختارة",
 			"news.0.14.0.body": "يعرض VirtualList الصفوف القريبة من الجزء المرئي فقط. يتيح FileField وFileDrop الوصول إلى الملفات المختارة عبر OnFiles. يمكن مسح الاختيار في Select ويحتفظ NumberField بالنص أثناء التحرير. يتطلب هذا الإصدار GoWebFrameWerks v1.7.0 ويتحقق من أسماء خصائص CSS.",
 			"news.0.13.0.date": "20 ديسمبر 2026", "news.0.13.0.title": "بحث في صفحات المكونات وخيارات للتطبيقات الفعلية",
@@ -77,6 +81,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.15.0.date": "20 Dec 2026", "news.0.15.0.title": "Typed forms and interaction animations",
+		"news.0.15.0.body": "Form submits a typed record. Controls and charts respond to selection changes. Disclosure animates opening and closing. Money displays live amounts through ValueFn. This release requires GoWebFrameWerks v1.11.0 or newer.",
 		"news.0.14.0.date": "20 Dec 2026", "news.0.14.0.title": "Virtual lists and access to selected files",
 		"news.0.14.0.body": "VirtualList renders only rows near the viewport. FileField and FileDrop pass selected files to OnFiles. Select can clear a selection and NumberField preserves text while you edit. This release requires GoWebFrameWerks v1.7.0 and validates CSS property names.",
 		"news.0.13.0.date": "20 Dec 2026", "news.0.13.0.title": "Search on the component pages, and options for real apps",

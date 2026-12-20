@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"slices"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -19,16 +20,25 @@ type SelectOpts struct {
 	Value   *rx.Signal[string]
 	Options []Option
 	// OptionsFn is the list when it changes while the select is on screen, such
-	// as the items still available. It is read reactively, takes the place of
-	// Options, and does not group or search.
-	OptionsFn   rx.Getter[[]Option]
-	Placeholder Text
-	Required    bool
-	Searchable  bool // true renders an a11y.Combobox with type-ahead filtering
-	Clearable   bool // offer a button to reset the selection to the empty value
-	Invalid     rx.Getter[bool]
-	Error       Text
-	OnChange    func(string)
+	// as the items still available. It is read reactively and takes the place of
+	// Options. Native selects retain option groups; searchable selects retain
+	// group context in their filtered list.
+	OptionsFn rx.Getter[[]Option]
+	// NoResults replaces the searchable popup message when no choice matches.
+	NoResults Text
+	// Loading reports that OptionsFn is fetching a replacement list.
+	Loading rx.Getter[bool]
+	// LoadingText replaces NoResults while Loading is true.
+	LoadingText Text
+	// ClearMissing clears Value when an OptionsFn snapshot no longer contains it.
+	ClearMissing bool
+	Placeholder  Text
+	Required     bool
+	Searchable   bool // true renders an a11y.Combobox with type-ahead filtering
+	Clearable    bool // offer a button to reset the selection to the empty value
+	Invalid      rx.Getter[bool]
+	Error        Text
+	OnChange     func(string)
 }
 
 // Select renders a native select, or a searchable combobox when Searchable.
@@ -41,7 +51,6 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 	}
 	if o.OptionsFn != nil {
 		o.Options = nil
-		o.Searchable = false
 	}
 	id := o.ElementID(ctx, "sel")
 	label := []h.Item{cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)}
@@ -53,7 +62,7 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		common = append(common, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	if o.Required {
-		common = append(common, h.Aria("required", "true"))
+		common = append(common, h.Aria("required", "true"), h.Required(true))
 	}
 	if o.Invalid != nil {
 		common = append(common, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
@@ -64,7 +73,11 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 
 	var control h.Node
 	if o.Searchable {
-		control = rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.combobox(ctx, common) })
+		if o.OptionsFn == nil {
+			control = rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.combobox(ctx, common, nil) })
+		} else {
+			control = o.dynamicSearchable(ctx, common)
+		}
 	} else {
 		sel := append([]h.Item{cInput.Sheet(), cSelect.Sheet(), h.BindSelect(o.Value)}, common...)
 		if o.OnChange != nil {
@@ -78,33 +91,7 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		if o.OptionsFn != nil {
 			sel = append(sel, o.dynamicOptions(ctx))
 		}
-		var group []h.Item
-		var heading Text
-		open := false
-		flush := func() {
-			if open {
-				sel = append(sel, h.OptGroup(append([]h.Item{heading.Attr(ctx, "label")}, group...)...))
-				group, open = nil, false
-			}
-		}
-		for _, op := range o.Options {
-			opt := append([]h.Item{h.Value(op.Value), op.Label.Node(ctx)}, op.Attrs...)
-			if op.Disabled {
-				opt = append(opt, h.Disabled(true))
-			}
-			node := h.Option(opt...)
-			if op.Group.Zero() {
-				flush()
-				sel = append(sel, node)
-				continue
-			}
-			if !open || !op.Group.same(heading) {
-				flush()
-				heading, open = op.Group, true
-			}
-			group = append(group, node)
-		}
-		flush()
+		sel = append(sel, nativeSelectOptions(ctx, o.Options, "", false)...)
 		control = h.Select(sel...)
 	}
 	if o.Clearable {
@@ -119,7 +106,47 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		})
 		control = h.Div(fieldRow.Sheet(), h.Div(fieldInput.Sheet(), control), clear)
 	}
-	return o.Themed(h.Div(cField.Sheet(), h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
+}
+
+// selectDraft belongs to one mounted Select. Only an open query survives a
+// refresh. A closed field must pick up the latest label for its selected ID.
+type selectDraft struct {
+	query, active string
+	open, focused bool
+}
+
+// dynamicSearchable rebuilds the combobox controller for each option snapshot.
+// The controller owns an immutable option slice, so replacing it also resets
+// stale active descendants before the new popup can be used.
+func (o SelectOpts) dynamicSearchable(ctx context.Context, common []h.Item) h.Node {
+	options := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
+	version := rx.New(0)
+	loading := rx.New(false)
+	draft := rx.New(selectDraft{})
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		rows := options.Get(t)
+		localeKey(ctx)(t)
+		if o.Loading != nil {
+			loading.Set(o.Loading(t))
+		}
+		if o.ClearMissing && o.Value.Peek() != "" && !hasValue(rows, o.Value.Peek()) {
+			o.Value.Set("")
+		}
+		version.Set(version.Peek() + 1)
+	})
+	return h.ForSlice(func(t *rx.Track) []int { return []int{version.Get(t)} },
+		func(i int) int { return i }, func(a, b int) bool { return a == b },
+		func(ctx context.Context, _ rx.Read[int], _ rx.Read[int]) h.Node {
+			copy := o
+			copy.Options = options.Peek()
+			copy.OptionsFn = nil
+			if loading.Peek() && !copy.LoadingText.Zero() {
+				copy.NoResults = copy.LoadingText
+			}
+			copy.Loading = nil
+			return copy.combobox(ctx, common, draft)
+		})
 }
 
 // dynamicOptions keeps the select mounted when its options change. An option
@@ -129,7 +156,11 @@ func (o SelectOpts) dynamicOptions(ctx context.Context) h.Node {
 	options := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
 	version := rx.New(0)
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		options.Get(t)
+		rows := options.Get(t)
+		localeKey(ctx)(t)
+		if o.ClearMissing && o.Value.Peek() != "" && !hasValue(rows, o.Value.Peek()) {
+			o.Value.Set("")
+		}
 		version.Set(version.Peek() + 1)
 	})
 	return h.ForSlice(func(t *rx.Track) []int { return []int{version.Get(t)} },
@@ -138,23 +169,58 @@ func (o SelectOpts) dynamicOptions(ctx context.Context) h.Node {
 			opts := options.Peek()
 			selected := o.Value.Peek()
 			rows := make([]h.Item, 0, len(opts)+1)
-			if o.Clearable && o.Placeholder.Zero() && !hasValue(opts, "") {
+			if o.Placeholder.Zero() && o.Clearable && !hasValue(opts, "") {
 				rows = append(rows, h.Option(h.Value(""), h.Disabled(true), h.Selected(selected == ""), h.T("")))
 			}
-			for _, op := range opts {
-				items := []h.Item{h.Value(op.Value), h.Disabled(op.Disabled), h.Selected(op.Value == selected), op.Label.Node(ctx)}
-				rows = append(rows, h.Option(append(items, op.Attrs...)...))
-			}
+			rows = append(rows, nativeSelectOptions(ctx, opts, selected, true)...)
 			return h.Fragment(rows...)
 		})
 }
 
+// nativeSelectOptions renders grouped options for both the static select and
+// its reactive replacement path. Dynamic rows mark selection explicitly after
+// replacing their previous DOM nodes; static rows use BindSelect instead.
+func nativeSelectOptions(ctx context.Context, options []Option, selected string, markSelected bool) []h.Item {
+	rows := make([]h.Item, 0, len(options))
+	var group []h.Item
+	var heading Text
+	open := false
+	flush := func() {
+		if open {
+			rows = append(rows, h.OptGroup(append([]h.Item{heading.Attr(ctx, "label")}, group...)...))
+			group, open = nil, false
+		}
+	}
+	for _, op := range options {
+		items := []h.Item{h.Value(op.Value), op.Label.Node(ctx)}
+		if op.Disabled {
+			items = append(items, h.Disabled(true))
+		}
+		if markSelected {
+			items = append(items, h.Selected(op.Value == selected))
+		}
+		option := h.Option(append(items, op.Attrs...)...)
+		if op.Group.Zero() {
+			flush()
+			rows = append(rows, option)
+			continue
+		}
+		if !open || !op.Group.same(heading) {
+			flush()
+			heading, open = op.Group, true
+		}
+		group = append(group, option)
+	}
+	flush()
+	return rows
+}
+
 // combobox is the searchable form of Select in the current locale.
-func (o SelectOpts) combobox(ctx context.Context, common []h.Item) h.Node {
-	opts := newComboOptions(ctx, o.Options)
+func (o SelectOpts) combobox(ctx context.Context, common []h.Item, draft *rx.Signal[selectDraft]) h.Node {
+	opts := selectComboOptions(ctx, o.Options)
 	shown := func(value string) string {
 		if i := indexOf(opts, value); i >= 0 {
-			return opts[i].Label
+			return o.Options[i].Label.Resolve(ctx)
 		}
 		return ""
 	}
@@ -166,16 +232,67 @@ func (o SelectOpts) combobox(ctx context.Context, common []h.Item) h.Node {
 		}
 	}})
 	syncSelection(ctx, cb, o.Value, shown, o.Disabled)
-	list := &comboList{cb: cb, noResults: Msg("kit.nomatches")}
+	restoreFocus := false
+	if draft != nil {
+		prev := draft.Peek()
+		enabled := !o.IsDisabled(rx.Untracked())
+		restoreFocus = prev.focused && enabled
+		if prev.open && enabled {
+			cb.QuerySignal().Set(prev.query)
+			cb.Show()
+			if idx := indexOf(opts, prev.active); prev.active != "" && idx >= 0 && !opts[idx].Disabled && slices.Contains(cb.Filtered(rx.Untracked()), idx) {
+				cb.ActiveIndexSignal().Set(idx)
+			}
+		}
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			d := selectDraft{query: cb.Query(t), open: cb.OpenSignal().Get(t), focused: draft.Peek().focused}
+			if idx := cb.ActiveIndex(t); idx >= 0 && idx < len(opts) && !opts[idx].Disabled {
+				d.active = opts[idx].Value
+			}
+			draft.Set(d)
+		})
+	}
+	noResults := o.NoResults
+	if noResults.Zero() {
+		noResults = Msg("kit.nomatches")
+	}
+	list := &comboList{common: o.Common, cb: cb, noResults: noResults}
 	// Leaving the field closes the popup and puts the chosen label back.
 	leave := func(h.Event) {
 		cb.Close()
 		cb.ActiveIndexSignal().Set(-1)
 		cb.QuerySignal().Set(shown(o.Value.Peek()))
+		if draft != nil {
+			draft.Set(selectDraft{})
+		}
 	}
 	in := append([]h.Item{cInput.Sheet(), h.Type("text"), cb.Input(), h.Ref(&list.field), h.OnBlur(leave)}, common...)
+	if draft != nil {
+		in = append(in, h.OnFocus(func(h.Event) {
+			d := draft.Peek()
+			d.focused = true
+			draft.Set(d)
+		}))
+		if restoreFocus {
+			in = append(in, h.OnMount(func(_ context.Context, ref *h.ElRef) { ref.Focus() }))
+		}
+	}
 	if !o.Placeholder.Zero() {
 		in = append(in, o.Placeholder.Attr(ctx, "placeholder"))
 	}
 	return h.Div(cWrapRel.Sheet(), h.Input(in...), list.panel(ctx, opts))
+}
+
+// selectComboOptions keeps group context in each searchable option because an
+// ARIA listbox cannot contain native optgroup elements. The group remains part
+// of the option's accessible and searchable name.
+func selectComboOptions(ctx context.Context, options []Option) []a11y.ComboboxOption {
+	out := newComboOptions(ctx, options)
+	for i, op := range options {
+		if op.Group.Zero() {
+			continue
+		}
+		out[i].Label = op.Group.Resolve(ctx) + " · " + out[i].Label
+	}
+	return out
 }

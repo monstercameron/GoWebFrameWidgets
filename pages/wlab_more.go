@@ -4,6 +4,7 @@ package pages
 
 import (
 	"context"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,8 @@ func listLab() *lab {
 		content("label", "Label", "Gauges"),
 		content("empty", "Empty", "No gauges"),
 		choose("selection", "Selection", "single", "none", "single", "multiple"),
+		choose("itemGap", "ItemGap", "default", "default", "none", "xs", "sm", "md", "lg", "xl"),
+		toggle("rich", "Rich row content", true),
 		toggle("dense", "Dense", false),
 		toggle("divided", "Divided", true),
 		toggle("bordered", "Bordered", true),
@@ -30,7 +33,11 @@ func listLab() *lab {
 	return widgetLab("data", "list", "List", events(params, "OnSelect", "OnActivate"),
 		func(ctx context.Context, l *lab) h.Node {
 			items := []widgets.ListItem{
-				{ID: "a", Label: kit.Lit("Dial A"), Text: kit.Lit("Bench 1"), Meta: kit.Lit("12.34"), Icon: "\u25ce"},
+				{ID: "a", Label: kit.Lit("Dial A — primary reference gauge"), Text: kit.Lit("Bench 1"), Meta: kit.Lit("12.34"), Icon: "\u25ce", Leading: func(ctx context.Context) h.Node {
+					return widgets.Avatar(ctx, widgets.AvatarOpts{Name: "Dial A", Fallback: kit.Lit("DA")})
+				}, Trailing: func(ctx context.Context) h.Node {
+					return widgets.Badge(ctx, widgets.BadgeOpts{Label: kit.Lit("Ready")})
+				}},
 				{ID: "b", Label: kit.Lit("Dial B"), Text: kit.Lit("Bench 2"), Meta: kit.Lit("18.91"), Icon: "\u25ce"},
 				{ID: "c", Label: kit.Lit("Caliper"), Text: kit.Lit("Drawer 3"), Meta: kit.Lit("7.05"), Icon: "\u25ce"},
 				{ID: "d", Label: kit.Lit("Micrometer"), Text: kit.Lit("Out for repair"), Disabled: true, Icon: "\u25ce"},
@@ -39,6 +46,15 @@ func listLab() *lab {
 				items = nil
 			}
 			o := widgets.ListOpts{Common: demo(l), Label: l.text("label"), Empty: l.text("empty"), Items: items, Dense: l.b("dense"), Divided: l.b("divided"), Bordered: l.b("bordered"), NoLoop: l.b("noLoop")}
+			if l.s("itemGap") != "default" {
+				gap := gapFromLab(l.s("itemGap"))
+				o.ItemGap = &gap
+			}
+			if !l.b("rich") && len(items) > 0 {
+				items[0].Leading = nil
+				items[0].Trailing = nil
+				o.Items = items
+			}
 			if v := l.s("selection"); v != "none" {
 				o.Selection = widgets.SelectMode(v)
 			}
@@ -53,7 +69,19 @@ func listLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Items", "[]widgets.ListItem{\n\t\t{ID: \"a\", Label: kit.Lit(\"Dial A\"), Text: kit.Lit(\"Bench 1\"), Meta: kit.Lit(\"12.34\")},\n\t\t{ID: \"b\", Label: kit.Lit(\"Dial B\"), Disabled: true},\n\t}")
+			if l.b("noItems") {
+				g.add("Items", "[]widgets.ListItem{}")
+			} else {
+				first := `{ID: "a", Label: kit.Lit("Dial A — primary reference gauge"), Text: kit.Lit("Bench 1")}`
+				if l.b("rich") {
+					first = `{ID: "a", Label: kit.Lit("Dial A — primary reference gauge"), Text: kit.Lit("Bench 1"), Leading: func(ctx context.Context) h.Node { return widgets.Avatar(ctx, widgets.AvatarOpts{Name: "Dial A", Fallback: kit.Lit("DA")}) }, Trailing: func(ctx context.Context) h.Node { return widgets.Badge(ctx, widgets.BadgeOpts{Label: kit.Lit("Ready")}) }}`
+				}
+				g.add("Items", "[]widgets.ListItem{\n\t\t"+first+",\n\t\t{ID: \"b\", Label: kit.Lit(\"Dial B\"), Disabled: true},\n\t}")
+			}
+			if g.val("itemGap") != "default" {
+				gap := map[string]string{"none": "widgets.GapNone", "xs": "widgets.GapXS", "sm": "widgets.GapSM", "md": "widgets.GapMD", "lg": "widgets.GapLG", "xl": "widgets.GapXL"}[g.val("itemGap")]
+				g.add("ItemGap", "&[]widgets.Gap{"+gap+"}[0]")
+			}
 			g.from("selection", "Selection", map[string]string{"single": "widgets.SelectSingle", "multiple": "widgets.SelectMultiple"})
 			g.add("Selected", "chosen // *rx.Signal[[]string]")
 			g.yes("dense", "Dense")
@@ -76,12 +104,27 @@ func fileDropLab() *lab {
 		content("icon", "Icon", "\u2191"),
 		toggle("multiple", "Multiple", true),
 		toggle("required", "Required", false),
+		toggle("compact", "Compact", false),
+		content("maxFiles", "MaxFiles", "0"),
+		content("maxFileBytes", "MaxFileBytes", "0"),
+		content("maxTotalBytes", "MaxTotalBytes", "0"),
+		toggle("validateFile", "ValidateFile", false),
 	}
-	return widgetLab("input", "filedrop", "FileDrop", events(params, "OnChange", "OnFiles"),
+	return widgetLab("input", "filedrop", "FileDrop", events(params, "OnChange", "OnFiles", "OnReject"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.FileDropOpts{Common: demo(l), Name: l.s("name"), Title: l.text("title"), Accept: l.s("accept"), Icon: l.s("icon"), Multiple: l.b("multiple"), Required: l.b("required")}
+			o := widgets.FileDropOpts{Common: demo(l), Name: l.s("name"), Title: l.text("title"), Accept: l.s("accept"), Icon: l.s("icon"), Multiple: l.b("multiple"), Required: l.b("required"), Compact: l.b("compact"), MaxFiles: l.num("maxFiles"), MaxFileBytes: int64(l.num("maxFileBytes")), MaxTotalBytes: int64(l.num("maxTotalBytes"))}
+			if l.b("validateFile") {
+				o.ValidateFile = validateCSV
+			}
 			if l.b("onFiles") {
 				o.OnFiles = l.logFiles
+			}
+			if l.b("onReject") {
+				o.OnReject = func(rejected []kit.FileRejection) {
+					for _, item := range rejected {
+						l.logf("OnReject: file " + strconv.Itoa(item.Position+1) + " (" + item.File.Name + "): " + item.Reason.Resolve(ctx))
+					}
+				}
 			}
 			if l.s("prompt") != "" {
 				o.Prompt = l.text("prompt")
@@ -100,8 +143,18 @@ func fileDropLab() *lab {
 			g.plain("icon", "Icon")
 			g.yes("multiple", "Multiple")
 			g.yes("required", "Required")
+			g.yes("compact", "Compact")
+			for _, field := range []struct{ key, name string }{{"maxFiles", "MaxFiles"}, {"maxFileBytes", "MaxFileBytes"}, {"maxTotalBytes", "MaxTotalBytes"}} {
+				if n, err := strconv.ParseInt(g.val(field.key), 10, 64); err == nil && n > 0 {
+					g.add(field.name, strconv.FormatInt(n, 10))
+				}
+			}
+			if g.has("validateFile") {
+				g.add("ValidateFile", csvValidatorCode)
+			}
 			g.on("OnChange", "func(count int) { /* files were dropped or chosen */ }")
 			g.on("OnFiles", "func(files []device.File) { /* inspect metadata here, read bytes outside the handler */ }")
+			g.on("OnReject", "func(rejected []kit.FileRejection) { /* inspect position and reason */ }")
 			return g.call("FileDrop", "FileDropOpts")
 		})
 }
@@ -113,35 +166,58 @@ func dateRangeLab() *lab {
 		content("end", "End", "2026-12-16"),
 		content("min", "Min", "2026-12-01"),
 		content("max", "Max", "2027-01-31"),
+		choose("minDays", "MinDays", "0", "0", "1", "3", "7"),
+		choose("maxDays", "MaxDays", "0", "0", "7", "14", "31"),
 		toggle("monday", "Monday", false),
 		toggle("noClear", "NoClear", false),
 		toggle("off", "Off (weekends)", false),
+		toggle("excludeOffDays", "ExcludeOffDays", false),
+		choose("rangeStyle", "RangeStyle", "continuous", "continuous", "outlined"),
 	}
-	return widgetLab("input", "daterange", "DateRangePicker", events(params, "OnChange"),
+	return widgetLab("input", "daterange", "DateRangePicker", events(params, "OnChange", "OnInvalidRange"),
 		func(ctx context.Context, l *lab) h.Node {
 			start, end := rx.New(l.s("start")), rx.New(l.s("end"))
-			o := widgets.DateRangePickerOpts{Common: demo(l), Label: l.text("label"), Start: start, End: end, Min: l.s("min"), Max: l.s("max"), Monday: l.b("monday"), NoClear: l.b("noClear")}
+			o := widgets.DateRangePickerOpts{Common: demo(l), Label: l.text("label"), Start: start, End: end, Min: l.s("min"), Max: l.s("max"), MinDays: l.num("minDays"), MaxDays: l.num("maxDays"), Monday: l.b("monday"), NoClear: l.b("noClear"), ExcludeOffDays: l.b("excludeOffDays")}
+			if l.s("rangeStyle") == "outlined" {
+				o.RangeStyle = widgets.RangeOutlined
+			}
 			if l.b("off") {
 				o.Off = func(d a11y.CalendarDate) bool { return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday }
 			}
 			if l.b("onChange") {
 				o.OnChange = func(s, e string) { l.logf("OnChange(" + strconv.Quote(s) + ", " + strconv.Quote(e) + ")") }
 			}
+			if l.b("onInvalidRange") {
+				o.OnInvalidRange = func(s, e string, reason widgets.RangeError) {
+					l.logf("OnInvalidRange(" + strconv.Quote(s) + ", " + strconv.Quote(e) + ", " + strconv.Quote(string(reason)) + ")")
+				}
+			}
 			return widgets.DateRangePicker(ctx, o)
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Start", "start // *rx.Signal[string], 2006-01-02")
-			g.add("End", "end // *rx.Signal[string]")
+			g.add("Start", "rx.New("+strconv.Quote(g.val("start"))+")")
+			g.add("End", "rx.New("+strconv.Quote(g.val("end"))+")")
 			g.plain("min", "Min")
 			g.plain("max", "Max")
 			g.yes("monday", "Monday")
 			g.yes("noClear", "NoClear")
 			if g.has("off") {
-				g.add("Off", "func(d a11y.CalendarDate) bool { return d.Weekday() == time.Saturday }")
+				g.add("Off", "func(d a11y.CalendarDate) bool { return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday }")
+			}
+			if g.val("minDays") != "0" {
+				g.add("MinDays", g.val("minDays"))
+			}
+			if g.val("maxDays") != "0" {
+				g.add("MaxDays", g.val("maxDays"))
+			}
+			g.yes("excludeOffDays", "ExcludeOffDays")
+			if g.val("rangeStyle") == "outlined" {
+				g.add("RangeStyle", "widgets.RangeOutlined")
 			}
 			g.on("OnChange", "func(start, end string) { /* end is empty until the second pick */ }")
+			g.on("OnInvalidRange", "func(start, end string, reason widgets.RangeError) { /* rejected; first day stays pending */ }")
 			return g.call("DateRangePicker", "DateRangePickerOpts")
 		})
 }
@@ -154,13 +230,24 @@ func hoverCardLab() *lab {
 		content("href", "Href", ""),
 		placementParam("bottom-start"),
 		choose("openDelay", "OpenDelay", "default", "default", "none"),
+		choose("closeDelay", "CloseDelay", "default", "default", "150", "300"),
+		choose("triggerMode", "TriggerMode", "both", "both", "press", "hover-focus"),
+		choose("width", "Width", "default", "default", "sm", "lg"),
+		choose("padding", "Padding", "md", "md", "none", "sm", "lg"),
+		toggle("controlledOpen", "Controlled Open", false),
 		toggle("body", "Body", false),
 	}
 	return widgetLab("overlay", "hovercard", "HoverCard", events(params, "OnOpenChange"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.HoverCardOpts{Common: demo(l), Label: l.text("label"), Href: l.s("href"), Title: l.text("title"), Text: l.text("text"), Placement: placements[l.s("placement")]}
+			o := widgets.HoverCardOpts{Common: demo(l), Label: l.text("label"), Href: l.s("href"), Title: l.text("title"), Text: l.text("text"), Placement: placements[l.s("placement")], TriggerMode: map[string]widgets.HoverCardTriggerMode{"press": widgets.HoverCardTriggerPress, "hover-focus": widgets.HoverCardTriggerHoverFocus}[l.s("triggerMode")], Width: widgets.HoverCardWidth(l.s("width")), Padding: widgets.Padding(l.s("padding"))}
+			if l.b("controlledOpen") {
+				o.Open = rx.New(true)
+			}
 			if l.s("openDelay") == "none" {
-				o.OpenDelay = time.Nanosecond
+				o.Immediate = true
+			}
+			if l.s("closeDelay") != "default" {
+				o.CloseDelay = time.Duration(l.num("closeDelay")) * time.Millisecond
 			}
 			if l.b("body") {
 				o.Body = func(ctx context.Context) h.Node {
@@ -179,7 +266,20 @@ func hoverCardLab() *lab {
 			g.str("title", "Title")
 			g.str("text", "Text")
 			g.from("placement", "Placement", placementCode)
-			g.from("openDelay", "OpenDelay", map[string]string{"none": "time.Nanosecond"})
+			if g.val("openDelay") == "none" {
+				g.add("Immediate", "true")
+			}
+			if g.val("triggerMode") == "press" {
+				g.add("TriggerMode", "widgets.HoverCardTriggerPress")
+			}
+			g.from("width", "Width", map[string]string{"sm": "widgets.HoverCardWidthSm", "lg": "widgets.HoverCardWidthLg"})
+			g.from("padding", "Padding", map[string]string{"none": "widgets.PaddingNone", "sm": "widgets.PaddingSm", "lg": "widgets.PaddingLg"})
+			if g.has("controlledOpen") {
+				g.add("Open", "rx.New(true)")
+			}
+			if g.val("closeDelay") != "default" {
+				g.add("CloseDelay", g.val("closeDelay")+" * time.Millisecond")
+			}
 			if g.has("body") {
 				g.add("Body", "func(ctx context.Context) h.Node { return details(ctx) }")
 			}
@@ -196,6 +296,7 @@ func railDemo(ctx context.Context, id string, value *rx.Signal[string], mutate f
 	for i, name := range siteLinks {
 		items[i] = widgets.NavItem{ID: lowerFirst(name), Label: kit.Lit(name), Icon: icons[i]}
 	}
+	items[2].Icon = ""
 	if value == nil {
 		value = rx.New("overview")
 	}
@@ -215,8 +316,11 @@ func navRailLab() *lab {
 		toggle("footer", "Footer", false),
 		toggle("badge", "Badge", true),
 		toggle("itemDisabled", "Items.Disabled", false),
+		choose("position", "Position", "sticky", "sticky", "static"),
+		choose("stickyOffset", "StickyOffset", "bar", "bar", "zero", "wrapped"),
+		choose("labelMode", "CollapsedLabelMode", "fallback", "fallback", "compact"),
 	}
-	return widgetLab("navigation", "navrail", "NavRail", events(params, "OnSelect"),
+	return widgetLab("navigation", "navrail", "NavRail", events(params, "OnSelect", "OnCollapseChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			collapsed := rx.New(l.b("collapsed"))
 			return railDemo(ctx, "demo-navrail", nil, func(o *widgets.NavRailOpts) {
@@ -225,6 +329,18 @@ func navRailLab() *lab {
 				o.Collapsible = l.b("collapsible")
 				if o.Collapsible {
 					o.Collapsed = collapsed
+					if l.b("onCollapseChange") {
+						o.OnCollapseChange = l.logBool("OnCollapseChange")
+					}
+				}
+				o.Position = widgets.RailSticky
+				if l.s("position") == "static" {
+					o.Position = widgets.RailStatic
+				}
+				o.StickyOffset = map[string]widgets.RailOffset{"bar": widgets.StickyOffsetBar, "zero": widgets.StickyOffsetZero, "wrapped": widgets.StickyOffsetWrapped}[l.s("stickyOffset")]
+				o.CollapsedLabelMode = widgets.CollapsedLabelFallback
+				if l.s("labelMode") == "compact" {
+					o.CollapsedLabelMode = widgets.CollapsedLabelCompact
 				}
 				for gi := range o.Groups {
 					items := append([]widgets.NavItem(nil), o.Groups[gi].Items...)
@@ -254,10 +370,16 @@ func navRailLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Groups", "[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}},\n\t}}")
+			g.add("Groups", "[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}, {ID: \"docs\", Label: kit.Lit(\"Documentation\"), Badge: kit.Lit(\"12 pending\"), Href: \"/docs\"}, {ID: \"settings\", Label: kit.Lit(\"Settings\"), Disabled: true}},\n\t}}")
 			g.add("Value", "current // *rx.Signal[string], the item's ID")
 			g.yes("collapsible", "Collapsible")
-			g.add("Collapsed", "narrow // *rx.Signal[bool]")
+			if g.has("collapsible") {
+				g.add("Collapsed", "narrow // *rx.Signal[bool]")
+				g.on("OnCollapseChange", "func(collapsed bool) { /* user toggled the rail */ }")
+			}
+			g.from("position", "Position", map[string]string{"static": "widgets.RailStatic"})
+			g.from("stickyOffset", "StickyOffset", map[string]string{"zero": "widgets.StickyOffsetZero", "wrapped": "widgets.StickyOffsetWrapped"})
+			g.from("labelMode", "CollapsedLabelMode", map[string]string{"compact": "widgets.CollapsedLabelCompact"})
 			if g.has("header") {
 				g.add("Header", "func(ctx context.Context) h.Node { return title(ctx) }")
 			}
@@ -265,7 +387,11 @@ func navRailLab() *lab {
 				g.add("Footer", "func(ctx context.Context) h.Node { return help(ctx) }")
 			}
 			g.on("OnSelect", "func(id string) { /* an item was chosen */ }")
-			return g.call("NavRail", "NavRailOpts")
+			code := g.call("NavRail", "NavRailOpts")
+			if g.has("collapsible") {
+				code = "narrow := rx.New(false)\n" + code
+			}
+			return code
 		})
 }
 
@@ -273,12 +399,27 @@ func dataTableLab() *lab {
 	params := []*param{
 		content("title", "Title", "Readings"),
 		content("empty", "Empty", "No readings"),
+		content("query", "Query", ""),
+		choose("source", "Source", "slice", "slice", "keyed"),
+		choose("windowRows", "WindowRows", "12", "0", "5", "12"),
+		choose("rowHeight", "RowHeight", "0", "0", "44", "56"),
+		choose("overscan", "Overscan", "0", "0", "2", "4"),
+		choose("columnWidth", "Column.Width", "standard", "auto", "compact", "standard", "wide"),
+		choose("toolbarGap", "ToolbarGap", "sm", "none", "xs", "sm", "lg", "xl"),
+		choose("stickyHeight", "StickyHeight", "default", "default", "compact", "tall"),
+		choose("totalsScope", "TotalsScope", "all", "all", "matched", "page"),
+		choose("facetGauge", "FacetValues[gauge]", "all", "all", "Dial A", "Caliper", "Dial B"),
+		choose("facetState", "FacetValues[state]", "all", "all", "OK", "High", "Stop"),
 		choose("selection", "Selection", "multiple", "none", "single", "multiple"),
-		choose("pageSize", "PageSize", "5", "0", "5", "10"),
+		choose("pageSize", "PageSize", "0", "0", "5", "10"),
 		toggle("pageSizes", "PageSizes", true),
 		toggle("dense", "Dense", false),
 		toggle("striped", "Striped", true),
 		toggle("sticky", "Sticky", false),
+		toggle("busy", "Busy", false),
+		toggle("facetValues", "FacetValues", false),
+		toggle("controlledSort", "Sort", false),
+		toggle("controlledWidths", "Widths", false),
 		toggle("noStack", "NoStack", false),
 		toggle("facet", "Columns.Facet", true),
 		toggle("actions", "Actions", true),
@@ -287,20 +428,49 @@ func dataTableLab() *lab {
 		flagParam("noRows", "No rows", false, true).in("states"),
 		flagParam("loading", "Loading", false, false).in("states"),
 	}
-	return widgetLab("data", "datatable", "DataTable", events(params, "OnSort", "OnSelect", "OnRowClick", "OnPage", "OnFilter", "OnAction"),
+	return widgetLab("data", "datatable", "DataTable", events(params, "OnSort", "OnSelect", "OnRowClick", "OnPage", "OnFilter", "OnSearch", "OnWidthsChange", "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
 			rows := readings
 			if l.b("noRows") {
 				rows = nil
 			}
+			gap := gapFromLab(l.s("toolbarGap"))
+			stickyHeight := widgets.StickyHeight(l.s("stickyHeight"))
+			if stickyHeight == "default" {
+				stickyHeight = widgets.StickyHeightDefault
+			}
+			columnWidth := labColumnWidth(l.s("columnWidth"))
+			query := rx.New(l.s("query"))
 			o := widgets.DataTableOpts[reading]{Common: demo(l), Title: l.text("title"), Empty: l.text("empty"),
 				Rows: rx.NewEqual(rows, func(a, b []reading) bool { return len(a) == 0 && len(b) == 0 }), Key: func(r reading) string { return r.ID },
-				PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), NoStack: l.b("noStack"), Searchable: l.b("searchable"),
-				Descending: l.b("descending"), Loading: l.bFn("loading"), SortBy: "gauge", Columns: []widgets.Column[reading]{
-					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: true, Facet: l.b("facet")},
-					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: true},
-					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter, Facet: l.b("facet")},
+				WindowRows: l.num("windowRows"), RowHeight: float64(l.num("rowHeight")), Overscan: l.num("overscan"),
+				Query: query, PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), StickyHeight: stickyHeight, NoStack: l.b("noStack"), Searchable: l.b("searchable"), ToolbarGap: &gap,
+				Descending: l.b("descending"), Loading: l.bFn("loading"), Busy: l.bFn("busy"), TotalsScope: widgets.TotalsScope(l.s("totalsScope")), Columns: []widgets.Column[reading]{
+					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: true, Facet: l.b("facet") && l.s("source") != "keyed", Width: columnWidth},
+					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: readingTotal},
+					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter, Facet: l.b("facet"), Width: widgets.ColumnWidthStandard},
 				}}
+			if l.s("source") == "keyed" {
+				o.Rows = nil
+				o.Title = billLabel(ctx, l, "title", "Readings")
+				o.Empty = billLabel(ctx, l, "empty", "No readings")
+				o.Source = billHistory(ctx, o.Columns, l.b("noRows"))
+			}
+			if l.b("facetValues") {
+				facets := map[string]*rx.Signal[string]{"gauge": rx.New(facetValue(l.s("facetGauge"))), "state": rx.New(facetValue(l.s("facetState")))}
+				o.FacetValues = facets
+			}
+			if l.b("controlledSort") {
+				o.Sort = rx.New(widgets.TableSortState{Column: "gauge", Descending: l.b("descending")})
+			}
+			if l.b("controlledWidths") {
+				o.Widths = rx.NewEqual(map[string]widgets.ColumnWidth{"gauge": columnWidth}, maps.Equal[map[string]widgets.ColumnWidth, map[string]widgets.ColumnWidth])
+			}
+			if o.Widths != nil && l.b("onWidthsChange") {
+				o.OnWidthsChange = func(widths map[string]widgets.ColumnWidth) {
+					l.logf("OnWidthsChange(" + strconv.Itoa(len(widths)) + " columns)")
+				}
+			}
 			if l.b("pageSizes") && o.PageSize > 0 {
 				o.PageSizes = []int{5, 10, 25}
 			}
@@ -329,6 +499,9 @@ func dataTableLab() *lab {
 					l.logf("OnFilter(" + strconv.Quote(column) + ", " + strconv.Quote(value) + ")")
 				}
 			}
+			if l.b("onSearch") {
+				o.OnSearch = func(value string) { l.logf("OnSearch(" + strconv.Quote(value) + ")") }
+			}
 			if l.b("onAction") {
 				o.OnAction = func(id string, keys []string) {
 					l.logf("OnAction(" + strconv.Quote(id) + ", [" + strings.Join(keys, " ") + "])")
@@ -338,38 +511,82 @@ func dataTableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			g.str("title", "Title")
+			idTitle, amountTitle, stateTitle, formatValue := tableLabLabels(g)
+			widthCode := map[string]string{"auto": "widgets.ColumnWidthAuto", "compact": "widgets.ColumnWidthCompact", "standard": "widgets.ColumnWidthStandard", "wide": "widgets.ColumnWidthWide"}[g.val("columnWidth")]
 			facet := ""
 			if g.has("facet") {
 				facet = ", Facet: true"
 			}
-			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }, Sortable: true"+facet+
-				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true, Sortable: true},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Value: func(r Reading) string { return r.State }"+facet+"},\n\t}")
-			g.add("Rows", "rows // *rx.Signal[[]Reading]")
+			gaugeFacet := facet
+			if g.val("source") == "keyed" {
+				// Bill IDs are unique. Avoid creating 10,000 filter options.
+				gaugeFacet = ""
+			}
+			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: "+idTitle+", Value: "+tableNameValue(g)+", Sortable: true, Width: "+widthCode+gaugeFacet+
+				"},\n\t\t{ID: \"value\", Title: "+amountTitle+", Value: "+formatValue+", Less: byValue, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: "+readingTotalCode+"},\n\t\t{ID: \"state\", Title: "+stateTitle+", Value: func(r Reading) string { return r.State }"+facet+", Width: widgets.ColumnWidthStandard},\n\t}")
+			if g.val("source") != "keyed" {
+				g.add("Rows", "rows // *rx.Signal[[]Reading]")
+			}
+			g.add("Query", "query // *rx.Signal[string]")
+			if g.val("source") == "keyed" {
+				g.add("Source", "widgets.KeyedTableRows(bills, func(r Reading) string { return r.ID }, func(id string) string { return id })")
+			}
+			g.number("windowRows", "WindowRows", "0")
+			g.number("rowHeight", "RowHeight", "0")
+			g.number("overscan", "Overscan", "0")
+			g.from("stickyHeight", "StickyHeight", map[string]string{"compact": "widgets.StickyHeightCompact", "tall": "widgets.StickyHeightTall"})
+			g.from("totalsScope", "TotalsScope", map[string]string{"matched": "widgets.TotalsMatched", "page": "widgets.TotalsPage"})
 			g.add("Key", "func(r Reading) string { return r.ID }")
 			g.from("selection", "Selection", map[string]string{"single": "widgets.SelectSingle", "multiple": "widgets.SelectMultiple"})
 			g.yes("searchable", "Searchable")
 			g.number("pageSize", "PageSize", "0")
-			if g.has("pageSizes") {
+			if g.has("pageSizes") && g.val("pageSize") != "0" {
 				g.add("PageSizes", "[]int{5, 10, 25}")
 			}
-			g.add("SortBy", `"gauge"`)
+			g.from("toolbarGap", "ToolbarGap", map[string]string{"none": "func() *widgets.Gap { v := widgets.GapNone; return &v }()", "xs": "func() *widgets.Gap { v := widgets.GapXS; return &v }()", "lg": "func() *widgets.Gap { v := widgets.GapLG; return &v }()", "xl": "func() *widgets.Gap { v := widgets.GapXL; return &v }()"})
 			g.yes("descending", "Descending")
 			g.yes("dense", "Dense")
 			g.yes("striped", "Striped")
 			g.yes("sticky", "Sticky")
+			if g.has("busy") {
+				g.add("Busy", "rx.New(true).Get")
+			}
 			g.yes("noStack", "NoStack")
-			if g.has("actions") {
+			if g.has("facetValues") {
+				g.add("FacetValues", `map[string]*rx.Signal[string]{"gauge": gaugeFilter, "state": stateFilter}`)
+			}
+			if g.has("controlledSort") {
+				g.add("Sort", "sort // *rx.Signal[widgets.TableSortState]")
+			}
+			if g.has("controlledWidths") {
+				g.add("Widths", "widths // *rx.Signal[map[string]widgets.ColumnWidth]")
+			}
+			if g.has("actions") && g.val("selection") != "none" {
 				g.add("Actions", "[]widgets.Action{{ID: \"export\", Label: kit.Lit(\"Export\")}, {ID: \"delete\", Label: kit.Lit(\"Delete\"), Variant: kit.Danger}}")
 			}
-			g.str("empty", "Empty")
+			if g.val("source") == "keyed" && g.val("empty") == "No readings" {
+				g.add("Empty", quote("No bills"))
+			} else {
+				g.str("empty", "Empty")
+			}
 			g.add("Loading", "loading // rx.Getter[bool]")
 			g.on("OnSort", "func(column string, descending bool) { /* sorted */ }")
 			g.on("OnSelect", "func(keys []string) { /* the chosen rows */ }")
 			g.on("OnRowClick", "func(r Reading) { /* open it */ }")
 			g.on("OnPage", "func(page int) { /* turned to a page */ }")
 			g.on("OnFilter", "func(column, value string) { /* a facet changed */ }")
+			g.on("OnSearch", "func(value string) { /* the query changed */ }")
+			if g.has("controlledWidths") {
+				g.on("OnWidthsChange", "func(widths map[string]widgets.ColumnWidth) { /* persist widths */ }")
+			}
 			g.on("OnAction", "func(id string, keys []string) { /* a bulk button ran */ }")
 			return g.render("widgets.DataTable(ctx, widgets.DataTableOpts[Reading]")
 		})
+}
+
+func facetValue(value string) string {
+	if value == "all" {
+		return ""
+	}
+	return value
 }

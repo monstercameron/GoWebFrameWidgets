@@ -163,6 +163,26 @@ func TestCheckboxGroupSelectAll(t *testing.T) {
 	}
 }
 
+func TestCheckboxGroupNameAndLimit(t *testing.T) {
+	values := NewList("a")
+	var calls int
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return CheckboxGroup(ctx, CheckboxGroupOpts{Common: Common{ID: "group"}, Name: "choices", Values: values, Max: 2,
+			Options: []Option{{Value: "a", Label: Lit("A")}, {Value: "b", Label: Lit("B")}, {Value: "c", Label: Lit("C")}}, OnChange: func([]string) { calls++ }})
+	})
+	if got := attrOf(t, dom.QueryAll("#group-0")[0], "name"); got != "choices" {
+		t.Fatalf("name %q, want choices", got)
+	}
+	dom.QueryAll("#group-1")[0].Check(true)
+	dom.QueryAll("#group-2")[0].Check(true)
+	if got := values.Peek(); !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("got values %v, want [a b]", got)
+	}
+	if calls != 1 {
+		t.Errorf("got %d change callbacks, want 1", calls)
+	}
+}
+
 func TestChipToggleAndRemove(t *testing.T) {
 	selected := rx.New(false)
 	removed := 0
@@ -217,6 +237,45 @@ func TestRangeSliderKeepsTheThumbsApart(t *testing.T) {
 	}
 	if name := attrOf(t, dom.QueryAll("#rs-low")[0], "aria-label"); name != "Price Minimum" {
 		t.Errorf("got name %q, want %q", name, "Price Minimum")
+	}
+}
+
+func TestRangeSliderBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		lower, locked bool
+		policy        RangePolicy
+		gap, limit    float64
+		input         string
+		low, high     float64
+	}{
+		{"locked upper end", true, true, RangeClamp, 0, 0, "1", 0.6, 1},
+		{"locked lower end", false, true, RangeClamp, 0, 0, "0", 0, 0.4},
+		{"gap exceeds scale", true, false, RangeClamp, 2, 0, "0.8", 0, 1},
+		{"fractional minimum", true, false, RangeClamp, 0.21, 0, "0.5", 0.3, 0.6},
+		{"fractional maximum", false, false, RangeClamp, 0, 0.39, "1", 0.2, 0.5},
+		{"minimum takes priority", false, false, RangeClamp, 0.5, 0.3, "1", 0.2, 0.7},
+		{"push upper", true, false, RangePush, 0.3, 0, "1", 0.7, 1},
+		{"push lower", false, false, RangePush, 0.3, 0, "0", 0, 0.3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			low, high := rx.New(0.2), rx.New(0.6)
+			inputs, commits := 0, 0
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+				return RangeSlider(ctx, RangeSliderOpts{Common: Common{ID: "rs"}, Label: Lit("Interval"), Low: low, High: high, Max: 1, Step: 0.1, MinGap: tc.gap, MaxGap: tc.limit, Policy: tc.policy, Locked: tc.locked,
+					OnInput: func(a, b float64) { inputs++ }, OnChange: func(a, b float64) { commits++ }})
+			})
+			id := "#rs-high"
+			if tc.lower {
+				id = "#rs-low"
+			}
+			thumb := dom.QueryAll(id)[0]
+			thumb.Input(tc.input)
+			thumb.Change(tc.input)
+			if low.Peek() != tc.low || high.Peek() != tc.high || inputs != 1 || commits != 1 {
+				t.Fatalf("got [%v,%v] and %d inputs, %d commits, want [%v,%v] and one each", low.Peek(), high.Peek(), inputs, commits, tc.low, tc.high)
+			}
+		})
 	}
 }
 

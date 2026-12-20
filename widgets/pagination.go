@@ -2,14 +2,17 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
+	"math"
 	"strconv"
+
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -24,18 +27,23 @@ type PaginationOpts struct {
 	Boundaries int            // numbers kept at each end; 1 when 0
 	FirstLast  bool           // buttons for the first and last page
 	NoPrevNext bool
-	Compact    bool // "page 2 of 9" instead of numbers
+	Compact    bool     // "page 2 of 9" instead of numbers
+	SyncBounds bool     // write a newly out-of-range page back when PagesFn changes, without OnChange
+	Jump       bool     // show a direct page entry and commit button
+	JumpLabel  kit.Text // accessible label of the direct page entry
 	OnChange   func(page int)
 }
 
 var (
 	pageList = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); margin: 0; padding: 0; list-style: none")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); margin: 0; padding: 0; list-style: none"))
 	}}
 	pageGap = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-block; min-width: var(--c-icon); text-align: center; color: var(--fw-muted)")
+		return css.Style(css.Decls("display: inline-block; min-width: var(--c-icon); text-align: center; color: var(--fw-muted)"))
 	}}
-	pageNow = ds.Lazy{Build: func() css.Sheet { return ds.SX("padding: 0 var(--fw-space-xs); font-variant-numeric: tabular-nums") }}
+	pageNow = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("padding: 0 var(--fw-space-xs); font-variant-numeric: tabular-nums"))
+	}}
 )
 
 // pageNumbers lists the pages to offer, 0 standing for a gap. A gap only hides
@@ -86,6 +94,15 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 		return max(1, o.Pages)
 	}
 	current := func(t *rx.Track) int { return min(max(page.Get(t), 1), total(t)) }
+	if o.SyncBounds {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			value, count := page.Get(t), total(t)
+			bounded := min(max(value, 1), count)
+			if bounded != value {
+				page.Set(bounded)
+			}
+		})
+	}
 	siblings, boundaries := o.Siblings, o.Boundaries
 	if siblings <= 0 {
 		siblings = 1
@@ -122,9 +139,31 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 	if !o.NoPrevNext {
 		list = append(list, step("wg.prev", prev, func() int { return current(rx.Untracked()) - 1 }, atStart))
 	}
+	if o.Jump {
+		raw := rx.New("")
+		jump := func() {
+			value, err := strconv.Atoi(raw.Peek())
+			if err != nil || value < 1 || value > total(rx.Untracked()) {
+				return
+			}
+			goTo(value)
+		}
+		label := o.JumpLabel
+		if label.Zero() {
+			label = kit.Msg("wg.pagejump")
+		}
+		list = append(list, h.Li(pageJump.Sheet(), kit.NumberField(ctx, kit.NumberFieldOpts{
+			Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Label: label, RawValue: raw,
+			OnChange: func(value float64) {
+				if math.Trunc(value) == value && value >= 1 && value <= float64(total(rx.Untracked())) {
+					goTo(int(value))
+				}
+			},
+		}), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Variant: kit.Ghost, Label: kit.Msg("wg.go"), OnClick: jump})))
+	}
 	if o.Compact {
 		locale := i18n.Locale(ctx)
-		list = append(list, h.Li(pageNow.Sheet(), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string {
+		list = append(list, h.Li(pageNow.Sheet(), feedback.Change(o.Common, current, "fade"), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string {
 			locale(t)
 			return kit.Msg("wg.pageof", i18n.Str("page", strconv.Itoa(current(t))), i18n.Str("pages", strconv.Itoa(total(t)))).Resolve(ctx)
 		})))
@@ -148,7 +187,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 				return h.Li(kit.Button(ctx, kit.ButtonOpts{
 					Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled,
 						AriaLabel: kit.Msg("wg.page", i18n.Str("n", strconv.Itoa(n))),
-						Attrs: []h.Item{h.BindAttr("aria-current", func(t *rx.Track) string {
+						Attrs: []h.Item{feedback.Enter(o.Common, here, "scale"), h.BindAttr("aria-current", func(t *rx.Track) string {
 							if here(t) {
 								return "page"
 							}
@@ -171,8 +210,13 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.pagination")
 	}
-	nav := []h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+	nav := append(o.MotionItems(), root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label"))
 	nav = append(nav, o.Attrs...)
 	nav = append(nav, h.Ul(list...), hint(ctx, o.Common, id))
 	return o.Themed(h.Nav(nav...), true)
 }
+
+var pageJump = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: inline-flex; align-items: end; gap: var(--fw-space-2xs); min-width: 0"),
+		css.AttrSel(`input`, css.Decls("width: var(--fw-size-chip-input); max-width: 100%")))
+}}

@@ -22,10 +22,88 @@ type VirtualListOpts struct {
 	Items      *rx.KeyedList[string, ListItem] // key by ListItem.ID, unique and non-empty
 	Rows       int                             // visible rows, default 6
 	Overscan   int                             // extra rows on each side, default 3
+	Layout     RowLayout                       // single line or two lines, defaults to single
 	Selected   *rx.Signal[string]              // selected ID, kept internally when nil
+	Ref        *VirtualListRef                 // exposes programmatic scrolling
 	Empty      kit.Text
 	OnSelect   func(id string) // the user changed the selection
 	OnActivate func(id string) // Enter or double click
+}
+
+// RowLayout selects the fixed height and text arrangement of virtual rows.
+type RowLayout string
+
+const (
+	// RowSingle keeps all text on one line, preserving the original layout.
+	RowSingle RowLayout = "single"
+	// RowTwoLine gives the primary and secondary text separate lines.
+	RowTwoLine RowLayout = "two-line"
+)
+
+// ScrollAlign selects how ScrollToID places an item in the viewport.
+type ScrollAlign string
+
+const (
+	// ScrollNearest moves only when the item is outside the viewport.
+	ScrollNearest ScrollAlign = "nearest"
+	// ScrollStart places the item at the start edge of the viewport.
+	ScrollStart ScrollAlign = "start"
+	// ScrollCenter places the item in the center of the viewport.
+	ScrollCenter ScrollAlign = "center"
+)
+
+// VirtualListRef provides programmatic access to a rendered VirtualList.
+type VirtualListRef struct{ list *virtualList }
+
+// ScrollToID scrolls an existing item into view without changing selection.
+// It returns false when the list is not mounted or the ID is absent.
+func (r *VirtualListRef) ScrollToID(id string, align ScrollAlign) bool {
+	if r == nil || r.list == nil || id == "" {
+		return false
+	}
+	v := r.list
+	i := v.Items.IndexOf(rx.Untracked(), id)
+	if i < 0 {
+		return false
+	}
+	rows := v.Rows
+	if rows < 1 {
+		rows = virtualRows
+	}
+	itemTop := float64(i) * v.height
+	itemBottom := itemTop + v.height
+	viewTop := v.top.Peek()
+	viewHeight := float64(rows) * v.height
+	viewBottom := viewTop + viewHeight
+	next := viewTop
+	switch align {
+	case ScrollStart:
+		next = itemTop
+	case ScrollCenter:
+		next = itemTop - (viewHeight-v.height)/2
+	case ScrollNearest, "":
+		if itemTop < viewTop {
+			next = itemTop
+		} else if itemBottom > viewBottom {
+			next = itemBottom - viewHeight
+		}
+	default:
+		return false
+	}
+	maxTop := float64(max(0, v.Items.PeekLen()-rows)) * v.height
+	next = min(max(0, next), maxTop)
+	v.top.Set(next)
+	block := "nearest"
+	if align == ScrollStart {
+		block = "start"
+	}
+	if align == ScrollCenter {
+		block = "center"
+	}
+	rx.AfterCommit(v.ctx, func() {
+		v.box.Find("#" + v.optionID(id)).ScrollIntoView(h.ScrollOpts{Block: block, Inline: "nearest"})
+	})
+	return true
 }
 
 const (
@@ -35,36 +113,43 @@ const (
 
 var (
 	virtualBox = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: relative; overflow-y: auto; overflow-x: hidden; overflow-anchor: none; box-sizing: content-box; min-width: 0; height: var(--w-height); border: var(--fw-line-default); border-radius: var(--fw-radius-md); color: var(--fw-fg); background: var(--fw-surface); font-size: var(--c-text); font-variant-numeric: tabular-nums",
+		return kit.SizedSheet(css.Decls("position: relative; overflow-y: auto; overflow-x: hidden; overflow-anchor: none; box-sizing: content-box; min-width: 0; height: var(--w-height); border: var(--fw-line-default); border-radius: var(--fw-radius-md); color: var(--fw-fg); background: var(--fw-surface); font-size: var(--c-text); font-variant-numeric: tabular-nums"),
 			ds.FocusRing)
 	}}
 	virtualSpace = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: relative; height: var(--w-total)")
+		return css.Style(css.Decls("position: relative; height: var(--w-total)"))
 	}}
 	virtualWindow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: absolute; inset-inline: 0; top: var(--w-offset)")
+		return css.Style(css.Decls("position: absolute; inset-inline: 0; top: var(--w-offset)"))
 	}}
 	virtualOption = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("box-sizing: border-box; display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline: var(--fw-space-sm); border-block-end: var(--fw-line-subtle); white-space: nowrap; overflow: hidden; cursor: pointer; transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-subtle-hover)"),
-			css.Active(ds.Decl("box-shadow: var(--fw-shadow-inset)")...),
-			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint); font-weight: var(--fw-weight-semibold)"),
-			ds.Attr(`[data-active="true"]`, "outline: var(--fw-line-focus); outline-offset: calc(-1 * var(--fw-focus-width))"),
-			ds.Attr(`[aria-disabled="true"]`, disabledLook+"; background: none; box-shadow: none"))
+		return css.Style(css.Decls("box-sizing: border-box; display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline: var(--fw-space-sm); border-block-end: var(--fw-line-subtle); white-space: nowrap; overflow: hidden; cursor: pointer"),
+			css.AttrSel(`[data-row-layout="two-line"]`, css.Decls("align-items: center; white-space: normal")),
+			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
+			css.Active(css.Decls("box-shadow: var(--fw-shadow-inset)")),
+			css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-accent-tint); font-weight: var(--fw-weight-semibold)")),
+			css.AttrSel(`[data-active="true"]`, css.Decls("outline: var(--fw-line-focus); outline-offset: calc(-1 * var(--fw-focus-width))")),
+			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook+"; background: none; box-shadow: none")))
 	}}
 	virtualLabel = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis")
+		return css.Style(css.Decls("min-width: 0; overflow: hidden; text-overflow: ellipsis"))
 	}}
 	virtualDetail = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fw-text-sm); color: var(--fw-muted)")
+		return css.Style(css.Decls("min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fw-text-sm); color: var(--fw-muted)"))
+	}}
+	virtualTextStack = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex: 1; align-items: baseline; gap: var(--fw-space-xs); min-width: 0"),
+			css.AttrSel(`[data-row-layout="two-line"]`, css.Decls("flex-direction: column; align-items: stretch; gap: 0")))
 	}}
 	virtualEmpty = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; min-height: 100%; padding-inline: var(--fw-space-sm); overflow-wrap: anywhere; color: var(--fw-muted)")
+		return css.Style(css.Decls("display: flex; align-items: center; min-height: 100%; padding-inline: var(--fw-space-sm); overflow-wrap: anywhere; color: var(--fw-muted)"))
 	}}
 )
 
 type virtualList struct {
 	VirtualListOpts
+	ctx     context.Context
 	id      string
 	box     h.ElRef
 	height  float64
@@ -75,8 +160,8 @@ type virtualList struct {
 	active  *rx.Memo[string]
 }
 
-// VirtualList presents a large keyed list in a fixed-height, single-line
-// window. Arrow keys, Home, End, Page Up, Page Down and a typed letter move
+// VirtualList presents a large keyed list in a fixed-height window. Layout
+// chooses one- or two-line rows. Arrow keys, Home, End, Page Up, Page Down and a typed letter move
 // focus. A click or Space selects. Enter and double click also activate.
 // Use a unique, whitespace-free ID for each item, and key Items by that ID.
 func VirtualList(ctx context.Context, o VirtualListOpts) h.Node {
@@ -97,6 +182,9 @@ func newVirtualList(ctx context.Context, o VirtualListOpts) *virtualList {
 	if o.Overscan <= 0 {
 		o.Overscan = virtualOverscan
 	}
+	if o.Layout != RowTwoLine {
+		o.Layout = RowSingle
+	}
 	if o.Empty.Zero() {
 		o.Empty = kit.Msg("wg.nodata")
 	}
@@ -105,9 +193,18 @@ func newVirtualList(ctx context.Context, o VirtualListOpts) *virtualList {
 	}
 	o.Selected = signal(o.Selected, "")
 	v := &virtualList{
-		VirtualListOpts: o, id: o.ElementID(ctx, "virtual"),
+		VirtualListOpts: o, ctx: ctx, id: o.ElementID(ctx, "virtual"),
 		height: ds.Pixels("--fw-touch-target"), top: rx.New(0.0),
 		cursor: rx.New(""), focused: rx.New(false),
+	}
+	if o.Layout == RowTwoLine {
+		v.height *= 2
+	}
+	if o.Ref != nil {
+		o.Ref.list = v
+		v.Ref = o.Ref
+	} else {
+		v.Ref = &VirtualListRef{list: v}
 	}
 	v.visible = rx.NewMemo(ctx, func(t *rx.Track) virtual.Range {
 		return virtual.ComputeRange(v.top.Get(t), float64(o.Rows)*v.height, v.height, o.Items.Len(t), 0)
@@ -157,6 +254,7 @@ func (v *virtualList) viewport(ctx context.Context) h.Node {
 		css.BindPx("--w-height", func(t *rx.Track) float64 {
 			return v.height * float64(max(1, min(o.Rows, o.Items.Len(t))))
 		}),
+		h.Attr("data-row-layout", string(o.Layout)),
 		h.Div(virtualSpace.Sheet(), css.BindPx("--w-total", func(t *rx.Track) float64 { return v.visible.Get(t).TotalHeight }),
 			h.Div(virtualWindow.Sheet(), css.BindPx("--w-offset", func(t *rx.Track) float64 {
 				return float64(max(0, v.visible.Get(t).Start-o.Overscan)) * v.height
@@ -215,7 +313,7 @@ func (v *virtualList) row(ctx context.Context, key rx.Read[string], _ rx.Read[in
 		it, _ := v.Items.Get(t, id)
 		return it
 	}
-	return h.Div(virtualOption.Sheet(), css.Height(css.Px(v.height)), h.Role("option"), h.ID(v.optionID(id)),
+	return h.Div(virtualOption.Sheet(), css.Height(css.Px(v.height)), h.Attr("data-row-layout", string(v.Layout)), h.Role("option"), h.ID(v.optionID(id)),
 		h.BindAttr("aria-setsize", func(t *rx.Track) string { return strconv.Itoa(v.Items.Len(t)) }),
 		h.BindAttr("aria-posinset", func(t *rx.Track) string { return strconv.Itoa(v.Items.IndexOf(t, id) + 1) }),
 		h.BindAttr("aria-selected", flag(func(t *rx.Track) bool { return v.Selected.Get(t) == id })),
@@ -229,8 +327,9 @@ func (v *virtualList) row(ctx context.Context, key rx.Read[string], _ rx.Read[in
 			}
 			return item(t).Icon
 		})),
-		h.Span(virtualLabel.Sheet(), h.Text(func(t *rx.Track) string { return item(t).Label.Getter(ctx)(t) })),
-		h.Span(virtualDetail.Sheet(), h.Text(func(t *rx.Track) string { return item(t).Text.Getter(ctx)(t) })),
+		h.Div(virtualTextStack.Sheet(), h.Attr("data-row-layout", string(v.Layout)),
+			h.Span(virtualLabel.Sheet(), h.Text(func(t *rx.Track) string { return item(t).Label.Getter(ctx)(t) })),
+			h.Span(virtualDetail.Sheet(), h.Text(func(t *rx.Track) string { return item(t).Text.Getter(ctx)(t) }))),
 		h.Span(virtualDetail.Sheet(), h.Text(func(t *rx.Track) string { return item(t).Meta.Getter(ctx)(t) })))
 }
 

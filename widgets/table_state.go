@@ -19,6 +19,7 @@ type tableSnapshot[T any] struct {
 type tableRecord[T any] struct {
 	key    string
 	value  T
+	read   rx.Read[T]
 	source *tableSnapshot[T]
 }
 
@@ -55,18 +56,31 @@ next:
 	return out
 }
 
+type tableResult[T any] struct {
+	visible       rx.Getter[[]tableRecord[T]]
+	count, offset rx.Getter[int]
+	footer        TableFooter[T]
+	nav           h.Node
+}
+
 // tableView shares one filtered and sorted result between the count, the
 // paginator and the body. Only the current page needs keyed records.
-func tableView[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], size *rx.Signal[string], order *virtual.TableSort) (rx.Getter[[]tableRecord[T]], rx.Getter[int], h.Node) {
+func tableView[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]], facets []tableFacet[T], size *rx.Signal[string], order *virtual.TableSort) tableResult[T] {
 	source := rx.NewMemo(ctx, func(t *rx.Track) *tableSnapshot[T] {
 		return &tableSnapshot[T]{rows: o.Rows.Get(t)}
 	})
+	keyed := keyedMatches(ctx, records, o, facets, order)
 	matching := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []T {
 		rows := filterTableRows(t, source.Get(t).rows, facets)
 		st := order.State(t)
 		return view(rows, o.Columns, o.Query.Get(t), st.Column, st.Dir == virtual.SortDesc)
 	})
-	count := rx.NewMemo(ctx, func(t *rx.Track) int { return len(matching.Get(t)) })
+	count := rx.NewMemo(ctx, func(t *rx.Track) int {
+		if o.Source == nil {
+			return len(matching.Get(t))
+		}
+		return len(keyed(t))
+	})
 	var pager *virtual.Paginator
 	var paging *rx.Signal[bool]
 	nav := h.Fragment()
@@ -101,6 +115,14 @@ func tableView[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T
 		})
 	}
 	visible := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []tableRecord[T] {
+		if o.Source != nil {
+			all := keyed(t)
+			if pager != nil && paging.Get(t) {
+				from, to := pager.SliceRange(t)
+				all = all[from:to]
+			}
+			return all
+		}
 		all := matching.Get(t)
 		if pager != nil && paging.Get(t) {
 			from, to := pager.SliceRange(t)
@@ -113,20 +135,54 @@ func tableView[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T
 		}
 		return out
 	})
-	return visible.Get, count.Get, nav
+	offset := func(t *rx.Track) int {
+		if pager == nil || !paging.Get(t) {
+			return 0
+		}
+		from, _ := pager.SliceRange(t)
+		return from
+	}
+	footer := TableFooter[T]{Scope: o.TotalsScope}
+	switch footer.Scope {
+	case TotalsPage:
+		footer.records = visible.Get
+	case TotalsMatched:
+		if records != nil {
+			footer.records = keyed
+		} else {
+			footer.values = matching.Get
+		}
+	default:
+		footer.Scope = TotalsAll
+		if records != nil {
+			footer.records = records
+		} else {
+			footer.values = o.Rows.Get
+		}
+	}
+	return tableResult[T]{visible: visible.Get, count: count.Get, offset: offset, nav: nav, footer: footer}
 }
 
 // Reconcile only keys that disappeared from the source. An application can
 // supply selection before loading its rows or update both in the same batch.
 // Reading the latest selection untracked keeps selection-only edits independent
 // of the source scan and never reports maintenance as a user action.
-func reconcileTableSelection[T any](ctx context.Context, o TableOpts[T]) {
+func reconcileTableSelection[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]]) {
 	var previous map[string]bool
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		rows := o.Rows.Get(t)
-		current := make(map[string]bool, len(rows))
-		for _, row := range rows {
-			current[o.Key(row)] = true
+		current := make(map[string]bool)
+		if o.Source != nil {
+			rows := records(t)
+			current = make(map[string]bool, len(rows))
+			for _, row := range rows {
+				current[row.key] = true
+			}
+		} else {
+			rows := o.Rows.Get(t)
+			current = make(map[string]bool, len(rows))
+			for _, row := range rows {
+				current[o.Key(row)] = true
+			}
 		}
 		old := previous
 		previous = current

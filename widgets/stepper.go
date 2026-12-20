@@ -26,38 +26,66 @@ type Step struct {
 // StepperOpts parameterises Stepper.
 type StepperOpts struct {
 	kit.Common
-	Label       kit.Text // accessible name of the list of steps
-	Steps       []Step
-	Value       *rx.Signal[int] // index of the open step
-	NonLinear   bool            // any step can be opened at any time
-	Vertical    bool
-	NoActions   bool // you provide the buttons and set Value
-	BackLabel   kit.Text
-	NextLabel   kit.Text
-	FinishLabel kit.Text
-	OnChange    func(step int)
-	OnInvalid   func(step int) // Continue was pressed while Valid was false
-	OnFinish    func()
+	Label           kit.Text // accessible name of the list of steps
+	Steps           []Step
+	Value           *rx.Signal[int] // index of the open step
+	NonLinear       bool            // any step can be opened at any time
+	Vertical        bool
+	AdvanceDisabled rx.Getter[bool] // disables Continue or Finish while keeping Back available
+	NoActions       bool            // you provide the buttons and set Value
+	BackLabel       kit.Text
+	NextLabel       kit.Text
+	FinishLabel     kit.Text
+	AllowSkip       bool
+	SkipLabel       kit.Text
+	ActionLayout    StepActionLayout
+	OnChange        func(step int)
+	OnInvalid       func(step int) // Continue was pressed while Valid was false
+	OnSkip          func(step int)
+	OnFinish        func()
 }
+
+// StepActionLayout controls the arrangement of built-in step navigation actions.
+type StepActionLayout uint8
+
+const (
+	// StepActionsGrouped keeps the actions together at the inline end.
+	StepActionsGrouped StepActionLayout = iota
+	// StepActionsSplit places Back at inline start and forward actions at inline end.
+	StepActionsSplit
+)
 
 var (
 	stepList = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none",
-			ds.Attr(`[data-vertical="true"]`, "flex-direction: column"))
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none"),
+			css.AttrSel(`[data-vertical="true"]`, css.Decls("flex-direction: column")))
 	}}
 	stepButton = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)",
-			ds.Hover("background: var(--fw-subtle-hover)"),
-			ds.Attr(`[aria-disabled="true"]`, "cursor: default; color: var(--fw-muted)"))
+		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
+			css.AttrSel(`[aria-disabled="true"]`, css.Decls("cursor: default; color: var(--fw-muted)")))
 	}}
 	stepDot = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-line-heavy); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); transition: var(--fw-transition-fill)",
-			ds.Attr(`[data-state="done"]`, "background: var(--fw-emerald-tint); border-color: var(--fw-emerald)"),
-			ds.Attr(`[data-state="current"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)"))
+		return css.Style(css.Decls("display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-line-heavy); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); animation: var(--w-completion, none)"),
+			motion(css.Transition("var(--fw-transition-fill)")), ds.Calm(),
+			css.AttrSel(`[data-state="done"]`, css.Decls("background: var(--fw-emerald-tint); border-color: var(--fw-emerald); --w-completion: var(--fw-anim-pop)")),
+			css.AttrSel(`[data-state="current"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)")))
 	}}
-	stepTitle = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-weight: var(--fw-weight-semibold)") }}
-	stepSub   = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-size: var(--fw-text-xs); color: var(--fw-muted)") }}
+	stepTitle = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: block; font-weight: var(--fw-weight-semibold)"))
+	}}
+	stepSub = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: block; font-size: var(--fw-text-xs); color: var(--fw-muted)"))
+	}}
+	stepPanels = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: grid; min-width: 0")) }}
+	stepPanel  = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("grid-row: 1; grid-column: 1; min-width: 0")) }}
 )
+
+var stepActions = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--fw-space-sm); padding-block-start: var(--fw-space-md); min-width: 0"),
+		css.AttrSel(`[data-layout="split"]`, css.Decls("justify-content: space-between")),
+		css.Media(ds.BelowMD, css.Decls("flex-direction: column; align-items: stretch")))
+}}
 
 // Stepper walks through stages in order, one panel at a time.
 func Stepper(ctx context.Context, o StepperOpts) h.Node {
@@ -94,8 +122,9 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 	if !name.Zero() {
 		list = append(list, name.Attr(ctx, "aria-label"))
 	}
-	var panels []h.Item
-	trans := anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-base")))
+	// Keep every aria-controls target, but reserve just one row while the
+	// previous step leaves and the next one enters.
+	panels := []h.Item{stepPanels.Sheet()}
 	for i, s := range o.Steps {
 		i, s := i, s
 		state := func(t *rx.Track) string {
@@ -123,15 +152,16 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 			button = append(button, h.DisabledIf(o.Disabled))
 		}
 		list = append(list, h.Li(h.Button(button...)))
-		panels = append(panels, h.Div(h.ID(steps.PanelID(i)), h.Role("group"), h.Aria("labelledby", steps.StepID(i)),
-			anim.If(func(t *rx.Track) bool { return steps.ActiveIndex(t) == i }, trans, func(ctx context.Context) h.Node {
+		panels = append(panels, h.Div(stepPanel.Sheet(), h.ID(steps.PanelID(i)), h.Role("group"), h.Aria("labelledby", steps.StepID(i)),
+			h.BindBoolAttr("inert", func(t *rx.Track) bool { return steps.ActiveIndex(t) != i }),
+			anim.If(func(t *rx.Track) bool { return steps.ActiveIndex(t) == i }, o.Transition(ds.FadeTrans), func(ctx context.Context) h.Node {
 				return content(ctx, s.Body)
 			})))
 	}
 
 	items := box(ctx, o.Common, id, root.Sheet())
 	items = append(items, h.Ol(list...), hint(ctx, o.Common, id))
-	items = append(items, panels...)
+	items = append(items, h.Div(panels...))
 	if !o.NoActions {
 		or := func(t kit.Text, key string) kit.Text {
 			if t.Zero() {
@@ -141,10 +171,16 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 		}
 		last := func(t *rx.Track) bool { return steps.ActiveIndex(t) == len(o.Steps)-1 }
 		nextText, finishText := or(o.NextLabel, "wg.continue").Getter(ctx), or(o.FinishLabel, "wg.finish").Getter(ctx)
-		items = append(items, h.Div(rowEnd.Sheet(),
+		advance := inner(o.Common)
+		advance.Disabled = func(t *rx.Track) bool { return o.IsDisabled(t) || o.AdvanceDisabled != nil && o.AdvanceDisabled(t) }
+		actions := []h.Item{stepActions.Sheet()}
+		if o.ActionLayout == StepActionsSplit {
+			actions = append(actions, h.Attr("data-layout", "split"))
+		}
+		items = append(items, h.Div(append(actions,
 			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || steps.ActiveIndex(t) == 0 }},
 				Label: or(o.BackLabel, "wg.back"), Variant: kit.Secondary, OnClick: func() { steps.Prev() }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: kit.Fn(func(t *rx.Track) string {
+			kit.Button(ctx, kit.ButtonOpts{Common: advance, Label: kit.Fn(func(t *rx.Track) string {
 				if last(t) {
 					return finishText(t)
 				}
@@ -168,7 +204,28 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 					return
 				}
 				steps.Next()
-			}})))
+			}}),
+			h.If(func(t *rx.Track) bool {
+				i := steps.ActiveIndex(t)
+				return o.AllowSkip && i >= 0 && i < len(o.Steps) && o.Steps[i].Optional
+			}, func(context.Context) h.Node {
+				return kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: or(o.SkipLabel, "wg.skip-step"), Variant: kit.Secondary, OnClick: func() {
+					i := steps.ActiveIndexSignal().Peek()
+					if i < 0 || i >= len(o.Steps) || !o.Steps[i].Optional {
+						return
+					}
+					if o.OnSkip != nil {
+						o.OnSkip(i)
+					}
+					if i == len(o.Steps)-1 {
+						if o.OnFinish != nil {
+							o.OnFinish()
+						}
+						return
+					}
+					steps.Next()
+				}})
+			}))...))
 	}
 	return o.Themed(h.Div(items...), true)
 }

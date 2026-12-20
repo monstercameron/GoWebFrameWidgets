@@ -284,11 +284,13 @@ func (c Config) Globals() []css.GlobalRule {
 			add(&high, t.Name, v)
 		}
 	}
-	return append([]css.GlobalRule{
+	rules := []css.GlobalRule{
 		css.Reset(css.BoxSizing("border-box"), css.ReducedMotion(css.Transition("none"))),
 		css.RootVars(day...),
 		css.Theme(`[data-theme="light"]`, day...),
 		css.Theme(`[data-theme="dark"]`, night...),
 		css.Theme(`[data-theme="contrast"]`, high...),
-	}, keyframes()...)
+	}
+	rules = append(rules, keyframes()...)
+	return append(rules, disclosureRules()...)
 }

@@ -48,6 +48,7 @@ func named(label, aria kit.Text) []string {
 
 func (o SurfaceOpts) problems() []string {
 	p := unknownValue("Width", o.Width, WidthSm, WidthMd, WidthLg, WidthFull)
+	p = append(p, unknownValue("ActionLayout", o.ActionLayout, ActionLayoutEnd, ActionLayoutSplit, ActionLayoutStacked)...)
 	if o.Title.Zero() {
 		p = append(p, "Title is empty, so the window has no name")
 	}
@@ -79,6 +80,8 @@ func entryProblems(entries []MenuEntry) []string {
 
 func (o TabsOpts) problems() []string {
 	p := unknownValue("Variant", o.Variant, TabLine, TabPill, TabBoxed)
+	p = append(p, unknownValue("Overflow", o.Overflow, TabOverflowScroll, TabOverflowWrap)...)
+	p = append(p, unknownValue("PanelInset", o.PanelInset, TabPanelInsetNone, TabPanelInsetSm, TabPanelInsetMd, TabPanelInsetLg)...)
 	if len(o.Tabs) == 0 {
 		return append(p, "Tabs is empty")
 	}
@@ -100,6 +103,10 @@ func (o TabsOpts) problems() []string {
 
 func (o AccordionOpts) problems() []string {
 	p := unknownValue("Marker", o.Marker, MarkerPlus, MarkerChevron, MarkerNone)
+	p = append(p, unknownValue("MarkerSide", o.MarkerSide, MarkerSideEnd, MarkerSideStart)...)
+	if o.ContentPadding != nil {
+		p = append(p, unknownValue("ContentPadding", *o.ContentPadding, PaddingMd, PaddingNone, PaddingSm, PaddingLg)...)
+	}
 	if len(o.Sections) == 0 {
 		p = append(p, "Sections is empty")
 	}
@@ -115,15 +122,17 @@ func (o AccordionOpts) problems() []string {
 }
 
 func (o BreadcrumbsOpts) problems() []string {
+	p := unknownValue("Collapse", o.Collapse, CrumbCollapseInline, CrumbCollapseMenu)
+	p = append(p, unknownValue("Gap", o.Gap, CrumbGapDefault, CrumbGapSm, CrumbGapMd, CrumbGapLg)...)
 	if len(o.Items) == 0 {
-		return []string{"Items is empty"}
+		return append(p, "Items is empty")
 	}
 	for i, c := range o.Items {
 		if i < len(o.Items)-1 && c.Href == "" && c.OnClick == nil {
-			return []string{"a Crumb before the last has neither Href nor OnClick, so it goes nowhere"}
+			return append(p, "a Crumb before the last has neither Href nor OnClick, so it goes nowhere")
 		}
 	}
-	return nil
+	return p
 }
 
 func (o PaginationOpts) problems() []string {
@@ -151,8 +160,9 @@ func (o StepperOpts) problems() []string {
 
 func (o ToolbarOpts) problems() []string {
 	p := named(o.Label, o.AriaLabel)
+	p = append(p, unknownValue("GroupGap", o.GroupGap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL)...)
 	buttons := 0
-	for _, it := range o.Items {
+	for i, it := range o.Items {
 		if it.Separator {
 			continue
 		}
@@ -162,6 +172,12 @@ func (o ToolbarOpts) problems() []string {
 		}
 		if o.IconOnly && it.Icon == "" {
 			p = append(p, "IconOnly needs an Icon on every button")
+		}
+		if it.Choice != nil && it.Pressed != nil {
+			p = append(p, "Items["+strconv.Itoa(i)+"] has both Choice and Pressed; remove Pressed to keep this item exclusive")
+		}
+		if it.Choice != nil && it.ID == "" {
+			p = append(p, "an item with Choice needs an ID")
 		}
 	}
 	if buttons == 0 {
@@ -189,6 +205,8 @@ func (o TreeOpts) problems() []string {
 
 func (o TableOpts[T]) problems() []string {
 	p := unknownValue("Selection", o.Selection, SelectNone, SelectSingle, SelectMultiple)
+	p = append(p, unknownValue("StickyHeight", o.StickyHeight, StickyHeightDefault, StickyHeightCompact, StickyHeightTall)...)
+	p = append(p, unknownValue("TotalsScope", o.TotalsScope, "", TotalsAll, TotalsMatched, TotalsPage)...)
 	if len(o.Columns) == 0 {
 		return append(p, "Columns is empty")
 	}
@@ -204,16 +222,35 @@ func (o TableOpts[T]) problems() []string {
 		if c.Sortable && c.Value == nil && c.Less == nil {
 			p = append(p, "Columns["+strconv.Itoa(i)+"] is Sortable but has no Value or Less to sort by")
 		}
+		for _, field := range []struct {
+			name  string
+			width ColumnWidth
+		}{{"Width", c.Width}, {"MinWidth", c.MinWidth}, {"MaxWidth", c.MaxWidth}} {
+			p = append(p, unknownValue("Columns["+strconv.Itoa(i)+"]."+field.name, field.width, ColumnWidthAuto, ColumnWidthCompact, ColumnWidthStandard, ColumnWidthWide)...)
+		}
+		if c.MinWidth != "" && c.MaxWidth != "" && columnWidthRank(c.MinWidth) > columnWidthRank(c.MaxWidth) {
+			p = append(p, "Columns["+strconv.Itoa(i)+"].MinWidth is wider than MaxWidth")
+		}
 	}
 	p = append(p, duplicated("Column", ids)...)
-	if o.Rows == nil {
+	if o.Rows == nil && o.Source == nil {
 		p = append(p, "Rows is nil, so the table stays empty")
 	}
-	if o.Key == nil {
+	if o.Key == nil && o.Source == nil {
 		p = append(p, "Key is nil, so rows that read alike are taken for one; set Key")
 	}
 	if o.SortBy != "" && !slices.Contains(ids, o.SortBy) {
 		p = append(p, "SortBy names no column")
+	}
+	if o.OnWidthsChange != nil && o.Widths == nil {
+		p = append(p, "OnWidthsChange needs Widths so the table can resize columns")
+	}
+	if o.Widths != nil {
+		for id, width := range o.Widths.Peek() {
+			if width != ColumnWidthAuto && width != ColumnWidthCompact && width != ColumnWidthStandard && width != ColumnWidthWide {
+				p = append(p, "Widths["+strconv.Quote(id)+"] is not a supported ColumnWidth")
+			}
+		}
 	}
 	if o.Title.Zero() && o.AriaLabel.Zero() {
 		p = append(p, "has no accessible name; set Title or AriaLabel")
@@ -231,15 +268,66 @@ func (o CalendarOpts) problems() []string {
 	if o.Value != nil {
 		check("Value", o.Value.Peek())
 	}
+	if o.Month != nil {
+		check("Month", o.Month.Peek())
+	}
 	check("Min", o.Min)
 	check("Max", o.Max)
 	if o.Min != "" && o.Max != "" && o.Min > o.Max {
 		p = append(p, "Min is after Max")
 	}
+	eventIDs := make([]string, 0, len(o.Events))
+	for i, event := range o.Events {
+		check("Events["+strconv.Itoa(i)+"].Date", event.Date)
+		eventIDs = append(eventIDs, event.ID)
+	}
+	p = append(p, duplicated("CalendarEvent", eventIDs)...)
+	if o.View != nil && o.View.Peek() > CalendarAgenda {
+		p = append(p, "View is not CalendarGrid or CalendarAgenda")
+	}
 	return p
 }
 
-func (o FormOpts) problems() []string {
+func (o PeriodPickerOpts) problems() []string {
+	p := named(o.Label, o.AriaLabel)
+	check := func(field, value string) {
+		if value != "" {
+			if _, ok := a11y.ParseISO(value); !ok {
+				p = append(p, field+" "+strconv.Quote(value)+" is not a date like 2026-12-19")
+			}
+		}
+	}
+	check("Min", o.Min)
+	check("Max", o.Max)
+	if o.Min != "" && o.Max != "" && o.Min > o.Max {
+		p = append(p, "Min is after Max")
+	}
+	if !o.ReferenceDay.IsZero() && !o.ReferenceDay.Valid() {
+		p = append(p, "ReferenceDay is not a valid date")
+	}
+	if o.Granularity > PeriodYear {
+		p = append(p, "Granularity is not a PeriodGranularity value")
+	}
+	ids := make([]string, 0, len(o.Presets))
+	for _, preset := range o.Presets {
+		ids = append(ids, preset.ID)
+		if preset.ID == "" {
+			p = append(p, "a preset has no stable ID")
+		}
+		if preset.Resolve == nil {
+			p = append(p, "preset "+strconv.Quote(preset.ID)+" has no date resolver")
+		}
+		if preset.Label.Zero() {
+			p = append(p, "preset "+strconv.Quote(preset.ID)+" has no label")
+		}
+		if preset.StepGranularity != nil && *preset.StepGranularity > PeriodYear {
+			p = append(p, "preset "+strconv.Quote(preset.ID)+" has an invalid StepGranularity")
+		}
+	}
+	return append(p, duplicated("PeriodPreset", ids)...)
+}
+
+func (o FormOpts[T]) problems() []string {
 	var p, names []string
 	if len(o.Fields) == 0 {
 		return []string{"Fields is empty"}
@@ -339,19 +427,34 @@ func (o NavRailOpts) problems() []string {
 			if it.Label.Zero() {
 				p = append(p, at+" has no Label")
 			}
-			if o.Collapsible && it.Icon == "" {
-				p = append(p, at+" has no Icon, so nothing shows when the rail is narrow")
+			if o.Collapsible && it.Icon == "" && o.CollapsedLabelMode != CollapsedLabelFallback && o.CollapsedLabelMode != CollapsedLabelCompact {
+				p = append(p, at+" needs a supported CollapsedLabelMode for its iconless fallback")
 			}
 		}
 	}
 	if o.Collapsed != nil && !o.Collapsible {
 		p = append(p, "Collapsed needs Collapsible")
 	}
+	p = append(p, unknownValue("Position", o.Position, RailSticky, RailStatic)...)
+	p = append(p, unknownValue("StickyOffset", o.StickyOffset, StickyOffsetBar, StickyOffsetZero, StickyOffsetWrapped)...)
+	p = append(p, unknownValue("CollapsedLabelMode", o.CollapsedLabelMode, CollapsedLabelFallback, CollapsedLabelCompact)...)
 	return append(p, duplicated("NavItem", ids)...)
 }
 
 func (o DateRangePickerOpts) problems() []string {
 	p := named(o.Label, o.AriaLabel)
+	if o.RangeStyle > RangeOutlined {
+		p = append(p, "RangeStyle is not RangeContinuous or RangeOutlined")
+	}
+	if o.MinDays < 0 {
+		p = append(p, "MinDays cannot be negative")
+	}
+	if o.MaxDays < 0 {
+		p = append(p, "MaxDays cannot be negative")
+	}
+	if o.MinDays > 0 && o.MaxDays > 0 && o.MinDays > o.MaxDays {
+		p = append(p, "MinDays is greater than MaxDays")
+	}
 	check := func(field, v string) {
 		if _, ok := a11y.ParseISO(v); v != "" && !ok {
 			p = append(p, field+" "+strconv.Quote(v)+" is not a date like 2026-12-19")
@@ -378,7 +481,8 @@ func (o DateRangePickerOpts) problems() []string {
 }
 
 func (o DataTableOpts[T]) problems() []string {
-	p := TableOpts[T]{Columns: o.Columns, Rows: o.Rows, Key: o.Key, Selection: o.Selection, SortBy: o.SortBy, Title: o.Title, Common: o.Common}.problems()
+	p := TableOpts[T]{Columns: o.Columns, Rows: o.Rows, Source: o.Source, Key: o.Key, Selection: o.Selection, SortBy: o.SortBy, Title: o.Title,
+		StickyHeight: o.StickyHeight, TotalsScope: o.TotalsScope, Widths: o.Widths, OnWidthsChange: o.OnWidthsChange, Common: o.Common}.problems()
 	for i, c := range o.Columns {
 		if c.Facet && c.Value == nil {
 			p = append(p, "Columns["+strconv.Itoa(i)+"] is a Facet but has no Value to filter by")
@@ -390,6 +494,7 @@ func (o DataTableOpts[T]) problems() []string {
 	if len(o.PageSizes) > 0 && o.PageSize == 0 {
 		p = append(p, "PageSizes needs a PageSize to start from")
 	}
+	p = append(p, unknownValue("ToolbarGap", valueOrGap(o.ToolbarGap), GapMD, GapNone, GapXS, GapSM, GapLG, GapXL)...)
 	for _, n := range o.PageSizes {
 		if n < 1 {
 			p = append(p, "PageSizes holds a size below 1")

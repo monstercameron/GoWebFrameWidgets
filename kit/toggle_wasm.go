@@ -12,3 +12,13 @@ func detailsOpen(e h.Event) (open, ok bool) {
 	}
 	return raw.Get("target").Get("open").Truthy(), true
 }
+
+// resetsInput includes controls associated through the form attribute.
+func resetsInput(e h.Event, ref *h.ElRef) bool {
+	raw, ok := e.Raw()
+	if !ok || raw.Get("defaultPrevented").Bool() {
+		return false
+	}
+	el, ok := ref.JS()
+	return ok && el.Get("form").Equal(raw.Get("target"))
+}

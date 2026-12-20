@@ -80,19 +80,33 @@ func (o SwitchOpts) problems() []string {
 	if o.On == nil {
 		p = append(p, nilSignal("On", "rx.New(false)"))
 	}
-	return p
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
 
 func (o RadioGroupOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
-	return append(p, strayValue(o.Value, o.Options)...)
+	if o.OptionsFn == nil {
+		p = append(p, optionProblems(o.Options)...)
+		p = append(p, strayValue(o.Value, o.Options)...)
+	}
+	p = append(p, unknownLayout("Layout", o.Layout)...)
+	if o.CardColumns < 0 {
+		p = append(p, "CardColumns is negative")
+	}
+	if o.OptionsFn != nil && len(o.Options) > 0 {
+		p = append(p, "OptionsFn replaces Options; set only one")
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
 
 func (o SegmentedOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
-	p = append(p, strayValue(o.Value, o.Options)...)
+	if o.OptionsFn == nil {
+		p = append(p, optionProblems(o.Options)...)
+		p = append(p, strayValue(o.Value, o.Options)...)
+	} else if len(o.Options) > 0 {
+		p = append(p, "OptionsFn replaces Options, so set only one of them")
+	}
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by Segmented; put the text beside it")
 	}
@@ -171,8 +185,9 @@ func (o DateFieldOpts) problems() []string {
 			p = append(p, f[0]+" "+strconv.Quote(f[1])+" is not in the "+string(kind)+" format ("+dateExample(kind)+"), so the browser ignores it")
 		}
 	}
-	// A time range may run past midnight; every other format sorts as text.
-	if kind != DateClock && o.Min != "" && o.Max != "" && o.Min > o.Max {
+	// A time range may run past midnight. Local datetime bounds can
+	// have different precision even when they name the same instant.
+	if kind != DateClock && o.Min != "" && o.Max != "" && !dateInRange(kind, o.Min, "", o.Max) && dateFits(kind, o.Min) && dateFits(kind, o.Max) {
 		p = append(p, "Min is after Max, so no value is valid")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
@@ -194,9 +209,13 @@ func dateFits(kind DateKind, s string) bool {
 		if len(s) != len("2006-W01") || s[4:6] != "-W" {
 			return false
 		}
-		_, yearErr := strconv.Atoi(s[:4])
+		year, yearErr := strconv.Atoi(s[:4])
 		week, weekErr := strconv.Atoi(s[6:])
-		return yearErr == nil && weekErr == nil && week >= 1 && week <= 53
+		if yearErr != nil || weekErr != nil || week < 1 || week > 53 {
+			return false
+		}
+		_, lastWeek := time.Date(year, time.December, 28, 0, 0, 0, 0, time.UTC).ISOWeek()
+		return week <= lastWeek
 	}
 	for _, l := range layouts {
 		if _, err := time.Parse(l, s); err == nil {
@@ -433,13 +452,13 @@ func (o ComboboxOpts) problems() []string {
 	if o.Value == nil {
 		p = append(p, nilSignal("Value", `rx.New("")`))
 	}
-	if len(o.Options) == 0 && !o.AllowCustom {
+	if len(o.Options) == 0 && !o.AllowCustom && o.OptionsFn == nil {
 		p = append(p, "Options is empty and AllowCustom is off, so there is nothing to choose")
 	}
 	if len(o.Options) > 0 {
 		p = append(p, optionProblems(o.Options)...)
 	}
-	if !o.AllowCustom {
+	if !o.AllowCustom && o.OptionsFn == nil {
 		p = append(p, strayValue(o.Value, o.Options)...)
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
@@ -447,11 +466,17 @@ func (o ComboboxOpts) problems() []string {
 
 func (o MultiSelectOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
+	if o.OptionsFn == nil || len(o.Options) > 0 {
+		p = append(p, optionProblems(o.Options)...)
+	}
 	if o.Values == nil {
 		p = append(p, nilSignal("Values", "kit.NewList()"))
 	} else {
-		p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+		rows := o.Options
+		if o.OptionsFn != nil {
+			rows = nil
+		}
+		p = append(p, strayValues(o.Values.Peek(), rows)...)
 		if o.Max > 0 && len(o.Values.Peek()) > o.Max {
 			p = append(p, "Values holds "+strconv.Itoa(len(o.Values.Peek()))+" values, more than Max "+strconv.Itoa(o.Max))
 		}
@@ -521,6 +546,15 @@ func (o ToggleGroupOpts) problems() []string {
 	if !o.Multiple && len(o.Values.Peek()) > 1 {
 		p = append(p, "Values holds several values but Multiple is off, so the first press replaces them")
 	}
+	if o.MinSelections < 0 {
+		p = append(p, "MinSelections cannot be negative, so set it to zero or greater")
+	}
+	if o.MaxSelections < 0 {
+		p = append(p, "MaxSelections cannot be negative, so set it to zero or greater")
+	}
+	if o.MaxSelections > 0 && o.MinSelections > o.MaxSelections {
+		p = append(p, "MinSelections cannot exceed MaxSelections, so raise the maximum or lower the minimum")
+	}
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by ToggleGroup; put the text beside it")
 	}
@@ -529,15 +563,31 @@ func (o ToggleGroupOpts) problems() []string {
 
 func (o CheckboxGroupOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
+	if o.OptionsFn == nil {
+		p = append(p, optionProblems(o.Options)...)
+	}
 	p = append(p, unknownLayout("Layout", o.Layout)...)
 	if o.Values == nil {
 		p = append(p, nilSignal("Values", "kit.NewList()"))
 	} else {
-		p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+		if o.OptionsFn == nil {
+			p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+		}
 	}
-	if o.SelectAll && len(o.Options) < 2 {
+	if o.SelectAll && o.OptionsFn == nil && len(o.Options) < 2 {
 		p = append(p, "SelectAll needs at least two options to be useful")
+	}
+	if o.Min < 0 || o.Max < 0 {
+		p = append(p, "Min and Max cannot be negative")
+	}
+	if o.Max > 0 && o.Min > o.Max {
+		p = append(p, "Min is greater than Max")
+	}
+	if o.Max > 0 && o.Values != nil && len(o.Values.Peek()) > o.Max {
+		p = append(p, "Values has more than Max selections")
+	}
+	if o.OptionsFn != nil && len(o.Options) > 0 {
+		p = append(p, "OptionsFn replaces Options; set only one")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -568,9 +618,9 @@ func (o LinkOpts) problems() []string {
 	switch {
 	case o.Href == "":
 		p = append(p, "Href is empty, so this is plain text and not a link")
-	case !o.External && strings.Contains(o.Href, "://"):
+	case !o.External && o.Target == "" && o.Download == "" && strings.Contains(o.Href, "://"):
 		p = append(p, "Href is a full URL but External is off, so it opens in this tab with no hint")
-	case o.External && !strings.Contains(o.Href, "://"):
+	case o.External && (o.Target == "" || o.Target == LinkBlank) && o.Download == "" && !strings.Contains(o.Href, "://"):
 		p = append(p, "External is set but Href is a path in this app, which opens in a new tab and loses its state")
 	}
 	return p
@@ -587,7 +637,7 @@ func (o FieldsetOpts) problems() []string {
 
 func (o KbdOpts) problems() []string {
 	p := o.Common.Problems()
-	if strings.TrimSpace(o.Keys) == "" {
+	if strings.TrimSpace(o.Keys) == "" && len(o.Steps) == 0 {
 		p = append(p, "Keys is empty, so nothing is drawn")
 	}
 	if strings.Contains(o.Keys, " ") {

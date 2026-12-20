@@ -114,12 +114,18 @@ func actions(ctx context.Context, list []Action, c kit.Common, close func(), rep
 
 // inner is what the controls inside a widget inherit from it.
 func inner(c kit.Common) kit.Common {
-	return kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: c.Disabled}
+	motion := kit.Motion{Speed: c.Motion.Speed}
+	// Nested controls inherit timing and opt-out, never the parent's
+	// entrance or replay trigger.
+	if c.Motion.Preset == kit.MotionNone {
+		motion.Preset = kit.MotionNone
+	}
+	return kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: c.Disabled, Motion: motion}
 }
 
 // smaller is inner for the secondary buttons of a surface, such as close.
 func smaller(c kit.Common) kit.Common {
-	return kit.Common{Size: kit.SizeSm, Disabled: c.Disabled}
+	return kit.Common{Size: kit.SizeSm, Disabled: c.Disabled, Motion: inner(c).Motion}
 }
 
 // box is the attributes every widget's outer element carries.
@@ -134,6 +140,7 @@ func box(ctx context.Context, c kit.Common, id string, style h.Item) []h.Item {
 	if !c.Description.Zero() {
 		items = append(items, h.Aria("describedby", id+"-desc"))
 	}
+	items = append(items, c.MotionItems()...)
 	return append(items, c.Attrs...)
 }
 
@@ -157,7 +164,7 @@ func warn(widget string, c kit.Common, problems []string) {
 }
 
 func flag(get rx.Getter[bool]) rx.Getter[string] {
-	return func(t *rx.Track) string { return strconv.FormatBool(get(t)) }
+	return func(t *rx.Track) string { return strconv.FormatBool(get != nil && get(t)) }
 }
 
 // signal returns s, or a new signal holding def when the caller gave none.

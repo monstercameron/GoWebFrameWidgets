@@ -3,6 +3,7 @@ package pages
 import (
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWidgets/charts"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -44,6 +45,13 @@ func seriesPreset(name string, asTime bool) []charts.Series {
 		}
 	case "negative":
 		out = []charts.Series{xySeries("Net change", 14, 0, 30, 0), xySeries("Forecast", 14, -6, 18, 2)}
+	case "staggered":
+		out = []charts.Series{
+			{Name: kit.Lit("Baseline"), Points: []charts.Point{{X: 1, Y: 2}, {X: 3, Y: 2}}},
+			{Name: kit.Lit("Additional"), Points: []charts.Point{{X: 2, Y: 6}, {X: 3, Y: 6}}},
+		}
+	case "outage":
+		out = []charts.Series{{Name: kit.Lit("Sensor"), Points: []charts.Point{{X: 1, Y: 4}, {X: 2, Y: 6}, {X: 3, Y: math.NaN()}, {X: 4, Y: 5}}}}
 	}
 	if asTime {
 		for _, s := range out {
@@ -55,7 +63,7 @@ func seriesPreset(name string, asTime bool) []charts.Series {
 	return out
 }
 
-var seriesPresets = []string{"weekly", "daily", "single", "many", "negative", "empty"}
+var seriesPresets = []string{"weekly", "daily", "single", "many", "negative", "staggered", "outage", "empty"}
 
 // scatterPreset returns clusters of points.
 func scatterPreset(name string, asTime bool) []charts.Series {
@@ -97,6 +105,14 @@ type categories struct {
 	series []charts.Values
 }
 
+func categoryKeys(labels []string) []string {
+	keys := make([]string, len(labels))
+	for i, label := range labels {
+		keys[i] = strings.ToLower(strings.ReplaceAll(label, " ", "-"))
+	}
+	return keys
+}
+
 func valuesOf(name string, v ...float64) charts.Values {
 	return charts.Values{Name: kit.Lit(name), Values: v}
 }
@@ -119,11 +135,13 @@ func categoryPreset(name string) categories {
 		return categories{labels, s}
 	case "long":
 		return categories{[]string{"Kubernetes control plane", "Container registry", "Object storage gateway", "Message broker"}, []charts.Values{valuesOf("Cost", 320, 180, 260, 90)}}
+	case "mixed":
+		return categories{[]string{"Temperature (°C)", "Latency (ms)", "Cost ($)"}, []charts.Values{valuesOf("Current profile", 0, 250, 500)}}
 	}
 	return categories{}
 }
 
-var categoryPresets = []string{"quarterly", "single", "negative", "many", "long", "empty"}
+var categoryPresets = []string{"quarterly", "single", "negative", "many", "long", "mixed", "empty"}
 
 // shares are the presets of Pie, Funnel and Histogram.
 func sharePreset(name string) ([]string, []float64) {
@@ -145,6 +163,9 @@ var funnelPresets = []string{"funnel", "two", "empty"}
 
 // samplePreset returns the measurements of Histogram.
 func samplePreset(name string) []float64 {
+	if name == "boundaries" {
+		return []float64{0, 10, 30}
+	}
 	n := map[string]int{"normal": 200, "small": 24, "skewed": 300}[name]
 	out := make([]float64, n)
 	for i := range out {
@@ -159,7 +180,7 @@ func samplePreset(name string) []float64 {
 	return out
 }
 
-var samplePresets = []string{"normal", "small", "skewed", "empty"}
+var samplePresets = []string{"normal", "small", "skewed", "boundaries", "empty"}
 
 // gridPreset returns the cells of Heatmap with their labels.
 func gridPreset(name string) (xs, ys []string, cells [][]float64) {

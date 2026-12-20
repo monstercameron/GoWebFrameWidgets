@@ -14,21 +14,51 @@ func Catalog(locale string) map[string]string {
 	}
 	all := maps.Clone(page)
 	maps.Copy(all, tokens)
-	for _, area := range []map[string]map[string]string{kitPageMessages, widgetsPageMessages, chartsPageMessages, browsePageMessages} {
+	for _, area := range []map[string]map[string]string{kitPageMessages, widgetsPageMessages, chartsPageMessages, browsePageMessages, layoutMessages} {
 		maps.Copy(all, area[locale])
 	}
 	return all
 }
 
 var messagesEN = map[string]string{
-	"w.title": "Widgets", "w.lead": "Whole pieces of an interface: dialogs, menus, forms, tables. Pick one, adjust it, and copy the Go code.",
+	"lab.pipeline.local":     "This device",
+	"lab.pipeline.ready":     "Ready",
+	"lab.pipeline.transport": "Transport",
+	"lab.pipeline.offline":   "Offline",
+	"lab.pipeline.remote":    "Remote service",
+	"lab.pipeline.unknown":   "Unknown",
+	"lab.pipeline.retry":     "Retry connection",
+	"lab.drop.csv":           "Choose a CSV file.",
+	"lab.review.retry":       "The first save failed. Save again to retry your staged decisions.",
+	"lab.import.title":       "Review statement import",
+	"lab.import.posted":      "Posted date",
+	"lab.import.date":        "Date",
+	"lab.import.value":       "Value",
+	"lab.import.invalid":     "Enter a date in YYYY-MM-DD format.",
+
+	"lab.bills.title":  "Bill history",
+	"lab.bills.id":     "Bill",
+	"lab.bills.amount": "Amount",
+	"lab.bills.empty":  "No bills",
+	"lab.bills.state":  "Status",
+	"lab.bills.totals": "Totals",
+
+	"lab.record.limit":     "Limit",
+	"lab.record.confirmed": "Confirmed",
+	"lab.record.date":      "Last checked",
+	"lab.record.title":     "Typed record form",
+	"lab.record.hint":      "Incomplete numbers stay in the field until they can be parsed.",
+	"lab.record.reset":     "Reset",
+	"lab.record.saved":     "Saved limit",
+	"w.title":              "Widgets", "w.lead": "Whole pieces of an interface: dialogs, menus, forms, tables. Pick one, adjust it, and copy the Go code.",
 	"w.lab": "Widget lab", "w.pick": "Widget", "w.copied": "Code copied", "w.copyfail": "Could not copy. Select the code and copy it by hand.",
 
 	"ctl.title": "Controls",
 
 	"lab.title": "Control lab", "lab.note": "Change the parameters and the preview follows. The code below follows your changes too.",
 	"lab.pick": "Control", "lab.preview": "Preview", "lab.config": "Parameters", "lab.code": "Go code", "lab.copy": "Copy code", "lab.copied": "Copied",
-	"lab.api": "API", "lab.col.field": "Field", "lab.col.type": "Type", "lab.col.default": "Default", "lab.col.doc": "What it does", "lab.col.live": "Adjustable", "lab.yes": "yes",
+	"lab.replayMotion": "Replay animation",
+	"lab.api":          "API", "lab.col.field": "Field", "lab.col.type": "Type", "lab.col.default": "Default", "lab.col.doc": "What it does", "lab.col.live": "Adjustable", "lab.yes": "yes",
 	"lab.group.general": "General", "lab.group.content": "Content", "lab.group.appearance": "Appearance", "lab.group.motion": "Motion",
 	"lab.group.states": "States", "lab.group.behaviour": "Behaviour", "lab.group.events": "Events", "lab.group.common": "Common to every control",
 	"lab.log": "Event log", "lab.clear": "Clear",
@@ -68,14 +98,44 @@ var messagesEN = map[string]string{
 }
 
 var messagesES = map[string]string{
-	"w.title": "Widgets", "w.lead": "Piezas completas de una interfaz: diálogos, menús, formularios, tablas. Elige una, ajústala y copia el código Go.",
+	"lab.pipeline.local":     "Este dispositivo",
+	"lab.pipeline.ready":     "Listo",
+	"lab.pipeline.transport": "Transporte",
+	"lab.pipeline.offline":   "Sin conexión",
+	"lab.pipeline.remote":    "Servicio remoto",
+	"lab.pipeline.unknown":   "Desconocido",
+	"lab.pipeline.retry":     "Reintentar conexión",
+	"lab.drop.csv":           "Elige un archivo CSV.",
+	"lab.review.retry":       "La primera prueba falló. Vuelve a guardar las decisiones.",
+	"lab.import.title":       "Revisar la importación del extracto",
+	"lab.import.posted":      "Fecha de registro",
+	"lab.import.date":        "Fecha",
+	"lab.import.value":       "Valor",
+	"lab.import.invalid":     "Introduce una fecha con el formato AAAA-MM-DD.",
+
+	"lab.bills.title":  "Historial de facturas",
+	"lab.bills.id":     "Factura",
+	"lab.bills.amount": "Importe",
+	"lab.bills.empty":  "Sin facturas",
+	"lab.bills.state":  "Estado",
+	"lab.bills.totals": "Totales",
+
+	"lab.record.limit":     "Límite",
+	"lab.record.confirmed": "Confirmado",
+	"lab.record.date":      "Última revisión",
+	"lab.record.title":     "Formulario de registro tipado",
+	"lab.record.hint":      "Los números incompletos permanecen en el campo hasta que sean válidos.",
+	"lab.record.reset":     "Restablecer",
+	"lab.record.saved":     "Límite guardado",
+	"w.title":              "Widgets", "w.lead": "Piezas completas de una interfaz: diálogos, menús, formularios, tablas. Elige una, ajústala y copia el código Go.",
 	"w.lab": "Laboratorio de widgets", "w.pick": "Widget", "w.copied": "Código copiado", "w.copyfail": "No se pudo copiar. Selecciona el código y cópialo a mano.",
 
 	"ctl.title": "Controles",
 
 	"lab.title": "Laboratorio de controles", "lab.note": "Cambia los parámetros y la vista previa los sigue. El código de abajo también sigue tus cambios.",
 	"lab.pick": "Control", "lab.preview": "Vista previa", "lab.config": "Parámetros", "lab.code": "Código Go", "lab.copy": "Copiar código", "lab.copied": "Copiado",
-	"lab.api": "API", "lab.col.field": "Campo", "lab.col.type": "Tipo", "lab.col.default": "Valor por defecto", "lab.col.doc": "Qué hace", "lab.col.live": "Ajustable", "lab.yes": "sí",
+	"lab.replayMotion": "Repetir animación",
+	"lab.api":          "API", "lab.col.field": "Campo", "lab.col.type": "Tipo", "lab.col.default": "Valor por defecto", "lab.col.doc": "Qué hace", "lab.col.live": "Ajustable", "lab.yes": "sí",
 	"lab.group.general": "General", "lab.group.content": "Contenido", "lab.group.appearance": "Apariencia", "lab.group.motion": "Movimiento",
 	"lab.group.states": "Estados", "lab.group.behaviour": "Comportamiento", "lab.group.events": "Eventos", "lab.group.common": "Común a todos los controles",
 	"lab.log": "Registro de eventos", "lab.clear": "Borrar",
@@ -115,14 +175,44 @@ var messagesES = map[string]string{
 }
 
 var messagesAR = map[string]string{
-	"w.title": "الأدوات", "w.lead": "أجزاء كاملة من الواجهة: مربعات حوار وقوائم ونماذج وجداول. اختر واحدة واضبطها وانسخ شيفرة Go.",
+	"lab.pipeline.local":     "هذا الجهاز",
+	"lab.pipeline.ready":     "جاهز",
+	"lab.pipeline.transport": "الاتصال",
+	"lab.pipeline.offline":   "غير متصل",
+	"lab.pipeline.remote":    "الخدمة البعيدة",
+	"lab.pipeline.unknown":   "غير معروف",
+	"lab.pipeline.retry":     "إعادة محاولة الاتصال",
+	"lab.drop.csv":           "اختر ملف CSV.",
+	"lab.review.retry":       "لم تنجح المحاولة الأولى. أعد حفظ القرارات.",
+	"lab.import.title":       "مراجعة استيراد كشف الحساب",
+	"lab.import.posted":      "تاريخ القيد",
+	"lab.import.date":        "التاريخ",
+	"lab.import.value":       "القيمة",
+	"lab.import.invalid":     "أدخل تاريخًا بصيغة YYYY-MM-DD.",
+
+	"lab.bills.title":  "سجل الفواتير",
+	"lab.bills.id":     "فاتورة",
+	"lab.bills.amount": "المبلغ",
+	"lab.bills.empty":  "لا توجد فواتير",
+	"lab.bills.state":  "الحالة",
+	"lab.bills.totals": "الإجماليات",
+
+	"lab.record.limit":     "الحد",
+	"lab.record.confirmed": "مؤكد",
+	"lab.record.date":      "آخر فحص",
+	"lab.record.title":     "نموذج سجل محدد النوع",
+	"lab.record.hint":      "تبقى الأرقام غير المكتملة في الحقل حتى تصبح صالحة.",
+	"lab.record.reset":     "إعادة تعيين",
+	"lab.record.saved":     "الحد المحفوظ",
+	"w.title":              "الأدوات", "w.lead": "أجزاء كاملة من الواجهة: مربعات حوار وقوائم ونماذج وجداول. اختر واحدة واضبطها وانسخ شيفرة Go.",
 	"w.lab": "مختبر الأدوات", "w.pick": "الأداة", "w.copied": "تم نسخ الشيفرة", "w.copyfail": "تعذر النسخ. حدد الشيفرة وانسخها يدويًا.",
 
 	"ctl.title": "عناصر التحكم",
 
 	"lab.title": "مختبر عناصر التحكم", "lab.note": "غيّر المعاملات وستتبعها المعاينة. وتتبع الشيفرة أدناه تغييراتك أيضًا.",
 	"lab.pick": "عنصر التحكم", "lab.preview": "المعاينة", "lab.config": "المعاملات", "lab.code": "شيفرة Go", "lab.copy": "نسخ الشيفرة", "lab.copied": "تم النسخ",
-	"lab.api": "واجهة البرمجة", "lab.col.field": "الحقل", "lab.col.type": "النوع", "lab.col.default": "الافتراضي", "lab.col.doc": "وظيفته", "lab.col.live": "قابل للضبط", "lab.yes": "نعم",
+	"lab.replayMotion": "إعادة الحركة",
+	"lab.api":          "واجهة البرمجة", "lab.col.field": "الحقل", "lab.col.type": "النوع", "lab.col.default": "الافتراضي", "lab.col.doc": "وظيفته", "lab.col.live": "قابل للضبط", "lab.yes": "نعم",
 	"lab.group.general": "عام", "lab.group.content": "المحتوى", "lab.group.appearance": "المظهر", "lab.group.motion": "الحركة",
 	"lab.group.states": "الحالات", "lab.group.behaviour": "السلوك", "lab.group.events": "الأحداث", "lab.group.common": "مشترك بين كل عناصر التحكم",
 	"lab.log": "سجل الأحداث", "lab.clear": "مسح",

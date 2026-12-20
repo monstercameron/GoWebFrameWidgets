@@ -39,6 +39,8 @@ func buttonLab() *lab {
 	l := newLab("button", "Button", []*param{
 		textParam("label", "Label", "Save changes", false).in("content"),
 		textParam("icon", "Icon", "", true).in("content"),
+		flagParam("leading", "Leading sample icon", false, true).in("content"),
+		flagParam("trailing", "Trailing indicator", false, true).in("content"),
 		choiceParam("iconPos", "IconPos", "start", true, "start", "end").in("content"),
 		flagParam("iconOnly", "IconOnly", false, true).in("content"),
 		textParam("badge", "Badge", "", true).in("content"),
@@ -47,6 +49,8 @@ func buttonLab() *lab {
 		choiceParam("variant", "Variant", "primary", true, "primary", "secondary", "ghost", "danger").in("appearance"),
 		choiceParam("shape", "Shape", "default", true, "default", "pill", "square").in("appearance"),
 		flagParam("block", "Block", false, true).in("appearance"),
+		flagParam("flat", "Flat", false, true).in("appearance"),
+		choiceParam("align", "Content alignment", "center", true, "center", "start").in("appearance"),
 
 		choiceParam("hoverFX", "HoverFX", "none", true, "none", "lift", "grow", "glow").in("motion"),
 		choiceParam("pressFX", "PressFX", "none", true, "none", "squash").in("motion"),
@@ -59,6 +63,9 @@ func buttonLab() *lab {
 		flagParam("pressedInitial", "Pressed initially", false, true).in("states"),
 
 		choiceParam("type", "Type", "button", true, "button", "submit", "reset").in("behaviour"),
+		textParam("name", "Name", "", true).in("behaviour"),
+		textParam("value", "Value", "", true).in("behaviour"),
+		textParam("form", "Form id", "", true).in("behaviour"),
 		textParam("href", "Href", "", true).in("behaviour"),
 		choiceParam("target", "Target", "self", true, "self", "_blank").in("behaviour"),
 		textParam("confirmLabel", "ConfirmLabel", "", true).in("behaviour"),
@@ -91,9 +98,18 @@ func buttonLab() *lab {
 		flagParam("drag", "Draggable + OnDrag... (with a drop zone)", true, true).in("rawevents"),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.ButtonOpts{
-			Common: l.common(), Label: l.text("label"), Variant: variantOf(l.s("variant")), IconOnly: l.b("iconOnly"), Block: l.b("block"),
+			Common: l.common(), Label: l.text("label"), Variant: variantOf(l.s("variant")), IconOnly: l.b("iconOnly"), Block: l.b("block"), Flat: l.b("flat"),
 			Icon: l.s("icon"), Busy: l.bFn("busy"), BusyLabel: l.text("busyLabel"),
 			Shortcut: l.s("shortcut"), Debounce: ms(l.s("debounce")), LongPress: ms(l.s("longPress")),
+		}
+		if l.b("leading") {
+			o.Leading = func(context.Context) h.Node { return h.Span(h.T("✓")) }
+		}
+		if l.b("trailing") {
+			o.Trailing = func(context.Context) h.Node { return h.Span(h.T("⌄")) }
+		}
+		if l.s("align") == "start" {
+			o.Align = kit.ButtonAlignStart
 		}
 		if l.s("iconPos") == "end" {
 			o.IconPos = kit.IconEnd
@@ -126,6 +142,7 @@ func buttonLab() *lab {
 			o.Spinner = kit.SpinnerDots
 		}
 		o.Type = kit.ButtonType(l.s("type"))
+		o.Name, o.Value, o.Form = l.s("name"), l.s("value"), l.s("form")
 		if href := l.s("href"); href != "" {
 			o.Href = href
 			if l.s("target") == "_blank" {
@@ -218,6 +235,18 @@ func buttonLab() *lab {
 		if l.bT(t, "block") {
 			g.add("Block", "true")
 		}
+		if l.bT(t, "flat") {
+			g.add("Flat", "true")
+		}
+		if l.sT(t, "align") == "start" {
+			g.add("Align", "kit.ButtonAlignStart")
+		}
+		if l.bT(t, "leading") {
+			g.add("Leading", "func(context.Context) h.Node { return h.Span(h.T(\"✓\")) }")
+		}
+		if l.bT(t, "trailing") {
+			g.add("Trailing", "func(context.Context) h.Node { return h.Span(h.T(\"⌄\")) }")
+		}
 		if v := l.sT(t, "hoverFX"); v != "none" {
 			g.add("HoverFX", "kit.Hover"+title(v))
 		}
@@ -241,6 +270,15 @@ func buttonLab() *lab {
 		}
 		if v := l.sT(t, "type"); v != "button" {
 			g.add("Type", "kit.Type"+title(v))
+		}
+		if v := l.sT(t, "name"); v != "" {
+			g.add("Name", strconv.Quote(v))
+		}
+		if v := l.sT(t, "value"); v != "" {
+			g.add("Value", strconv.Quote(v))
+		}
+		if v := l.sT(t, "form"); v != "" {
+			g.add("Form", strconv.Quote(v))
 		}
 		if href := l.sT(t, "href"); href != "" {
 			g.add("Href", strconv.Quote(href))

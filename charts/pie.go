@@ -15,17 +15,24 @@ import (
 // PieOpts parameterises Pie.
 type PieOpts struct {
 	kit.Common
-	Title       kit.Text
-	Labels      rx.Getter[[]kit.Text] // one label for each slice
-	Values      rx.Getter[[]float64]  // one value for each slice; negative values are skipped
-	Donut       bool                  // cut a hole and print the total in it
-	CenterLabel kit.Text              // the caption under the total of a donut; "Total" by default
-	ShowPercent bool                  // print each slice's share beside it
-	Legend      LegendPos
-	DataToggle  bool
-	FormatValue func(float64) string
-	OnActive    func(Active)
-	OnToggle    func(series int, visible bool)
+	Title         kit.Text
+	Labels        rx.Getter[[]kit.Text] // one label for each slice
+	Keys          rx.Getter[[]string]   // stable slice keys shared with other views
+	SelectedKeys  rx.Getter[[]string]   // selected slice keys, shared with other views
+	Values        rx.Getter[[]float64]  // one value for each slice; negative values are skipped
+	Donut         bool                  // cut a hole and print the total in it
+	CenterLabel   kit.Text              // the caption under the total of a donut; "Total" by default
+	ShowPercent   bool                  // print each slice's share beside it
+	RingWidth     RingWidth             // inner-radius preset; zero keeps the current ratio
+	SliceLabels   SliceLabelMode        // name, value or percent; zero keeps ShowPercent behavior
+	MinLabelShare float64               // hide labels for slices below this share; zero uses the default threshold
+	TableShares   ShareBasis            // original or visible total; zero keeps original totals
+	Legend        LegendPos
+	DataToggle    bool
+	FormatValue   func(float64) string
+	OnActive      func(Active)
+	OnActivate    func(Active) // deliberate activation; arrow-key inspection only calls OnActive
+	OnToggle      func(series int, visible bool)
 }
 
 // Pie renders shares of a whole as slices, or as a ring with Donut. Each slice
@@ -39,7 +46,7 @@ func Pie(ctx context.Context, o PieOpts) h.Node {
 		kind = "donut"
 	}
 	return render(ctx, frameSpec{kind: kind, c: o.Common, title: o.Title, legend: legendOr(o.Legend), toggle: o.DataToggle, boxy: true,
-		build: o.build, onActive: o.OnActive, onToggle: o.OnToggle})
+		build: o.build, onActive: o.OnActive, onActivate: o.OnActivate, selected: o.SelectedKeys, onToggle: o.OnToggle})
 }
 
 // legendOr shows the legend of a chart whose entries are its slices or stages
@@ -54,11 +61,15 @@ func legendOr(l LegendPos) LegendPos {
 func (o PieOpts) build(e *env) *model {
 	var labels []kit.Text
 	var vals []float64
+	var keys []string
 	if o.Labels != nil {
 		labels = o.Labels(e.t)
 	}
 	if o.Values != nil {
 		vals = o.Values(e.t)
+	}
+	if o.Keys != nil {
+		keys = o.Keys(e.t)
 	}
 	fv := o.FormatValue
 	if fv == nil {
@@ -74,12 +85,24 @@ func (o PieOpts) build(e *env) *model {
 		}
 		names[i] = e.name(label, i)
 		drawable := finite(v) && v > 0
-		m.legend = append(m.legend, legendItem{name: names[i], drawable: drawable})
+		key := ""
+		if i < len(keys) {
+			key = keys[i]
+		}
+		m.legend = append(m.legend, legendItem{name: names[i], key: seriesIdentity(key, names[i], i), stable: key != "", drawable: drawable})
 		if drawable && !e.hiddenAt(i) {
 			total += v
 		}
 	}
-	m.table = tableData{corner: e.msg("ch.category"), head: []string{e.msg("ch.value.col"), e.msg("ch.share")}}
+	basis := o.TableShares
+	if basis == ShareBasisAuto {
+		basis = ShareBasisOriginal
+	}
+	shareHead := e.msg("ch.share.all")
+	if basis == ShareBasisVisible {
+		shareHead = e.msg("ch.share.visible")
+	}
+	m.table = tableData{corner: e.msg("ch.category"), head: []string{e.msg("ch.value.col"), shareHead}}
 	all := 0.0
 	for _, v := range vals {
 		if finite(v) && v > 0 {
@@ -88,10 +111,19 @@ func (o PieOpts) build(e *env) *model {
 	}
 	for i, v := range vals {
 		share := ""
-		if all > 0 && finite(v) && v > 0 {
-			share = e.percent(v / all)
+		denominator := all
+		if basis == ShareBasisVisible {
+			denominator = total
+		}
+		if denominator > 0 && finite(v) && v > 0 && (basis != ShareBasisVisible || !e.hiddenAt(i)) {
+			share = e.percent(v / denominator)
 		}
 		m.table.rows = append(m.table.rows, []string{names[i], fv(v), share})
+		key := ""
+		if i < len(keys) {
+			key = keys[i]
+		}
+		m.table.cells = append(m.table.cells, []cell{{series: 0, index: i, key: key, selected: e.selectedKey(key), head: names[i], say: e.say(names[i], "", fv(v)), val: v}})
 	}
 	m.table.seal()
 	kind := "pie"
@@ -107,16 +139,31 @@ func (o PieOpts) build(e *env) *model {
 
 	cx, cy := m.w/2, m.h/2
 	margin := mt.gap
-	if o.ShowPercent {
+	labelMode := o.SliceLabels
+	if labelMode == SliceLabelsAuto && o.ShowPercent {
+		labelMode = SliceLabelsPercent
+	}
+	if labelMode != SliceLabelsAuto {
 		margin = mt.tick*4 + mt.gap
 	}
 	r1 := math.Max(math.Min(m.w/2-margin, m.h/2-mt.tick-mt.gap), mt.pad)
 	r0 := 0.0
 	if o.Donut {
-		r0 = r1 * mt.donut
+		ringRatio := mt.donut
+		switch o.RingWidth {
+		case RingWidthThin:
+			ringRatio = mt.donutThin
+		case RingWidthStandard:
+			ringRatio = mt.donut
+		case RingWidthThick:
+			ringRatio = mt.donutThick
+		}
+		r0 = r1 * ringRatio
 	}
 	var row []cell
 	body := make([]h.Item, 0, len(vals)+4)
+	type labelBox struct{ left, right, top, bottom float64 }
+	labelBoxes := make([]labelBox, 0, len(vals))
 	angle := 0.0
 	for i, v := range vals {
 		if !finite(v) || v <= 0 || e.hiddenAt(i) {
@@ -126,12 +173,30 @@ func (o PieOpts) build(e *env) *model {
 		a0, a1 := angle, angle+span
 		angle = a1
 		d := arcPath(cx, cy, r0, r1, a0, a1)
-		body = append(body, h.G(chSeries.Sheet(), seriesAttr(i),
-			h.Path(chSolid.Sheet(), at("d", d)),
-			h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))))
+		key := ""
+		if i < len(keys) {
+			key = keys[i]
+		}
+		body = append(body, h.G(chSeries.Sheet(), keyedSeriesAttr(i, key),
+			h.Path(chSolid.Sheet(), at("data-selected", strconv.FormatBool(e.selectedKey(key))), at("d", d)),
+			h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, paletteSlot(i, key))+")"))))
 		mid := (a0 + a1) / 2
 		anchor := polar(cx, cy, (r0+r1)/2, mid)
-		if o.ShowPercent && span/(2*math.Pi) >= 0.04 {
+		share := v / total
+		minShare := o.MinLabelShare
+		if minShare == 0 && labelMode == SliceLabelsPercent {
+			minShare = 0.04
+		}
+		labelText := ""
+		switch labelMode {
+		case SliceLabelsName:
+			labelText = names[i]
+		case SliceLabelsValue:
+			labelText = fv(v)
+		case SliceLabelsPercent:
+			labelText = e.percent(share)
+		}
+		if labelText != "" && share >= minShare {
 			p := polar(cx, cy, r1+mt.gap, mid)
 			side := "middle"
 			switch s := math.Sin(mid); {
@@ -140,11 +205,30 @@ func (o PieOpts) build(e *env) *model {
 			case s < -0.15:
 				side = "end"
 			}
-			body = append(body, txt(chTick.Sheet(), p.x, p.y, side, e.percent(v/total)))
+			width := textW(labelText, mt.tick)
+			left := p.x - width/2
+			if side == "start" {
+				left = p.x
+			}
+			if side == "end" {
+				left = p.x - width
+			}
+			box := labelBox{left: left, right: left + width, top: p.y - mt.tick/2, bottom: p.y + mt.tick/2}
+			collides := false
+			for _, prior := range labelBoxes {
+				if box.left < prior.right+mt.tight && box.right+mt.tight > prior.left && box.top < prior.bottom+mt.tight && box.bottom+mt.tight > prior.top {
+					collides = true
+					break
+				}
+			}
+			if !collides {
+				body = append(body, txt(chTick.Sheet(), p.x, p.y, side, labelText))
+				labelBoxes = append(labelBoxes, box)
+			}
 		}
-		share := e.percent(v / total)
-		row = append(row, cell{x: anchor.x, y: anchor.y, hl: d, head: names[i], line: fv(v) + " (" + share + ")",
-			say: e.say(names[i], "", fv(v)+", "+share), series: i, index: i, val: v})
+		shareText := e.percent(share)
+		row = append(row, cell{x: anchor.x, y: anchor.y, hl: d, head: names[i], line: fv(v) + " (" + shareText + ")",
+			say: e.say(names[i], "", fv(v)+", "+shareText), series: i, index: i, key: key, valid: true, val: v})
 	}
 	if o.Donut && r0 > mt.big {
 		caption := e.tx(o.CenterLabel)
@@ -191,8 +275,10 @@ type SparklineOpts struct {
 	kit.Common
 	Title       kit.Text // its accessible name; a sparkline shows no caption
 	Values      rx.Getter[[]float64]
-	Area        bool  // fill under the line
-	Curve       Curve // CurveLinear, CurveSmooth or CurveStep
+	Area        bool         // fill under the line
+	Curve       Curve        // CurveLinear, CurveSmooth or CurveStep
+	Domain      Domain       // shared vertical range; zero follows this series
+	Markers     SparkMarkers // readings to mark; zero preserves the last-reading marker
 	FormatValue func(float64) string
 	OnActive    func(Active)
 }
@@ -216,7 +302,11 @@ func (o SparklineOpts) build(e *env) *model {
 	if fv == nil {
 		fv = e.value
 	}
-	m := &model{w: e.w, h: mt.sparkH, cross: true, flip: e.rtl, near: 'x'}
+	height := mt.sparkHeights[e.size]
+	if height <= 0 {
+		height = mt.sparkH
+	}
+	m := &model{w: e.w, h: height, cross: true, flip: e.rtl, near: 'x'}
 	name := e.tx(o.Title)
 	if o.Title.Zero() {
 		name = e.msg("ch.value.col")
@@ -235,7 +325,11 @@ func (o SparklineOpts) build(e *env) *model {
 		m.desc = e.msg("ch.empty")
 		return m
 	}
-	lo, hi := minOf(vals), maxOf(vals)
+	dataLo, dataHi := minOf(vals), maxOf(vals)
+	lo, hi := dataLo, dataHi
+	if o.Domain.set() {
+		lo, hi = o.Domain.Min, o.Domain.Max
+	}
 	m.desc = e.msg("ch.auto", "kind", e.msg("ch.kind.spark"), "n", strconv.Itoa(len(pts)), "min", fv(lo), "max", fv(hi))
 	pad := mt.pointActive + mt.tight
 	if hi == lo {
@@ -250,15 +344,53 @@ func (o SparklineOpts) build(e *env) *model {
 		if e.rtl {
 			x = m.w - x
 		}
-		px[j] = pt{x, sy.at(p.Y)}
-		row[j] = cell{x: px[j].x, y: px[j].y, head: strconv.Itoa(int(p.X)), line: fv(p.Y), say: e.say(strconv.Itoa(int(p.X)), name, fv(p.Y)), index: int(p.X) - 1, val: p.Y}
+		y := math.Max(lo, math.Min(hi, p.Y))
+		px[j] = pt{x, sy.at(y)}
+		row[j] = cell{x: px[j].x, y: px[j].y, head: strconv.Itoa(int(p.X)), line: fv(p.Y), say: e.say(strconv.Itoa(int(p.X)), name, fv(p.Y)), index: int(p.X) - 1, valid: true, val: p.Y}
 	}
 	g := []h.Item{chSeries.Sheet(), seriesAttr(0)}
 	if o.Area {
 		g = append(g, h.Path(chArea.Sheet(), at("d", areaPath(px, o.Curve, m.h-pad, nil))))
 	}
-	last := px[len(px)-1]
-	g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))), h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(0, last.x, last.y, mt.point*1.2))))
+	g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))))
+	mode := o.Markers
+	if mode == SparkMarkersAuto {
+		mode = SparkMarkersLast
+	}
+	marked := make(map[int]bool)
+	if mode == SparkMarkersLast || mode == SparkMarkersLastExtrema {
+		marked[len(pts)-1] = true
+	}
+	if mode == SparkMarkersExtrema || mode == SparkMarkersLastExtrema {
+		minAt, maxAt := 0, 0
+		for i := 1; i < len(pts); i++ {
+			if pts[i].Y < pts[minAt].Y {
+				minAt = i
+			}
+			if pts[i].Y > pts[maxAt].Y {
+				maxAt = i
+			}
+		}
+		marked[minAt], marked[maxAt] = true, true
+	}
+	for i := range pts {
+		if !marked[i] {
+			continue
+		}
+		shape, palette := MarkerCircle, 0
+		if mode == SparkMarkersExtrema || mode == SparkMarkersLastExtrema {
+			if pts[i].Y == dataLo {
+				shape, palette = MarkerDiamond, 1
+			}
+			if pts[i].Y == dataHi {
+				shape, palette = MarkerTriangle, 2
+			}
+			if i == len(pts)-1 {
+				shape, palette = MarkerCircle, 0
+			}
+		}
+		g = append(g, h.Path(chMark.Sheet(), at("data-on", "true"), at("data-s", strconv.Itoa(palette+1)), at("d", markerStylePath(0, shape, px[i].x, px[i].y, mt.point*1.2))))
+	}
 	m.body = []h.Item{h.G(g...)}
 	m.grid = [][]cell{row}
 	return m
@@ -277,6 +409,15 @@ func (o PieOpts) problems() []string {
 	if !o.Donut && !o.CenterLabel.Zero() {
 		p = append(p, "CenterLabel is only drawn with Donut")
 	}
+	p = append(p, unknownEnum("RingWidth", int(o.RingWidth), int(RingWidthThick))...)
+	if !o.Donut && o.RingWidth != RingWidthAuto {
+		p = append(p, "RingWidth only applies with Donut")
+	}
+	p = append(p, unknownEnum("SliceLabels", int(o.SliceLabels), int(SliceLabelsPercent))...)
+	p = append(p, unknownEnum("TableShares", int(o.TableShares), int(ShareBasisVisible))...)
+	if !finite(o.MinLabelShare) || o.MinLabelShare < 0 || o.MinLabelShare > 1 {
+		p = append(p, "MinLabelShare must be between 0 and 1")
+	}
 	return p
 }
 
@@ -286,5 +427,7 @@ func (o SparklineOpts) problems() []string {
 		return append(p, "Values is nil, so there is no data; pass rx.Const(values) or a getter")
 	}
 	p = append(p, numbers("Values", o.Values(rx.Untracked()), false)...)
-	return append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)
+	p = append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)
+	p = append(p, domainProblems(o.Domain)...)
+	return append(p, unknownEnum("Markers", int(o.Markers), int(SparkMarkersLastExtrema))...)
 }

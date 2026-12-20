@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 )
@@ -187,6 +188,116 @@ func TestNumberFieldStepPrecision(t *testing.T) {
 				t.Errorf("got stepped value %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestNumberFieldLocalizedPrecision(t *testing.T) {
+	for _, tc := range []struct {
+		text, locale string
+		want         float64
+	}{
+		{"1,25", "de-DE", 1.25}, {"-١٫٥", "ar", -1.5}, {"-۱۲٫۵", "fa", -12.5},
+	} {
+		got, ok := parseLocalizedNumber(tc.text, tc.locale)
+		if !ok || got != tc.want {
+			t.Errorf("parseLocalizedNumber(%q, %q) = %v, %v; want %v, true", tc.text, tc.locale, got, ok, tc.want)
+		}
+	}
+	value := rx.New(0.0)
+	precision := 2
+	var inputEdits, changes int
+	dom, input := mountNumber(t, NumberFieldOpts{Value: value, Step: 0.1, Precision: &precision, Steppers: true,
+		OnInput: func(string) { inputEdits++ }, OnChange: func(float64) { changes++ }})
+	for i := 0; i < 10; i++ {
+		dom.QueryAll("#amount-inc")[0].Click()
+	}
+	if got := value.Peek(); got != 1 {
+		t.Errorf("got value %v, want exact 1", got)
+	}
+	if got := input.Value(); got != "1.00" {
+		t.Errorf("got displayed value %q, want 1.00", got)
+	}
+	if inputEdits != 10 || changes != 10 {
+		t.Errorf("got %d input and %d change callbacks, want 10 each", inputEdits, changes)
+	}
+	_ = dom
+}
+
+func TestNumberFieldLocaleInput(t *testing.T) {
+	value := rx.New(0.0)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		ctx = i18n.WithLocale(ctx, "de-DE")
+		return NumberField(ctx, NumberFieldOpts{Common: Common{ID: "localized"}, Label: Lit("Amount"), Value: value})
+	})
+	input := dom.QueryAll("#localized")[0]
+	input.Input("-1,25")
+	if got := value.Peek(); got != -1.25 {
+		t.Errorf("got parsed value %v, want -1.25", got)
+	}
+	input.Input("-")
+	if got := value.Peek(); got != -1.25 {
+		t.Errorf("got value while negative draft is incomplete %v, want last valid -1.25", got)
+	}
+	input.Change("-1,25")
+	if got := value.Peek(); got != -1.25 || input.Value() != "-1,25" {
+		t.Errorf("got committed value %v and text %q, want -1.25 and localized text", got, input.Value())
+	}
+}
+
+func TestNumberFieldValidateBounds(t *testing.T) {
+	value := rx.New(2.0)
+	precision := 2
+	dom, input := mountNumber(t, NumberFieldOpts{Value: value, Min: F(0), Max: F(3), Precision: &precision, Bounds: NumberBoundsValidate})
+	input.Input("4.20")
+	input.Change("4.20")
+	if got := value.Peek(); got != 2 || input.Value() != "4.20" {
+		t.Errorf("got value %v and draft %q, want 2 and 4.20", got, input.Value())
+	}
+	input.Input("1.239")
+	input.Change("1.239")
+	if got := value.Peek(); got != 1.24 || input.Value() != "1.24" {
+		t.Errorf("got value %v and draft %q, want 1.24 and 1.24", got, input.Value())
+	}
+	_ = dom
+}
+
+func TestNumberFieldClampRawBounds(t *testing.T) {
+	raw := rx.New("2")
+	var changes []float64
+	_, input := mountNumber(t, NumberFieldOpts{RawValue: raw, Min: F(0), Max: F(3), Bounds: NumberBoundsClamp,
+		OnChange: func(v float64) { changes = append(changes, v) }})
+	input.Change("4.2")
+	if got := raw.Peek(); got != "3" {
+		t.Errorf("got clamped raw value %q, want 3", got)
+	}
+	if len(changes) != 1 || changes[0] != 3 {
+		t.Errorf("got changes %v, want [3]", changes)
+	}
+}
+
+func TestNumberFieldArrowStepping(t *testing.T) {
+	value := rx.New(1.0)
+	dom, input := mountNumber(t, NumberFieldOpts{Value: value, Step: 0.25, Min: F(0), Max: F(2)})
+	user := testkit.NewUser(dom.Env())
+	user.Click(input)
+	user.Press(input, "ArrowUp")
+	if got := value.Peek(); got != 1.25 {
+		t.Errorf("got value after ArrowUp %v, want 1.25", got)
+	}
+	user.Press(input, "ArrowDown")
+	if got := value.Peek(); got != 1 {
+		t.Errorf("got value after ArrowDown %v, want 1", got)
+	}
+}
+
+func TestNumberFieldRoundingModes(t *testing.T) {
+	for _, tc := range []struct {
+		mode NumberRounding
+		want float64
+	}{{NumberRoundHalfAway, 1.3}, {NumberRoundHalfEven, 1.2}, {NumberRoundTowardZero, 1.2}} {
+		if got := roundNumber(1.25, 1, tc.mode); got != tc.want {
+			t.Errorf("roundNumber(1.25, 1, %v) = %v, want %v", tc.mode, got, tc.want)
+		}
 	}
 }
 

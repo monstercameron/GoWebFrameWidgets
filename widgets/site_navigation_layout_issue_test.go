@@ -1,0 +1,168 @@
+//go:build !js || !wasm
+
+package widgets
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/testkit"
+
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+func TestNavBarCallbackCommandIsButtonAndRunsOnce(t *testing.T) {
+	calls := 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{{ID: "refresh", Label: kit.Lit("Refresh"), OnClick: func() { calls++ }}}})
+	})
+	button := dom.QueryAll("nav button")
+	if len(button) != 1 {
+		t.Fatalf("got %d command buttons, want 1", len(button))
+	}
+	if typ, _ := button[0].Attr("type"); typ != "button" {
+		t.Fatalf("command type = %q, want button", typ)
+	}
+	if gap, _ := dom.QueryAll("nav")[0].Attr("data-link-gap"); gap != "default" {
+		t.Fatalf("default link gap = %q, want default", gap)
+	}
+	button[0].Click()
+	if calls != 1 {
+		t.Fatalf("got %d command activations, want 1", calls)
+	}
+}
+
+func TestNavBarDisclosureEscapeRestoresMenuFocus(t *testing.T) {
+	open := rx.New(false)
+	gap := GapMD
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Common: kit.Common{ID: "bar"}, Brand: kit.Lit("App"), NarrowMode: NarrowDisclosure, MenuOpen: open, LinkGap: &gap,
+			Links: []NavLink{{ID: "one", Label: kit.Lit("One"), Href: "/one"}, {ID: "two", Label: kit.Lit("Two"), Href: "/two"}}})
+	})
+	if got, _ := dom.QueryAll("nav")[0].Attr("data-link-gap"); got != "" {
+		t.Fatalf("explicit medium link gap = %q, want empty enum value", got)
+	}
+	trigger := dom.QueryAll("#bar-menu")[0]
+	trigger.Click()
+	dom.Flush()
+	if open.Peek() != true {
+		t.Fatal("menu did not open")
+	}
+	dom.QueryAll("nav")[0].KeyDown("Escape")
+	dom.Flush()
+	if open.Peek() || dom.FocusedID() != "bar-menu" {
+		t.Fatalf("after Escape open=%t focus=%q, want closed and bar-menu", open.Peek(), dom.FocusedID())
+	}
+}
+
+func TestNavRailCollapseFallbackAndCallback(t *testing.T) {
+	collapsed := rx.New(false)
+	changes := 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavRail(ctx, NavRailOpts{Common: kit.Common{ID: "rail-test"}, Collapsible: true, Collapsed: collapsed,
+			OnCollapseChange: func(bool) { changes++ }, Groups: []NavGroup{{Label: kit.Lit("Pages"), Items: []NavItem{{ID: "docs", Label: kit.Lit("Documentation"), Badge: kit.Lit("12 pending"), Href: "/docs"}, {ID: "disabled", Label: kit.Lit("Disabled"), Disabled: true}}}}})
+	})
+	fallback := dom.QueryAll(`#rail-test [data-label-mode]`)[0]
+	if got, _ := fallback.Attr("data-collapsed"); got != "false" {
+		t.Fatalf("expanded fallback state = %q, want false", got)
+	}
+	collapsed.Set(true)
+	dom.Flush()
+	if changes != 0 {
+		t.Fatalf("external state change called callback %d times, want 0", changes)
+	}
+	if got := dom.QueryAll("#rail-test")[0].Text(); !strings.Contains(got, "Documentation") {
+		t.Fatalf("collapsed item lost its accessible label: %q", got)
+	}
+	if got, _ := fallback.Attr("data-collapsed"); got != "true" {
+		t.Fatalf("collapsed fallback state = %q, want true", got)
+	}
+	value := dom.QueryAll(`#rail-test [aria-disabled="true"]`)[0]
+	value.Click()
+	dom.Flush()
+	if got := dom.QueryAll("#rail-test [aria-current='page']"); len(got) != 0 {
+		t.Fatalf("disabled item changed selection: found %d current destinations", len(got))
+	}
+	dom.QueryAll("#rail-test button")[0].Click()
+	dom.Flush()
+	if collapsed.Peek() || changes != 1 {
+		t.Fatalf("after user toggle collapsed=%t callbacks=%d, want false and 1", collapsed.Peek(), changes)
+	}
+}
+
+func TestFooterCustomBodyPlainColumnsAndVerticalLinks(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Footer(ctx, FooterOpts{Variant: FooterPlain, ColumnGap: GapLG, Cells: []FooterCell{{Label: kit.Lit("Tools"), Body: func(context.Context) h.Node { return h.Button(h.Type("button"), h.T("Mode")) },
+			LinkDirection: DirectionColumn, Links: []FooterLink{{Label: kit.Lit("Internal"), Href: "/internal"}, {Label: kit.Lit("External"), Href: "https://example.com", External: true, NoMark: true}}}}})
+	})
+	if len(dom.QueryAll(`footer [data-variant="plain"]`)) != 2 || !strings.Contains(dom.Text(), "Mode") {
+		t.Fatalf("plain footer variants=%d text=%q; want grid and cell variants plus custom body", len(dom.QueryAll(`footer [data-variant="plain"]`)), dom.Text())
+	}
+	links := dom.QueryAll("a[href='https://example.com']")
+	if len(links) == 0 {
+		t.Fatal("external footer destination is missing")
+	}
+	external := links[0]
+	if target, _ := external.Attr("target"); target != "_blank" {
+		t.Fatalf("external target = %q, want _blank", target)
+	}
+	if rel, _ := external.Attr("rel"); !strings.Contains(rel, "noopener") || !strings.Contains(rel, "noreferrer") {
+		t.Fatalf("external rel = %q, want noopener noreferrer", rel)
+	}
+}
+
+func TestAppShellMainInsetsAndEmbeddedLandmark(t *testing.T) {
+	padding := PaddingNone
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return AppShell(ctx, AppShellOpts{Common: kit.Common{ID: "shell-test"}, Embedded: true, Fit: FitWide, MainPadding: &padding, MainGutter: GutterCompact,
+			Main: func(context.Context) h.Node { return h.P(h.T("Content")) }})
+	})
+	wide := dom.QueryAll(`#shell-test-main [data-fit="wide"]`)
+	if len(dom.QueryAll("main")) != 0 || len(wide) != 2 {
+		t.Fatalf("embedded main count=%d wide container nodes=%d, want 0 and the Container outer and inner nodes", len(dom.QueryAll("main")), len(wide))
+	}
+	if got, _ := dom.QueryAll("#shell-test-main")[0].Attr("data-main-padding"); got != "none" {
+		t.Fatalf("main padding = %q, want none", got)
+	}
+}
+
+func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
+	open := rx.New(false)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return h.Div(h.ID("modal-root"), AppShell(ctx, AppShellOpts{Common: kit.Common{ID: "drawer-shell"}, NarrowSide: NarrowSideDrawer, SideOpen: open, SideLabel: kit.Lit("Sections"),
+			Header: func(context.Context) h.Node { return h.H2(h.T("Page")) },
+			Side: func(ctx context.Context) h.Node {
+				return NavRail(ctx, NavRailOpts{Groups: []NavGroup{{Items: []NavItem{{ID: "overview", Label: kit.Lit("Overview"), Href: "/"}}}}})
+			}, Main: func(context.Context) h.Node { return h.P(h.T("Content")) }}))
+	})
+	trigger := dom.QueryAll("#drawer-shell-side-trigger")[0]
+	testkit.NewUser(dom.Env()).Click(trigger)
+	dom.Flush()
+	if !open.Peek() {
+		t.Fatal("drawer trigger did not open the drawer")
+	}
+	navs := dom.QueryAll("nav")
+	if len(navs) != 2 {
+		t.Fatalf("mounted %d side nav regions, want desktop and drawer copies", len(navs))
+	}
+	desktopID, _ := navs[0].Attr("id")
+	drawerID, _ := navs[1].Attr("id")
+	if desktopID == "" || drawerID == "" || desktopID == drawerID {
+		t.Fatalf("desktop and drawer IDs are %q and %q, want unique generated IDs", desktopID, drawerID)
+	}
+	panel := dom.QueryAll("aside")[0]
+	controlled, _ := trigger.Attr("aria-controls")
+	actual, _ := panel.Attr("id")
+	if controlled == "" || controlled != actual {
+		t.Fatalf("trigger controls %q, want dialog %q", controlled, actual)
+	}
+	panel.KeyDown("Escape")
+	dom.Flush()
+	triggerID, _ := trigger.Attr("id")
+	if open.Peek() || dom.FocusedID() != triggerID {
+		t.Fatalf("after Escape open=%t focus=%q, want closed and trigger %q", open.Peek(), dom.FocusedID(), triggerID)
+	}
+}

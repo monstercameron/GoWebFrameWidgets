@@ -1,8 +1,6 @@
 package ds
 
 import (
-	"strings"
-
 	"github.com/monstercameron/GoWebFrameWerks/css"
 )
 
@@ -10,6 +8,21 @@ import (
 // tokens on :root, one override block per colour mode, and the keyframes. Pass
 // it to app.WithGlobalCSS. Config.Globals is the same for a tuned design.
 func Globals() []css.GlobalRule { return Config{}.Globals() }
+
+// disclosureRules target the native content box, the only part of details
+// that can stay visible during close without overriding the summary's click,
+// keyboard and group behavior. A fractional track follows the real body size.
+func disclosureRules() []css.GlobalRule {
+	const media = "(prefers-reduced-motion: no-preference)"
+	const timing = " var(--c-reveal-time) var(--fw-ease)"
+	return []css.GlobalRule{
+		css.GlobalMedia(css.LayerBase, media, "details[data-disclosure]::details-content",
+			css.Decls("display: grid; grid-template-rows: 0fr; opacity: 0; transform: var(--c-reveal-from); transform-origin: top center"),
+			css.Transition("grid-template-rows"+timing+", opacity"+timing+", transform"+timing+", content-visibility var(--c-reveal-time) allow-discrete")),
+		css.GlobalMedia(css.LayerBase, media, "details[data-disclosure][open]::details-content",
+			css.Decls("grid-template-rows: 1fr; opacity: 1; transform: none")),
+	}
+}
 
 // lamp is the flash of a StatGrid lamp: lit and enlarged, then settling dark.
 func lamp(name string) css.GlobalRule {
@@ -47,61 +60,6 @@ func keyframes() []css.GlobalRule {
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-dot")), css.Transform("scale(var(--fw-scale-dot))")}}),
 	}
 }
-
-// Decl compiles a compact declaration list into checked rules, one per
-// declaration. Empty segments are ignored. Unknown properties panic.
-func Decl(decls string) []css.Rule {
-	out := make([]css.Rule, 0, strings.Count(decls, ";")+1)
-	for item := range strings.SplitSeq(decls, ";") {
-		item = strings.TrimSpace(item)
-		if item == "" {
-			continue
-		}
-		prop, value, _ := strings.Cut(item, ":")
-		value = strings.TrimSpace(value)
-		if value == "" {
-			// Keep malformed declarations on the framework's coded error path.
-			out = append(out, css.Decls(item))
-			continue
-		}
-		switch strings.TrimSpace(prop) {
-		case "field-sizing":
-			// Auto-growing text areas. Absent from css.Decls in v1.7 (FW-008).
-			out = append(out, css.RawDecl("field-sizing", value))
-		case "-webkit-touch-callout":
-			// Native touch callouts. Absent from css.Decls in v1.7 (FW-008).
-			out = append(out, css.RawDecl("-webkit-touch-callout", value))
-		default:
-			out = append(out, css.Decls(item))
-		}
-	}
-	return out
-}
-
-// SX builds a style sheet from a declaration list plus optional typed rules
-// (variants such as Hover, Attr or css.Media, or other sheets).
-//
-// Other sheets passed in extra act as the base: they are applied first, so the
-// declaration list can override them.
-func SX(decls string, extra ...css.Rule) css.Sheet {
-	rules := make([]css.Rule, 0, len(extra)+8)
-	var variants []css.Rule
-	for _, r := range extra {
-		if base, ok := r.(css.Sheet); ok {
-			rules = append(rules, base)
-		} else {
-			variants = append(variants, r)
-		}
-	}
-	rules = append(rules, Decl(decls)...)
-	return css.Style(append(rules, variants...)...)
-}
-
-// Hover applies a declaration list on :hover.
-func Hover(d string) css.Rule { return css.Hover(Decl(d)...) }
-
-// Attr applies a declaration list when the attribute selector matches.
-func Attr(sel string, d string) css.Rule { return css.AttrSel(sel, Decl(d)...) }
 
 // FocusRing is the visible keyboard focus indicator, built from focus tokens.
 var FocusRing = css.FocusVisible(

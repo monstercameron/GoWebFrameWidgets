@@ -1,0 +1,58 @@
+name: Measurements (informational)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 8 * * 1'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Prepare previous release source
+        id: baseline
+        run: |
+          ref=$(git tag --sort=-version:refname | head -n 1)
+          if [ -z "$ref" ]; then
+            echo 'No release tag is available for comparison.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/measure-baseline"
+          git archive "$ref" | tar -x -C "$RUNNER_TEMP/measure-baseline"
+          mkdir -p "$RUNNER_TEMP/measure-baseline/tests/measure/fixtures"
+          cp -R tests/measure/fixtures/. "$RUNNER_TEMP/measure-baseline/tests/measure/fixtures/"
+          echo "tag=$ref" >> "$GITHUB_OUTPUT"
+          echo "path=$RUNNER_TEMP/measure-baseline" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+      - name: Check measurement report parser
+        run: PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_coverage_delta.py
+      - name: Collect coverage and Wasm size observations
+        env:
+          BASELINE: ${{ steps.baseline.outputs.path }}
+          BASELINE_TAG: ${{ steps.baseline.outputs.tag }}
+          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+        run: |
+          mkdir -p .fw/measure
+          git diff --unified=0 "origin/$BASE_REF...HEAD" -- '*.go' > .fw/measure/changes.diff || true
+          bash scripts/measure.sh .fw/measure "$BASELINE"
+      - name: Publish report in job summary
+        if: always()
+        run: |
+          if [ -f .fw/measure/report.md ]; then cat .fw/measure/report.md >> "$GITHUB_STEP_SUMMARY"; else echo 'Measurement report was not produced.' >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: measurements-${{ github.run_id }}
+          path: .fw/measure/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/monstercameron/GoWebFrameWidgets/internal/query"
 )
 
 // This file is the pure part of the workbench search: it folds text, builds
@@ -152,33 +154,15 @@ func kindOrAll(kinds []string, raw string) string {
 	return "all"
 }
 
-// queryEscape percent-encodes s for a URL query value.
-func queryEscape(s string) string {
-	const hex = "0123456789ABCDEF"
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_', c == '.', c == '~':
-			b.WriteByte(c)
-		default:
-			b.WriteByte('%')
-			b.WriteByte(hex[c>>4])
-			b.WriteByte(hex[c&15])
-		}
-	}
-	return b.String()
-}
-
 // browseRawQuery is the URL query that holds a search and a category: q and
 // kind, each left out while empty or "all".
 func browseRawQuery(q, kind string) string {
 	var parts []string
 	if q = strings.TrimSpace(q); q != "" {
-		parts = append(parts, "q="+queryEscape(q))
+		parts = append(parts, "q="+query.Escape(q))
 	}
 	if kind != "" && kind != "all" {
-		parts = append(parts, "kind="+queryEscape(kind))
+		parts = append(parts, "kind="+query.Escape(kind))
 	}
 	return strings.Join(parts, "&")
 }

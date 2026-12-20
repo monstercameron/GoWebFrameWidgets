@@ -11,20 +11,33 @@ import (
 // cell is one value a reader can land on: a point, a bar, a slice. The grid of
 // cells is what the arrow keys and the pointer move through.
 type cell struct {
-	x, y   float64 // where its marker and tooltip anchor, in plot px
-	hl     string  // outline path for bars, slices and heat cells; empty draws a dot
-	head   string  // tooltip heading: the x value or category
-	line   string  // tooltip body: the series and its value
-	say    string  // what a screen reader announces
-	series int     // the legend entry it belongs to
-	index  int
-	val    float64
+	x, y      float64 // where its marker and tooltip anchor, in plot px
+	hl        string  // outline path for bars, slices and heat cells; empty draws a dot
+	head      string  // tooltip heading: the x value or category
+	line      string  // tooltip body: the series and its value
+	say       string  // what a screen reader announces
+	series    int     // the legend entry it belongs to
+	index     int
+	key       string
+	seriesKey string
+	selected  bool
+	val       float64
+	valid     bool
+	xval      float64
+	weight    float64
+	hasWeight bool
 }
 
 // legendItem is one legend button.
 type legendItem struct {
-	name     string
-	drawable bool
+	name           string
+	key            string
+	stable         bool
+	drawable       bool
+	lineStyle      LineStyle
+	hasLineStyle   bool
+	markerStyle    MarkerStyle
+	hasMarkerStyle bool
 }
 
 // tableData is the accessible data table.
@@ -32,6 +45,7 @@ type tableData struct {
 	corner string
 	head   []string
 	rows   [][]string
+	cells  [][]cell
 	key    string // changes whenever the content does
 }
 
@@ -47,6 +61,17 @@ func (t *tableData) seal() {
 		for _, s := range r {
 			b.WriteByte(0)
 			b.WriteString(s)
+		}
+	}
+	for _, row := range t.cells {
+		for _, c := range row {
+			b.WriteByte(2)
+			b.WriteString(c.key)
+			if c.selected {
+				b.WriteByte(1)
+			} else {
+				b.WriteByte(0)
+			}
 		}
 	}
 	t.key = b.String()
@@ -82,6 +107,8 @@ func (m *model) legendKey() string {
 		if it.drawable {
 			b.WriteByte(1)
 		}
+		b.WriteString(it.key)
+		b.WriteByte(0)
 		b.WriteString(it.name)
 		b.WriteByte(0)
 	}

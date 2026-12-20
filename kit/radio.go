@@ -2,12 +2,12 @@ package kit
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Radio group ------------------------------------------------------------
@@ -24,13 +24,17 @@ const (
 // RadioGroupOpts parameterises RadioGroup.
 type RadioGroupOpts struct {
 	Common
-	Legend   Text
-	Name     string
-	Value    *rx.Signal[string]
-	Options  []Option
-	Layout   RadioLayout
-	Required bool
-	OnChange func(string)
+	Legend      Text
+	Name        string
+	Value       *rx.Signal[string]
+	Options     []Option
+	OptionsFn   rx.Getter[[]Option] // replaces Options and clears a removed selection without emitting OnChange
+	Layout      RadioLayout
+	CardColumns int // one to six tracks on wide screens, zero keeps the stacked layout
+	Required    bool
+	Invalid     rx.Getter[bool]
+	Error       Text
+	OnChange    func(string)
 }
 
 // RadioGroup renders a fieldset of native radios; arrow keys move the choice.
@@ -52,45 +56,50 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 			o.OnChange(v)
 		}
 	}
-	list := []h.Item{cOptions.Sheet()}
-	if o.Layout == RadioInline {
-		list = []h.Item{cInline.Sheet()}
+	list := choiceGroupLayout(o.Layout, o.CardColumns)
+	if o.OptionsFn != nil {
+		live := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
+		o.OptionsFn = live.Get
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			options := live.Get(t)
+			if v := o.Value.Peek(); v != "" && !hasValue(options, v) {
+				o.Value.Set("")
+			}
+		})
 	}
-	for i, opt := range o.Options {
-		opt := opt
-		oid := id + "-" + strconv.Itoa(i)
-		in := []h.Item{cRadioIn.Sheet(), h.ID(oid), h.Type("radio"), h.Name(name), h.Value(opt.Value), o.SizeAttr(),
-			h.CheckedIf(func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }),
-			h.OnChange(func(h.Event) { set(opt.Value) })}
-		in = append(in, opt.Attrs...)
-		if opt.Disabled {
-			in = append(in, h.Disabled(true))
+	list = append(list, groupRows(ctx, id, o.Options, o.OptionsFn, func(ctx context.Context, oid string, opt Option, disabled rx.Getter[bool]) h.Node {
+		checked := func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }
+		in := []h.Item{cRadioIn.Sheet(), h.ID(oid), h.Type("radio"), h.Name(name), h.Value(opt.Value), o.SizeAttr(), h.CheckedIf(checked),
+			h.OnChange(func(h.Event) {
+				if !disabled(rx.Untracked()) {
+					set(opt.Value)
+				}
+			})}
+		if o.OptionsFn == nil && len(o.Options) <= 12 {
+			in = append(in, feedback.Enter(o.Common, checked, "scale"))
 		}
 		if o.Required {
 			in = append(in, h.Required(true))
 		}
-		if o.Layout == RadioCards {
-			var desc h.Node = h.Fragment()
-			if !opt.Description.Zero() {
-				in = append(in, h.Aria("describedby", oid+"-desc"))
-				desc = h.Span(cHint.Sheet(), h.ID(oid+"-desc"), opt.Description.Node(ctx))
-			}
-			list = append(list, h.Label(cCardRadio.Sheet(), o.SizeAttr(), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
-				h.Input(in...), h.Div(ds.ColTight, cText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc)))
-			continue
+		if o.Invalid != nil {
+			in = append(in, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
 		}
-		list = append(list, h.Label(cRadioRow.Sheet(), o.SizeAttr(), h.Input(in...), h.Span(cText.Sheet(), opt.Label.Node(ctx))))
-	}
-	fs := []h.Item{cFieldset.Sheet(), h.ID(id), h.Legend(cLegend.Sheet(), o.Legend.Node(ctx))}
+		return groupLabel(ctx, o.Common, o.Layout, oid, opt, checked, disabled, in)
+	}))
+	fs := []h.Item{cFieldset.Sheet(), h.ID(id), legendNode(ctx, o.Legend, o.Required)}
 	if o.Required {
 		fs = append(fs, h.Aria("required", "true"))
 	}
 	if !o.AriaLabel.Zero() {
 		fs = append(fs, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
-	fs = append(fs, describedBy(id, o.Common, false))
+	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
+	if o.Invalid != nil {
+		fs = append(fs, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
+	}
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
-	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...))
+	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...), errorRegion(ctx, id, o.Invalid, o.Error, o.Common))
+	fs = append(fs, o.MotionItems()...)
 	return o.Themed(h.Fieldset(fs...), true)
 }

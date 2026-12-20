@@ -5,26 +5,6 @@ import (
 	"testing"
 )
 
-func TestDeclarationChecks(t *testing.T) {
-	const list = " ; --gap: 1rem; field-sizing: content; -webkit-touch-callout: default; gap: var(--gap); "
-	if got := len(Decl(list)); got != 4 {
-		t.Fatalf("got %d rules, want 4", got)
-	}
-	for _, invalid := range []string{
-		"colour: green", "display", "field-sizing:", "-webkit-touch-callout",
-		"field-sizing: content}", "-webkit-touch-callout: url(bad)",
-	} {
-		t.Run(invalid, func(t *testing.T) {
-			defer func() {
-				if recover() == nil {
-					t.Errorf("Decl(%q) returned, want validation panic", invalid)
-				}
-			}()
-			Decl(invalid)
-		})
-	}
-}
-
 func TestConfigZeroChangesNothing(t *testing.T) {
 	if got := (Config{}).Overrides(); len(got) != 0 {
 		t.Fatalf("Config{}.Overrides() = %v, want none", got)

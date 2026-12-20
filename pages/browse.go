@@ -30,16 +30,16 @@ var (
 	// phones have no room for that. The top bar sticks from the MD breakpoint, two
 	// rows high below LG.
 	browseSticky = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: sticky; top: 0; z-index: var(--fw-z-raised); min-width: 0; margin-block-end: calc(var(--fw-space-md) * -1); padding-block: var(--fw-space-2xs) var(--fw-space-sm); background: var(--fw-bg)",
-			css.Media(ds.BelowLG, ds.Decl("top: var(--fw-size-bar-wrapped)")...),
-			css.Media(ds.BelowMD, ds.Decl("top: 0")...),
-			css.Media(ds.Short, ds.Decl("position: static")...))
+		return css.Style(css.Decls("position: sticky; top: 0; z-index: var(--fw-z-raised); min-width: 0; margin-block-end: calc(var(--fw-space-md) * -1); padding-block: var(--fw-space-2xs) var(--fw-space-sm); background: var(--fw-bg)"),
+			css.Media(ds.BelowLG, css.Decls("top: var(--fw-size-bar-wrapped)")),
+			css.Media(ds.BelowMD, css.Decls("top: 0")),
+			css.Media(ds.Short, css.Decls("position: static")))
 	}}
 	browseBlock = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0"))
 	}}
 	browseCap = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)"))
 	}}
 )
 
@@ -165,17 +165,8 @@ func (b *browse) reset(ctx context.Context) {
 func (b *browse) searchBlock(ctx context.Context) h.Node {
 	p := b.spec.prefix
 
-	// A "/" focuses the search unless a field already has the focus. The
-	// selector matches the page's body only while no editable element is focused.
-	h.DelegateDocument(ctx, "keydown", "body:not(:has(input:focus, textarea:focus, select:focus, [contenteditable]:focus))", func(e h.Event) {
-		if e.Key() != "/" || e.CtrlKey() || e.MetaKey() || e.AltKey() || e.IsComposing() {
-			return
-		}
-		e.PreventDefault()
-		b.search.Focus()
-	})
-
 	return h.Div(browseSticky.Sheet(), h.ID(p+"-browse"),
+		h.Shortcut("/", func(h.Event) { b.search.Focus() }, h.SkipEditable()),
 		kit.SearchField(ctx, kit.SearchFieldOpts{
 			Common:      kit.Common{ID: p + "-search", Size: kit.SizeSm, Description: kit.Msg("browse.hint"), Attrs: []h.Item{h.Ref(&b.search)}},
 			Label:       kit.Msg(p + ".search"),
@@ -227,7 +218,24 @@ func (b *browse) index(ctx context.Context) h.Node {
 			h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
 				h.Span(indexName.Sheet(), h.T(it.lab.name)), h.Span(indexCtor.Sheet(), h.T(it.ctor)))))
 	}
-	return h.Ul(entries...)
+	var names, issue string
+	switch b.spec.section {
+	case "control":
+		names = "MaskedInput · DurationField · CurrencyField · Money · SignaturePad · TimeZoneSelect"
+		issue = "29"
+	case "widget":
+		names = "TokenField · FilterBar · UploadQueue · TreeSelect · DataGrid · SortableList · SplitButton · ImageGallery · TransferList"
+		issue = "87"
+	case "chart":
+		names = "Combo · BoxPlot · Waterfall · RangeBand · Treemap · Candlestick · Sankey"
+		issue = "99"
+	default:
+		return h.Ul(entries...)
+	}
+	return h.Fragment(h.Ul(entries...), h.Div(sideBlock.Sheet(),
+		h.P(sideTitle.Sheet(), kit.Msg("layout.roadmap").Node(ctx)),
+		h.P(sideNote.Sheet(), h.Attr("dir", "ltr"), h.T(names)),
+		kit.Link(ctx, kit.LinkOpts{Label: kit.Msg("layout.priorities"), External: true, Href: "https://github.com/monstercameron/GoWebFrameWidgets/issues/" + issue})))
 }
 
 // sections is the column of components, each in a section of its own.

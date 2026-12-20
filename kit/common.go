@@ -7,6 +7,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // Size is a control's size step.
@@ -38,6 +40,7 @@ type Common struct {
 	Description Text              // visible helper text, wired via aria-describedby
 	AriaLabel   Text              // accessible name when it differs from the visible label
 	Mode        rx.Getter[string] // per-control colour mode: light, dark or contrast; empty inherits
+	Motion      Motion            // interaction feedback, optional entrance and replay
 	Attrs       []h.Item          // escape hatch for extra attributes
 }
 
@@ -100,12 +103,12 @@ func descNode(ctx context.Context, id string, c Common) h.Node {
 }
 
 // errorRegion is a polite live region that shows the error text while invalid.
-func errorRegion(ctx context.Context, id string, invalid rx.Getter[bool], msg Text) h.Node {
+func errorRegion(ctx context.Context, id string, invalid rx.Getter[bool], msg Text, common Common) h.Node {
 	if invalid == nil || msg.Zero() {
 		return h.Fragment()
 	}
 	// Keep the describedby target mounted before the first validation error.
-	return h.Div(h.ID(errID(id)), h.Aria("live", "polite"), h.If(invalid, func(context.Context) h.Node {
+	return h.Div(h.ID(errID(id)), h.Aria("live", "polite"), feedback.Enter(common, invalid, "fade"), h.If(invalid, func(context.Context) h.Node {
 		return h.P(cError.Sheet(), msg.Node(ctx))
 	}))
 }

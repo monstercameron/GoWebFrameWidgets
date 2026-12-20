@@ -2,11 +2,11 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -25,6 +25,16 @@ type Command struct {
 	OnRun    func()
 }
 
+// PopupHeight selects a token-backed maximum height for command results.
+type PopupHeight string
+
+// Popup height presets. PopupHeightDefault preserves the standard popup size.
+const (
+	PopupHeightDefault PopupHeight = ""
+	PopupHeightCompact PopupHeight = "compact"
+	PopupHeightTall    PopupHeight = "tall"
+)
+
 // CommandOpts parameterises CommandPalette.
 type CommandOpts struct {
 	kit.Common
@@ -34,6 +44,8 @@ type CommandOpts struct {
 	Placeholder  kit.Text
 	Empty        kit.Text // shown when nothing matches
 	Commands     []Command
+	Match        func(command Command, resolvedText, query string) bool // nil uses case-insensitive substring matching
+	ListHeight   PopupHeight                                            // token-backed height of the scrollable results
 	Portal       string
 	OnOpenChange func(open bool)
 	OnRun        func(id string)
@@ -41,21 +53,39 @@ type CommandOpts struct {
 
 var (
 	paletteBox = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: 100%; max-width: var(--fw-size-command); max-height: 100%; border-radius: var(--fw-radius-lg); gap: var(--fw-space-xs); padding: var(--fw-space-sm)", surface.Sheet())
+		return css.Style(surface.Sheet(), css.Decls("width: 100%; max-width: var(--fw-size-command); max-height: 100%; border-radius: var(--fw-radius-lg); gap: var(--fw-space-xs); padding: var(--fw-space-sm)"))
 	}}
 	paletteIn = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: 100%; box-sizing: border-box; min-height: var(--c-icon); padding: var(--c-pad); font: inherit; font-size: var(--fw-text-lg); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)", ds.FocusRing)
+		return css.Style(css.Decls("width: 100%; box-sizing: border-box; min-height: var(--c-icon); padding: var(--c-pad); font: inherit; font-size: var(--fw-text-lg); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"),
+			motion(css.Transition("var(--fw-transition-focus)")), css.Focus(css.BorderColor("var(--fw-focus)")), ds.FocusRing)
 	}}
 	paletteUL = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; padding: 0; list-style: none; max-height: var(--fw-size-popup); overflow-y: auto")
+		return css.Style(css.Decls("margin: 0; padding: 0; list-style: none; max-height: var(--fw-size-popup); overflow-y: auto"),
+			css.AttrSel(`[data-list-height="compact"]`, css.Decls("max-height: var(--fw-size-table-compact)")),
+			css.AttrSel(`[data-list-height="tall"]`, css.Decls("max-height: var(--fw-size-table-tall)")))
 	}}
 	paletteRow = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer",
-			ds.Hover("background: var(--fw-subtle-hover)"),
-			ds.Attr(`[data-active="true"]`, "background: var(--fw-fg); color: var(--fw-bg); --w-hint: var(--fw-bg)"),
-			ds.Attr(`[aria-disabled="true"]`, disabledLook))
+		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
+			css.AttrSel(`[data-active="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg); --w-hint: var(--fw-bg)")),
+			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)))
 	}}
 )
+
+func commandSearchText(command Command, ctx context.Context) string {
+	text := command.Label.Resolve(ctx)
+	if !command.Group.Zero() {
+		text += " " + command.Group.Resolve(ctx)
+	}
+	if command.Keywords != "" {
+		text += " " + command.Keywords
+	}
+	return strings.TrimSpace(text)
+}
+
+func commandDefaultMatch(resolvedText, query string) bool {
+	return strings.Contains(strings.ToLower(resolvedText), strings.ToLower(strings.TrimSpace(query)))
+}
 
 // CommandPalette is a searchable list of everything the page can do, opened by a
 // button or a keyboard shortcut.
@@ -73,6 +103,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 		if len(o.Commands) == 0 {
 			p = append(p, "Commands is empty")
 		}
+		p = append(p, unknownValue("ListHeight", o.ListHeight, PopupHeightDefault, PopupHeightCompact, PopupHeightTall)...)
 		if o.TriggerLabel.Zero() && o.Hotkey == "" && o.Open == nil {
 			p = append(p, "nothing can open it; set TriggerLabel, Hotkey or Open")
 		}
@@ -100,7 +131,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 	disabled := func() bool { return o.IsDisabled(rx.Untracked()) }
 
 	trigger := []h.Item{fit.Sheet(), o.SizeAttr(), when(!o.TriggerLabel.Zero(), func() h.Node {
-		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger()}, o.Attrs...)},
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Motion: o.Motion, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger()}, o.Attrs...)},
 			Label: o.TriggerLabel, Variant: kit.Secondary, Shortcut: o.Hotkey})
 	})}
 	if o.Hotkey != "" {
@@ -131,15 +162,17 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 		for i, c := range o.Commands {
 			opts[i] = a11y.ComboboxOption{Value: c.ID, Label: c.Label.Resolve(ctx), Disabled: c.Disabled}
 			byID[c.ID] = c
-			group := ""
-			if !c.Group.Zero() {
-				group = c.Group.Resolve(ctx)
-			}
-			keywords[c.ID] = strings.ToLower(opts[i].Label + " " + group + " " + c.Keywords)
+			keywords[c.ID] = commandSearchText(c, ctx)
 		}
+		optionRefs := make([]h.ElRef, len(o.Commands))
 		cb := a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: opts,
 			Filter: func(opt a11y.ComboboxOption, q string) bool {
-				return strings.Contains(keywords[opt.Value], strings.ToLower(strings.TrimSpace(q)))
+				c := byID[opt.Value]
+				query := strings.ToLower(strings.TrimSpace(q))
+				if o.Match != nil {
+					return o.Match(c, keywords[opt.Value], query)
+				}
+				return commandDefaultMatch(keywords[opt.Value], query)
 			},
 			OnSelect: func(opt a11y.ComboboxOption) {
 				c := byID[opt.Value]
@@ -152,6 +185,14 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 				}
 			}})
 		cb.Show()
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			index := cb.ActiveIndex(t)
+			if index >= 0 && index < len(optionRefs) {
+				rx.AfterCommit(ctx, func() {
+					optionRefs[index].ScrollIntoView(h.ScrollOpts{Block: "nearest", Inline: "nearest"})
+				})
+			}
+		})
 		// The list is always showing, so closing it closes the palette.
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			if !cb.OpenSignal().Get(t) {
@@ -164,7 +205,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 			h.Input(paletteIn.Sheet(), h.Type("text"), cb.Input(), placeholder.Attr(ctx, "placeholder"), placeholder.Attr(ctx, "aria-label")),
 			cb.Panel(func(i int, opt a11y.ComboboxOption) h.Node {
 				c := byID[opt.Value]
-				row := []h.Item{paletteRow.Sheet(), cb.Option(i), o.SizeAttr(),
+				row := []h.Item{paletteRow.Sheet(), cb.Option(i), h.Ref(&optionRefs[i]), o.SizeAttr(),
 					h.BindAttr("data-active", flag(func(t *rx.Track) bool { return cb.ActiveIndex(t) == i }))}
 				if opt.Disabled {
 					row = append(row, h.Aria("disabled", "true"))
@@ -177,8 +218,8 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 					row = append(row, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(c.Shortcut)))
 				}
 				return h.Li(row...)
-			}, paletteUL.Sheet()),
-			h.If(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, func(context.Context) h.Node {
+			}, paletteUL.Sheet(), h.Attr("data-list-height", string(o.ListHeight))),
+			anim.IfInOut(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, o.Transition(ds.FadeTrans), anim.Transition{}, func(context.Context) h.Node {
 				return h.P(subStyle.Sheet(), h.Role("status"), empty.Node(ctx))
 			}),
 		}
@@ -193,9 +234,9 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 			mode = h.BindAttr("data-theme", o.Mode)
 		}
 		return h.Div(mode,
-			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
+			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
 			h.Div(layer.Sheet(), h.Attr("data-top", "true"),
-				anim.If(dlg.IsOpen, ds.FadeTrans, palette)))
+				anim.If(dlg.IsOpen, o.Transition(ds.FadeTrans), palette)))
 	})
 	return h.Fragment(h.Span(trigger...), overlay)
 }

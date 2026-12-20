@@ -12,6 +12,7 @@ import (
 var controlOpts = map[string]any{
 	"button": kit.ButtonOpts{}, "segmented": kit.SegmentedOpts{}, "checkbox": kit.CheckboxOpts{}, "switch": kit.SwitchOpts{},
 	"radio": kit.RadioGroupOpts{}, "select": kit.SelectOpts{}, "textfield": kit.TextFieldOpts{}, "date": kit.DateFieldOpts{},
+	"signaturepad": kit.SignaturePadOpts{}, "timezoneselect": kit.TimeZoneSelectOpts{}, "duration": kit.DurationFieldOpts{}, "currency": kit.CurrencyFieldOpts{}, "money": kit.MoneyOpts{}, "maskedinput": kit.MaskedInputOpts{},
 	"number": kit.NumberFieldOpts{}, "slider": kit.SliderOpts{}, "color": kit.ColorFieldOpts{}, "file": kit.FileFieldOpts{},
 	"progress": kit.ProgressOpts{}, "meter": kit.MeterOpts{}, "disclosure": kit.DisclosureOpts{},
 	"search": kit.SearchFieldOpts{}, "rating": kit.RatingOpts{}, "range": kit.RangeSliderOpts{}, "combobox": kit.ComboboxOpts{},
@@ -92,4 +93,24 @@ func indexByte(s string, b byte) int {
 // demoParam lists the parameters that shape the demo and not one field.
 var demoParam = map[string]bool{
 	"select.groups": true, "color.initial": true, "progress.animate": true,
+}
+
+func TestLabChoicesAndGroupTranslations(t *testing.T) {
+	catalogs := []map[string]string{Catalog("en"), Catalog("es"), Catalog("ar")}
+	for _, labs := range [][]*lab{controlLabs(), widgetLabs(), chartLabs()} {
+		for _, l := range labs {
+			for _, p := range l.params {
+				if p.group != "" {
+					for _, catalog := range catalogs {
+						if catalog["lab.group."+p.group] == "" {
+							t.Errorf("%s.%s: missing group %q", l.id, p.key, p.group)
+						}
+					}
+				}
+				if p.kind == pChoice && !slices.ContainsFunc(p.opts, func(o kit.Option) bool { return o.Value == p.str.Peek() }) {
+					t.Errorf("%s.%s: default %q has no option", l.id, p.key, p.str.Peek())
+				}
+			}
+		}
+	}
 }

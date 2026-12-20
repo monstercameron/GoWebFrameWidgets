@@ -18,10 +18,35 @@ import (
 
 // optsTypes maps each widget lab to the options it documents.
 var optsTypes = map[string]any{
-	"dialog": widgets.DialogOpts{}, "drawer": widgets.DrawerOpts{}, "popover": widgets.PopoverOpts{}, "tooltip": widgets.TooltipOpts{},
+	"avatargroup":      widgets.AvatarGroupOpts{},
+	"conversation":     widgets.ConversationOpts{},
+	"dashboardgrid":    widgets.DashboardGridOpts{},
+	"expressioneditor": widgets.ExpressionEditorOpts{},
+	"filterbar":        widgets.FilterBarOpts{},
+	"icon":             widgets.IconOpts{},
+	"imagegallery":     widgets.ImageGalleryOpts{},
+	"matrixtable":      widgets.MatrixTableOpts{},
+	"datagrid":         widgets.DataGridOpts[gridLabRecord]{},
+	"nodeeditor":       widgets.NodeEditorOpts{},
+	"periodpicker":     widgets.PeriodPickerOpts{},
+	"recordrow":        widgets.RecordRowOpts{},
+	"reviewqueue":      widgets.ReviewQueueOpts{},
+	"rulebuilder":      widgets.RuleBuilderOpts{},
+	"statuspipeline":   widgets.StatusPipelineOpts{},
+	"transferlist":     widgets.TransferListOpts{},
+	"treeselect":       widgets.TreeSelectOpts{},
+	"board":            widgets.BoardOpts[string]{},
+	"uploadqueue":      widgets.UploadQueueOpts{},
+	"importwizard":     widgets.ImportWizardOpts{},
+	"repeater":         widgets.RepeaterOpts[int, allocationDemo]{},
+	"editablepanel":    widgets.EditablePanelOpts{},
+	"sortablelist":     widgets.SortableListOpts[string]{},
+	"splitbutton":      widgets.SplitButtonOpts{},
+	"tokenfield":       widgets.TokenFieldOpts{},
+	"dialog":           widgets.DialogOpts{}, "drawer": widgets.DrawerOpts{}, "popover": widgets.PopoverOpts{}, "tooltip": widgets.TooltipOpts{},
 	"command": widgets.CommandOpts{}, "menu": widgets.MenuOpts{}, "contextmenu": widgets.ContextMenuOpts{}, "menubar": widgets.MenubarOpts{},
 	"toolbar": widgets.ToolbarOpts{}, "tabs": widgets.TabsOpts{}, "breadcrumbs": widgets.BreadcrumbsOpts{}, "pagination": widgets.PaginationOpts{},
-	"stepper": widgets.StepperOpts{}, "tree": widgets.TreeOpts{}, "form": widgets.FormOpts{}, "calendar": widgets.CalendarOpts{},
+	"stepper": widgets.StepperOpts{}, "tree": widgets.TreeOpts{}, "form": widgets.FormOpts[gaugeFormRecord]{}, "calendar": widgets.CalendarOpts{},
 	"taginput": widgets.TagInputOpts{}, "toaster": widgets.ToasterOpts{}, "alert": widgets.AlertOpts{}, "spinner": widgets.SpinnerOpts{},
 	"skeleton": widgets.SkeletonOpts{}, "emptystate": widgets.EmptyOpts{}, "badge": widgets.BadgeOpts{}, "avatar": widgets.AvatarOpts{},
 	"table": widgets.TableOpts[reading]{}, "stat": widgets.StatOpts{}, "descriptions": widgets.DescriptionsOpts{}, "timeline": widgets.TimelineOpts{},
@@ -31,7 +56,7 @@ var optsTypes = map[string]any{
 	"hovercard": widgets.HoverCardOpts{}, "filedrop": widgets.FileDropOpts{}, "daterange": widgets.DateRangePickerOpts{}, "modetoggle": widgets.ModeToggleOpts{},
 	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "navbar": widgets.NavBarOpts{},
 	"navrail": widgets.NavRailOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
-	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
+	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "grid": widgets.GridOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
 }
 
 // fields lists the exported options of t, looking inside embedded structs but
@@ -107,7 +132,7 @@ func TestWidgetCodeNamesRealThings(t *testing.T) {
 	for _, v := range []any{widgets.SurfaceOpts{}, widgets.Action{}, widgets.Command{}, widgets.MenuEntry{}, widgets.BarMenu{}, widgets.ToolItem{}, widgets.Tab{},
 		widgets.Crumb{}, widgets.Step{}, widgets.TreeItem{}, widgets.Field{}, widgets.Toast{}, widgets.Description{}, widgets.Moment{}, widgets.Section{},
 		widgets.Column[reading]{}, widgets.NavLink{}, widgets.FooterCell{}, widgets.FooterLink{}, widgets.StatItem{}, widgets.ListItem{}, widgets.Slide{},
-		widgets.NavItem{}, widgets.NavGroup{}, kit.Common{}, kit.Option{}} {
+		widgets.GridItem{}, widgets.NavItem{}, widgets.NavGroup{}, kit.Common{}, kit.Option{}} {
 		types[reflect.TypeOf(v).Name()] = reflect.TypeOf(v)
 	}
 	for _, v := range optsTypes {

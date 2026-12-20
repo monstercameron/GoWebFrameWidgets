@@ -32,21 +32,57 @@ const (
 
 // Toast is one notification.
 type Toast struct {
-	ID           string // showing an ID that is already up replaces it
-	Title        kit.Text
-	Text         kit.Text
-	Tone         Tone
-	Duration     time.Duration // 0 uses the toaster's; negative stays until dismissed
-	ActionLabel  kit.Text
-	OnAction     func()
-	KeepOnAction bool // stay after the action
+	ID            string // showing an ID that is already up replaces it
+	Title         kit.Text
+	Text          kit.Text
+	Tone          Tone
+	Duration      time.Duration // 0 uses the toaster's; negative stays until dismissed
+	ActionLabel   kit.Text
+	OnAction      func()
+	KeepOnAction  bool               // stay after the action
+	DismissPolicy ToastDismissPolicy // overrides the toaster's close-button setting
 }
+
+// ToastDismissPolicy controls whether one toast has a user close button.
+type ToastDismissPolicy string
+
+// The per-toast dismissal policies.
+const (
+	ToastDismissInherit ToastDismissPolicy = ""
+	ToastDismissShow    ToastDismissPolicy = "show"
+	ToastDismissHide    ToastDismissPolicy = "hide"
+)
+
+// ToastWidth selects a token-backed maximum width for a toast stack.
+type ToastWidth string
+
+// The toast stack widths.
+const (
+	ToastWidthDefault ToastWidth = ""
+	ToastWidthMenu    ToastWidth = "menu"
+	ToastWidthPanel   ToastWidth = "panel"
+)
+
+// ToastInset selects the token-backed space between the stack and viewport.
+type ToastInset string
+
+// The toast stack insets.
+const (
+	ToastInsetDefault ToastInset = ""
+	ToastInsetXS      ToastInset = "xs"
+	ToastInsetSM      ToastInset = "sm"
+	ToastInsetMD      ToastInset = "md"
+	ToastInsetLG      ToastInset = "lg"
+)
 
 // ToasterOpts parameterises a Toaster. ID, Size, Mode, AriaLabel and Attrs of
 // Common apply to the region.
 type ToasterOpts struct {
 	kit.Common
 	Position    ToastPosition
+	Width       ToastWidth
+	Gap         Gap
+	Inset       ToastInset
 	Max         int           // on screen at once; 3 when 0
 	Duration    time.Duration // how long each stays; the toast delay token when 0
 	NoDismiss   bool          // no close button
@@ -86,19 +122,29 @@ type toastEntry struct {
 
 var (
 	toastRegion = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none",
-			ds.Attr(`[data-pos$="end"]`, "inset-inline-end: max(var(--fw-space-md), env(safe-area-inset-right))"),
-			ds.Attr(`[data-pos$="start"]`, "inset-inline-start: max(var(--fw-space-md), env(safe-area-inset-left))"),
-			ds.Attr(`[data-pos="top"]`, "left: 50%; transform: translateX(-50%)"),
-			ds.Attr(`[data-pos="bottom"]`, "left: 50%; transform: translateX(-50%)"),
-			ds.Attr(`[data-pos^="top"]`, "top: calc(max(var(--fw-space-md), env(safe-area-inset-top)) + var(--fw-inset-toast))"),
-			ds.Attr(`[data-pos^="bottom"]`, "bottom: calc(max(var(--fw-space-md), env(safe-area-inset-bottom)) + var(--fw-inset-toast))"))
+		return kit.SizedSheet(css.Decls("position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none"),
+			css.AttrSel(`[data-toast-width="menu"]`, css.Decls("width: var(--fw-size-menu)")),
+			css.AttrSel(`[data-toast-width="panel"]`, css.Decls("width: var(--fw-size-panel)")),
+			css.AttrSel(`[data-toast-gap="none"]`, css.Decls("gap: 0")),
+			css.AttrSel(`[data-toast-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")),
+			css.AttrSel(`[data-toast-gap="md"]`, css.Decls("gap: var(--fw-space-md)")),
+			css.AttrSel(`[data-toast-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")),
+			css.AttrSel(`[data-toast-inset="xs"]`, css.Decls("--w-toast-inset: var(--fw-space-xs)")),
+			css.AttrSel(`[data-toast-inset="sm"]`, css.Decls("--w-toast-inset: var(--fw-space-sm)")),
+			css.AttrSel(`[data-toast-inset="md"]`, css.Decls("--w-toast-inset: var(--fw-space-md)")),
+			css.AttrSel(`[data-toast-inset="lg"]`, css.Decls("--w-toast-inset: var(--fw-space-lg)")),
+			css.AttrSel(`[data-pos$="end"]`, css.Decls("inset-inline-end: max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-right))")),
+			css.AttrSel(`[data-pos$="start"]`, css.Decls("inset-inline-start: max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-left))")),
+			css.AttrSel(`[data-pos="top"]`, css.Decls("left: 50%; transform: translateX(-50%)")),
+			css.AttrSel(`[data-pos="bottom"]`, css.Decls("left: 50%; transform: translateX(-50%)")),
+			css.AttrSel(`[data-pos^="top"]`, css.Decls("top: calc(max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-top)) + var(--fw-inset-toast))")),
+			css.AttrSel(`[data-pos^="bottom"]`, css.Decls("bottom: calc(max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-bottom)) + var(--fw-inset-toast))")))
 	}}
 	toastCard = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)", toneRules()...)
+		return css.Style(append([]css.Rule{css.Decls("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)")}, toneRules()...)...)
 	}}
 	toneMark = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--fw-text-xl); height: var(--fw-text-xl); border-radius: var(--fw-radius-full); border: var(--fw-border-width-strong) solid var(--w-tone); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none)")
+		return css.Style(css.Decls("display: inline-grid; place-items: center; flex: none; width: var(--fw-text-xl); height: var(--fw-text-xl); border-radius: var(--fw-radius-full); border: var(--fw-border-width-strong) solid var(--w-tone); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none)"))
 	}}
 )
 
@@ -114,7 +160,11 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 		o.Portal = DefaultPortal
 	}
 	if ds.Dev {
-		warn("Toaster", o.Common, unknownValue("Position", o.Position, ToastBottomEnd, ToastBottomStart, ToastBottom, ToastTopEnd, ToastTopStart, ToastTop))
+		p := unknownValue("Position", o.Position, ToastBottomEnd, ToastBottomStart, ToastBottom, ToastTopEnd, ToastTopStart, ToastTop)
+		p = append(p, unknownValue("Width", o.Width, ToastWidthDefault, ToastWidthMenu, ToastWidthPanel)...)
+		p = append(p, unknownValue("Gap", o.Gap, GapMD, GapNone, GapXS, GapSM, GapLG)...)
+		p = append(p, unknownValue("Inset", o.Inset, ToastInsetDefault, ToastInsetXS, ToastInsetSM, ToastInsetMD, ToastInsetLG)...)
+		warn("Toaster", o.Common, p)
 	}
 	t := &Toaster{o: o, ctx: ctx, toasts: map[string]*toastEntry{}, prefix: o.ElementID(ctx, "toaster"), changed: rx.New(uint64(0)),
 		manager: o.Manager,
@@ -165,6 +215,9 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 func (t *Toaster) Show(toast Toast) string {
 	if ds.Dev && toast.Title.Zero() && toast.Text.Zero() {
 		ds.Warn("widgets.Toaster: a toast has neither Title nor Text, so it shows nothing.")
+	}
+	if ds.Dev {
+		warn("Toast", kit.Common{}, unknownValue("DismissPolicy", toast.DismissPolicy, ToastDismissInherit, ToastDismissShow, ToastDismissHide))
 	}
 	level := map[Tone]a11y.ToastLevel{ToneSuccess: a11y.ToastSuccess, ToneWarning: a11y.ToastWarning, ToneDanger: a11y.ToastError}[toast.Tone]
 	title, message := "", ""
@@ -228,12 +281,13 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 		if name.Zero() {
 			name = kit.Msg("wg.notifications")
 		}
-		items := []h.Item{toastRegion.Sheet(), h.ID(t.prefix), h.Role("region"), h.Aria("live", "polite"), h.Attr("data-pos", pos), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+		items := []h.Item{toastRegion.Sheet(), h.ID(t.prefix), h.Role("region"), h.Aria("live", "polite"), h.Attr("data-pos", pos), h.Attr("data-toast-width", string(o.Width)), h.Attr("data-toast-gap", string(o.Gap)), h.Attr("data-toast-inset", string(o.Inset)), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 		if o.Mode != nil {
 			items = append(items, h.BindAttr("data-theme", o.Mode))
 		}
+		items = append(items, o.MotionItems()...)
 		items = append(items, o.Attrs...)
-		items = append(items, anim.ForFLIP(t.list, flip, func(ctx context.Context, row rx.Read[*toastEntry], _ rx.Read[int]) h.Node {
+		items = append(items, motionRows(o.Common, t.list, flip, func(ctx context.Context, row rx.Read[*toastEntry], _ rx.Read[int]) h.Node {
 			// Keep the animation key stable but rebuild the card on replacement.
 			return h.Div(h.ForSlice(func(track *rx.Track) []*toastEntry { return []*toastEntry{row.Get(track)} },
 				func(e *toastEntry) uint64 { return e.revision },
@@ -263,7 +317,13 @@ func (t *Toaster) card(ctx context.Context, toast *toastEntry) h.Node {
 				}}))
 			}))}
 	card = append(card, t.o.ItemAttrs...)
-	if !t.o.NoDismiss {
+	dismiss := !t.o.NoDismiss
+	if toast.DismissPolicy == ToastDismissShow {
+		dismiss = true
+	} else if toast.DismissPolicy == ToastDismissHide {
+		dismiss = false
+	}
+	if dismiss {
 		card = append(card, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
 			if !t.current(toast) {
 				return

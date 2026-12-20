@@ -48,60 +48,64 @@ func colorGroups() []tokenGroup {
 }
 
 var (
-	tokPage  = ds.Lazy{Build: func() css.Sheet { return ds.SX("gap: var(--fw-space-section)", ds.Page()) }}
+	tokPage  = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("gap: var(--fw-space-section)"), ds.Page()) }}
 	tokTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-display); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-display)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-display); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-display)"))
 	}}
 	tokLead = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: var(--fw-space-xs) 0 0; max-width: var(--fw-size-measure); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+		return css.Style(css.Decls("margin: var(--fw-space-xs) 0 0; max-width: var(--fw-size-measure); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"))
 	}}
-	tokSection = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md)") }}
+	tokSection = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-md)"))
+	}}
 	tokSecHead = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fw-space-2xs) var(--fw-space-md); padding-bottom: var(--fw-space-xs); border-bottom: var(--fw-border-width) solid var(--fw-fg)")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fw-space-2xs) var(--fw-space-md); padding-bottom: var(--fw-space-xs); border-bottom: var(--fw-border-width) solid var(--fw-fg)"))
 	}}
 	tokSecTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold)"))
 	}}
 	tokGrid = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--fw-size-col-card), 100%), 1fr)); gap: var(--fw-space-sm)")
+		return css.Style(css.Decls("display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--fw-size-col-card), 100%), 1fr)); gap: var(--fw-space-sm)"))
 	}}
 	tokCard = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); overflow: hidden")
+		return css.Style(css.Decls("display: flex; flex-direction: column; background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); overflow: hidden"))
 	}}
 	tokSwatch = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; grid-template-columns: repeat(3, 1fr); height: var(--fw-size-swatch); border-bottom: var(--fw-border-width) solid var(--fw-border)")
+		return css.Style(css.Decls("display: grid; grid-template-columns: repeat(3, 1fr); height: var(--fw-size-swatch); border-bottom: var(--fw-border-width) solid var(--fw-border)"))
 	}}
 	tokBody = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); padding: var(--fw-space-sm) var(--fw-space-sm) var(--fw-space-xs)")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); padding: var(--fw-space-sm) var(--fw-space-sm) var(--fw-space-xs)"))
 	}}
 	tokName = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); word-break: break-all")
+		return css.Style(css.Decls("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); word-break: break-all"))
 	}}
 	tokValues = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; padding: 0 var(--fw-space-xs) var(--fw-space-sm)")
+		return css.Style(css.Decls("display: flex; flex-direction: column; padding: 0 var(--fw-space-xs) var(--fw-space-sm)"))
 	}}
 	tokCopy = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("flex: 1; min-width: 0; padding: var(--fw-space-2xs) var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); text-align: start; background: transparent; color: var(--fw-fg-soft); border: var(--fw-border-width) solid transparent; border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: anywhere",
-			ds.Hover("background: var(--fw-subtle-hover); border-color: var(--fw-border)"), ds.FocusRing, ds.Touch())
+		return css.Style(css.Decls("flex: 1; min-width: 0; padding: var(--fw-space-2xs) var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); text-align: start; background: transparent; color: var(--fw-fg-soft); border: var(--fw-border-width) solid transparent; border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: anywhere"),
+			css.Hover(css.Decls("background: var(--fw-subtle-hover); border-color: var(--fw-border)")), ds.FocusRing, ds.Touch())
 	}}
 	tokMainCopy = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: block; width: 100%; padding: 0; background: none; border: none; text-align: start; font: inherit; color: inherit; cursor: pointer", ds.FocusRing)
+		return css.Style(css.Decls("display: block; width: 100%; padding: 0; background: none; border: none; text-align: start; font: inherit; color: inherit; cursor: pointer"), ds.FocusRing)
 	}}
 	tokSample = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-size: var(--fw-text-2xl); line-height: var(--fw-leading-tight)")
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-2xl); line-height: var(--fw-leading-tight)"))
 	}}
 	tokRow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; grid-template-columns: minmax(var(--fw-size-col-name-min), var(--fw-size-col-name)) minmax(0, 1fr) auto; gap: var(--fw-space-xs) var(--fw-space-md); align-items: center; padding: var(--fw-space-sm) 0; border-bottom: var(--fw-border-width) solid var(--fw-border)", css.Media(ds.BelowMD, ds.Decl("grid-template-columns: minmax(0, 1fr)")...))
+		return css.Style(css.Decls("display: grid; grid-template-columns: minmax(var(--fw-size-col-name-min), var(--fw-size-col-name)) minmax(0, 1fr) auto; gap: var(--fw-space-xs) var(--fw-space-md); align-items: center; padding: var(--fw-space-sm) 0; border-bottom: var(--fw-border-width) solid var(--fw-border)"), css.Media(ds.BelowMD, css.Decls("grid-template-columns: minmax(0, 1fr)")))
 	}}
 	tokBar = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("height: var(--fw-space-md); background: var(--fw-fg); border-radius: var(--fw-radius-sm); min-width: var(--fw-space-2xs); max-width: 100%")
+		return css.Style(css.Decls("height: var(--fw-space-md); background: var(--fw-fg); border-radius: var(--fw-radius-sm); min-width: var(--fw-space-2xs); max-width: 100%"))
 	}}
 	tokBox = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: var(--fw-size-sample); height: var(--fw-control-icon); background: var(--fw-surface-elev); border: var(--fw-border-width) solid var(--fw-border-strong)")
+		return css.Style(css.Decls("width: var(--fw-size-sample); height: var(--fw-control-icon); background: var(--fw-surface-elev); border: var(--fw-border-width) solid var(--fw-border-strong)"))
 	}}
-	tokUse    = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs)") }}
+	tokUse = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs)"))
+	}}
 	copyToast = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: fixed; inset-inline-start: 50%; bottom: var(--fw-space-lg); transform: translateX(-50%); z-index: var(--fw-z-toast); padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-fg); color: var(--fw-bg); border-radius: var(--fw-radius-md); font-size: var(--fw-text-md); font-family: var(--fw-font-code); box-shadow: var(--fw-shadow-float); max-width: calc(100vw - var(--fw-space-lg) * 2)")
+		return css.Style(css.Decls("position: fixed; inset-inline-start: 50%; bottom: var(--fw-space-lg); transform: translateX(-50%); z-index: var(--fw-z-toast); padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-fg); color: var(--fw-bg); border-radius: var(--fw-radius-md); font-size: var(--fw-text-md); font-family: var(--fw-font-code); box-shadow: var(--fw-shadow-float); max-width: calc(100vw - var(--fw-space-lg) * 2)"))
 	}}
 )
 
@@ -140,7 +144,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 	for _, g := range colorGroups() {
 		cards := []h.Item{tokGrid.Sheet()}
 		for _, t := range g.Items {
-			bg := ds.SX("background: " + t.Var())
+			bg := css.Style(css.Decls("background: " + t.Var()))
 			cards = append(cards, h.Div(tokCard.Sheet(),
 				h.Div(tokSwatch.Sheet(), h.Div(bg, h.Attr("data-theme", "light")), h.Div(bg, h.Attr("data-theme", "dark")), h.Div(bg, h.Attr("data-theme", "contrast"))),
 				h.Div(tokBody.Sheet(), copyBtn(tokMainCopy.Sheet(), t.Var(), el("span", tokName.Sheet(), t.Name))),
@@ -154,7 +158,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 
 	fonts := []h.Item{}
 	for _, t := range ds.WithPrefix(ds.Fixed(), "--fw-font") {
-		sample := ds.SX("font-family: " + t.Var())
+		sample := css.Style(css.Decls("font-family: " + t.Var()))
 		fonts = append(fonts, h.Div(tokRow.Sheet(),
 			el("span", tokName.Sheet(), t.Name),
 			h.P(tokSample.Sheet(), sample, msg("tok.sample")),
@@ -163,7 +167,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 
 	space := []h.Item{}
 	for _, t := range ds.WithPrefix(ds.Fixed(), "--fw-space") {
-		bar := ds.SX("width: " + t.Var())
+		bar := css.Style(css.Decls("width: " + t.Var()))
 		space = append(space, h.Div(tokRow.Sheet(),
 			h.Div(ds.ColTight, el("span", tokName.Sheet(), t.Name), el("span", ds.Muted, t.Light)),
 			h.Div(tokBar.Sheet(), bar),
@@ -176,7 +180,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 
 	radii := []h.Item{}
 	for _, t := range ds.WithPrefix(ds.Fixed(), "--fw-radius") {
-		box := ds.SX("border-radius: " + t.Var())
+		box := css.Style(css.Decls("border-radius: " + t.Var()))
 		radii = append(radii, h.Div(tokRow.Sheet(),
 			h.Div(ds.ColTight, el("span", tokName.Sheet(), t.Name), el("span", ds.Muted, t.Light)),
 			h.Div(tokBox.Sheet(), box),
@@ -186,7 +190,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 	shadows := []h.Item{}
 	shadowSet := append(append([]ds.Token{}, ds.WithPrefix(ds.Themed(), "--fw-shadow")...), ds.WithPrefix(ds.Fixed(), "--fw-shadow")...)
 	for _, t := range shadowSet {
-		box := ds.SX("box-shadow: " + t.Var())
+		box := css.Style(css.Decls("box-shadow: " + t.Var()))
 		shadows = append(shadows, h.Div(tokRow.Sheet(),
 			h.Div(ds.ColTight, el("span", tokName.Sheet(), t.Name), h.Span(ds.Muted, msg("tok.shadow."+strings.TrimPrefix(t.Name, "--fw-shadow-")))),
 			h.Div(tokBox.Sheet(), box),
@@ -211,21 +215,21 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 		return h.Div(rows...)
 	}
 	textPrev := func(t ds.Token) h.Node {
-		return h.P(tokSample.Sheet(), ds.SX("font-size: "+t.Var()), msg("tok.sample.short"))
+		return h.P(tokSample.Sheet(), css.Style(css.Decls("font-size: "+t.Var())), msg("tok.sample.short"))
 	}
 	weightPrev := func(t ds.Token) h.Node {
-		return h.P(tokSample.Sheet(), ds.SX("font-weight: "+t.Var()), msg("tok.sample.weight"))
+		return h.P(tokSample.Sheet(), css.Style(css.Decls("font-weight: "+t.Var())), msg("tok.sample.weight"))
 	}
-	barPrev := func(t ds.Token) h.Node { return h.Div(tokBar.Sheet(), ds.SX("width: "+t.Var())) }
+	barPrev := func(t ds.Token) h.Node { return h.Div(tokBar.Sheet(), css.Style(css.Decls("width: "+t.Var()))) }
 	borderPrev := func(t ds.Token) h.Node {
-		return h.Div(tokBox.Sheet(), ds.SX("border: "+t.Var()+" solid var(--fw-fg); background: var(--fw-surface-elev)"))
+		return h.Div(tokBox.Sheet(), css.Style(css.Decls("border: "+t.Var()+" solid var(--fw-fg); background: var(--fw-surface-elev)")))
 	}
 	linePrev := func(t ds.Token) h.Node {
-		return h.Div(tokBlank.Sheet(), ds.SX("border: "+t.Var()))
+		return h.Div(tokBlank.Sheet(), css.Style(css.Decls("border: "+t.Var())))
 	}
 	padPrev := func(t ds.Token) h.Node {
-		return h.Div(ds.SX("display: inline-block; padding: "+t.Var()+"; background: var(--fw-accent-tint)"),
-			h.Div(ds.SX("width: var(--fw-space-md); height: var(--fw-space-md); background: var(--fw-fg)")))
+		return h.Div(css.Style(css.Decls("display: inline-block; padding: "+t.Var()+"; background: var(--fw-accent-tint)")),
+			h.Div(css.Style(css.Decls("width: var(--fw-space-md); height: var(--fw-space-md); background: var(--fw-fg)"))))
 	}
 	play := rx.New(false)
 	replay := rx.New(0)
@@ -238,15 +242,15 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 		OnClick: func() { replay.Update(func(v int) int { return v + 1 }) }})
 	onAttr := h.BindAttr("data-on", func(t *rx.Track) string { return strconv.FormatBool(play.Get(t)) })
 	durationPrev := func(t ds.Token) h.Node {
-		return h.Div(dotTrack.Sheet(), h.Div(dotStyle.Sheet(), ds.SX("transition: inset-inline-start "+t.Var()+" var(--fw-ease)"), onAttr))
+		return h.Div(dotTrack.Sheet(), h.Div(dotStyle.Sheet(), css.Style(css.Decls("transition: inset-inline-start "+t.Var()+" var(--fw-ease)")), onAttr))
 	}
 	easePrev := func(t ds.Token) h.Node {
-		return h.Div(dotTrack.Sheet(), h.Div(dotStyle.Sheet(), ds.SX("transition: inset-inline-start var(--fw-duration-long) "+t.Var()), onAttr))
+		return h.Div(dotTrack.Sheet(), h.Div(dotStyle.Sheet(), css.Style(css.Decls("transition: inset-inline-start var(--fw-duration-long) "+t.Var())), onAttr))
 	}
 	animPrev := func(t ds.Token) h.Node {
 		return h.ForSlice(func(tr *rx.Track) []int { return []int{replay.Get(tr)} }, func(n int) int { return n }, func(a, b int) bool { return a == b },
 			func(context.Context, rx.Read[int], rx.Read[int]) h.Node {
-				return h.Div(animBox.Sheet(), ds.SX("animation: "+t.Var()))
+				return h.Div(animBox.Sheet(), css.Style(css.Decls("animation: "+t.Var())))
 			})
 	}
 	otherSecs := []h.Item{
@@ -284,17 +288,17 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 }
 
 var tokBlank = ds.Lazy{Build: func() css.Sheet {
-	return ds.SX("width: var(--fw-size-sample); height: var(--fw-control-icon); background: var(--fw-surface-elev)")
+	return css.Style(css.Decls("width: var(--fw-size-sample); height: var(--fw-control-icon); background: var(--fw-surface-elev)"))
 }}
 
 var (
 	dotTrack = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: relative; width: var(--fw-size-track); height: var(--fw-space-md); border-bottom: var(--fw-line-subtle)")
+		return css.Style(css.Decls("position: relative; width: var(--fw-size-track); height: var(--fw-space-md); border-bottom: var(--fw-line-subtle)"))
 	}}
 	dotStyle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: absolute; top: 0; inset-inline-start: 0; width: var(--fw-space-md); height: var(--fw-space-md); border-radius: var(--fw-radius-full); background: var(--fw-red)", ds.Attr(`[data-on="true"]`, "inset-inline-start: calc(100% - var(--fw-space-md))"))
+		return css.Style(css.Decls("position: absolute; top: 0; inset-inline-start: 0; width: var(--fw-space-md); height: var(--fw-space-md); border-radius: var(--fw-radius-full); background: var(--fw-red)"), css.AttrSel(`[data-on="true"]`, css.Decls("inset-inline-start: calc(100% - var(--fw-space-md))")))
 	}}
 	animBox = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: var(--fw-space-lg); height: var(--fw-space-lg); background: var(--fw-fg); border-top: var(--fw-line-heavy); border-top-color: var(--fw-red); border-radius: var(--fw-radius-sm)")
+		return css.Style(css.Decls("width: var(--fw-space-lg); height: var(--fw-space-lg); background: var(--fw-fg); border-top: var(--fw-line-heavy); border-top-color: var(--fw-red); border-radius: var(--fw-radius-sm)"))
 	}}
 )

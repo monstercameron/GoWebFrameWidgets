@@ -9,12 +9,12 @@ import (
 // Lazy is a style sheet built the first time it is used. Declare a
 // component's sheets as package variables of this type:
 //
-//	var cCard = ds.Lazy{Build: func() css.Sheet { return ds.SX("...") }}
+//	var cCard = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: grid")) }}
 //
 // and use cCard.Sheet() where the sheet goes. A Lazy variable needs no code at
 // start-up, so the linker drops every sheet whose component the application
 // never renders, and an app pays only for the components it uses. A sheet
-// built with ds.SX in a plain package variable is compiled at start-up and
+// built with css.Style in a plain package variable is compiled at start-up and
 // always linked.
 type Lazy struct {
 	// Build makes the sheet. It runs once, on the first call to Sheet.

@@ -5,11 +5,11 @@ package pages
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -21,7 +21,14 @@ import (
 // widgetLabs is one lab for each widget, in picker order.
 func widgetLabs() []*lab {
 	return []*lab{
-		dialogLab(), drawerLab(), popoverLab(), tooltipLab(), commandLab(),
+		dialogLab(), drawerLab(),
+		avatarGroupLab(), conversationLab(), dashboardGridLab(), expressionEditorLab(),
+		FilterBarLab(), iconLab(), imageGalleryLab(), matrixTableLab(),
+		dataGridLab(), nodeEditorLab(), periodPickerLab(), RecordRowLab(),
+		reviewQueueLab(), ruleBuilderLab(), statusPipelineLab(), TransferListLab(),
+		TreeSelectLab(), boardLab(), uploadQueueLab(), importWizardLab(),
+		repeaterLab(), editablePanelLab(), sortableListLab(), splitButtonLab(),
+		tokenFieldLab(), popoverLab(), tooltipLab(), commandLab(),
 		menuLab(), contextMenuLab(), menubarLab(), toolbarLab(), tabsLab(), breadcrumbsLab(), paginationLab(), stepperLab(), treeLab(),
 		formLab(), calendarLab(), tagInputLab(),
 		toasterLab(), alertLab(), spinnerLab(), skeletonLab(), emptyStateLab(), badgeLab(), avatarLab(),
@@ -29,11 +36,22 @@ func widgetLabs() []*lab {
 		panelLab(), splitPaneLab(), accordionLab(),
 		dataTableLab(), listLab(), virtualListLab(), cardLab(), featureGridLab(), calloutLab(), bannerLab(), statGridLab(), indexListLab(), carouselLab(), hoverCardLab(),
 		fileDropLab(), dateRangeLab(), modeToggleLab(), copyFieldLab(), codeBlockLab(),
-		navBarLab(), navRailLab(), footerLab(), appShellLab(), heroLab(), pageHeaderLab(), specSectionLab(), containerLab(), stackLab(), dividerLab(),
+		navBarLab(), navRailLab(), footerLab(), appShellLab(), heroLab(), pageHeaderLab(), specSectionLab(), containerLab(), stackLab(), gridLab(), dividerLab(),
 	}
 }
 
 func widgetLab(category, id, name string, specific []*param, preview func(context.Context, *lab) h.Node, code func(*rx.Track, *lab) string) *lab {
+	// A widget may opt into a smaller selection of native events.
+	hasBrowserEvents := false
+	for _, p := range specific {
+		if p.group == "rawevents" {
+			hasBrowserEvents = true
+			break
+		}
+	}
+	if !hasBrowserEvents {
+		specific = events(specific)
+	}
 	l := newLab(id, name, specific, preview, code)
 	l.category = category
 	return l
@@ -43,7 +61,7 @@ func widgetLab(category, id, name string, specific []*param, preview func(contex
 // so a widget's inner IDs never collide with those of the parameter inputs.
 func demo(l *lab) kit.Common { return withID(l.common(), "demo-"+l.id) }
 
-var wideStyle = ds.Lazy{Build: func() css.Sheet { return ds.SX("align-self: stretch; min-width: 0") }}
+var wideStyle = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("align-self: stretch; min-width: 0")) }}
 
 // wide gives a block widget the whole width of the stage.
 func wide(items ...h.Item) h.Node { return h.Div(append([]h.Item{wideStyle.Sheet()}, items...)...) }
@@ -69,6 +87,23 @@ func toggle(key, label string, def bool) *param {
 
 func choose(key, label, def string, values ...string) *param {
 	return choiceParam(key, label, def, true, values...).in("appearance")
+}
+
+// enum maps a lab's visible default choice to the option's Go zero value.
+// This keeps the live preview consistent with snippets that omit the field.
+func (l *lab) enum(key, zero string) string {
+	value := l.s(key)
+	if value == zero {
+		return ""
+	}
+	return value
+}
+
+func gapFromLab(value string) widgets.Gap {
+	if value == "md" {
+		return widgets.GapMD
+	}
+	return widgets.Gap(value)
 }
 
 // events adds a callback switch for each name, then the focus and key listeners.

@@ -7,6 +7,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
@@ -28,28 +30,40 @@ const (
 // TextFieldOpts parameterises TextField.
 type TextFieldOpts struct {
 	Common
-	Label        Text
-	Value        *rx.Signal[string]
-	Kind         TextKind
-	Multiline    bool
-	Rows         int  // Multiline only: visible lines before it scrolls or grows; 0 means the default height
-	AutoGrow     bool // Multiline only: grows with its text instead of scrolling
-	Placeholder  Text
-	Required     bool
-	ReadOnly     rx.Getter[bool]
-	Clearable    bool // shows a localized clear button while the field has text
-	MaxLength    int  // 0 means no limit; shows a live counter
-	Autocomplete string
-	Pattern      string   // regular expression the value must match
-	MinLength    int      // 0 means none
-	InputMode    string   // virtual keyboard hint: numeric, decimal, tel, email, url, search
-	NoSpellcheck bool     // turn off spellchecking
-	Suggestions  []Option // browser autocomplete list, rendered as a datalist
-	Revealable   bool     // password only: translated show and hide button
-	Invalid      rx.Getter[bool]
-	Error        Text
-	OnInput      func(string) // every edit, as the user types
-	OnChange     func(string) // committed: Enter, leaving the field, or clearing it
+	Label           Text
+	Name            string // submitted form name; adornments are never part of the value
+	Prefix          Text
+	Suffix          Text
+	LeadingActions  []TextFieldAction
+	TrailingActions []TextFieldAction
+	Counter         func(count, max int) Text // nil uses the localized count/max format
+	Value           *rx.Signal[string]
+	Kind            TextKind
+	Multiline       bool
+	Rows            int  // Multiline only: visible lines before it scrolls or grows; 0 means the default height
+	AutoGrow        bool // Multiline only: grows with its text instead of scrolling
+	Placeholder     Text
+	Required        bool
+	ReadOnly        rx.Getter[bool]
+	Clearable       bool // shows a localized clear button while the field has text
+	MaxLength       int  // 0 means no limit; shows a live counter
+	Autocomplete    string
+	Pattern         string   // regular expression the value must match
+	MinLength       int      // 0 means none
+	InputMode       string   // virtual keyboard hint: numeric, decimal, tel, email, url, search
+	NoSpellcheck    bool     // turn off spellchecking
+	Suggestions     []Option // browser autocomplete list, rendered as a datalist
+	Revealable      bool     // password only: translated show and hide button
+	Invalid         rx.Getter[bool]
+	Error           Text
+	OnInput         func(string) // every edit, as the user types
+	OnChange        func(string) // committed: Enter, leaving the field, or clearing it
+}
+
+// TextFieldAction describes a button placed beside a text field.
+type TextFieldAction struct {
+	Label   Text
+	OnClick func()
 }
 
 // TextField renders a labelled input or textarea.
@@ -70,13 +84,13 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
 	in := []h.Item{cInput.Sheet(), h.ID(id), o.SizeAttr(), h.BindValue(o.Value)}
+	if o.Name != "" {
+		in = append(in, h.Attr("name", o.Name))
+	}
 	shown := rx.New(false)
 	reveal := o.Revealable && kind == KindPassword && !o.Multiline
-	clearable := o.Clearable && !o.Multiline && !reveal
-	switch {
-	case reveal:
-		in = append(in, h.Attr("data-trail", "reveal"))
-	case clearable:
+	clearable := o.Clearable && !o.Multiline
+	if clearable {
 		in = append(in, h.Attr("data-trail", "clear"))
 	}
 	switch {
@@ -149,7 +163,24 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	} else {
 		field = h.Input(in...)
 	}
-	wrap := []h.Item{cWrapRel.Sheet(), field}
+	wrap := []h.Item{cFieldRow.Sheet()}
+	for _, a := range o.LeadingActions {
+		wrap = append(wrap, textFieldAction(ctx, o, a))
+	}
+	if !o.Prefix.Zero() {
+		wrap = append(wrap, h.Span(cText.Sheet(), o.Prefix.Node(ctx)))
+	}
+	if clearable {
+		field = h.Div(cWrapRel.Sheet(), cSearchGrow.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == "" }, "fade"), field, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
+			o.Value.Set("")
+			emit(o.OnInput, "")
+			emit(o.OnChange, "")
+		}))
+	}
+	wrap = append(wrap, field)
+	if !o.Suffix.Zero() {
+		wrap = append(wrap, h.Span(cText.Sheet(), o.Suffix.Node(ctx)))
+	}
 	if len(o.Suggestions) > 0 {
 		var opts []h.Item
 		for _, s := range o.Suggestions {
@@ -167,15 +198,11 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 					return hideLabel(t)
 				}
 				return showLabel(t)
-			})}
+			}), feedback.Change(o.Common, shown.Get, "scale")}
 		wrap = append(wrap, h.Button(append(toggle, o.disabledItems()...)...))
 	}
-	if clearable {
-		wrap = append(wrap, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
-			o.Value.Set("")
-			emit(o.OnInput, "")
-			emit(o.OnChange, "")
-		}))
+	for _, a := range o.TrailingActions {
+		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
 	parts := []h.Item{cField.Sheet(), h.Label(label...), h.Div(wrap...), descNode(ctx, id, o.Common)}
 	if o.MaxLength > 0 {
@@ -183,8 +210,25 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		counter := filled(ctx, "kit.count", []string{"count", "max"}, func(t *rx.Track) []string {
 			return []string{number(t, float64(len([]rune(o.Value.Get(t))))), number(t, float64(o.MaxLength))}
 		})
-		parts = append(parts, h.P(cCount.Sheet(), h.ID(countID(id)), h.Text(counter)))
+		if o.Counter == nil {
+			parts = append(parts, h.P(cCount.Sheet(), h.ID(countID(id)), h.Text(counter)))
+		} else {
+			parts = append(parts, h.P(cCount.Sheet(), h.ID(countID(id)), o.counterNode(ctx)))
+		}
 	}
-	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error))
+	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error, o.Common))
+	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Div(parts...), true)
+}
+
+func textFieldAction(ctx context.Context, o TextFieldOpts, a TextFieldAction) h.Node {
+	return h.Button(cReveal.Sheet(), h.Type("button"), a.Label.Attr(ctx, "aria-label"), h.DisabledIf(o.IsDisabled), h.Click(func() {
+		if !o.IsDisabled(rx.Untracked()) && a.OnClick != nil {
+			a.OnClick()
+		}
+	}), a.Label.Node(ctx))
+}
+
+func (o TextFieldOpts) counterNode(ctx context.Context) h.Node {
+	return h.Text(func(t *rx.Track) string { return o.Counter(len([]rune(o.Value.Get(t))), o.MaxLength).Getter(ctx)(t) })
 }

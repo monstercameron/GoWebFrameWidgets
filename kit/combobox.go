@@ -14,17 +14,33 @@ import (
 // ComboboxOpts parameterises Combobox.
 type ComboboxOpts struct {
 	Common
-	Label       Text
-	Value       *rx.Signal[string] // the chosen option's value; with AllowCustom, the text as typed
-	Options     []Option           // suggestions, filtered as the user types
-	Placeholder Text
-	AllowCustom bool // text that matches no option is a valid value
-	Required    bool
-	Invalid     rx.Getter[bool]
-	Error       Text
-	NoResults   Text         // shown when nothing matches; default "No matches"
-	OnInput     func(string) // every edit of the text, for suggestions that load as the user types
-	OnChange    func(string) // a value was committed: an option chosen, or text accepted
+	Label   Text
+	Value   *rx.Signal[string] // the chosen option's value; with AllowCustom, the text as typed
+	Options []Option           // suggestions, filtered as the user types
+	// OptionsFn supplies live suggestions and takes precedence over Options.
+	// It must read reactive state; publish a response only while its query is current.
+	OptionsFn func(*rx.Track) []Option
+	// Loading reports whether the current query is waiting for suggestions.
+	Loading rx.Getter[bool]
+	// LoadError reports that loading the current query failed.
+	LoadError rx.Getter[bool]
+	// LoadErrorText is the localized failure message.
+	LoadErrorText Text
+	// Filter disables local filtering when OptionsFn already returns query matches.
+	Filter bool
+	// OptionLabel supplies the accessible name for a rich option row.
+	OptionLabel func(Option) string
+	// OptionContent renders extra visual content inside each option row. OptionLabel
+	// supplies that row's accessible name when the visual content needs one.
+	OptionContent func(context.Context, Option) h.Node
+	Placeholder   Text
+	AllowCustom   bool // text that matches no option is a valid value
+	Required      bool
+	Invalid       rx.Getter[bool]
+	Error         Text
+	NoResults     Text         // shown when nothing matches; default "No matches"
+	OnInput       func(string) // every edit of the text, for suggestions that load as the user types
+	OnChange      func(string) // a value was committed: an option chosen, or text accepted
 }
 
 // Combobox renders a text field with a popup list of suggestions that narrows
@@ -32,11 +48,24 @@ type ComboboxOpts struct {
 // is a searchable select; with it, a text field that offers suggestions.
 // Arrow keys move through the list, Enter chooses, Escape closes.
 func Combobox(ctx context.Context, o ComboboxOpts) h.Node {
-	if ds.Dev {
-		warn("Combobox", o.Common, o.Label, o.problems())
-	}
 	if o.Value == nil {
 		o.Value = rx.New("")
+	}
+	if o.OptionsFn != nil {
+		var selected Option
+		o.ID = o.ElementID(ctx, "cbx")
+		return comboSnapshots(ctx, rx.NewMemoEqual(ctx, nil, o.OptionsFn), func(ctx context.Context, rows []Option, draft *rx.Signal[selectDraft]) h.Node {
+			copy := o
+			copy.Options = rows
+			return copy.static(ctx, draft, &selected)
+		})
+	}
+	return o.static(ctx, nil, nil)
+}
+
+func (o ComboboxOpts) static(ctx context.Context, draft *rx.Signal[selectDraft], selected *Option) h.Node {
+	if ds.Dev {
+		warn("Combobox", o.Common, o.Label, o.problems())
 	}
 	if o.NoResults.Zero() {
 		o.NoResults = Msg("kit.nomatches")
@@ -55,18 +84,25 @@ func Combobox(ctx context.Context, o ComboboxOpts) h.Node {
 	common = append(common, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
 	common = append(common, o.disabledItems()...)
 	common = append(common, o.Attrs...)
-	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, id, common) })
-	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, common, draft, selected) })
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
 }
 
 // build is the field and popup in the current language.
-func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.Node {
-	opts := newComboOptions(ctx, o.Options)
+func (o ComboboxOpts) build(ctx context.Context, common []h.Item, draft *rx.Signal[selectDraft], selected *Option) h.Node {
+	options := o.Options
+	opts := newComboOptions(ctx, options)
 	// shown is what the field says for a value: the option's label, or the text
 	// itself when custom text is allowed.
 	shown := func(v string) string {
 		if i := indexOf(opts, v); i >= 0 {
+			if selected != nil {
+				*selected = Option{Value: v, Label: options[i].Label}
+			}
 			return opts[i].Label
+		}
+		if selected != nil && selected.Value == v && !selected.Label.Zero() {
+			return selected.Label.Resolve(ctx)
 		}
 		if o.AllowCustom {
 			return v
@@ -80,20 +116,30 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 		o.Value.Set(v)
 		emit(o.OnChange, v)
 	}
-	cb := a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: opts, InitialValue: o.Value.Peek(), InitialQuery: shown(o.Value.Peek()),
+	filter := a11y.ComboboxOptions{}
+	if o.Filter {
+		filter.Filter = func(a11y.ComboboxOption, string) bool { return true }
+	}
+	cb := a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: opts, InitialValue: o.Value.Peek(), InitialQuery: shown(o.Value.Peek()), Filter: filter.Filter,
 		OnSelect: func(opt a11y.ComboboxOption) { commit(opt.Value) }})
-	list := &comboList{cb: cb, noResults: o.NoResults}
+	list := &comboList{common: o.Common, cb: cb, noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options, optionLabel: o.OptionLabel, optionContent: o.OptionContent,
+		retry: func() { emit(o.OnInput, cb.QuerySignal().Peek()) }}
 	query := cb.QuerySignal()
 
 	syncSelection(ctx, cb, o.Value, shown, o.Disabled)
 	// accept turns what is typed into the value: the option with that label, or
 	// the text when that is allowed, or nothing when the field was emptied.
 	accept := func() {
+		// A closed field can display a selected value outside the current
+		// result set. A blur alone must never clear it or turn its label into custom text.
+		if query.Peek() == shown(o.Value.Peek()) {
+			return
+		}
 		q := strings.TrimSpace(query.Peek())
 		switch i := slicesIndexLabel(opts, q); {
 		case q == "":
 			commit("")
-		case i >= 0:
+		case i >= 0 && !list.unavailable(rx.Untracked()):
 			commit(opts[i].Value)
 			query.Set(opts[i].Label)
 		case o.AllowCustom:
@@ -112,11 +158,14 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 		// This runs before the model's handler, so it sees whether an option was
 		// highlighted when Enter was pressed.
 		h.OnKeyDown(func(e h.Event) {
+			if e.Key() == "Escape" && !e.IsComposing() && cb.OpenSignal().Peek() {
+				query.Set(shown(o.Value.Peek()))
+			}
 			if e.Key() == "Enter" && !e.IsComposing() && (!cb.OpenSignal().Peek() || cb.ActiveIndexSignal().Peek() < 0) {
 				// Text that matches nothing stays in the field, with the "no
 				// matches" row showing, until the user edits it or leaves; Enter
 				// must not wipe what was typed.
-				if q := strings.TrimSpace(query.Peek()); q != "" && !o.AllowCustom && slicesIndexLabel(opts, q) < 0 {
+				if q := strings.TrimSpace(query.Peek()); q != "" && !o.AllowCustom && (list.unavailable(rx.Untracked()) || slicesIndexLabel(opts, q) < 0) {
 					e.PreventDefault()
 					return
 				}
@@ -127,6 +176,7 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 		}),
 		cb.Input(), h.OnBlur(leave),
 		h.OnInput(func(e h.Event) { emit(o.OnInput, e.Value()) })}, common...)
+	in = list.preserveDraft(ctx, draft, o.Disabled, in)
 	if !o.Placeholder.Zero() {
 		in = append(in, o.Placeholder.Attr(ctx, "placeholder"))
 	}

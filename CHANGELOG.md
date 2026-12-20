@@ -7,6 +7,94 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-20
+
+### Breaking
+
+- Use keyed `kit.MoneyOpts` literals. Positional literals need updating for the optional live amount getter.
+- Pass a framework `css.Rule` to `kit.SizedSheet`. Use `css.Decls` for a declaration list. The kit and widgets now use the same rule API for sizing, hover and narrow layouts.
+- The minimum framework and CLI version is v1.11.0. Menus use native radio roles and trigger IDs. Text selection now uses the portable framework API.
+- `widgets.Form[T]` requires a `validate.TypedForm[T]` model. Bind controls with `FormField[T]`. The public `FormState` map and its constructor have been removed. `OnSubmit` now receives a cancellable context and the whole record, including hidden and disabled values.
+- Removed `ds.SX`, `ds.Decl`, `ds.Attr` and `ds.Hover`. Pass `css.Decls` to `css.Style`, `css.AttrSel` or `css.Hover`. Put base sheets before overriding declarations. See the [migration guide](docs/migrations/v0.15.0.md).
+- Use keyed option literals. Additional render callbacks on `widgets.ListItem` and `widgets.Description` require comparing IDs or application data instead of entire values.
+
+### Fixed
+
+- Disabled disclosures ignore pointer and keyboard activation.
+- Disabled carousels stop advancing. Slides share a single row during fades, and stat lamps flash only after a change.
+- Vertical cards size their body to its content instead of reserving a column width as height.
+- Disclosure now transitions the native body on open and close. Accordion, Tree and Panel follow intrinsic content height. Searchable popup exits are inert, and menu positioning stays separate from movement.
+- Money and Link now visibly scale and slide when a motion preset is selected. Moving entrances reveal their content earlier, and replaying an empty Toaster preview shows a sample notification.
+- Spinner and Skeleton keep a localized loading message when their label becomes blank. StatusPipeline falls back to the supplied accessible name or a translated group name.
+- Menubar skips disabled triggers, restores a single enabled tab stop and follows the reading direction for horizontal navigation. Toolbar and Menubar now set their container ID only once.
+- ImportWizard edits keyed rows and updates summary counts in blocks. Load a batch with `state.SetRows(rows)` and observe a single row with `state.Row(t, id)`. The lab includes a 10,000-row sample.
+- ReviewQueue now displays the same record it stages after keyboard or touch navigation. Saving preserves unstaged choices. Use `FormatValue` for custom value labels. Confirmation resets if the decisions change.
+- Field error text uses the high-contrast rose token so it remains legible on alternate panel backgrounds in light and dark themes.
+- ImportWizard validates edited cells through `ValidateCell`, separates excluded duplicates from invalid rows and locks canceled or committed drafts. Finish sends one independent snapshot. `StepperOpts.AdvanceDisabled` blocks Continue or Finish while keeping Back available.
+- FilterBar returns focus to search after removing a filter or resetting. Clearing the query emits one change. Active counts and removal labels follow the current language. Compact mode preserves pending edits and emits exactly one apply or cancel event.
+- FileDrop clears stale application selections on rejected replacements, keeps keyboard focus and isolates local clears from other pickers.
+- UploadQueue accepts drops, validates once, enforces retained file limits and protects retries from late transfer callbacks. Pass the started `UploadItem` to `SetProgress` and `Finish` and use `Items(t)` for a reactive snapshot.
+- FileField announces rejected files and restores keyboard focus. Clearing a picker leaves other pickers sharing its reset signal alone. The lab includes a CSV validator.
+- DateField now checks fractional seconds, equivalent time bounds and ISO week steps around the epoch. Validation runs once per commit.
+- Calendar jumps directly to a controlled month, updates the month after keyboard navigation and translates mounted agenda items. Read-only dates cannot be cleared.
+- DateRangePicker exposes only accepted dates as selected and translates pending errors. PeriodPicker steps rolling windows from their reference day, restores the editor on cancellation and announces the committed interval once.
+- MultiSelect keeps its filter when tabbing to Select visible. Disabled controls and pending or failed searches cannot add a batch. Selections keep their labels across filtered results.
+- Combobox and MultiSelect keep dismissed results closed after a refresh. Hidden suggestions cannot become active or commit during loading or failure. Both labs now respond to loading and error changes.
+- Link preserves hash routes in new tabs, retains safe relationships and exposes the localized new-tab hint once. Downloads keep their file URL.
+- Kbd exposes one reactive name for a shortcut. Use `kit.Chord` to parse literal plus keys in a sequence and apply platform modifier styles to every step.
+- Correcting an incomplete numeric draft now clears its parse error without marking an untouched field as touched.
+- The labs use valid menu placements, translated group headings and the same option defaults as their generated examples. Table resize callbacks require controlled widths.
+- Board now supports controlled regrouping with focus retention, pointer capture, a destination menu and immutable moves for undo.
+- ExpressionEditor restores Unicode selections on undo and redo, completes identifiers by keyboard and cancels superseded preview requests.
+- NodeEditor refreshes ports and inspector content after restore and announces keyboard connection outcomes in the current locale.
+- StatusPipeline names each live region and the retry demo updates only the transport stage.
+- RangeSlider keeps decimal steps, locked intervals and conflicting gap constraints inside the available scale.
+- Searchable selects retain the focused draft during a dynamic refresh and drop disabled or missing active options. Required selects expose native validity.
+- FileDrop now reports the original file positions and reasons for rejected batches. The lab includes a CSV validator.
+- Table and DataTable footers receive live typed rows for the requested totals scope. The demos calculate totals and include the footer in the announced row count.
+- Combo keeps its horizontal scale stable when a series containing the first or last timestamp is hidden.
+- The 10,000-bill examples use localized bill headings and amounts in place of the gauge and millimetre labels.
+- Column resize controls apply the declared minimum and maximum widths to keyboard steps, pointer drags and the range announced to assistive technology.
+- Table and DataTable update both spacer heights on every window change. Keyboard navigation keeps the target row visible beneath sticky headings, and paged windows announce logical row indexes across pages.
+- Keyed table edits reuse the row order and recheck a block of facet values. Editing a price no longer rebuilds the entire status filter.
+- Conversation follows streamed turns within the transcript. Scrolling back pauses updates to the scroll position. The latest action resumes following.
+- MatrixTable keeps row, column and value labels together and offers a translated single-period view on phones.
+- Masked inputs preserve the caret during edits and composition, skip separators on deletion and submit the canonical value.
+- Board moves use the final position. Node editor snapshots restore connections. Import mapping rejects duplicate targets.
+- Long lab previews stay reachable on short screens. Nested menus remain within the viewport and selecting a leaf closes the menu once.
+- Reveal, clear and custom text actions have separate hit areas in both reading directions. Search ignores Enter and Escape during composition. Rejected button activations suppress native submission and link navigation.
+- Changing a rule field rebuilds incompatible operand controls. Expression completions follow the caret when editing the middle of a draft.
+- Side navigation references its actual dialog. Split panes, submenu keys, icons and table resizing follow the reading direction. Sparse width maps support resizing every column.
+- Sankey now uses the shared reactive chart renderer, keyboard navigation and accessible table. `OnActivate` distinguishes explicit actions from focus changes.
+- Currency fields scale fractional digits correctly, reject misplaced grouping and accept Arabic decimal and grouping marks. The preview follows the exact minor-unit value.
+- The reporting period follows live language changes. Discarding a memo restores the last saved text in the editor lab.
+- Named checkboxes and switches participate in native form submission and reset. Switch labels can appear on either side of the track.
+- Typed forms submit the bound record directly, clear stale number errors after correction, and preserve field-specific server messages.
+- Lab snippets now compile as consumer Go across more than 2,800 configurations, with typed menu callbacks, correct field values and self-contained chart data.
+
+### Added
+
+- State-driven motion for selections, validation, panels, transfers, sorting, charts and other interactive content through `kit.Common.Motion`. Use `kit.MoneyOpts.ValueFn` for exact reactive amounts. Use keyed option literals when upgrading.
+- All control, widget and chart labs expose six motion presets, speed selection and replay. Use `kit.Common.Motion` to configure the same behavior in Go, including popup transitions and keyed lists.
+- Exact minor-unit `CurrencyField` and `Money`, plus `DurationField`, `MaskedInput`, `SignaturePad` and `TimeZoneSelect`.
+- Forms with custom renderers and cancellable submission.
+- Keyed and windowed tables, column sizing, controlled filtering, `MatrixTable`, `DataGrid`, `FilterBar` and `RecordRow`.
+- `Board`, `SortableList`, `DashboardGrid`, `NodeEditor`, `Conversation`, `ImageGallery`, `Icon` and `StatusPipeline`.
+- `PeriodPicker`, `TreeSelect`, `TransferList`, `SplitButton`, `TokenField`, `RuleBuilder`, `ExpressionEditor`, `EditablePanel`, `Repeater`, `UploadQueue`, `ImportWizard` and `ReviewQueue`.
+- `Sankey`, `Treemap`, `RangeBand`, `BoxPlot`, `Candlestick`, `Combo` and `Waterfall` charts with data examples and API references.
+- Coverage and Wasm size reports with previous-release comparisons.
+- `kit.Disclosure` now supports controlled state, eager/lazy-once/dispose-on-close body mounting and logical indicator placement. `kit.Fieldset` adds typed grid columns, spacing and span wrappers.
+- A Layouts page with six live examples, including a landing page, adjustable spacing and width, and copyable Go in English, Spanish and Arabic.
+- `widgets.Grid` and `GridItem` with container-based column counts, spans, full rows and a widget lab.
+- Dialogs can target an action for initial focus and arrange footer actions; top and bottom drawers have compact, tall and full viewport-bounded height presets.
+- A [component roadmap](docs/component-roadmap.md) and links to the tracking issues below each catalogue index.
+- `widgets.EmptyState` adds start alignment and responsive side-by-side layout; Badge supports anchored counts and accessible removal names; Avatar supports explicit fallbacks, image errors and background tones.
+- `widgets.AvatarGroup` composes stable member avatars, overflow counts and an optional accessible member popover.
+
+### Changed
+
+- Controls and widgets now give more feedback on hover, press, selection, expansion and focus. State transitions follow the motion preference and use the theme's timings.
+
 ## [0.14.0] - 2026-12-20
 
 ### Added

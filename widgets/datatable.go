@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
-
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -21,39 +20,56 @@ import (
 // and buttons for the chosen rows.
 type DataTableOpts[T any] struct {
 	kit.Common
-	Title      kit.Text // the table's name, drawn as its caption
-	Columns    []Column[T]
-	Rows       *rx.Signal[[]T]
-	Key        func(row T) string // unique for each row
-	Selection  SelectMode
-	Selected   *rx.Signal[[]string] // keys of the chosen rows
-	Searchable bool                 // shows a search field
-	PageSize   int                  // 0 shows every row
-	PageSizes  []int                // adds a choice of rows per page
-	SortBy     string               // column ID sorted at first
-	Descending bool
-	Dense      bool
-	Striped    bool
-	Sticky     bool // cap the height and keep the headings in view
-	NoStack    bool // keep the columns on phones instead of stacking each row
-	Actions    []Action
-	Empty      kit.Text
-	Loading    rx.Getter[bool]
-	OnSort     func(column string, descending bool)
-	OnSelect   func(keys []string)
-	OnRowClick func(row T)
-	OnPage     func(page int)
-	OnFilter   func(column, value string)     // a column's filter changed; value is empty for all
-	OnAction   func(id string, keys []string) // a button for the chosen rows ran
+	Title          kit.Text // the table's name, drawn as its caption
+	Columns        []Column[T]
+	Rows           *rx.Signal[[]T]
+	Source         TableRowSource[T]  // optional keyed rows; takes precedence over Rows
+	WindowRows     int                // mounted row count; pagination still limits the current page
+	RowHeight      float64            // fixed CSS pixel height; 0 uses the touch-target token
+	Overscan       int                // extra mounted rows on each side
+	Key            func(row T) string // unique for each slice row; Source supplies its own encoded keys
+	Selection      SelectMode
+	Selected       *rx.Signal[[]string] // keys of the chosen rows
+	Searchable     bool                 // shows a search field
+	Query          *rx.Signal[string]
+	OnSearch       func(string)
+	FacetValues    map[string]*rx.Signal[string]
+	ToolbarGap     *Gap
+	PageSize       int    // 0 shows every row
+	PageSizes      []int  // adds a choice of rows per page
+	SortBy         string // column ID sorted at first
+	Descending     bool
+	Dense          bool
+	Striped        bool
+	Sticky         bool // cap the height and keep the headings in view
+	StickyHeight   StickyHeight
+	NoStack        bool // keep the columns on phones instead of stacking each row
+	Actions        []Action
+	Empty          kit.Text
+	Loading        rx.Getter[bool]
+	Busy           rx.Getter[bool]
+	Widths         *rx.Signal[map[string]ColumnWidth]
+	OnWidthsChange func(map[string]ColumnWidth)
+	Sort           *rx.Signal[TableSortState]
+	TotalsScope    TotalsScope
+	OnSort         func(column string, descending bool)
+	OnSelect       func(keys []string)
+	OnRowClick     func(row T)
+	OnPage         func(page int)
+	OnFilter       func(column, value string)     // a column's filter changed; value is empty for all
+	OnAction       func(id string, keys []string) // a button for the chosen rows ran
 }
 
 var (
 	dtBar = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fw-space-sm); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fw-space-sm); min-width: 0"),
+			css.AttrSel(`[data-gap="none"]`, css.Decls("gap: 0")), css.AttrSel(`[data-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")),
+			css.AttrSel(`[data-gap="sm"]`, css.Decls("gap: var(--fw-space-sm)")), css.AttrSel(`[data-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")),
+			css.AttrSel(`[data-gap="xl"]`, css.Decls("gap: var(--fw-space-xl)")))
 	}}
-	dtField  = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1 1 var(--fw-size-col-form); min-width: 0") }}
+	dtField  = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: 1 1 var(--fw-size-col-form); min-width: 0")) }}
 	dtStatus = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-xs) var(--fw-space-md); min-width: 0; min-height: var(--fw-control-icon-sm)")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-xs) var(--fw-space-md); min-width: 0; min-height: var(--fw-control-icon-sm)"))
 	}}
 )
 
@@ -69,33 +85,74 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		rows = rx.NewEqual([]T(nil), nil)
 	}
 	selected := sliceSignal(o.Selected)
-	query := rx.New("")
+	query := signal(o.Query, "")
 	var size *rx.Signal[string]
 	var facets []tableFacet[T]
-	total := func(t *rx.Track) int { return len(rows.Get(t)) }
-	locale := i18n.Locale(ctx)
-
-	bar := []h.Item{dtBar.Sheet()}
-	if o.Searchable {
-		bar = append(bar, h.Div(dtField.Sheet(), kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
-			Label: kit.Msg("wg.search"), Value: query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true})))
+	records := tableRecords(ctx, o.Source)
+	total := func(t *rx.Track) int {
+		if o.Source != nil {
+			return o.Source.Len(t)
+		}
+		return len(rows.Get(t))
 	}
+	locale := i18n.Locale(ctx)
+	busyDisabled := func(t *rx.Track) bool { return o.IsDisabled(t) || o.Busy != nil && o.Busy(t) }
+
+	gap := GapSM
+	if o.ToolbarGap != nil {
+		gap = *o.ToolbarGap
+	}
+	bar := []h.Item{dtBar.Sheet(), h.Attr("data-gap", string(gap))}
+	if o.Searchable {
+		bar = append(bar, h.Div(dtField.Sheet(), kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: busyDisabled},
+			Label: kit.Msg("wg.search"), Value: query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true,
+			OnInput: func(v string) {
+				if o.OnSearch != nil && !busyDisabled(rx.Untracked()) {
+					o.OnSearch(v)
+				}
+			}})))
+	}
+	allLabel := kit.Fn(kit.Msg("wg.dt.all").Getter(ctx))
 	for _, c := range o.Columns {
 		if !c.Facet || c.Value == nil {
 			continue
 		}
-		current := rx.New("")
+		current := o.FacetValues[c.ID]
+		if current == nil {
+			current = rx.New("")
+		}
 		// Rebuild only when the available choices change. The option labels
 		// themselves already track the active locale.
 		type facetChoices struct{ values []string }
 		same := func(a, b *facetChoices) bool { return slices.Equal(a.values, b.values) }
+		var blocks rx.Getter[[]*rx.Memo[[]string]]
+		if records != nil {
+			blocks = tableBlocks(ctx, records, slices.Equal[[]string], func(t *rx.Track, rows []tableRecord[T]) []string {
+				names := make([]string, len(rows))
+				for i, row := range rows {
+					names[i] = c.Value(row.read.Get(t))
+				}
+				return names
+			})
+		}
 		values := rx.NewMemoEqual(ctx, same, func(t *rx.Track) *facetChoices {
 			seen := map[string]bool{}
 			var out []string
-			for _, row := range rows.Get(t) {
-				if v := c.Value(row); v != "" && !seen[v] {
+			add := func(v string) {
+				if v != "" && !seen[v] {
 					seen[v] = true
 					out = append(out, v)
+				}
+			}
+			if blocks != nil {
+				for _, block := range blocks(t) {
+					for _, v := range block.Get(t) {
+						add(v)
+					}
+				}
+			} else {
+				for _, row := range rows.Get(t) {
+					add(c.Value(row))
 				}
 			}
 			slices.SortFunc(out, compareText)
@@ -110,13 +167,13 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		facets = append(facets, tableFacet[T]{value: c.Value, current: current})
 		bar = append(bar, h.Div(dtField.Sheet(), h.Key(values.Get, func(ctx context.Context, options *facetChoices) h.Node {
 			opts := make([]kit.Option, 1, len(options.values)+1)
-			opts[0] = kit.Option{Value: "", Label: kit.Msg("wg.dt.all")}
+			opts[0] = kit.Option{Value: "", Label: allLabel}
 			for _, v := range options.values {
 				opts = append(opts, kit.Option{Value: v, Label: kit.Lit(v)})
 			}
-			return kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-f-" + c.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
+			return kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-f-" + c.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: busyDisabled},
 				Label: c.Title, Value: current, Options: opts, OnChange: func(v string) {
-					if o.OnFilter != nil && !o.IsDisabled(rx.Untracked()) {
+					if o.OnFilter != nil && !busyDisabled(rx.Untracked()) {
 						o.OnFilter(c.ID, v)
 					}
 				}})
@@ -129,14 +186,15 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		for _, n := range o.PageSizes {
 			opts = append(opts, kit.Option{Value: strconv.Itoa(n), Label: kit.Lit(strconv.Itoa(n))})
 		}
-		bar = append(bar, h.Div(dtField.Sheet(), kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-size", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
+		bar = append(bar, h.Div(dtField.Sheet(), kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-size", Size: o.Size, SizeFn: o.SizeFn, Disabled: busyDisabled},
 			Label: kit.Msg("wg.dt.perpage"), Value: size, Options: opts})))
 	}
 
-	body, matching := table(ctx, TableOpts[T]{Common: kit.Common{ID: id + "-table", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Title: o.Title, Columns: o.Columns,
-		Rows: rows, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: o.PageSize, SortBy: o.SortBy, Descending: o.Descending,
+	body, matching := table(ctx, TableOpts[T]{Common: kit.Common{ID: id + "-table", Size: o.Size, SizeFn: o.SizeFn, Disabled: busyDisabled}, Title: o.Title, Columns: o.Columns,
+		Rows: rows, Source: o.Source, WindowRows: o.WindowRows, RowHeight: o.RowHeight, Overscan: o.Overscan, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: o.PageSize, SortBy: o.SortBy, Descending: o.Descending,
 		Dense: o.Dense, Striped: o.Striped, Sticky: o.Sticky, Stack: !o.NoStack, Empty: o.Empty, Loading: o.Loading,
-		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, facets, size)
+		StickyHeight: o.StickyHeight, Busy: o.Busy, Widths: o.Widths, OnWidthsChange: o.OnWidthsChange, Sort: o.Sort, TotalsScope: o.TotalsScope,
+		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, records, facets, size)
 	chosen := func(t *rx.Track) int { return len(selected.Get(t)) }
 	counts := func(t *rx.Track) string {
 		locale(t)
@@ -152,7 +210,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		for i, a := range o.Actions {
 			disabled := a.Disabled
 			a.Disabled = func(t *rx.Track) bool {
-				return chosen(t) == 0 || disabled != nil && disabled(t)
+				return busyDisabled(t) || chosen(t) == 0 || disabled != nil && disabled(t)
 			}
 			a.Keep = true
 			acts[i] = a

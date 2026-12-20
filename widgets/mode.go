@@ -2,9 +2,9 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"slices"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/storage"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -21,12 +22,14 @@ const DefaultModeKey = "gwfw.mode"
 // ModeToggleOpts parameterises NewModeToggle.
 type ModeToggleOpts struct {
 	kit.Common
-	Modes      []string // the modes it cycles through, from "light", "dark" and "contrast"; all three when empty
-	StorageKey string   // where the choice is kept; DefaultModeKey when unset
-	Segmented  bool     // every mode as a button of its own instead of one button that cycles
-	IconOnly   bool     // the button shows only its icon
-	Bar        bool     // the quiet outlined button of a top bar, with a drawn half-disc for its icon
-	OnChange   func(mode string)
+	Modes       []string // the modes it cycles through, from "light", "dark" and "contrast"; all three when empty
+	StorageKey  string   // where the choice is kept; DefaultModeKey when unset
+	Segmented   bool     // every mode as a button of its own instead of one button that cycles
+	IconOnly    bool     // the button shows only its icon
+	Bar         bool     // the quiet outlined button of a top bar, with a drawn half-disc for its icon
+	ShowSystem  bool     // include the automatic system preference
+	SystemLabel kit.Text
+	OnChange    func(mode string)
 }
 
 // ModeToggle is the colour mode switch. It follows the system until the visitor
@@ -84,9 +87,15 @@ func (m *ModeToggle) Mode() rx.Getter[string] {
 	}
 }
 
+// Preference reports the explicit stored mode, or an empty string while following the system.
+func (m *ModeToggle) Preference() rx.Getter[string] { return m.chosen.Get }
+
 // Set chooses a mode, or an empty string to follow the system again.
 func (m *ModeToggle) Set(mode string) {
 	if mode != "" && !slices.Contains(m.modes, mode) {
+		return
+	}
+	if m.chosen.Peek() == mode {
 		return
 	}
 	m.chosen.Set(mode)
@@ -100,24 +109,35 @@ func (m *ModeToggle) Next() { m.Set(m.after(m.Mode()(rx.Untracked()))) }
 
 // after is the mode that follows cur in the list.
 func (m *ModeToggle) after(cur string) string {
-	return m.modes[(slices.Index(m.modes, cur)+1)%len(m.modes)]
+	choices := m.choices()
+	i := slices.Index(choices, cur)
+	return choices[(i+1+len(choices))%len(choices)]
+}
+
+func (m *ModeToggle) choices() []string {
+	if !m.o.ShowSystem {
+		return m.modes
+	}
+	return append(append([]string(nil), m.modes...), "")
 }
 
 var modeBar = ds.Lazy{Build: func() css.Sheet {
-	return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-icon); height: var(--fw-size-bar-button); padding: var(--fw-pad-bar-button); font-family: var(--fw-font-body); font-size: var(--fw-text-md); font-weight: var(--fw-weight-medium); line-height: inherit; background: transparent; color: var(--fw-fg-soft); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-control)",
-		ds.Hover("border-color: var(--fw-border-strong); color: var(--fw-fg)"), ds.FocusRing)
+	return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-icon); height: var(--fw-size-bar-button); padding: var(--fw-pad-bar-button); font-family: var(--fw-font-body); font-size: var(--fw-text-md); font-weight: var(--fw-weight-medium); line-height: inherit; background: transparent; color: var(--fw-fg-soft); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); cursor: pointer"),
+		motion(css.Transition("var(--fw-transition-control)"), css.Active(css.Transform("scale(var(--fw-scale-press))"))),
+		css.Disabled(css.Decls(disabledLook+"; transform: none")),
+		pointerHover(css.Decls("border-color: var(--fw-border-strong); color: var(--fw-fg)")), ds.FocusRing)
 }}
 
 // modeIcon is the half-filled disc of the bar button.
 func modeIcon() h.Node {
 	at := func(k, v string) h.Item { return h.Attr(k, v) }
-	return h.Svg(at("viewBox", "0 0 16 16"), at("width", "14"), at("height", "14"), h.Aria("hidden", "true"),
+	return h.Svg(at("viewBox", "0 0 16 16"), at("width", "var(--fw-control-icon-sm)"), at("height", "var(--fw-control-icon-sm)"), h.Aria("hidden", "true"),
 		h.Circle(at("cx", "8"), at("cy", "8"), at("r", "6.5"), at("fill", "none"), at("stroke", "currentColor"), at("stroke-width", "1.5")),
 		h.Path(at("d", "M8 1.5a6.5 6.5 0 0 1 0 13z"), at("fill", "currentColor")))
 }
 
 var modeGroup = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+	return kit.SizedSheet(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)"))
 }}
 
 // Node renders the switch.
@@ -125,40 +145,64 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 	o := m.o
 	id := o.ElementID(ctx, "mode")
 	name := func(mode string) kit.Text { return kit.Msg("wg.mode." + mode) }
-	if o.Segmented {
-		opts := make([]kit.Option, len(m.modes))
-		for i, mode := range m.modes {
-			opts[i] = kit.Option{Value: mode, Label: name(mode)}
+	modeName := func(mode string) kit.Text {
+		if mode == "" {
+			if !o.SystemLabel.Zero() {
+				return o.SystemLabel
+			}
+			return kit.Msg("wg.mode.system")
 		}
-		current := rx.New(m.Mode()(rx.Untracked()))
-		rx.WatchSync(ctx, func(t *rx.Track) { current.Set(m.Mode()(t)) })
+		return name(mode)
+	}
+	if o.Segmented {
+		choices := m.choices()
+		opts := make([]kit.Option, len(choices))
+		for i, mode := range choices {
+			opts[i] = kit.Option{Value: mode, Label: modeName(mode)}
+		}
+		selected := m.Mode()
+		if o.ShowSystem {
+			selected = m.Preference()
+		}
+		current := rx.New(selected(rx.Untracked()))
+		rx.WatchSync(ctx, func(t *rx.Track) { current.Set(selected(t)) })
 		label := kit.Msg("wg.mode.label")
 		if !o.AriaLabel.Zero() {
 			label = o.AriaLabel
 		}
-		return o.Themed(kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs},
+		attrs := append([]h.Item{feedback.Change(o.Common, m.Mode(), "fade")}, o.Attrs...)
+		return o.Themed(kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: attrs},
 			Label: label, Value: current, Options: opts, OnChange: m.Set}), false)
 	}
 	locale := i18n.Locale(ctx)
 	// The names are looked up inside the getters so they follow the language.
 	switchTo := func(t *rx.Track) string {
 		locale(t)
-		return kit.Msg("wg.mode.switch", i18n.Str("mode", name(m.after(m.Mode()(t))).Resolve(ctx))).Resolve(ctx)
+		return kit.Msg("wg.mode.switch", i18n.Str("mode", modeName(m.after(m.Mode()(t))).Resolve(ctx))).Resolve(ctx)
 	}
 	next := func(t *rx.Track) string {
 		locale(t)
-		return name(m.after(m.Mode()(t))).Resolve(ctx)
+		mode := m.after(m.Mode()(t))
+		return modeName(mode).Resolve(ctx)
 	}
 	label := kit.Fn(next)
 	if o.IconOnly {
 		label = kit.Fn(switchTo)
 	}
-	attrs := append([]h.Item{h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
+	attrs := append([]h.Item{feedback.Change(o.Common, m.Mode(), "fade"), h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
 	if o.Bar {
-		bar := append([]h.Item{modeBar.Sheet(), h.ID(id), h.Type("button"), kit.Fn(switchTo).Attr(ctx, "aria-label"), h.Click(m.Next), modeIcon(), h.Span(h.Text(next))}, attrs...)
+		barItems := []h.Item{modeBar.Sheet(), h.ID(id), h.Type("button"), h.DisabledIf(o.Disabled), kit.Fn(switchTo).Attr(ctx, "aria-label"), h.Click(func() {
+			if !o.IsDisabled(rx.Untracked()) {
+				m.Next()
+			}
+		}), modeIcon()}
+		if !o.IconOnly {
+			barItems = append(barItems, h.Span(h.Text(next)))
+		}
+		bar := append(barItems, attrs...)
 		return o.Themed(h.Span(modeGroup.Sheet(), h.Button(bar...)), false)
 	}
-	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Attrs: attrs},
+	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Motion: o.Motion, Attrs: attrs},
 		Label: label, Icon: "◐", IconOnly: o.IconOnly, Variant: kit.Secondary, OnClick: m.Next})
 	return o.Themed(h.Span(modeGroup.Sheet(), button), false)
 }

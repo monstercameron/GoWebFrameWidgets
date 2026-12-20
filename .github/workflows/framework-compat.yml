@@ -1,0 +1,128 @@
+name: Framework compatibility
+run-name: Framework compatibility ${{ inputs.framework_tag || 'scheduled backfill' }}
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      framework_tag:
+        description: Stable framework tag to replay or backfill
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.tags.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.framework_tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED" ]]; then
+            [[ "$REQUESTED" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Enter a stable vMAJOR.MINOR.PATCH tag.' >&2; exit 2; }
+            releases=("$REQUESTED")
+          else
+            gh api --paginate 'repos/monstercameron/GoWebFrameWerks/tags?per_page=100' --jq '.[].name' > tags
+            # Backfill supported tags in bounded batches, newest first.
+            floor=$(awk '$1=="require" && $2=="github.com/monstercameron/GoWebFrameWerks" {print $3}' go.mod)
+            [[ "$floor" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            grep -Fxq "$floor" tags
+            mapfile -t releases < <(sort -Vr tags | awk -v floor="$floor" '{print} $0 == floor {exit}')
+          fi
+          gh api --paginate 'repos/monstercameron/GoWebFrameWidgets/actions/artifacts?per_page=100' --jq '.artifacts[]? | select(.expired == false) | .name' > markers
+          mapfile -t artifacts < markers
+          pairs=()
+          for tag in "${releases[@]}"; do
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            for lane in release development; do
+              marker="framework-compat-${tag}-${lane}"
+              if [[ -z "$REQUESTED" && " ${artifacts[*]} " == *" $marker "* ]]; then continue; fi
+              pairs+=("$tag|$lane")
+              if (( ${#pairs[@]} >= 20 )); then break 2; fi
+            done
+          done
+          pair_lines=$(printf '%s\n' "${pairs[@]}")
+          json=$(PAIRS="$pair_lines" python3 -c 'import json,os; print(json.dumps([dict(zip(("framework_tag","lane"), x.split("|",1))) for x in os.environ["PAIRS"].splitlines() if x]))')
+          printf 'matrix={"include":%s}\n' "$json" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  compatibility:
+    needs: discover
+    if: needs.discover.outputs.matrix != '{"include":[]}'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.discover.outputs.matrix).include }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: framework-compat-${{ matrix.framework_tag }}-${{ matrix.lane }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.x'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Select latest published Widgets release
+        id: widgets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate 'repos/monstercameron/GoWebFrameWidgets/tags?per_page=100' --jq '.[].name' > "$RUNNER_TEMP/widgets-tags"
+          tag=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' "$RUNNER_TEMP/widgets-tags" | sort -V | tail -1)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Run isolated compatibility lane
+        run: bash scripts/compat/run-framework.sh '${{ matrix.framework_tag }}' '${{ matrix.lane }}' '${{ steps.widgets.outputs.tag }}'
+      - name: Summarize compatibility result
+        if: always()
+        env:
+          TAG: ${{ matrix.framework_tag }}
+          LANE: ${{ matrix.lane }}
+          WIDGETS: ${{ steps.widgets.outputs.tag }}
+          RESULT: ${{ job.status }}
+        run: |
+          {
+            echo "## Framework compatibility"
+            echo "- Framework tag: \`$TAG\`"
+            echo "- Widgets lane: \`$LANE\`"
+            if [[ "$LANE" == release ]]; then
+              printf -- '- Widgets tag: `%s`\n' "$WIDGETS"
+            else
+              printf -- '- Widgets commit: `%s`\n' "$(git rev-parse HEAD)"
+            fi
+            echo "- Result: \`$RESULT\`"
+            if [[ "$RESULT" != success ]]; then
+              echo "- Review this job's failing command and logs. No credentials or write permissions are available to the tested source."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Record tag run for scheduled deduplication
+        if: always()
+        env:
+          TAG: ${{ matrix.framework_tag }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          printf 'framework=%s\nlane=%s\nresult=%s\n' "$TAG" "$LANE" '${{ job.status }}' > "$RUNNER_TEMP/compat-marker.txt"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: framework-compat-${{ matrix.framework_tag }}-${{ matrix.lane }}
+          path: ${{ runner.temp }}/compat-marker.txt
+          retention-days: 90

@@ -9,6 +9,7 @@ type Point struct{ X, Y float64 }
 
 // Series is a named run of points: the data of Line, Area and Scatter.
 type Series struct {
+	Key    string // stable series identity for palette and visibility retention
 	Name   kit.Text
 	Points []Point
 }
@@ -16,6 +17,7 @@ type Series struct {
 // Values is a named run of values, one for each category: the data of Bar and
 // Radar.
 type Values struct {
+	Key    string // stable series identity; empty keeps positional behavior
 	Name   kit.Text
 	Values []float64
 }
@@ -78,8 +80,12 @@ type Annotation struct {
 type Active struct {
 	Series int
 	Index  int
-	Label  string
-	Value  float64
+	// Key is the stable datum key when Bar or Pie received one.
+	Key string
+	// SeriesKey is the stable Series.Key or Values.Key when supplied.
+	SeriesKey string
+	Label     string
+	Value     float64
 }
 
 // Tone is the meaning a gauge band carries. It always comes with the band's
@@ -111,4 +117,82 @@ const (
 	GaugeDial GaugeStyle = iota
 	// GaugeArc is a 270 degree arc from Min to Max with coloured Bands.
 	GaugeArc
+	// GaugeRing is a complete progress ring with a central reading.
+	GaugeRing
 )
+
+// GaugeDimension is a GaugeRing measurement in SVG coordinate units.
+type GaugeDimension float64
+
+// DialScale controls the labels on GaugeDial.
+type DialScale int
+
+const (
+	// DialScaleInstrument preserves the site's 0–90 instrument face.
+	DialScaleInstrument DialScale = iota
+	// DialScaleCalibrated labels ten positions from zero to Revolution.
+	DialScaleCalibrated
+)
+
+// DialReadout controls the dial's central value display.
+type DialReadout int
+
+const (
+	// DialReadoutCounter shows the padded nonnegative integer counter.
+	DialReadoutCounter DialReadout = iota
+	// DialReadoutFormatted shows FormatValue and Unit.
+	DialReadoutFormatted
+)
+
+// HeatScale controls how Heatmap values map to colors.
+type HeatScale int
+
+const (
+	// HeatSequential maps values from the low to the high token.
+	HeatSequential HeatScale = iota
+	// HeatDiverging maps values around Center through the neutral token.
+	HeatDiverging
+)
+
+// HeatMissingStyle controls how absent Heatmap cells are drawn.
+type HeatMissingStyle int
+
+const (
+	// HeatMissingBlank leaves an absent cell unfilled.
+	HeatMissingBlank HeatMissingStyle = iota
+	// HeatMissingHatch uses the framework's chart hatch pattern.
+	HeatMissingHatch
+)
+
+// HeatColor selects a stock chart palette token for a heat scale stop.
+type HeatColor int
+
+const (
+	// HeatColorBlue selects the chart's default heat token.
+	HeatColorBlue HeatColor = iota
+	// HeatColorOne selects the first chart palette token.
+	HeatColorOne
+	// HeatColorTwo selects the second chart palette token.
+	HeatColorTwo
+	// HeatColorThree selects the third chart palette token.
+	HeatColorThree
+	// HeatColorFour selects the fourth chart palette token.
+	HeatColorFour
+	// HeatColorFive selects the fifth chart palette token.
+	HeatColorFive
+	// HeatColorSix selects the sixth chart palette token.
+	HeatColorSix
+	// HeatColorSeven selects the seventh chart palette token.
+	HeatColorSeven
+	// HeatColorEight selects the eighth chart palette token.
+	HeatColorEight
+)
+
+// HeatCell describes one present or missing heatmap position. Row and Column
+// are zero-based coordinates; Value is meaningful only when Valid is true.
+type HeatCell struct {
+	Row    int     // zero-based row coordinate
+	Column int     // zero-based column coordinate
+	Value  float64 // present value; ignored when Valid is false
+	Valid  bool    // false for ragged and nonfinite cells
+}

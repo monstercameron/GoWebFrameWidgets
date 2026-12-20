@@ -9,6 +9,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
@@ -16,15 +18,18 @@ import (
 type PinInputOpts struct {
 	Common
 	Label        Text
+	Name         string             // submits one canonical value for the whole code
 	Value        *rx.Signal[string] // the characters entered so far, without gaps
 	Length       int                // number of cells; 0 means 6
+	GroupSize    int                // visual group width; 0 means one group
+	Separator    string             // visual separator; empty uses no separator
 	Alphanumeric bool               // letters and digits; otherwise digits only
 	Mask         bool               // hide what is typed, like a password
 	Required     bool
 	Invalid      rx.Getter[bool]
 	Error        Text
-	OnChange     func(string) // every edit
-	OnComplete   func(string) // the last cell was filled
+	OnChange     func(string) // called when the canonical value changes; rejected and repeated values do not call it
+	OnComplete   func(string) // called when an incomplete code becomes complete; replacing a complete code does not call it
 }
 
 // PinInput renders a one-time code as one cell per character. Typing moves on
@@ -49,11 +54,32 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 		if r >= '0' && r <= '9' {
 			return true
 		}
+		if r >= '\u0660' && r <= '\u0669' {
+			r -= '\u0660' - '0'
+		}
+		if r >= '\u06f0' && r <= '\u06f9' {
+			r -= '\u06f0' - '0'
+		}
+		if r >= '0' && r <= '9' {
+			return true
+		}
 		return o.Alphanumeric && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')
 	}
 	clean := func(s string) []rune {
 		out := make([]rune, 0, len(s))
 		for _, r := range s {
+			if o.Separator != "" && string(r) == o.Separator {
+				continue
+			}
+			if r >= '\u0660' && r <= '\u0669' {
+				r -= '\u0660' - '0'
+			}
+			if r >= '\u06f0' && r <= '\u06f9' {
+				r -= '\u06f0' - '0'
+			}
+			if r == ' ' || r == '-' || r == '\u2010' || r == '\u2011' || r == '\u2013' || r == '\u2014' {
+				continue
+			}
 			if allowed(r) {
 				out = append(out, r)
 			}
@@ -69,19 +95,18 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 		}
 		return r
 	}
-	complete := false
 	write := func(r []rune) {
 		s := string(r)
 		if s == o.Value.Peek() {
 			return
 		}
+		wasComplete := len(current()) == n
 		o.Value.Set(s)
 		emit(o.OnChange, s)
 		full := len(r) == n
-		if full && !complete {
+		if full && !wasComplete {
 			emit(o.OnComplete, s)
 		}
-		complete = full
 	}
 	focus := func(i int) { refs[min(max(i, 0), n-1)].Focus() }
 
@@ -186,22 +211,35 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 			in = append(in, o.Attrs...)
 		}
 		cells = append(cells, h.Input(in...))
+		if o.GroupSize > 0 && (i+1)%o.GroupSize == 0 && i+1 < n && o.Separator != "" {
+			cells = append(cells, h.Span(cPinSep.Sheet(), h.Aria("hidden", "true"), h.T(o.Separator)))
+		}
+	}
+	if o.Name != "" {
+		cells = append(cells, h.Input(h.Type("hidden"), h.Name(o.Name), h.BindValue(o.Value)))
 	}
 	label := []h.Item{cLabel.Sheet(), h.ID(labelID), o.Label.Node(ctx)}
 	if o.Required {
 		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
-	return o.Themed(h.Div(cField.Sheet(), h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	complete := func(t *rx.Track) bool { return len(clean(o.Value.Get(t))) >= n }
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common), feedback.Enter(o.Common, complete, "scale")}, o.MotionItems()...)...), false)
 }
 
 var (
 	cPinRow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); min-width: 0"))
 	}}
 	cPin = ds.Lazy{Build: func() css.Sheet {
-		return tcsx("flex: 0 1 var(--fw-size-pin); min-width: var(--c-icon); width: var(--fw-size-pin); max-width: 100%; min-height: var(--c-icon); padding: var(--fw-space-xs) 0; text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none; transition: var(--fw-transition-focus)",
-			css.Focus(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...),
-			ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"),
-			ds.Attr(`[disabled]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
+		return touchSheet(css.Decls("flex: 0 1 var(--fw-size-pin); min-width: var(--c-icon); width: var(--fw-size-pin); max-width: 100%; min-height: var(--c-icon); padding: var(--fw-space-xs) 0; text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none"),
+			motion(css.Transition("var(--fw-transition-focus)")),
+			pointerHover(css.Decls("border-color: var(--fw-fg)")),
+			css.Focus(css.Decls("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")),
+			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red)")),
+			css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")))
 	}}
 )
+
+var cPinSep = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("align-self: center; color: var(--fw-muted); font-family: var(--fw-font-code)"))
+}}

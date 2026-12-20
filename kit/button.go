@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Button ----------------------------------------------------------------
@@ -46,6 +47,16 @@ type IconPos string
 const (
 	IconStart IconPos = ""
 	IconEnd   IconPos = "end"
+)
+
+// ButtonAlign is the alignment of content inside a button.
+type ButtonAlign string
+
+const (
+	// ButtonAlignCenter centres the button content.
+	ButtonAlignCenter ButtonAlign = ""
+	// ButtonAlignStart aligns the button content to the inline start.
+	ButtonAlignStart ButtonAlign = "start"
 )
 
 // Shape is the button's corner treatment.
@@ -95,6 +106,7 @@ type ButtonOpts struct {
 	Label    Text
 	Icon     string                       // decorative glyph, hidden from assistive tech
 	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
+	Trailing func(context.Context) h.Node // independent trailing content, hidden from assistive tech
 	IconPos  IconPos                      // IconStart (default) or IconEnd
 	IconOnly bool                         // square icon button; set AriaLabel (falls back to Label)
 	Badge    Text                         // small count or tag after the label
@@ -103,8 +115,9 @@ type ButtonOpts struct {
 	// Appearance.
 	Variant Variant
 	Shape   Shape
-	Block   bool // fill the container width
-	Flat    bool // the instrument-panel look: no shadow, and a hover that recolours the fill instead of brightening it
+	Block   bool        // fill the container width
+	Flat    bool        // the instrument-panel look: no shadow, and a hover that recolours the fill instead of brightening it
+	Align   ButtonAlign // ButtonAlignCenter (default) or ButtonAlignStart
 
 	// Motion.
 	HoverFX HoverFX
@@ -119,6 +132,9 @@ type ButtonOpts struct {
 
 	// Behaviour.
 	Type          ButtonType    // TypeButton (default), TypeSubmit or TypeReset
+	Name          string        // submitted name; applies to native buttons, not links
+	Value         string        // submitted value; applies to native buttons, not links
+	Form          string        // id of an associated form; applies to native buttons, not links
 	Href          string        // renders a link that looks like a button; a path in this app (starting with /) goes through the router
 	Target        string        // link target, for example _blank
 	ConfirmLabel  Text          // first click shows this; a second click within ConfirmWindow activates
@@ -174,6 +190,9 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if o.Block {
 		items = append(items, h.Attr("data-block", "true"))
 	}
+	if o.Align == ButtonAlignStart {
+		items = append(items, h.Attr("data-content-align", "start"))
+	}
 	if o.Flat {
 		items = append(items, h.Attr("data-flat", "true"))
 	}
@@ -225,6 +244,15 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			typ = TypeButton
 		}
 		items = append(items, h.Type(string(typ)))
+		if o.Name != "" {
+			items = append(items, h.Name(o.Name))
+		}
+		if o.Value != "" {
+			items = append(items, h.Value(o.Value))
+		}
+		if o.Form != "" {
+			items = append(items, h.Attr("form", o.Form))
+		}
 		if dis != nil {
 			items = append(items, h.DisabledIf(dis))
 		}
@@ -237,6 +265,12 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	}
 
 	// Activation: debounce, the confirm step, long-press suppression, effect, handler.
+	// Preserve explicit ClickFX. A configured preset otherwise acknowledges
+	// accepted actions on the label, keeping the hit area stationary.
+	var activation *rx.Signal[int]
+	if o.ClickFX == ClickNone && o.Motion.Preset != MotionDefault && o.Motion.Preset != MotionNone && o.OnClick != nil {
+		activation = rx.New(0)
+	}
 	var lastClick time.Time
 	longFired := false
 	var cancelConfirm, cancelLong func()
@@ -244,15 +278,18 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if window == 0 {
 		window = ds.Duration("--fw-delay-confirm")
 	}
-	activate := func() {
+	activate := func(event h.Event) {
 		if orFalse(dis, rx.Untracked()) {
+			event.PreventDefault()
 			return
 		}
 		if longFired {
 			longFired = false
+			event.PreventDefault()
 			return
 		}
 		if o.Debounce > 0 && time.Since(lastClick) < o.Debounce {
+			event.PreventDefault()
 			return
 		}
 		lastClick = time.Now()
@@ -262,17 +299,22 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				cancelConfirm()
 			}
 			cancelConfirm = rx.After(ctx, window, func() { confirming.Set(false) })
+			event.PreventDefault()
 			return
 		}
 		confirming.Set(false)
-		if !reduced(rx.Untracked()) {
-			playClick(o.ClickFX, &ref)
+		if o.Motion.Preset != MotionNone && !reduced(rx.Untracked()) {
+			if activation != nil {
+				activation.Set(activation.Peek() + 1)
+			} else {
+				playClick(o.ClickFX, &ref)
+			}
 		}
 		if o.OnClick != nil {
 			o.OnClick()
 		}
 	}
-	items = append(items, h.Click(activate))
+	items = append(items, h.On("click", activate))
 	if o.OnDoubleClick != nil {
 		items = append(items, h.On("dblclick", func(h.Event) {
 			if !orFalse(dis, rx.Untracked()) {
@@ -319,11 +361,19 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	// Content: indicator or icon, label, badge, shortcut.
 	var lead, trail []h.Item
 	hasIcon := o.Icon != "" || o.Leading != nil
+	var actionEffect h.Item
+	if activation != nil {
+		actionEffect = feedback.Change(o.Common, activation.Get, "scale")
+	}
 	icon := func() h.Node {
-		if o.Leading != nil {
-			return h.Span(h.Aria("hidden", "true"), o.Leading(ctx))
+		var iconEffect h.Item
+		if o.IconOnly {
+			iconEffect = actionEffect
 		}
-		return h.Span(h.Aria("hidden", "true"), h.T(o.Icon))
+		if o.Leading != nil {
+			return h.Span(iconEffect, h.Aria("hidden", "true"), o.Leading(ctx))
+		}
+		return h.Span(iconEffect, h.Aria("hidden", "true"), h.T(o.Icon))
 	}
 	busy := o.Busy
 	if busy != nil && o.Spinner != SpinnerNone {
@@ -341,13 +391,28 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			lead = append(lead, icon())
 		}
 	}
+	if o.Trailing != nil && !o.IconOnly {
+		trail = append(trail, h.Span(btnSlot.Sheet(), h.Aria("hidden", "true"), o.Trailing(ctx)))
+	}
 	items = append(items, o.Events.items()...)
 	items = append(items, lead...)
 	if !o.IconOnly {
 		label, confirm := o.Label.Getter(ctx), o.ConfirmLabel.Getter(ctx)
 		busyLabel := o.BusyLabel.Getter(ctx)
 		hasBusy, hasConfirm := busy != nil && !o.BusyLabel.Zero(), !o.ConfirmLabel.Zero()
-		items = append(items, h.Span(cText.Sheet(), h.Text(func(t *rx.Track) string {
+		labelItems := []h.Item{cText.Sheet(), actionEffect}
+		if hasBusy || hasConfirm {
+			labelItems = append(labelItems, feedback.Change(o.Common, func(t *rx.Track) int {
+				if hasBusy && busy(t) {
+					return 2
+				}
+				if hasConfirm && confirming.Get(t) {
+					return 1
+				}
+				return 0
+			}, "fade"))
+		}
+		items = append(items, h.Span(append(labelItems, h.Text(func(t *rx.Track) string {
 			if hasBusy && busy(t) {
 				return busyLabel(t)
 			}
@@ -355,7 +420,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				return confirm(t)
 			}
 			return label(t)
-		})))
+		}))...))
 		if !o.Badge.Zero() {
 			items = append(items, h.Span(btnBadge.Sheet(), o.Badge.Node(ctx)))
 		}
@@ -365,6 +430,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	}
 	items = append(items, trail...)
 	items = append(items, o.Attrs...)
+	items = append(items, o.MotionItems()...)
 
 	var node h.Node
 	switch {

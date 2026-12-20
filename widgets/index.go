@@ -21,40 +21,84 @@ type IndexItem struct {
 	Href   string   // a path in this app or a full URL
 }
 
+// Numbering chooses whether IndexList uses supplied numbers, row ordinals or no number track.
+type Numbering string
+
+const (
+	// NumberSupplied displays each item's Number when provided.
+	NumberSupplied Numbering = "supplied"
+	// NumberOrdinal displays one-based row ordinals.
+	NumberOrdinal Numbering = "ordinal"
+	// NumberNone hides numbers and gives the text the full row width.
+	NumberNone Numbering = "none"
+)
+
+// TagPlacement selects where tags appear relative to an index entry.
+type TagPlacement string
+
+const (
+	// TagsResponsive keeps tags beside the entry on wide screens and below on narrow screens.
+	TagsResponsive TagPlacement = "responsive"
+	// TagsBelow places tags below the title and text at every width.
+	TagsBelow TagPlacement = "below"
+	// TagsHidden omits tags.
+	TagsHidden TagPlacement = "hidden"
+)
+
+// IndexPadding selects token-based row padding.
+type IndexPadding string
+
+const (
+	// IndexPaddingDefault preserves the standard index spacing.
+	IndexPaddingDefault IndexPadding = ""
+	// IndexPaddingCompact uses the compact spacing token.
+	IndexPaddingCompact IndexPadding = "compact"
+)
+
 // IndexListOpts parameterises IndexList.
 type IndexListOpts struct {
 	kit.Common
-	Label kit.Text // names the list for screen readers
-	Items []IndexItem
+	Label        kit.Text // names the list for screen readers
+	Items        []IndexItem
+	Numbering    Numbering
+	TagPlacement TagPlacement
+	RowPadding   IndexPadding
 }
 
 var (
 	indexStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; border-top: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; border-top: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)"))
 	}}
 	indexRow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; font-size: var(--fw-text-body); grid-template-columns: var(--fw-cols-index); gap: var(--fw-space-index); min-width: 0; padding: var(--fw-pad-index); color: var(--fw-fg); text-decoration: none; border-bottom: var(--fw-line-subtle)",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch(),
-			css.Media(below("--fw-bp-index"), ds.Decl("grid-template-columns: var(--fw-cols-index-narrow)")...))
+		return css.Style(css.Decls("display: grid; font-size: var(--fw-text-body); grid-template-columns: var(--fw-cols-index); gap: var(--fw-space-index); min-width: 0; padding: var(--fw-pad-index); color: var(--fw-fg); text-decoration: none; border-bottom: var(--fw-line-subtle)"),
+			css.AttrSel(`[data-numbered="false"]`, css.Decls("grid-template-columns: minmax(0, 1fr)")),
+			css.AttrSel(`[data-padding="compact"]`, css.Decls("padding-block: var(--fw-space-xs)")),
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.FocusRing, ds.Touch(),
+			css.Media(below("--fw-bp-index"), css.Decls("grid-template-columns: var(--fw-cols-index-narrow)")),
+			css.Media(below("--fw-bp-index"), css.AttrSel(`[data-numbered="false"]`, css.Decls("grid-template-columns: minmax(0, 1fr)"))))
 	}}
 	indexNumber = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-family: var(--fw-font-display); font-size: var(--fw-text-figure); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-normal); color: var(--fw-muted); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
+		return css.Style(css.Decls("font-family: var(--fw-font-display); font-size: var(--fw-text-figure); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-normal); color: var(--fw-muted); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)"))
 	}}
 	indexMain = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0"))
 	}}
 	indexTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold)")
+		return css.Style(css.Decls("font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold)"))
 	}}
 	indexText = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-size: var(--fw-text-base); color: var(--fw-fg-soft); max-width: var(--fw-size-measure)")
+		return css.Style(css.Decls("font-size: var(--fw-text-base); color: var(--fw-fg-soft); max-width: var(--fw-size-measure)"))
 	}}
 	indexTags = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-content: start; gap: var(--fw-space-xs); min-width: 0",
-			css.Media(below("--fw-bp-index"), ds.Decl("grid-column: 2")...))
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-content: start; gap: var(--fw-space-xs); min-width: 0"),
+			css.AttrSel(`[data-tag-placement="below"]`, css.Decls("grid-column: 2; grid-row: 2")),
+			css.AttrSel(`[data-numbered="false"]`, css.Decls("grid-column: 1; grid-row: 2")),
+			css.Media(below("--fw-bp-index"), css.Decls("grid-column: 2")),
+			css.Media(below("--fw-bp-index"), css.AttrSel(`[data-numbered="false"]`, css.Decls("grid-column: 1; grid-row: 2"))))
 	}}
 	indexTag = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-flex; align-items: center; padding: var(--fw-pad-tag); border-radius: var(--fw-radius-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-surface-alt); color: var(--fw-fg-soft); border: var(--fw-line-subtle)")
+		return css.Style(css.Decls("display: inline-flex; align-items: center; padding: var(--fw-pad-tag); border-radius: var(--fw-radius-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-surface-alt); color: var(--fw-fg-soft); border: var(--fw-line-subtle)"))
 	}}
 )
 
@@ -75,18 +119,51 @@ func IndexList(ctx context.Context, o IndexListOpts) h.Node {
 				p = append(p, "Items["+strconv.Itoa(i)+"] has no Href")
 			}
 		}
+		if o.Numbering != "" && o.Numbering != NumberSupplied && o.Numbering != NumberOrdinal && o.Numbering != NumberNone {
+			p = append(p, "Numbering must be NumberSupplied, NumberOrdinal or NumberNone")
+		}
+		if o.TagPlacement != "" && o.TagPlacement != TagsResponsive && o.TagPlacement != TagsBelow && o.TagPlacement != TagsHidden {
+			p = append(p, "TagPlacement must be TagsResponsive, TagsBelow or TagsHidden")
+		}
+		if o.RowPadding != IndexPaddingDefault && o.RowPadding != IndexPaddingCompact {
+			p = append(p, "RowPadding must be IndexPaddingDefault or IndexPaddingCompact")
+		}
 		warn("IndexList", o.Common, p)
 	}
 	id := o.ElementID(ctx, "index")
+	if o.Numbering == "" {
+		o.Numbering = NumberSupplied
+	}
+	if o.Numbering != NumberSupplied && o.Numbering != NumberOrdinal && o.Numbering != NumberNone {
+		o.Numbering = NumberSupplied
+	}
+	if o.TagPlacement == "" {
+		o.TagPlacement = TagsResponsive
+	}
+	if o.TagPlacement != TagsResponsive && o.TagPlacement != TagsBelow && o.TagPlacement != TagsHidden {
+		o.TagPlacement = TagsResponsive
+	}
+	if o.RowPadding != IndexPaddingCompact {
+		o.RowPadding = IndexPaddingDefault
+	}
 	items := box(ctx, o.Common, id, indexStyle.Sheet())
+	items = append(items, h.Attr("data-numbering", string(o.Numbering)))
 	if !o.Label.Zero() && o.AriaLabel.Zero() {
 		items = append(items, o.Label.Attr(ctx, "aria-label"))
 	}
-	for _, it := range o.Items {
+	for i, it := range o.Items {
 		main := []h.Item{indexMain.Sheet(), text(ctx, it.Title, "span", indexTitle.Sheet()), text(ctx, it.Text, "span", indexText.Sheet())}
-		row := []h.Item{indexRow.Sheet(), text(ctx, it.Number, "span", indexNumber.Sheet()), h.Span(main...)}
-		if len(it.Tags) > 0 {
-			tags := []h.Item{indexTags.Sheet()}
+		number := it.Number
+		if o.Numbering == NumberOrdinal {
+			number = kit.Lit(strconv.Itoa(i + 1))
+		}
+		row := []h.Item{indexRow.Sheet(), h.Attr("data-numbered", strconv.FormatBool(o.Numbering != NumberNone && !number.Zero())), h.Attr("data-tag-placement", string(o.TagPlacement)), h.Attr("data-padding", string(o.RowPadding))}
+		if o.Numbering != NumberNone && !number.Zero() {
+			row = append(row, text(ctx, number, "span", indexNumber.Sheet()))
+		}
+		row = append(row, h.Span(main...))
+		if o.TagPlacement != TagsHidden && len(it.Tags) > 0 {
+			tags := []h.Item{indexTags.Sheet(), h.Attr("data-numbered", strconv.FormatBool(o.Numbering != NumberNone && !number.Zero())), h.Attr("data-tag-placement", string(o.TagPlacement))}
 			for _, t := range it.Tags {
 				tags = append(tags, h.Span(indexTag.Sheet(), h.T(t)))
 			}
