@@ -13,9 +13,16 @@ Install the [design tokens and catalogues](../README.md#use-it-in-your-app) once
 
 ## Forms
 
-- **A filter dialog or a form defined by metadata** fits `widgets.Form`. Each active named field contributes a string. Keep names stable, validate at the application boundary and return field errors under the same names. Hidden and disabled fields are omitted.
-- **A bill, invoice or customer record** benefits from `validate.NewTypedForm` and typed lenses. Bind each string adapter with `widgets.BindTypedField` and render it with `widgets.TypedForm` for the standard layout. Parsing, dirty state and reset belong to the typed model. Only the record callback runs when you use `TypedForm`. A `TypedBinding[Invoice]` cannot be assigned to a `TypedFormField[Customer]`. The compiler rejects the mismatched record types. Incomplete numeric edits stay in the adapter until parsing succeeds.
-- **Saving data** can use `FormOpts.OnSubmitAsync` for a validated snapshot and cancellable context. Use `OnSubmit` for immediate field errors. Avoid blocking DOM event handlers on IndexedDB or RPC. See the framework discussions on [typed submission](https://github.com/monstercameron/GoWebFrameWerks/issues/76) and [development checks](https://github.com/monstercameron/GoWebFrameWerks/issues/75).
+Use `validate.NewTypedForm` and typed lenses for the model. Render it with
+`widgets.Form[T]` for built-in controls, layout, error summaries and focus
+management. Bind each adapter with `widgets.BindTypedField`. The compiler
+rejects an invoice binding on a customer form. Partial numeric drafts stay
+in the adapter until parsing succeeds.
+
+`OnSubmit` gets the entire record and a cancellable context for IndexedDB or
+RPC. Hidden and disabled fields retain their values. For a dynamic filter,
+define a record containing the filter criteria. For a fully custom UI,
+connect the framework adapters directly to your controls.
 
 ## Collections
 
@@ -25,4 +32,4 @@ Install the [design tokens and catalogues](../README.md#use-it-in-your-app) once
 
 ## Compatibility
 
-The v0.14.0 widget module pins GoWebFrameWerks v1.7.0. The framework's v1.8.1 site and restaurant modules pin Widgets v0.13.0. Check both selected versions with `go list -m github.com/monstercameron/GoWebFrameWerks github.com/monstercameron/GoWebFrameWidgets`. Use keyed option literals and read the [changelog](../CHANGELOG.md) before upgrading a pre-1.0 dependency.
+The development branch requires GoWebFrameWerks v1.10.0. Check both selected versions with `go list -m github.com/monstercameron/GoWebFrameWerks github.com/monstercameron/GoWebFrameWidgets`. Use keyed option literals and read the [changelog](../CHANGELOG.md) before upgrading a pre-1.0 dependency.

@@ -9,8 +9,6 @@ import (
 func init() {
 	maps.Copy(widgetRef, siteRef)
 	maps.Copy(controlRef, widgetRef)
-	// TypedForm is a separate constructor, not a set of FormOpts fields.
-	controlRef["form"] = append(controlRef["form"], typedFormReference()...)
 }
 
 // surfaceRef documents widgets.SurfaceOpts, which dialogs and drawers share.
@@ -243,8 +241,8 @@ var widgetRef = map[string][]refRow{
 	"form": {
 		{"Title", "kit.Text", "none", "Heading and accessible name.", ""},
 		{"Text", "kit.Text", "none", "Summary under the title.", ""},
-		{"Fields", "[]widgets.Field", "required", "Name, Kind, Label, Help, Placeholder, Required, Options, MinLength, MaxLength, Min, Max, Step, Default, Autocomplete, Span, Disabled, Hidden, Validate and Render(context.Context, widgets.FieldBinding).", ""},
-		{"State", "*widgets.FormState", "nil (kept inside)", "Read and set values from outside: Value, Get, Set, Values, SetError, Reset.", ""},
+		{"Model", "*validate.TypedForm[T]", "required", "Single owner of the typed record, field validation, dirty state and reset.", ""},
+		{"Fields", "[]widgets.FormField[T]", "required", "Each entry pairs a widgets.Field with a typed Binding from widgets.BindTypedField; Render stays on Field.", ""},
 		{"Columns", "int", "1", "1 to 3; phones always use one.", ""},
 		{"RowGap", "widgets.Gap", "widgets.GapMD", "Vertical distance between field rows; GapNone, GapXS, GapSM, GapMD, GapLG or GapXL.", ""},
 		{"ColumnGap", "widgets.Gap", "widgets.GapMD", "Horizontal distance between columns; GapNone, GapXS, GapSM, GapMD, GapLG or GapXL.", ""},
@@ -254,8 +252,7 @@ var widgetRef = map[string][]refRow{
 		{"ResetLabel", "kit.Text", "none", "Set it to show a reset button.", ""},
 		{"CancelLabel", "kit.Text", "none", "Set it to show a cancel button.", ""},
 		{"Busy", "rx.Getter[bool]", "nil", "Shows the submit button as working and ignores submits.", ""},
-		{"OnSubmitAsync", "func(context.Context, map[string]string) error", "nil", "Runs a validated snapshot with app.Go outside DOM dispatch; duplicate submits are ignored, reset cancels and stale results are discarded. Errors may expose FieldErrors() map[string]string.", ""},
-		{"OnSubmit", "func(map[string]string) map[string]kit.Text", "required", "Gets values that pass; return server errors by field, or nil.", ""},
+		{"OnSubmit", "func(context.Context, T) error", "nil", "Runs asynchronously with a typed snapshot. Return structural FieldErrors() map[string]string for field errors or another error for the form summary.", ""},
 		{"OnInvalid", "func([]string)", "nil", "The names of the fields to fix.", ""},
 		{"OnReset", "func()", "nil", "The form was reset.", ""},
 		{"OnCancel", "func()", "nil", "Cancel was pressed.", ""},

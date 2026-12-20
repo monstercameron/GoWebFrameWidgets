@@ -26,9 +26,23 @@ fields affect positional literals. When comparing `widgets.ListItem` or
 `widgets.Description` values, compare record IDs or application data.
 Render functions cannot be used as map keys or compared for equality.
 
-Keep `widgets.Form` when the application deliberately works with strings.
-For a record, create a `validate.TypedForm[T]` and pass it to
-`widgets.TypedForm`. The typed save callback receives a snapshot of `T`.
+### Form submission
+
+1. Define a record for the payload. Create a `validate.NewTypedForm(ctx, initial)`
+   and set `Model` in `widgets.FormOpts[T]`. Put defaults on the record.
+2. Replace `[]widgets.Field` with `[]widgets.FormField[T]`. Place each control
+   definition in `Field` and its registered adapter in `Binding`. The
+   [invoice example](../../README.md#widgets) shows a numeric field.
+3. Replace the string-map callback with `OnSubmit func(context.Context, T) error`.
+   This callback runs asynchronously. Use the supplied context for I/O. Return
+   an error implementing `FieldErrors() map[string]string` for field messages.
+   Use `Field.Validate` for synchronous input checks.
+4. Review what you send. Submission snapshots the **whole record**, including
+   hidden and disabled fields. Reference fields must be treated as immutable
+   or copied by the application.
+5. Remove `State` and `NewFormState`. Use `Model.Peek()` for the typed record
+   and the registered field adapters for in-progress text.
+
 The [layer guide](../choosing-a-layer.md) also explains slice and keyed
 table sources. Existing slice-based tables can leave `WindowRows` at zero.
 
@@ -152,8 +166,12 @@ The following entries identify the affected surface for the compatibility job.
 - api:widgets.FileDropOpts
 - api:widgets.FooterCell
 - api:widgets.FooterOpts
+- api:widgets.Form
+- field:widgets.FormOpts.Fields
+- field:widgets.FormOpts.OnSubmit
 - api:widgets.FormOpts
 - api:widgets.FormState
+- api:widgets.NewFormState
 - api:widgets.HeroOpts
 - api:widgets.HoverCardOpts
 - api:widgets.IndexListOpts
@@ -189,3 +207,12 @@ The following entries identify the affected surface for the compatibility job.
 - api:widgets.TooltipOpts
 - api:widgets.TreeOpts
 - api:widgets.VirtualListOpts
+- api:widgets.*FormState.Error
+- api:widgets.*FormState.Get
+- api:widgets.*FormState.Reset
+- api:widgets.*FormState.Set
+- api:widgets.*FormState.SetError
+- api:widgets.*FormState.Value
+- api:widgets.*FormState.Values
+- comparable:widgets.FormState
+- field:widgets.FormOpts.State

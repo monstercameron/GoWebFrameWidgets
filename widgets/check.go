@@ -327,7 +327,7 @@ func (o PeriodPickerOpts) problems() []string {
 	return append(p, duplicated("PeriodPreset", ids)...)
 }
 
-func (o FormOpts) problems() []string {
+func (o FormOpts[T]) problems() []string {
 	var p, names []string
 	if len(o.Fields) == 0 {
 		return []string{"Fields is empty"}

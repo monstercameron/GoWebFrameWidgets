@@ -46,7 +46,7 @@ var optsTypes = map[string]any{
 	"dialog":           widgets.DialogOpts{}, "drawer": widgets.DrawerOpts{}, "popover": widgets.PopoverOpts{}, "tooltip": widgets.TooltipOpts{},
 	"command": widgets.CommandOpts{}, "menu": widgets.MenuOpts{}, "contextmenu": widgets.ContextMenuOpts{}, "menubar": widgets.MenubarOpts{},
 	"toolbar": widgets.ToolbarOpts{}, "tabs": widgets.TabsOpts{}, "breadcrumbs": widgets.BreadcrumbsOpts{}, "pagination": widgets.PaginationOpts{},
-	"stepper": widgets.StepperOpts{}, "tree": widgets.TreeOpts{}, "form": widgets.FormOpts{}, "calendar": widgets.CalendarOpts{},
+	"stepper": widgets.StepperOpts{}, "tree": widgets.TreeOpts{}, "form": widgets.FormOpts[gaugeFormRecord]{}, "calendar": widgets.CalendarOpts{},
 	"taginput": widgets.TagInputOpts{}, "toaster": widgets.ToasterOpts{}, "alert": widgets.AlertOpts{}, "spinner": widgets.SpinnerOpts{},
 	"skeleton": widgets.SkeletonOpts{}, "emptystate": widgets.EmptyOpts{}, "badge": widgets.BadgeOpts{}, "avatar": widgets.AvatarOpts{},
 	"table": widgets.TableOpts[reading]{}, "stat": widgets.StatOpts{}, "descriptions": widgets.DescriptionsOpts{}, "timeline": widgets.TimelineOpts{},

@@ -3,11 +3,11 @@ package widgets
 import (
 	"context"
 	"errors"
-	"maps"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/monstercameron/GoWebFrameWerks/app"
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -63,9 +63,9 @@ type Field struct {
 	Default              string
 	Autocomplete         string
 	Span                 int // columns it takes; 0 is one, -1 the whole row
-	// Disabled excludes the field from validation and submission.
+	// Disabled skips control validation and preserves the model value.
 	Disabled rx.Getter[bool]
-	// Hidden removes the field from display, validation and submission while
+	// Hidden removes the field from display and control validation while
 	// it reports true. values reads any field, including hidden fields.
 	Hidden func(t *rx.Track, values func(name string) string) bool
 	// Validate returns what is wrong with value, or the zero Text. values reads
@@ -88,13 +88,13 @@ type FieldBinding struct {
 }
 
 // FormOpts parameterises Form.
-type FormOpts struct {
+type FormOpts[T any] struct {
 	kit.Common
 	Title             kit.Text
 	Text              kit.Text
-	Fields            []Field
-	State             *FormState // nil keeps the values inside the form
-	Columns           int        // 1 to 3; phones always use one
+	Model             *validate.TypedForm[T]
+	Fields            []FormField[T]
+	Columns           int // 1 to 3; phones always use one
 	RowGap, ColumnGap Gap
 	Live              bool     // check each field as it changes, not only on submit
 	ErrorSummary      bool     // list what is wrong above the fields
@@ -102,16 +102,14 @@ type FormOpts struct {
 	ResetLabel        kit.Text // set it to show a reset button
 	CancelLabel       kit.Text // set it to show a cancel button
 	Busy              rx.Getter[bool]
-	// OnSubmit gets the validated values of named, visible, enabled fields.
-	// Return errors by field name, or nil when all is well.
-	OnSubmit  func(values map[string]string) map[string]kit.Text
+	// OnSubmit runs outside the event handler with the whole record as it
+	// stood at acceptance. Reset and unmount cancel the save context.
+	// Return an error with FieldErrors() map[string]string to mark fields.
+	OnSubmit  func(context.Context, T) error
 	OnInvalid func(names []string)
 	OnReset   func()
 	OnCancel  func()
 	OnChange  func(name, value string)
-	// OnSubmitAsync saves a validated snapshot outside the DOM event handler.
-	// A returned error may implement FieldErrors() map[string]string.
-	OnSubmitAsync func(context.Context, map[string]string) error
 }
 
 // check is what is wrong with one value.
@@ -159,16 +157,19 @@ type formControl struct {
 	label kit.Text
 }
 
-func (c *formControl) change(f Field, value string, o FormOpts, state *FormState) {
+func (o FormOpts[T]) change(c *formControl, f FormField[T], value string, state *formState) {
 	if state.busy.Peek() {
 		return
 	}
 	if !o.active(rx.Untracked(), f, state) {
 		return
 	}
+	if f.Binding.Set != nil {
+		f.Binding.Set(value)
+	}
 	state.Set(f.Name, value)
 	if o.Live || !state.Error(rx.Untracked(), f.Name).Zero() {
-		state.SetError(f.Name, c.check(f, value, state.Get))
+		state.SetError(f.Name, f.check(c, state))
 	}
 	if o.OnChange != nil {
 		o.OnChange(f.Name, value)
@@ -215,44 +216,49 @@ func formGapAttrs(attr, variable string) []css.Rule {
 	return []css.Rule{css.AttrSel(`[data-`+attr+`="none"]`, css.Decls(variable+": 0")), css.AttrSel(`[data-`+attr+`="xs"]`, css.Decls(variable+": var(--fw-space-xs)")), css.AttrSel(`[data-`+attr+`="sm"]`, css.Decls(variable+": var(--fw-space-sm)")), css.AttrSel(`[data-`+attr+`="md"]`, css.Decls(variable+": var(--fw-space-md)")), css.AttrSel(`[data-`+attr+`="lg"]`, css.Decls(variable+": var(--fw-space-lg)")), css.AttrSel(`[data-`+attr+`="xl"]`, css.Decls(variable+": var(--fw-space-xl)"))}
 }
 
-func fieldDisabledDuringSubmit(o FormOpts, f Field, state *FormState, async bool) rx.Getter[bool] {
+func (o FormOpts[T]) disabledDuringSubmit(f Field, state *formState) rx.Getter[bool] {
 	disabled := o.fieldDisabled(f)
-	if !async {
+	if o.OnSubmit == nil {
 		return disabled
 	}
 	return func(t *rx.Track) bool { return state.busy.Get(t) || disabled != nil && disabled(t) }
 }
 
-// Form builds a whole form from a list of fields, checks it, and hands you the
-// values.
-func Form(ctx context.Context, o FormOpts) h.Node {
-	return renderForm(ctx, o, nil)
-}
-
-// formSubmission captures state before dispatch leaves the event handler.
-// Only metadata-driven submissions require a map of string values.
-type formSubmission struct {
-	save     func(context.Context) error
-	current  func() bool
-	complete func(error)
-}
-
-func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) h.Node {
+// Form renders and validates fields bound to a typed record. Model is
+// required. Hidden and disabled controls skip validation and retain their
+// values in the record. Use a value type or immutable reference fields in T.
+func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
+	if o.Model == nil {
+		return h.Fragment()
+	}
 	if ds.Dev {
 		warn("Form", o.Common, o.problems())
 	}
 	id := o.ElementID(ctx, "form")
-	state := o.State
-	if state == nil {
-		state = NewFormState(nil)
-	}
-	asyncEnabled := o.OnSubmitAsync != nil || prepare != nil
+	state := &formState{}
+	asyncEnabled := o.OnSubmit != nil
 	if asyncEnabled {
 		if owner, ok := rx.OwnerFromContext(ctx); ok && owner != nil {
 			owner.OnCleanup(state.cancelTask)
 		}
 	}
-	state.prepare(o.Fields)
+	state.init()
+	// Observe the record as well as drafts. A programmatic update or a
+	// partial edit can invalidate an outstanding response independently.
+	var revision atomic.Uint64
+	if asyncEnabled {
+		rx.WatchSync(ctx, func(t *rx.Track) { o.Model.Value(t); revision.Add(1) })
+	}
+	for _, f := range o.Fields {
+		state.prepare(f.Field)
+		if f.named() && f.Binding.Value != nil {
+			draft := state.Value(f.Name)
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				draft.Set(f.Binding.Value.Get(t))
+				revision.Add(1)
+			})
+		}
+	}
 	controls := make(map[string]*formControl, len(o.Fields))
 	focusField := func(name string) {
 		el := &controls[name].ref
@@ -267,10 +273,6 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 			return
 		}
 		var wrong []string
-		var values map[string]string
-		if o.OnSubmit != nil || o.OnSubmitAsync != nil {
-			values = make(map[string]string, len(o.Fields))
-		}
 		for _, f := range o.Fields {
 			if !f.named() {
 				continue
@@ -279,23 +281,10 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 				state.SetError(f.Name, kit.Text{})
 				continue
 			}
-			v := state.Get(f.Name)
-			if values != nil {
-				values[f.Name] = v
-			}
-			why := controls[f.Name].check(f, v, state.Get)
+			why := f.check(controls[f.Name], state)
 			state.SetError(f.Name, why)
 			if !why.Zero() {
 				wrong = append(wrong, f.Name)
-			}
-		}
-		if len(wrong) == 0 && o.OnSubmit != nil {
-			errs := o.OnSubmit(values)
-			for _, f := range o.Fields {
-				if why := errs[f.Name]; !why.Zero() && o.active(rx.Untracked(), f, state) {
-					state.SetError(f.Name, why)
-					wrong = append(wrong, f.Name)
-				}
 			}
 		}
 		if len(wrong) > 0 {
@@ -307,19 +296,14 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 			return
 		}
 		if asyncEnabled {
-			submission := formSubmission{}
-			if prepare != nil {
-				submission = prepare()
-			} else {
-				snapshot := maps.Clone(values)
-				submission.save = func(ctx context.Context) error { return o.OnSubmitAsync(ctx, snapshot) }
-			}
+			accepted := revision.Load()
+			snapshot := o.Model.Peek()
 			taskID, taskCtx, started := state.startTask(ctx)
 			if !started {
 				return
 			}
 			app.Go(taskCtx, func(taskCtx context.Context) {
-				err := submission.save(taskCtx)
+				err := o.OnSubmit(taskCtx, snapshot)
 				var fieldErrors map[string]kit.Text
 				formError := kit.Text{}
 				if err != nil {
@@ -339,17 +323,15 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 						formError = kit.Lit(err.Error())
 					}
 				}
-				if submission.current != nil && !submission.current() {
+				if accepted != revision.Load() {
 					state.finishTask(taskID, kit.Text{}, nil)
 					return
 				}
 				if !state.finishTask(taskID, formError, fieldErrors) {
 					return
 				}
-				if submission.complete != nil {
-					submission.complete(err)
-				}
 				if len(fieldErrors) > 0 {
+					o.Model.ApplyRPCError(err)
 					names := make([]string, 0, len(fieldErrors))
 					for _, field := range o.Fields {
 						if _, ok := fieldErrors[field.Name]; ok {
@@ -388,7 +370,7 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 			}
 			if f.Render != nil {
 				value := state.Value(f.Name)
-				return f.Render(ctx, FieldBinding{ID: id + "-" + f.Name, HelpID: id + "-" + f.Name + "-desc", ErrorID: id + "-" + f.Name + "-err", Label: f.Label, Help: f.Help, Value: value, Disabled: fieldDisabledDuringSubmit(o, f, state, asyncEnabled), Error: func(t *rx.Track) kit.Text { return state.Error(t, f.Name) }, Ref: &controls[f.Name].ref, Set: func(v string) { controls[f.Name].change(f, v, o, state) }})
+				return f.Render(ctx, FieldBinding{ID: id + "-" + f.Name, HelpID: id + "-" + f.Name + "-desc", ErrorID: id + "-" + f.Name + "-err", Label: f.Label, Help: f.Help, Value: value, Disabled: o.disabledDuringSubmit(f.Field, state), Error: func(t *rx.Track) kit.Text { return state.Error(t, f.Name) }, Ref: &controls[f.Name].ref, Set: func(v string) { o.change(controls[f.Name], f, v, state) }})
 			}
 			return o.field(ctx, f, state, id+"-"+f.Name, controls[f.Name])
 		}
@@ -396,7 +378,7 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 			grid = append(grid, h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx)))
 			continue
 		}
-		grid = append(grid, h.If(func(t *rx.Track) bool { return !state.hidden(t, f) }, func(ctx context.Context) h.Node {
+		grid = append(grid, h.If(func(t *rx.Track) bool { return !state.hidden(t, f.Field) }, func(ctx context.Context) h.Node {
 			return h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
 		}))
 	}
@@ -450,6 +432,7 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 	if !o.ResetLabel.Zero() {
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.ResetLabel, Variant: kit.Secondary, OnClick: func() {
 			state.Reset()
+			o.Model.Reset()
 			if o.OnReset != nil {
 				o.OnReset()
 			}
@@ -470,9 +453,9 @@ func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) 
 
 // field draws one question with the kit control for its kind, keeping the
 // control and the form's text value the same.
-func (o FormOpts) field(ctx context.Context, f Field, state *FormState, id string, control *formControl) h.Node {
+func (o FormOpts[T]) field(ctx context.Context, f FormField[T], state *formState, id string, control *formControl) h.Node {
 	value := state.Value(f.Name)
-	c := kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: fieldDisabledDuringSubmit(o, f, state, o.OnSubmitAsync != nil), Description: f.Help, Attrs: []h.Item{h.Ref(&control.ref)}}
+	c := kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.disabledDuringSubmit(f.Field, state), Description: f.Help, Attrs: []h.Item{h.Ref(&control.ref)}}
 	invalid := func(t *rx.Track) bool { return !c.IsDisabled(t) && !state.Error(t, f.Name).Zero() }
 	why := kit.Fn(func(t *rx.Track) string {
 		e := state.Error(t, f.Name)
@@ -483,7 +466,7 @@ func (o FormOpts) field(ctx context.Context, f Field, state *FormState, id strin
 	})
 	// changed reports the user's edit and, when the form checks live or the field
 	// is already marked wrong, checks it again.
-	changed := func(v string) { control.change(f, v, o, state) }
+	changed := func(v string) { o.change(control, f, v, state) }
 	// below is the error line for controls that have none of their own.
 	below := func(control h.Node) h.Node {
 		return h.Fragment(control, h.Div(h.Aria("live", "polite"), h.If(invalid, func(ctx context.Context) h.Node {
@@ -549,7 +532,7 @@ func (o FormOpts) field(ctx context.Context, f Field, state *FormState, id strin
 		if f.Kind == FieldTime {
 			kind = kit.DateClock
 		}
-		return kit.DateField(ctx, kit.DateFieldOpts{Common: c, Label: f.Label, Kind: kind, Value: value, Required: f.Required, Invalid: invalid, Error: why, OnChange: changed})
+		return kit.DateField(ctx, kit.DateFieldOpts{Common: c, Label: f.Label, Kind: kind, Value: value, Required: f.Required, Invalid: invalid, Error: why, OnChange: changed, OnInput: changed})
 	case FieldColor:
 		return below(kit.ColorField(ctx, kit.ColorFieldOpts{Common: c, Label: f.Label, Value: value, ShowHex: true, OnInput: changed}))
 	}

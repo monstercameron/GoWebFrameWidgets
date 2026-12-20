@@ -81,6 +81,7 @@ import (
 "github.com/monstercameron/GoWebFrameWerks/h"
 "github.com/monstercameron/GoWebFrameWerks/i18n"
 "github.com/monstercameron/GoWebFrameWerks/rx"
+"github.com/monstercameron/GoWebFrameWerks/validate"
 "github.com/monstercameron/GoWebFrameWerks/web/device"
 "github.com/monstercameron/GoWebFrameWidgets/charts"
 "github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -144,7 +145,6 @@ var exampleArgs = map[string]string{
 	"widget_daterange":        ", start, end text",
 	"widget_editablepanel":    ", summary, editor body, dirty, compact toggle, saveDraft func() error, restoreDraft func()",
 	"widget_expressioneditor": ", draft text, diagnostics rx.Getter[[]widgets.ExpressionDiagnostic], preview rx.Getter[widgets.ExpressionPreview]",
-	"widget_form":             ", kinds []kit.Option, busy flag",
 	"widget_hero":             ", buttons, picture body",
 	"widget_hovercard":        ", details body",
 	"widget_importwizard":     ", saveRows func([]widgets.ImportRow), cancelDraft func(), trackMapping func(string,string)",

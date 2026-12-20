@@ -35,22 +35,42 @@ func formLab() *lab {
 	return widgetLab("input", "form", "Form", events(params, "OnSubmit", "OnInvalid", "OnReset", "OnCancel", "OnChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			limit := func(v float64) *float64 { return kit.F(v) }
+			model := validate.NewTypedForm(ctx, gaugeFormRecord{Range: 25})
+			name := validate.RegisterField(model, "name", rx.NewLens(func(v gaugeFormRecord) string { return v.Name }, func(v *gaugeFormRecord, s string) { v.Name = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+			email := validate.RegisterField(model, "email", rx.NewLens(func(v gaugeFormRecord) string { return v.Email }, func(v *gaugeFormRecord, s string) { v.Email = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+			kind := validate.RegisterField(model, "kind", rx.NewLens(func(v gaugeFormRecord) string { return v.Kind }, func(v *gaugeFormRecord, s string) { v.Kind = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+			other := validate.RegisterField(model, "other", rx.NewLens(func(v gaugeFormRecord) string { return v.Other }, func(v *gaugeFormRecord, s string) { v.Other = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+			rangeField := validate.RegisterField(model, "range", rx.NewLens(func(v gaugeFormRecord) float64 { return v.Range }, func(v *gaugeFormRecord, n float64) { v.Range = n }))
+			checked := validate.RegisterField(model, "checked", rx.NewLens(func(v gaugeFormRecord) string { return v.Checked }, func(v *gaugeFormRecord, s string) { v.Checked = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+			notes := validate.RegisterField(model, "notes", rx.NewLens(func(v gaugeFormRecord) string { return v.Notes }, func(v *gaugeFormRecord, s string) { v.Notes = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+			agree := validate.RegisterField(model, "agree", rx.NewLens(func(v gaugeFormRecord) bool { return v.Agree }, func(v *gaugeFormRecord, b bool) { v.Agree = b })).StringAdapter(func(s string) (bool, error) { return s == "true", nil }, func(b bool) string {
+				if b {
+					return "true"
+				}
+				return ""
+			})
 			saved := rx.New("")
-			o := widgets.FormOpts{Common: demo(l), Title: l.text("title"), Text: l.text("text"), SubmitLabel: l.text("submitLabel"), Columns: l.num("columns"), RowGap: widgets.Gap(l.s("rowGap")), ColumnGap: widgets.Gap(l.s("columnGap")),
-				Live: l.b("live"), ErrorSummary: l.b("errorSummary"), Busy: l.bFn("busy"), Fields: []widgets.Field{
-					{Name: "name", Label: kit.Lit("Name"), Required: true, MinLength: 3},
-					{Name: "email", Kind: widgets.FieldEmail, Label: kit.Lit("Keeper's email"), Required: true, Autocomplete: "email"},
-					{Name: "kind", Kind: widgets.FieldSelect, Label: kit.Lit("Kind"), Placeholder: kit.Lit("Choose one"), Required: true,
-						Options: []kit.Option{{Value: "dial", Label: kit.Lit("Dial indicator")}, {Value: "caliper", Label: kit.Lit("Caliper")}, {Value: "other", Label: kit.Lit("Other")}}},
-					{Name: "other", Label: kit.Lit("Which kind?"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values("kind") != "other" }, Render: func(ctx context.Context, field widgets.FieldBinding) h.Node {
-						value := rx.New(field.Value.Peek())
-						rx.WatchSync(ctx, func(t *rx.Track) { value.Set(field.Value.Get(t)) })
-						return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: field.ID, Disabled: field.Disabled, Description: field.Help, Attrs: []h.Item{h.Ref(field.Ref)}}, Label: field.Label, Value: value, Required: true, Invalid: func(t *rx.Track) bool { return !field.Error(t).Zero() }, Error: kit.Fn(func(t *rx.Track) string { return field.Error(t).Getter(ctx)(t) }), OnInput: field.Set})
-					}},
-					{Name: "range", Kind: widgets.FieldNumber, Label: kit.Lit("Range (mm)"), Min: limit(1), Max: limit(300), Default: "25"},
-					{Name: "checked", Kind: widgets.FieldDate, Label: kit.Lit("Last checked")},
-					{Name: "notes", Kind: widgets.FieldTextarea, Label: kit.Lit("Notes"), MaxLength: 200, Span: -1},
-					{Name: "agree", Kind: widgets.FieldCheckbox, Label: kit.Lit("It has been zeroed"), Required: true, Span: -1},
+			o := widgets.FormOpts[gaugeFormRecord]{Common: demo(l), Model: model, Title: l.text("title"), Text: l.text("text"), SubmitLabel: l.text("submitLabel"), Columns: l.num("columns"), RowGap: widgets.Gap(l.s("rowGap")), ColumnGap: widgets.Gap(l.s("columnGap")),
+				Live: l.b("live"), ErrorSummary: l.b("errorSummary"), Busy: l.bFn("busy"), Fields: []widgets.FormField[gaugeFormRecord]{
+					{Field: widgets.Field{Name: "name", Label: kit.Lit("Name"), Required: true, MinLength: 3}, Binding: widgets.BindTypedField(name)},
+					{Field: widgets.Field{Name: "email", Kind: widgets.FieldEmail, Label: kit.Lit("Keeper's email"), Required: true, Autocomplete: "email"}, Binding: widgets.BindTypedField(email)},
+					{Field: widgets.Field{Name: "kind", Kind: widgets.FieldSelect, Label: kit.Lit("Kind"), Placeholder: kit.Lit("Choose one"), Required: true,
+						Options: []kit.Option{{Value: "dial", Label: kit.Lit("Dial indicator")}, {Value: "caliper", Label: kit.Lit("Caliper")}, {Value: "other", Label: kit.Lit("Other")}}}, Binding: widgets.BindTypedField(kind)},
+					{Field: widgets.Field{Name: "other", Label: kit.Lit("Which kind?"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values("kind") != "other" }}, Binding: widgets.BindTypedField(other)},
+					{Field: widgets.Field{Name: "range", Kind: widgets.FieldNumber, Label: kit.Lit("Range (mm)"), Min: limit(1), Max: limit(300), Default: "25"}, Binding: widgets.BindTypedField(rangeField.StringAdapter(func(s string) (float64, error) {
+						if s == "" {
+							return 0, nil
+						}
+						return strconv.ParseFloat(s, 64)
+					}, func(v float64) string {
+						if v == 0 {
+							return ""
+						}
+						return strconv.FormatFloat(v, 'f', -1, 64)
+					}))},
+					{Field: widgets.Field{Name: "checked", Kind: widgets.FieldDate, Label: kit.Lit("Last checked")}, Binding: widgets.BindTypedField(checked)},
+					{Field: widgets.Field{Name: "notes", Kind: widgets.FieldTextarea, Label: kit.Lit("Notes"), MaxLength: 200, Span: -1}, Binding: widgets.BindTypedField(notes)},
+					{Field: widgets.Field{Name: "agree", Kind: widgets.FieldCheckbox, Label: kit.Lit("It has been zeroed"), Required: true, Span: -1}, Binding: widgets.BindTypedField(agree)},
 				}}
 			if l.b("resetLabel") {
 				o.ResetLabel = kit.Lit("Reset")
@@ -58,13 +78,13 @@ func formLab() *lab {
 			if l.b("cancelLabel") {
 				o.CancelLabel = kit.Lit("Cancel")
 			}
-			o.OnSubmit = func(values map[string]string) map[string]kit.Text {
-				if strings.EqualFold(values["name"], "taken") {
-					return map[string]kit.Text{"name": kit.Lit("A gauge already has that name.")}
+			o.OnSubmit = func(_ context.Context, record gaugeFormRecord) error {
+				if strings.EqualFold(record.Name, "taken") {
+					return gaugeNameTakenError{}
 				}
-				saved.Set(values["name"])
+				saved.Set(record.Name)
 				if l.b("onSubmit") {
-					l.logf("OnSubmit(name=" + strconv.Quote(values["name"]) + ", kind=" + strconv.Quote(values["kind"]) + ")")
+					l.logf("OnSubmit(name=" + strconv.Quote(record.Name) + ", kind=" + strconv.Quote(record.Kind) + ")")
 				}
 				return nil
 			}
@@ -92,7 +112,8 @@ func formLab() *lab {
 			g := sourceFor(t, l)
 			g.str("title", "Title")
 			g.str("text", "Text")
-			g.add("Fields", "[]widgets.Field{\n\t\t{Name: \"name\", Label: kit.Lit(\"Name\"), Required: true, MinLength: 3, MaxLength: 80},\n\t\t{Name: \"email\", Kind: widgets.FieldEmail, Label: kit.Lit(\"Keeper's email\"), Required: true, Autocomplete: \"email\"},\n\t\t{Name: \"kind\", Kind: widgets.FieldSelect, Label: kit.Lit(\"Kind\"), Required: true, Options: kinds},\n\t\t{Name: \"other\", Label: kit.Lit(\"Which kind?\"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values(\"kind\") != \"other\" }, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node { value := rx.New(b.Value.Peek()); rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t)) }); return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Description: b.Help, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: b.Label, Value: value, Required: true, OnInput: b.Set}) }},\n\t\t{Name: \"range\", Kind: widgets.FieldNumber, Label: kit.Lit(\"Range (mm)\"), Min: kit.F(1), Max: kit.F(300), Default: \"25\"},\n\t\t{Name: \"checked\", Kind: widgets.FieldDate, Label: kit.Lit(\"Last checked\")},\n\t\t{Name: \"agree\", Kind: widgets.FieldCheckbox, Label: kit.Lit(\"It has been zeroed\"), Required: true},\n\t\t{Name: \"notes\", Kind: widgets.FieldTextarea, Label: kit.Lit(\"Notes\"), MaxLength: 200, Span: -1},\n\t}")
+			g.add("Model", "formModel")
+			g.add("Fields", gaugeFieldsCode)
 			if v := g.val("rowGap"); v != "md" && v != "" {
 				g.add("RowGap", "widgets.Gap("+strconv.Quote(v)+")")
 			}
@@ -109,15 +130,60 @@ func formLab() *lab {
 			if g.has("cancelLabel") {
 				g.add("CancelLabel", quote("Cancel"))
 			}
-			g.add("Busy", "busy // rx.Getter[bool]")
-			g.on("OnSubmit", "func(values map[string]string) map[string]kit.Text { return nil /* or errors by field */ }")
+			if g.has("busy") {
+				g.add("Busy", "rx.Const(true)")
+			}
+			g.on("OnSubmit", "func(ctx context.Context, record FormRecord) error { /* persist record using ctx */ return nil }")
 			g.on("OnInvalid", "func(names []string) { /* the fields to fix */ }")
 			g.on("OnReset", "func() { /* cleared */ }")
 			g.on("OnCancel", "func() { /* leave the form */ }")
 			g.on("OnChange", "func(name, value string) { /* as the user types */ }")
-			return g.call("Form", "FormOpts")
+			return gaugeModelCode + g.call("Form", "FormOpts[FormRecord]")
 		})
 }
+
+const gaugeModelCode = `type FormRecord struct {
+    Name, Email, Kind, Other, Checked, Notes string
+    Range float64
+    Agree bool
+}
+formModel := validate.NewTypedForm(ctx, FormRecord{Range: 25})
+name := validate.RegisterField(formModel, "name", rx.NewLens(func(v FormRecord) string { return v.Name }, func(v *FormRecord, s string) { v.Name = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+email := validate.RegisterField(formModel, "email", rx.NewLens(func(v FormRecord) string { return v.Email }, func(v *FormRecord, s string) { v.Email = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+kind := validate.RegisterField(formModel, "kind", rx.NewLens(func(v FormRecord) string { return v.Kind }, func(v *FormRecord, s string) { v.Kind = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+other := validate.RegisterField(formModel, "other", rx.NewLens(func(v FormRecord) string { return v.Other }, func(v *FormRecord, s string) { v.Other = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+rangeField := validate.RegisterField(formModel, "range", rx.NewLens(func(v FormRecord) float64 { return v.Range }, func(v *FormRecord, n float64) { v.Range = n }))
+checked := validate.RegisterField(formModel, "checked", rx.NewLens(func(v FormRecord) string { return v.Checked }, func(v *FormRecord, s string) { v.Checked = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+notes := validate.RegisterField(formModel, "notes", rx.NewLens(func(v FormRecord) string { return v.Notes }, func(v *FormRecord, s string) { v.Notes = s })).StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
+agree := validate.RegisterField(formModel, "agree", rx.NewLens(func(v FormRecord) bool { return v.Agree }, func(v *FormRecord, b bool) { v.Agree = b })).StringAdapter(func(s string) (bool, error) { return s == "true", nil }, func(b bool) string {
+	if b {
+		return "true"
+	}
+	return ""
+})
+`
+
+const gaugeFieldsCode = `[]widgets.FormField[FormRecord]{
+		{Field: widgets.Field{Name: "name", Label: kit.Lit("Name"), Required: true, MinLength: 3}, Binding: widgets.BindTypedField(name)},
+		{Field: widgets.Field{Name: "email", Kind: widgets.FieldEmail, Label: kit.Lit("Keeper's email"), Required: true, Autocomplete: "email"}, Binding: widgets.BindTypedField(email)},
+		{Field: widgets.Field{Name: "kind", Kind: widgets.FieldSelect, Label: kit.Lit("Kind"), Placeholder: kit.Lit("Choose one"), Required: true,
+			Options: []kit.Option{{Value: "dial", Label: kit.Lit("Dial indicator")}, {Value: "caliper", Label: kit.Lit("Caliper")}, {Value: "other", Label: kit.Lit("Other")}}}, Binding: widgets.BindTypedField(kind)},
+		{Field: widgets.Field{Name: "other", Label: kit.Lit("Which kind?"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values("kind") != "other" }}, Binding: widgets.BindTypedField(other)},
+		{Field: widgets.Field{Name: "range", Kind: widgets.FieldNumber, Label: kit.Lit("Range (mm)"), Min: kit.F(1), Max: kit.F(300), Default: "25"}, Binding: widgets.BindTypedField(rangeField.StringAdapter(func(s string) (float64, error) {
+			if s == "" {
+				return 0, nil
+			}
+			return strconv.ParseFloat(s, 64)
+		}, func(v float64) string {
+			if v == 0 {
+				return ""
+			}
+			return strconv.FormatFloat(v, 'f', -1, 64)
+		}))},
+		{Field: widgets.Field{Name: "checked", Kind: widgets.FieldDate, Label: kit.Lit("Last checked")}, Binding: widgets.BindTypedField(checked)},
+		{Field: widgets.Field{Name: "notes", Kind: widgets.FieldTextarea, Label: kit.Lit("Notes"), MaxLength: 200, Span: -1}, Binding: widgets.BindTypedField(notes)},
+		{Field: widgets.Field{Name: "agree", Kind: widgets.FieldCheckbox, Label: kit.Lit("It has been zeroed"), Required: true, Span: -1}, Binding: widgets.BindTypedField(agree)},
+	}`
 
 func calendarLabPlacement(name string) a11y.Placement {
 	return map[string]a11y.Placement{
@@ -134,6 +200,20 @@ type typedFormLabRecord struct {
 	Checked   string
 }
 
+type gaugeFormRecord struct {
+	Name, Email, Kind, Other, Checked, Notes string
+	Range                                    float64
+	Agree                                    bool
+}
+
+type gaugeNameTakenError struct{}
+
+func (gaugeNameTakenError) Error() string { return "that gauge name is already in use" }
+
+func (gaugeNameTakenError) FieldErrors() map[string]string {
+	return map[string]string{"name": "A gauge already has that name."}
+}
+
 func typedFormDemo(ctx context.Context) h.Node {
 	model := validate.NewTypedForm(ctx, typedFormLabRecord{Limit: 25, Confirmed: true, Checked: "2026-12-20"})
 	limit := validate.RegisterField(model, "limit", rx.NewLens(func(v typedFormLabRecord) float64 { return v.Limit }, func(v *typedFormLabRecord, n float64) { v.Limit = n }))
@@ -147,21 +227,18 @@ func typedFormDemo(ctx context.Context) h.Node {
 		return ""
 	}))
 	dateBinding := widgets.BindTypedField(checked.StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s }))
-	fields := []widgets.TypedFormField[typedFormLabRecord]{
+	fields := []widgets.FormField[typedFormLabRecord]{
 		{Field: widgets.Field{Name: "limit", Kind: widgets.FieldNumber, Label: kit.Msg("lab.record.limit"), Required: true}, Binding: limitBinding},
 		{Field: widgets.Field{Name: "confirmed", Kind: widgets.FieldCheckbox, Label: kit.Msg("lab.record.confirmed")}, Binding: confirmedBinding},
 		{Field: widgets.Field{Name: "checked", Kind: widgets.FieldDate, Label: kit.Msg("lab.record.date")}, Binding: dateBinding},
 	}
 	saved := rx.New("")
-	return h.Div(widgets.TypedForm(ctx, widgets.TypedFormOpts[typedFormLabRecord]{
-		Model: model, Fields: fields,
-		Form: widgets.FormOpts{
-			Common: kit.Common{ID: "demo-typed-record"}, Title: kit.Msg("lab.record.title"),
-			Text: kit.Msg("lab.record.hint"), Columns: 3, ErrorSummary: true,
-			ResetLabel: kit.Msg("lab.record.reset"),
-			OnReset:    func() { saved.Set("") },
-			OnChange:   func(string, string) { saved.Set("") },
-		},
+	return h.Div(widgets.Form(ctx, widgets.FormOpts[typedFormLabRecord]{
+		Common: kit.Common{ID: "demo-typed-record"}, Model: model, Fields: fields,
+		Title: kit.Msg("lab.record.title"), Text: kit.Msg("lab.record.hint"), Columns: 3, ErrorSummary: true,
+		ResetLabel: kit.Msg("lab.record.reset"),
+		OnReset:    func() { saved.Set("") },
+		OnChange:   func(string, string) { saved.Set("") },
 		OnSubmit: func(ctx context.Context, record typedFormLabRecord) error {
 			if err := ctx.Err(); err != nil {
 				return err

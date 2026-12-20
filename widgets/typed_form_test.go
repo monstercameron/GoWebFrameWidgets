@@ -37,7 +37,7 @@ func TestTypedFormRendersBoundNumberCheckboxAndDate(t *testing.T) {
 	date := validate.RegisterField(model, "date", rx.NewLens(func(v typedFormIssueRecord) string { return v.Date }, func(v *typedFormIssueRecord, s string) { v.Date = s }))
 	dateAdapter := date.StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s })
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return TypedForm(ctx, TypedFormOpts[typedFormIssueRecord]{Model: model, Form: FormOpts{Common: kit.Common{ID: "typed"}}, Fields: []TypedFormField[typedFormIssueRecord]{
+		return Form(ctx, FormOpts[typedFormIssueRecord]{Model: model, Common: kit.Common{ID: "typed"}, Fields: []FormField[typedFormIssueRecord]{
 			{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: BindTypedField(validate.FloatFieldAdapter(price))},
 			{Field: Field{Name: "active", Kind: FieldCheckbox, Label: kit.Lit("Active")}, Binding: BindTypedField(active.StringAdapter(func(s string) (bool, error) { return s == "true", nil }, func(v bool) string {
 				if v {
@@ -90,20 +90,11 @@ func TestTypedFormAsyncSubmitUsesAcceptedSnapshot(t *testing.T) {
 		started := make(chan float64, 1)
 		release := make(chan error, 1)
 		dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-			return TypedForm(ctx, TypedFormOpts[typedFormIssueRecord]{Model: model, OnSubmit: func(_ context.Context, snapshot typedFormIssueRecord) error {
+			return Form(ctx, FormOpts[typedFormIssueRecord]{Model: model, OnSubmit: func(_ context.Context, snapshot typedFormIssueRecord) error {
 				started <- snapshot.Price
 				return <-release
-			}, Form: FormOpts{
-				Common: kit.Common{ID: "typed-save"}, ResetLabel: kit.Lit("Reset"),
-				OnSubmit: func(map[string]string) map[string]kit.Text {
-					t.Error("typed submit also invoked a metadata callback")
-					return nil
-				},
-				OnSubmitAsync: func(context.Context, map[string]string) error {
-					t.Error("typed submit dispatched two saves")
-					return nil
-				},
-			}, Fields: []TypedFormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: BindTypedField(validate.FloatFieldAdapter(price))}}})
+			}, Common: kit.Common{ID: "typed-save"}, ResetLabel: kit.Lit("Reset"),
+				Fields: []FormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: BindTypedField(validate.FloatFieldAdapter(price))}}})
 		})
 		form := dom.QueryAll("form")[0]
 		form.Submit()
@@ -142,20 +133,11 @@ func TestTypedFormAsyncErrorsApplyOnlyToCurrentTask(t *testing.T) {
 				release := make(chan error, 1)
 				started := make(chan struct{})
 				dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-					return TypedForm(ctx, TypedFormOpts[typedFormIssueRecord]{Model: model, OnSubmit: func(context.Context, typedFormIssueRecord) error {
+					return Form(ctx, FormOpts[typedFormIssueRecord]{Model: model, OnSubmit: func(context.Context, typedFormIssueRecord) error {
 						close(started)
 						return <-release
-					}, Form: FormOpts{
-						Common: kit.Common{ID: "typed-save"}, ResetLabel: kit.Lit("Reset"),
-						OnSubmit: func(map[string]string) map[string]kit.Text {
-							t.Error("typed submit also invoked a metadata callback")
-							return nil
-						},
-						OnSubmitAsync: func(context.Context, map[string]string) error {
-							t.Error("typed submit dispatched two saves")
-							return nil
-						},
-					}, Fields: []TypedFormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: binding}}})
+					}, Common: kit.Common{ID: "typed-save"}, ResetLabel: kit.Lit("Reset"),
+						Fields: []FormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: binding}}})
 				})
 				dom.QueryAll("form")[0].Submit()
 				<-started

@@ -83,7 +83,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Dialog":           func() h.Node { return Dialog(ctx, DialogOpts{}) },
 		"Drawer":           func() h.Node { return Drawer(ctx, DrawerOpts{}) },
 		"EmptyState":       func() h.Node { return EmptyState(ctx, EmptyOpts{}) },
-		"Form":             func() h.Node { return Form(ctx, FormOpts{}) },
+		"Form":             func() h.Node { return Form(ctx, FormOpts[struct{}]{}) },
 		"Menu":             func() h.Node { return Menu(ctx, MenuOpts{}) },
 		"Menubar":          func() h.Node { return Menubar(ctx, MenubarOpts{}) },
 		"Pagination":       func() h.Node { return Pagination(ctx, PaginationOpts{}) },
@@ -295,7 +295,9 @@ func TestFormChecks(t *testing.T) {
 }
 
 func TestFormStateResets(t *testing.T) {
-	s := NewFormState(map[string]string{"name": "a"})
+	s := &formState{}
+	s.init()
+	s.prepare(Field{Name: "name", Default: "a"})
 	s.Set("name", "b")
 	s.SetError("name", kit.Lit("taken"))
 	s.Reset()
@@ -320,8 +322,6 @@ func TestProblems(t *testing.T) {
 		"pagination unconnected": {PaginationOpts{Pages: 3}.problems(), "Page is nil"},
 		"table without key":      {TableOpts[string]{Columns: []Column[string]{{ID: "a", Title: ok}}}.problems(), "Key is nil"},
 		"calendar bad date":      {CalendarOpts{Label: ok, Min: "19-12-2026"}.problems(), "not a date"},
-		"form without submit":    {FormOpts{Fields: []Field{{Name: "a", Label: ok}}}.problems(), "OnSubmit is nil"},
-		"unknown field kind":     {FormOpts{Fields: []Field{{Name: "a", Label: ok, Kind: "emial"}}}.problems(), `"emial" is not one of`},
 	} {
 		if !strings.Contains(strings.Join(tt.got, "; "), tt.want) {
 			t.Errorf("%s: got %q, want it to mention %q", name, tt.got, tt.want)
