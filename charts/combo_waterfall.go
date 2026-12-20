@@ -108,12 +108,16 @@ func (o ComboOpts) build(e *env) *model {
 	if o.Series != nil {
 		data = o.Series(e.t)
 	}
+	// The shared time axis includes hidden layers so toggling a series
+	// never moves the other layers horizontally.
+	xlo, xhi := math.Inf(1), math.Inf(-1)
 	points := make([][]comboPoint, len(data))
 	m := &model{w: e.w, h: e.height(), cross: true, flip: e.rtl, hatch: true, near: 'x'}
 	visible := make([]int, 0, len(data))
 	for i, s := range data {
 		for j, p := range s.Points {
 			if finite(p.X) && finite(p.Y) {
+				xlo, xhi = math.Min(xlo, p.X), math.Max(xhi, p.X)
 				points[i] = append(points[i], comboPoint{Point: p, index: j})
 			}
 		}
@@ -155,11 +159,10 @@ func (o ComboOpts) build(e *env) *model {
 		m.body = c.body
 		return m
 	}
-	xlo, xhi, ylo, yhi := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	ylo, yhi := math.Inf(1), math.Inf(-1)
 	sylo, syhi := math.Inf(1), math.Inf(-1)
 	for _, i := range visible {
 		for _, p := range points[i] {
-			xlo, xhi = math.Min(xlo, p.X), math.Max(xhi, p.X)
 			if data[i].Axis == ComboSecondary {
 				sylo, syhi = math.Min(sylo, p.Y), math.Max(syhi, p.Y)
 			} else {
