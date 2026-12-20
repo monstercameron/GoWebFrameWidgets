@@ -234,16 +234,14 @@ time.
 GoWebFrameWerks v1.10.0 supplies `ElRef.Selection` and `SetSelection`.
 The expression editor and masked input use these APIs with UTF-16 offsets.
 
-## FW-031 — Corrected numeric input keeps an earlier parse error
+## FW-031 (resolved) Corrected numeric input keeps an earlier parse error
 
 [Framework issue #82](https://github.com/monstercameron/GoWebFrameWerks/issues/82)
 
-An untouched `validate.FloatFieldAdapter` accepts a valid correction after
-an incomplete number but retains the previous error on v1.7.0 and v1.9.0.
-`widgets.BindTypedField` marks the field touched before the next edit when
-an error is present, so the adapter refreshes validation. The browser suite
-covers entering a minus sign, correcting it, saving the typed record and
-resetting all three controls.
+GoWebFrameWerks v1.11.0 clears a parse error when the user corrects an
+untouched numeric field. `widgets.BindTypedField` delegates edits directly
+to the framework adapter. The regression test covers restoring the original
+value and entering a different value before blur.
 
 ## FW-032 — Native form ownership on reset
 

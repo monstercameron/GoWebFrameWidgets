@@ -73,7 +73,18 @@ func TestTypedFormBindingPreservesModelDuringIncompleteEdit(t *testing.T) {
 	if got := binding.Error(rx.Untracked()); got == "" {
 		t.Fatal("incomplete edit did not set a parse error")
 	}
+	binding.Set("12.5")
+	if got := binding.Error(rx.Untracked()); got != "" {
+		t.Fatalf("restoring the original value left a parse error: %q", got)
+	}
+	if adapter.IsTouched(rx.Untracked()) {
+		t.Error("correcting a draft before blur marked the field touched")
+	}
+	binding.Set("-")
 	binding.Set("13.75")
+	if adapter.IsTouched(rx.Untracked()) {
+		t.Error("entering a new valid value marked the field touched")
+	}
 	if got := binding.Error(rx.Untracked()); got != "" {
 		t.Fatalf("got error %q after correcting the number, want none", got)
 	}

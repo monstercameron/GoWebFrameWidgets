@@ -1,5 +1,11 @@
 # Upgrading from v0.14.0
 
+## Framework version
+
+Use GoWebFrameWerks and the fw CLI at v1.11.0 or newer. A corrected
+numeric draft no longer marks the field as touched before blur. Use
+`FormOpts.Live` for validation on every edit.
+
 ## Custom styles
 
 The component options and tokens cover the stock designs. Applications that

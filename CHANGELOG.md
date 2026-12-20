@@ -9,13 +9,14 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Breaking
 
-- The minimum framework and CLI version is v1.10.0. Menus use native radio roles and trigger IDs. Text selection now uses the portable framework API.
+- The minimum framework and CLI version is v1.11.0. Menus use native radio roles and trigger IDs. Text selection now uses the portable framework API.
 - `widgets.Form[T]` requires a `validate.TypedForm[T]` model. Bind controls with `FormField[T]`. The public `FormState` map and its constructor have been removed. `OnSubmit` now receives a cancellable context and the whole record, including hidden and disabled values.
 - Removed `ds.SX`, `ds.Decl`, `ds.Attr` and `ds.Hover`. Pass `css.Decls` to `css.Style`, `css.AttrSel` or `css.Hover`. Put base sheets before overriding declarations. See the [migration guide](docs/migrations/unreleased.md).
 - Use keyed option literals. Additional render callbacks on `widgets.ListItem` and `widgets.Description` require comparing IDs or application data instead of entire values.
 
 ### Fixed
 
+- Correcting an incomplete numeric draft now clears its parse error without marking an untouched field as touched.
 - The labs use valid menu placements, translated group headings and the same option defaults as their generated examples. Table resize callbacks require controlled widths.
 - Board now supports controlled regrouping with focus retention, pointer capture, a destination menu and immutable moves for undo.
 - ExpressionEditor restores Unicode selections on undo and redo, completes identifiers by keyboard and cancels superseded preview requests.

@@ -22,16 +22,10 @@ type TypedBinding[T any] struct {
 // compile where its field is registered.
 func BindTypedField[T any, V any](adapter *validate.StringFieldAdapter[T, V]) TypedBinding[T] {
 	return TypedBinding[T]{
-		Value: adapter, Error: adapter.Error, MarkTouched: adapter.MarkTouched,
-		Set: func(raw string) {
-			// An untouched adapter can retain a previous parse error after a
-			// successful edit. Revalidate on correction without marking clean
-			// first edits as touched.
-			if adapter.Error(rx.Untracked()) != "" && !adapter.IsTouched(rx.Untracked()) {
-				adapter.MarkTouched()
-			}
-			adapter.Set(raw)
-		},
+		Value:       adapter,
+		Set:         adapter.Set,
+		Error:       adapter.Error,
+		MarkTouched: adapter.MarkTouched,
 	}
 }
 

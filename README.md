@@ -104,7 +104,7 @@ func NewApp() *app.App {
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.
 - Build with `-tags production` to leave the development warnings out.
-- The development branch requires GoWebFrameWerks v1.10.0 or newer.
+- The development branch requires GoWebFrameWerks v1.11.0 or newer.
 
 ### Widgets
 
@@ -366,7 +366,7 @@ Every component follows the same shape, so one example teaches them all:
 Requirements: Go 1.25 or newer, and a Chromium, Firefox or Safari browser.
 
 ```sh
-go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.10.0
+go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.11.0
 fw dev        # builds the client and serves http://127.0.0.1:3000
 ```
 
