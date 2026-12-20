@@ -14,9 +14,15 @@ import (
 
 // chartOpts maps each chart lab to the options it documents.
 var chartOpts = map[string]any{
-	"line": charts.LineOpts{}, "area": charts.AreaOpts{}, "scatter": charts.ScatterOpts{}, "bar": charts.BarOpts{}, "pie": charts.PieOpts{},
+	"combo":       charts.ComboOpts{},
+	"waterfall":   charts.WaterfallOpts{},
+	"treemap":     charts.TreemapOpts{},
+	"boxplot":     charts.BoxPlotOpts{},
+	"rangeband":   charts.RangeBandOpts{},
+	"candlestick": charts.CandlestickOpts{},
+	"line":        charts.LineOpts{}, "area": charts.AreaOpts{}, "scatter": charts.ScatterOpts{}, "bar": charts.BarOpts{}, "pie": charts.PieOpts{},
 	"sparkline": charts.SparklineOpts{}, "gauge": charts.GaugeOpts{}, "heatmap": charts.HeatmapOpts{}, "histogram": charts.HistogramOpts{},
-	"radar": charts.RadarOpts{}, "funnel": charts.FunnelOpts{},
+	"radar": charts.RadarOpts{}, "funnel": charts.FunnelOpts{}, "sankey": charts.SankeyOpts{},
 }
 
 func TestChartAPITablesListEveryOption(t *testing.T) {

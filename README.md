@@ -7,27 +7,27 @@ download that includes every lab, code generator and catalogue)
 
 ![The widget lab: a table preview beside its parameters](docs/widgets.png)
 
-A configurable component library for
-[GoWebFrameWerks](https://github.com/monstercameron/GoWebFrameWerks): 27
-controls, 58 widgets and 11 charts, all in Go compiled to WebAssembly.
-One `ds.Config` tunes the design tokens. State changes use CSS transitions
-and the framework's native `anim` package handles moving content.
+Build GoWebFrameWerks applications with styled Go components. The development
+branch has **33 controls, 83 widgets and 18 charts**. Each example pairs a live
+preview with its options and copyable Go. Configure spacing, type and colours
+with `ds.Config`. Built-in transitions follow the user's motion preference.
 
-Five pages offer live previews, configuration examples and copyable Go.
-The [component roadmap](docs/component-roadmap.md) tracks individual API gaps
-and proposed additions for each family. The [CashFlux coverage map](docs/cashflux-coverage.md)
-connects each screen to reusable components and outstanding requirements.
+The [live demo](https://monstercameron.github.io/GoWebFrameWidgets/) follows
+`main`. The [development pull request](https://github.com/monstercameron/GoWebFrameWidgets/pull/135)
+includes additions beyond the published v0.14.0 module. See the
+[component roadmap](docs/component-roadmap.md) for the original audit and the
+[CashFlux coverage map](docs/cashflux-coverage.md) for application workflows.
 
 - **Design tokens** (`/`): every colour, type, space, radius, shadow and motion
   token in light, dark and high-contrast modes. Click a token to copy it.
-- **Controls** (`/controls`): the 27 form and settings controls of `kit`, beside
+- **Controls** (`/controls`): the 33 form and settings controls of `kit`, beside
   a theme playground that writes the `ds.Config` code for what you pick.
-- **Widgets** (`/widgets`): the 58 widgets, filterable by kind: overlays,
+- **Widgets** (`/widgets`): the 83 widgets, filterable by kind: overlays,
   navigation, input, feedback, data and layout, including the pieces a whole
   documentation site is made of.
-- **Charts** (`/charts`): the 11 SVG charts of `charts`, with data presets.
+- **Charts** (`/charts`): the 18 SVG charts of `charts`, with data presets.
 - **Layouts** (`/layouts`) demonstrates dashboards, card grids, forms,
-  sidebars and wrapping filters. Change spacing and preview width, then copy
+  sidebars, wrapping filters and a landing page. Change spacing and preview width, then copy
   the composition. `widgets.Grid` fits cards automatically at zero columns.
   Set `Columns` to 1–4 to enable `GridItem.Span`. Use `Full` for a complete
   row. Fixed grids use one track below 30rem and at most two below 48rem,
@@ -39,15 +39,26 @@ navigation, reduced motion and light, dark and high-contrast themes.
 [Which layer should I use?](docs/choosing-a-layer.md) covers headless models,
 styled components, typed forms, keyed data and large lists.
 
+### Migrating existing applications
+
+The development branch removes the `ds.SX`, `ds.Decl`, `ds.Attr` and
+`ds.Hover` helpers. Component users can keep using the built-in tokens
+and options. For custom sheets, use `css.Style(css.Decls("display: grid"))`.
+See the [migration guide](docs/migrations/unreleased.md) for variant rules,
+base-sheet order and changes to option structs.
+
 ## Use it in your app
 
-The controls are an ordinary Go module. In any GoWebFrameWerks project:
+Install the latest tagged module in a GoWebFrameWerks project.
 
 ```sh
 go get github.com/monstercameron/GoWebFrameWidgets@latest
 ```
 
-Wire in two things: the tokens as global CSS, and the kit's strings.
+For the unreleased examples, check out the development branch and run the
+[local showcase](#getting-started). The module requires Go 1.25 or newer.
+
+Register the global design tokens and the kit message catalogue when creating the app.
 
 ```go
 import (
@@ -99,37 +110,58 @@ Widgets come from the `widgets` package and are configured the same way. Their
 strings are read with `widgets.Catalog`; merge it beside `kit.Catalog`. Overlays
 render into an element with `id="modal-root"`, or at the end of the body.
 
+For an invoice editor, import `validate` and `rx` from GoWebFrameWerks. The save callback receives the record, and the numeric adapter keeps partial edits out of it.
+
 ```go
-toaster := widgets.NewToaster(ctx, widgets.ToasterOpts{})
-return h.Main(
-	widgets.Form(ctx, widgets.FormOpts{
-		Fields: []widgets.Field{
-			{Name: "email", Kind: widgets.FieldEmail, Label: kit.Lit("Email"), Required: true},
+type Invoice struct{ Quantity float64 }
+
+func invoiceEditor(ctx context.Context, saveInvoice func(context.Context, Invoice) error) h.Node {
+	model := validate.NewTypedForm(ctx, Invoice{Quantity: 1})
+	quantity := validate.RegisterField(model, "quantity", rx.NewLens(
+		func(v Invoice) float64 { return v.Quantity },
+		func(v *Invoice, n float64) { v.Quantity = n },
+	))
+	return widgets.TypedForm(ctx, widgets.TypedFormOpts[Invoice]{
+		Model: model,
+		Fields: []widgets.TypedFormField[Invoice]{{
+			Field: widgets.Field{Name: "quantity", Kind: widgets.FieldNumber,
+				Label: kit.Lit("Quantity"), Required: true},
+			Binding: widgets.BindTypedField(validate.FloatFieldAdapter(quantity)),
+		}},
+		OnSubmit: func(ctx context.Context, invoice Invoice) error {
+			return saveInvoice(ctx, invoice) // application-provided persistence
 		},
-		OnSubmit: func(values map[string]string) map[string]kit.Text {
-			toaster.Show(widgets.Toast{Title: kit.Lit("Saved"), Tone: widgets.ToneSuccess})
-			return nil // or errors by field name
-		},
-	}),
-	toaster.Node(ctx),
-)
+	})
+}
 ```
 
 | Kind | Widgets |
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette` |
 | Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
-| Input | `Form`, `Calendar`, `DateRangePicker`, `TagInput`, `FileDrop`, `CopyField`, `ModeToggle` |
-| Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar` |
-| Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock` |
-| Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer` |
+| Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
+| Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
+| Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue` |
+| Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
 text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
 `FileField`, `Select`, `Combobox`, `MultiSelect`, `Checkbox`,
 `CheckboxGroup`, `RadioGroup`, `Switch`, `Segmented`, `ToggleGroup`, `Chip`,
 `Slider`, `RangeSlider`, `Rating`, `PinInput`, `Fieldset`, `Disclosure`,
-`Progress`, `Meter` and `Kbd`.
+`Progress`, `Meter`, `Kbd`, `MaskedInput`, `DurationField`, `CurrencyField`,
+`Money`, `SignaturePad` and `TimeZoneSelect`.
+
+### Building a page
+
+Start with `Container` and `Stack`. Add a dismissible `Banner`, a `Hero` with
+an action and a visual, then a `FeatureGrid` of cards. The landing example
+on `/layouts` shows the composition at multiple widths using stock tokens.
+
+Use `Form` for metadata-driven fields. Its `OnSubmit` receives a
+`map[string]string`. For a typed record, connect
+`validate.TypedForm` adapters through `widgets.BindTypedField` to
+`widgets.TypedForm`. Use `FormOpts.OnSubmitAsync` for cancellable saves.
 
 ### Large lists and controlled fields
 
@@ -149,6 +181,26 @@ list := widgets.VirtualList(ctx, widgets.VirtualListOpts{
 Arrow keys, Home, End, Page Up, Page Down and type-ahead move focus. Space
 selects. Enter selects and activates. For sortable columns use `DataTable`.
 Filtering and paging retain selected IDs. Removing a row removes its selection.
+
+For a large table, keep a keyed source and mount a fixed-height window.
+With `bills` of type `[]Bill` and a string `ID` on each bill, the setup is
+
+```go
+key := func(b Bill) string { return b.ID }
+rows := rx.NewKeyedListEqual(bills, key, nil)
+table := widgets.DataTable(ctx, widgets.DataTableOpts[Bill]{
+    Title: kit.Lit("Bill history"),
+    Source: widgets.KeyedTableRows(rows, key, func(id string) string { return id }),
+    WindowRows: 20, Overscan: 4,
+    Columns: []widgets.Column[Bill]{
+        {ID: "id", Title: kit.Lit("Bill"), Value: key, Sortable: true},
+    },
+})
+```
+
+Windowing bounds the rendered rows. Sorting and filtering can still scan
+the full source. Use pagination for variable-height rows or
+`DataGrid` for cell editing.
 
 - Set `SelectOpts.Clearable` to offer a reset button in native and searchable selects.
 - Use `NumberFieldOpts.RawValue` with an `*rx.Signal[string]` for optional
@@ -181,13 +233,18 @@ on the server. `Accept` is a picker hint.
 
 ### Charts
 
-`charts` draws accessible SVG charts from the same tokens: `Line`, `Area`, `Bar`
-(vertical or horizontal, grouped or stacked), `Pie` (and donut), `Sparkline`,
-`Scatter`, `Gauge` (a dial or an arc with bands), `Heatmap`, `Histogram`,
-`Radar` and `Funnel`. Each is a labelled figure with a keyboard path through its
-points, a data table for screen readers, a legend that hides series, and
-patterns as well as colours in high-contrast mode. Data comes in as getters, so a
-chart redraws when its signal changes.
+Choose a chart by the question the data should answer.
+
+| Use | Constructors |
+| --- | --- |
+| Trends and uncertainty | `Line`, `Area`, `Sparkline`, `RangeBand`, `Combo`, `Candlestick` |
+| Comparisons and changes | `Bar`, `Radar`, `Funnel`, `Waterfall` |
+| Distributions and relationships | `Scatter`, `Heatmap`, `Histogram`, `BoxPlot` |
+| Shares and flows | `Pie`, `Treemap`, `Sankey` |
+| A single value | `Gauge` |
+
+Supply a title and reactive data. The chart lab shows sample datasets,
+configuration options and the corresponding Go for each chart.
 
 ```go
 charts.Line(ctx, charts.LineOpts{
@@ -243,6 +300,10 @@ bash scripts/pages.sh        # writes ./site
 
 ## Checks
 
+See [compatibility](docs/compatibility.md) for framework version checks and
+[measurements](docs/measurement-matrix.md) for test coverage and Wasm sizes.
+The size report compares fixtures with an empty shell and the previous release.
+
 ```sh
 gofmt -l .
 go vet ./...
@@ -286,9 +347,10 @@ The full definition of done, including the browser checks, is in
 | Package | What it is |
 | --- | --- |
 | [`ds`](ds) | The design system. Token tables (`tables.go`), the generated global CSS and the three colour modes (`globals.go`, `modes.go`), the style primitives every package shares, clipboard copy and development warnings. Nothing here knows about pages. |
-| [`kit`](kit) | The controls kit: `Button`, `Segmented`, `Checkbox`, `Switch`, `RadioGroup`, `Select`, `TextField`, `DateField` (date, time, date-time, month, week), `NumberField`, `Slider`, `ColorField`, `FileField`, `Progress`, `Meter` and `Disclosure`: the browser's own controls, one file per control. Every control takes a size, a reactive `Disabled`, accessibility text, translated `Text` and an optional per-control colour `Mode`. |
+| [`kit`](kit) | Controls, field bindings, accessible names and localized text. |
+| [`charts`](charts) | SVG charts, reactive series, legends and accessible data views. |
 | [`widgets`](widgets) | The widget library: overlays, menus, navigation, feedback, data, layout and forms, built from `kit` and the framework's `a11y` models, animated through `anim`. |
-| [`pages`](pages) | The Design tokens page, the control lab and the widget lab, plus their message catalogue. |
+| [`pages`](pages) | Design tokens, component labs, layout examples and translations. |
 | [`ui`](ui) | The application: routes, the top bar (built from `kit`), the news ledger and the merged i18n bundle. |
 | [`version`](version) | The semantic version, `0.14.0`. |
 | `cmd/`, `assets.go` | The client and server entry points, the static-hosting client (`cmd/pages`) and the embedded `dist`. |

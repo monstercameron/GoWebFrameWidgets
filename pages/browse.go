@@ -30,16 +30,16 @@ var (
 	// phones have no room for that. The top bar sticks from the MD breakpoint, two
 	// rows high below LG.
 	browseSticky = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: sticky; top: 0; z-index: var(--fw-z-raised); min-width: 0; margin-block-end: calc(var(--fw-space-md) * -1); padding-block: var(--fw-space-2xs) var(--fw-space-sm); background: var(--fw-bg)",
-			css.Media(ds.BelowLG, ds.Decl("top: var(--fw-size-bar-wrapped)")...),
-			css.Media(ds.BelowMD, ds.Decl("top: 0")...),
-			css.Media(ds.Short, ds.Decl("position: static")...))
+		return css.Style(css.Decls("position: sticky; top: 0; z-index: var(--fw-z-raised); min-width: 0; margin-block-end: calc(var(--fw-space-md) * -1); padding-block: var(--fw-space-2xs) var(--fw-space-sm); background: var(--fw-bg)"),
+			css.Media(ds.BelowLG, css.Decls("top: var(--fw-size-bar-wrapped)")),
+			css.Media(ds.BelowMD, css.Decls("top: 0")),
+			css.Media(ds.Short, css.Decls("position: static")))
 	}}
 	browseBlock = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0"))
 	}}
 	browseCap = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)"))
 	}}
 )
 
@@ -230,10 +230,10 @@ func (b *browse) index(ctx context.Context) h.Node {
 	var names, issue string
 	switch b.spec.section {
 	case "control":
-		names = "MaskedInput · DurationField · CurrencyField · TokenField · SignaturePad · TimeZoneSelect"
+		names = "MaskedInput · DurationField · CurrencyField · Money · SignaturePad · TimeZoneSelect"
 		issue = "29"
 	case "widget":
-		names = "FilterBar · UploadQueue · TreeSelect · DataGrid · SortableList · SplitButton · ImageGallery · TransferList"
+		names = "TokenField · FilterBar · UploadQueue · TreeSelect · DataGrid · SortableList · SplitButton · ImageGallery · TransferList"
 		issue = "87"
 	case "chart":
 		names = "Combo · BoxPlot · Waterfall · RangeBand · Treemap · Candlestick · Sankey"

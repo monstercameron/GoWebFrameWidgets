@@ -117,7 +117,7 @@ func TestSearchIgnoresAccentsInTheKindLabel(t *testing.T) {
 		return "Otro"
 	}
 	got := matched(items, "distribucion", "all", label)
-	want := []string{"histogram", "scatter", "heatmap"}
+	want := []string{"histogram", "scatter", "heatmap", "boxplot"}
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -252,8 +252,8 @@ func TestCategoryAndSearchCombineOnTheChartsPage(t *testing.T) {
 	order := slices.Index(chartKinds, "trend")
 	dom.QueryAll("#chp-category button")[order].Click()
 	hidden := hiddenSections(dom, "chart", withKinds(labs, chartKindOf))
-	if len(hidden) != len(labs)-3 || slices.Contains(hidden, "line") || !slices.Contains(hidden, "pie") {
-		t.Errorf("got %v hidden for the trend kind, want all but Line, Area and Sparkline", hidden)
+	if len(hidden) != len(labs)-6 || slices.Contains(hidden, "line") || !slices.Contains(hidden, "pie") {
+		t.Errorf("got %v hidden for the trend kind, want only Line, Area, Sparkline, Combo, RangeBand and Candlestick visible", hidden)
 	}
 	dom.QueryAll("#chp-search")[0].Input("area")
 	hidden = hiddenSections(dom, "chart", labs)

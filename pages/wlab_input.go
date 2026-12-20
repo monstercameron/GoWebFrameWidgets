@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/validate"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -23,6 +24,8 @@ func formLab() *lab {
 		content("text", "Text", "Fields marked with a star are required."),
 		content("submitLabel", "SubmitLabel", "Add gauge"),
 		choose("columns", "Columns", "2", "1", "2", "3"),
+		choose("rowGap", "Row gap", "md", "none", "xs", "sm", "md", "lg", "xl"),
+		choose("columnGap", "Column gap", "md", "none", "xs", "sm", "md", "lg", "xl"),
 		toggle("resetLabel", "ResetLabel", true),
 		toggle("cancelLabel", "CancelLabel", false),
 		flagParam("live", "Live", false, true).in("behaviour"),
@@ -33,13 +36,17 @@ func formLab() *lab {
 		func(ctx context.Context, l *lab) h.Node {
 			limit := func(v float64) *float64 { return kit.F(v) }
 			saved := rx.New("")
-			o := widgets.FormOpts{Common: demo(l), Title: l.text("title"), Text: l.text("text"), SubmitLabel: l.text("submitLabel"), Columns: l.num("columns"),
+			o := widgets.FormOpts{Common: demo(l), Title: l.text("title"), Text: l.text("text"), SubmitLabel: l.text("submitLabel"), Columns: l.num("columns"), RowGap: widgets.Gap(l.s("rowGap")), ColumnGap: widgets.Gap(l.s("columnGap")),
 				Live: l.b("live"), ErrorSummary: l.b("errorSummary"), Busy: l.bFn("busy"), Fields: []widgets.Field{
 					{Name: "name", Label: kit.Lit("Name"), Required: true, MinLength: 3},
 					{Name: "email", Kind: widgets.FieldEmail, Label: kit.Lit("Keeper's email"), Required: true, Autocomplete: "email"},
 					{Name: "kind", Kind: widgets.FieldSelect, Label: kit.Lit("Kind"), Placeholder: kit.Lit("Choose one"), Required: true,
 						Options: []kit.Option{{Value: "dial", Label: kit.Lit("Dial indicator")}, {Value: "caliper", Label: kit.Lit("Caliper")}, {Value: "other", Label: kit.Lit("Other")}}},
-					{Name: "other", Label: kit.Lit("Which kind?"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values("kind") != "other" }},
+					{Name: "other", Label: kit.Lit("Which kind?"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values("kind") != "other" }, Render: func(ctx context.Context, field widgets.FieldBinding) h.Node {
+						value := rx.New(field.Value.Peek())
+						rx.WatchSync(ctx, func(t *rx.Track) { value.Set(field.Value.Get(t)) })
+						return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: field.ID, Disabled: field.Disabled, Description: field.Help, Attrs: []h.Item{h.Ref(field.Ref)}}, Label: field.Label, Value: value, Required: true, Invalid: func(t *rx.Track) bool { return !field.Error(t).Zero() }, Error: kit.Fn(func(t *rx.Track) string { return field.Error(t).Getter(ctx)(t) }), OnInput: field.Set})
+					}},
 					{Name: "range", Kind: widgets.FieldNumber, Label: kit.Lit("Range (mm)"), Min: limit(1), Max: limit(300), Default: "25"},
 					{Name: "checked", Kind: widgets.FieldDate, Label: kit.Lit("Last checked")},
 					{Name: "notes", Kind: widgets.FieldTextarea, Label: kit.Lit("Notes"), MaxLength: 200, Span: -1},
@@ -74,7 +81,7 @@ func formLab() *lab {
 				log := l.logValue("OnChange")
 				o.OnChange = func(name, value string) { log(name + "=" + value) }
 			}
-			return wide(widgets.Form(ctx, o), h.Div(h.Aria("live", "polite"), h.P(ds.Muted, flush.Sheet(), h.Text(func(t *rx.Track) string {
+			return wide(widgets.Form(ctx, o), typedFormDemo(ctx), h.Div(h.Aria("live", "polite"), h.P(ds.Muted, flush.Sheet(), h.Text(func(t *rx.Track) string {
 				if v := saved.Get(t); v != "" {
 					return "Saved " + v + "."
 				}
@@ -85,7 +92,13 @@ func formLab() *lab {
 			g := sourceFor(t, l)
 			g.str("title", "Title")
 			g.str("text", "Text")
-			g.add("Fields", "[]widgets.Field{\n\t\t{Name: \"name\", Label: kit.Lit(\"Name\"), Required: true, MinLength: 3},\n\t\t{Name: \"email\", Kind: widgets.FieldEmail, Label: kit.Lit(\"Keeper's email\"), Required: true},\n\t\t{Name: \"kind\", Kind: widgets.FieldSelect, Label: kit.Lit(\"Kind\"), Options: kinds},\n\t\t{Name: \"range\", Kind: widgets.FieldNumber, Label: kit.Lit(\"Range (mm)\"), Min: kit.F(1), Max: kit.F(300), Default: \"25\"},\n\t\t{Name: \"notes\", Kind: widgets.FieldTextarea, Label: kit.Lit(\"Notes\"), Span: -1},\n\t}")
+			g.add("Fields", "[]widgets.Field{\n\t\t{Name: \"name\", Label: kit.Lit(\"Name\"), Required: true, MinLength: 3, MaxLength: 80},\n\t\t{Name: \"email\", Kind: widgets.FieldEmail, Label: kit.Lit(\"Keeper's email\"), Required: true, Autocomplete: \"email\"},\n\t\t{Name: \"kind\", Kind: widgets.FieldSelect, Label: kit.Lit(\"Kind\"), Required: true, Options: kinds},\n\t\t{Name: \"other\", Label: kit.Lit(\"Which kind?\"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values(\"kind\") != \"other\" }, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node { value := rx.New(b.Value.Peek()); rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t)) }); return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Description: b.Help, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: b.Label, Value: value, Required: true, OnInput: b.Set}) }},\n\t\t{Name: \"range\", Kind: widgets.FieldNumber, Label: kit.Lit(\"Range (mm)\"), Min: kit.F(1), Max: kit.F(300), Default: \"25\"},\n\t\t{Name: \"checked\", Kind: widgets.FieldDate, Label: kit.Lit(\"Last checked\")},\n\t\t{Name: \"agree\", Kind: widgets.FieldCheckbox, Label: kit.Lit(\"It has been zeroed\"), Required: true},\n\t\t{Name: \"notes\", Kind: widgets.FieldTextarea, Label: kit.Lit(\"Notes\"), MaxLength: 200, Span: -1},\n\t}")
+			if v := g.val("rowGap"); v != "md" && v != "" {
+				g.add("RowGap", "widgets.Gap("+quote(v)+")")
+			}
+			if v := g.val("columnGap"); v != "md" && v != "" {
+				g.add("ColumnGap", "widgets.Gap("+quote(v)+")")
+			}
 			g.number("columns", "Columns", "1")
 			g.yes("live", "Live")
 			g.yes("errorSummary", "ErrorSummary")
@@ -106,12 +119,73 @@ func formLab() *lab {
 		})
 }
 
+func calendarLabPlacement(name string) a11y.Placement {
+	return map[string]a11y.Placement{
+		"bottom-start": a11y.BottomStart, "bottom": a11y.Bottom, "bottom-end": a11y.BottomEnd,
+		"top-start": a11y.TopStart, "top": a11y.Top, "top-end": a11y.TopEnd,
+		"right-start": a11y.RightStart, "right": a11y.Right, "right-end": a11y.RightEnd,
+		"left-start": a11y.LeftStart, "left": a11y.Left, "left-end": a11y.LeftEnd,
+	}[name]
+}
+
+type typedFormLabRecord struct {
+	Limit     float64
+	Confirmed bool
+	Checked   string
+}
+
+func typedFormDemo(ctx context.Context) h.Node {
+	model := validate.NewTypedForm(ctx, typedFormLabRecord{Limit: 25, Confirmed: true, Checked: "2026-12-20"})
+	limit := validate.RegisterField(model, "limit", rx.NewLens(func(v typedFormLabRecord) float64 { return v.Limit }, func(v *typedFormLabRecord, n float64) { v.Limit = n }))
+	confirmed := validate.RegisterField(model, "confirmed", rx.NewLens(func(v typedFormLabRecord) bool { return v.Confirmed }, func(v *typedFormLabRecord, b bool) { v.Confirmed = b }))
+	checked := validate.RegisterField(model, "checked", rx.NewLens(func(v typedFormLabRecord) string { return v.Checked }, func(v *typedFormLabRecord, s string) { v.Checked = s }))
+	limitBinding := widgets.BindTypedField(validate.FloatFieldAdapter(limit))
+	confirmedBinding := widgets.BindTypedField(confirmed.StringAdapter(func(s string) (bool, error) { return s == "true", nil }, func(v bool) string {
+		if v {
+			return "true"
+		}
+		return ""
+	}))
+	dateBinding := widgets.BindTypedField(checked.StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s }))
+	text := func(ctx context.Context, b widgets.FieldBinding, label kit.Text, kind kit.TextKind) h.Node {
+		value := rx.New(b.Value.Peek())
+		rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t)) })
+		return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: label, Value: value, Kind: kind, OnInput: b.Set})
+	}
+	fields := []widgets.TypedFormField[typedFormLabRecord]{
+		{Field: widgets.Field{Name: "limit", Kind: widgets.FieldNumber, Label: kit.Lit("Limit")}, Binding: limitBinding, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node {
+			return text(ctx, b, kit.Lit("Limit"), kit.KindNumber)
+		}},
+		{Field: widgets.Field{Name: "confirmed", Kind: widgets.FieldCheckbox, Label: kit.Lit("Confirmed")}, Binding: confirmedBinding, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node {
+			value := rx.New(b.Value.Peek() == "true")
+			rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t) == "true") })
+			return kit.Checkbox(ctx, kit.CheckboxOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: b.Label, Checked: value, OnChange: func(v bool) {
+				if v {
+					b.Set("true")
+				} else {
+					b.Set("")
+				}
+			}})
+		}},
+		{Field: widgets.Field{Name: "checked", Kind: widgets.FieldDate, Label: kit.Lit("Checked on")}, Binding: dateBinding, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node {
+			value := rx.New(b.Value.Peek())
+			rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t)) })
+			return kit.DateField(ctx, kit.DateFieldOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: b.Label, Value: value, OnChange: b.Set})
+		}},
+	}
+	return widgets.TypedForm(ctx, widgets.TypedFormOpts[typedFormLabRecord]{Model: model, Fields: fields, Form: widgets.FormOpts{Title: kit.Lit("Typed record form"), Text: kit.Lit("Number edits stay in the adapter until they parse."), Columns: 3, ErrorSummary: true, ResetLabel: kit.Lit("Reset")}})
+}
+
 func calendarLab() *lab {
 	params := []*param{
 		content("label", "Label", "Calibration date"),
 		content("value", "Value", "2026-12-19"),
+		toggle("clearable", "Clearable", true),
+		toggle("agenda", "Agenda view", false),
+		toggle("readOnly", "Read only", false),
 		toggle("popup", "Popup", false),
 		toggle("monday", "Monday", true),
+		choose("placement", "Placement", "bottom-start", "bottom-start", "bottom", "bottom-end", "top-start", "top", "top-end", "right-start", "right", "right-end", "left-start", "left", "left-end").in("appearance"),
 		flagParam("range", "Min and Max", false, true).in("rules"),
 		flagParam("off", "Off: weekends", false, true).in("rules"),
 	}
@@ -121,7 +195,31 @@ func calendarLab() *lab {
 	}
 	return widgetLab("input", "calendar", "Calendar", events(params, "OnChange"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Monday: l.b("monday")}
+			view := rx.New(widgets.CalendarGrid)
+			month := rx.New("2026-12-01")
+			today := a11y.CalendarDate{Year: 2026, Month: time.December, Day: 19}
+			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Monday: l.b("monday"), Clearable: l.b("clearable"), Placement: calendarLabPlacement(l.s("placement")), ReadOnly: l.b("readOnly"), View: view, Month: month, Today: &today,
+				Events: []widgets.CalendarEvent{
+					{ID: "calibration", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.calibration")},
+					{ID: "inspection", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.inspection")},
+					{ID: "handoff", Date: "2026-12-22", Label: kit.Msg("wg.calendar.sample.handoff")},
+				},
+				DayMeta: func(d a11y.CalendarDate) widgets.CalendarDayMeta {
+					if d.ISO() == "2026-12-19" {
+						return widgets.CalendarDayMeta{Label: kit.Msg("wg.calendar.scheduled"), Count: 2}
+					}
+					return widgets.CalendarDayMeta{}
+				},
+				DayContent: func(_ context.Context, d a11y.CalendarDate) h.Node {
+					if d.ISO() == "2026-12-19" {
+						return h.Span(ds.Muted, h.T("2"))
+					}
+					return h.Span()
+				}}
+			o.ClearLabel = kit.Msg("wg.calendar.clear")
+			o.FormatDate = func(_ context.Context, d a11y.CalendarDate) kit.Text {
+				return kit.Lit(strconv.Itoa(d.Day) + " " + kit.Msg("wg.month."+strconv.Itoa(int(d.Month))).Resolve(ctx) + " " + strconv.Itoa(d.Year))
+			}
 			value := l.s("value")
 			if _, ok := a11y.ParseISO(value); !ok {
 				value = ""
@@ -132,6 +230,9 @@ func calendarLab() *lab {
 			}
 			if l.b("off") {
 				o.Off = weekend
+			}
+			if l.b("agenda") {
+				view.Set(widgets.CalendarAgenda)
 			}
 			if l.b("onChange") {
 				o.OnChange = l.logValue("OnChange")
@@ -146,6 +247,10 @@ func calendarLab() *lab {
 				value += ", now " + g.val("value")
 			}
 			g.add("Value", value)
+			g.yes("clearable", "Clearable")
+			g.yes("readOnly", "ReadOnly")
+			g.add("Month", "month // *rx.Signal[string], YYYY-MM-01")
+			g.add("Today", "&a11y.CalendarDate{Year: 2026, Month: time.December, Day: 19}")
 			if g.has("range") {
 				g.add("Min", `"2026-12-07"`)
 				g.add("Max", `"2027-01-15"`)
@@ -155,6 +260,22 @@ func calendarLab() *lab {
 				g.add("Off", "isWeekend // func(a11y.CalendarDate) bool")
 			}
 			g.yes("popup", "Popup")
+			g.add("Events", "[]widgets.CalendarEvent{{ID: \"calibration\", Date: \"2026-12-19\", Label: kit.Msg(\"wg.calendar.sample.calibration\")}, {ID: \"inspection\", Date: \"2026-12-19\", Label: kit.Msg(\"wg.calendar.sample.inspection\")}, {ID: \"handoff\", Date: \"2026-12-22\", Label: kit.Msg(\"wg.calendar.sample.handoff\")}}")
+			viewValue := "view // *rx.Signal[widgets.CalendarView]"
+			if g.has("agenda") {
+				viewValue = "view // rx.New(widgets.CalendarAgenda)"
+			}
+			g.add("View", viewValue)
+			g.add("DayMeta", "func(d a11y.CalendarDate) widgets.CalendarDayMeta { if d.ISO() == \"2026-12-19\" { return widgets.CalendarDayMeta{Label: kit.Msg(\"wg.calendar.scheduled\"), Count: 2} }; return widgets.CalendarDayMeta{} }")
+			g.add("DayContent", "func(ctx context.Context, d a11y.CalendarDate) h.Node { if d.ISO() == \"2026-12-19\" { return h.Span(ds.Muted, h.T(\"2\")) }; return h.Span() }")
+			g.add("FormatDate", "func(ctx context.Context, d a11y.CalendarDate) kit.Text { return kit.Lit(strconv.Itoa(d.Day) + \" \" + kit.Msg(\"wg.month.\"+strconv.Itoa(int(d.Month))).Resolve(ctx) + \" \" + strconv.Itoa(d.Year)) }")
+			placement := map[string]string{
+				"bottom-start": "a11y.BottomStart", "bottom": "a11y.Bottom", "bottom-end": "a11y.BottomEnd",
+				"top-start": "a11y.TopStart", "top": "a11y.Top", "top-end": "a11y.TopEnd",
+				"right-start": "a11y.RightStart", "right": "a11y.Right", "right-end": "a11y.RightEnd",
+				"left-start": "a11y.LeftStart", "left": "a11y.Left", "left-end": "a11y.LeftEnd",
+			}[g.val("placement")]
+			g.add("Placement", placement)
 			g.on("OnChange", "func(date string) { /* the day picked */ }")
 			return g.call("Calendar", "CalendarOpts")
 		})
@@ -169,13 +290,22 @@ func tagInputLab() *lab {
 		flagParam("allowDuplicates", "AllowDuplicates", false, true).in("rules"),
 		flagParam("validate", "Validate: 2 or more letters", true, true).in("rules"),
 		flagParam("readOnly", "ReadOnly", false, false).in("states"),
+		choose("chipGap", "Chip spacing", "default", "default", "small", "medium", "large"),
 	}
-	return widgetLab("input", "taginput", "TagInput", events(params, "OnChange"),
+	return widgetLab("input", "taginput", "TagInput", events(params, "OnChange", "OnRemove"),
 		func(ctx context.Context, l *lab) h.Node {
 			start := []string{"bench", "metric"}
 			tags := rx.NewEqual(start, func(a, b []string) bool { return strings.Join(a, "\x00") == strings.Join(b, "\x00") })
 			o := widgets.TagInputOpts{Common: demo(l), Label: l.text("label"), Placeholder: l.text("placeholder"), Tags: tags, Max: l.num("max"),
 				AllowDuplicates: l.b("allowDuplicates"), ReadOnly: l.bFn("readOnly")}
+			switch l.s("chipGap") {
+			case "small":
+				o.ChipGap = widgets.TagChipGapSmall
+			case "medium":
+				o.ChipGap = widgets.TagChipGapMedium
+			case "large":
+				o.ChipGap = widgets.TagChipGapLarge
+			}
 			if l.b("suggestions") {
 				o.Suggestions = []string{"bench", "metric", "imperial", "reference", "retired"}
 			}
@@ -190,6 +320,9 @@ func tagInputLab() *lab {
 			if l.b("onChange") {
 				o.OnChange = func(tags []string) { l.logf("OnChange([" + strings.Join(tags, " ") + "])") }
 			}
+			if l.b("onRemove") {
+				o.OnRemove = func(i int, tag string) { l.logf("OnRemove(" + strconv.Itoa(i) + ", " + strconv.Quote(tag) + ")") }
+			}
 			return wide(widgets.TagInput(ctx, o))
 		},
 		func(t *rx.Track, l *lab) string {
@@ -200,13 +333,20 @@ func tagInputLab() *lab {
 			g.number("max", "Max", "0")
 			g.yes("allowDuplicates", "AllowDuplicates")
 			if g.has("suggestions") {
-				g.add("Suggestions", `[]string{"bench", "metric", "imperial"}`)
+				g.add("Suggestions", `[]string{"bench", "metric", "imperial", "reference", "retired"}`)
+			}
+			if g.val("chipGap") != "" {
+				gaps := map[string]string{"small": "widgets.TagChipGapSmall", "medium": "widgets.TagChipGapMedium", "large": "widgets.TagChipGapLarge"}
+				if value := gaps[g.val("chipGap")]; value != "" {
+					g.add("ChipGap", value)
+				}
 			}
 			g.add("ReadOnly", "readOnly // rx.Getter[bool]")
 			if g.has("validate") {
-				g.add("Validate", "func(tag string) kit.Text { /* the zero Text accepts it */ return kit.Text{} }")
+				g.add("Validate", "func(tag string) kit.Text { if len([]rune(tag)) < 2 { return kit.Lit(\"Use two letters or more.\") }; return kit.Text{} }")
 			}
 			g.on("OnChange", "func(tags []string) { /* the new list */ }")
+			g.on("OnRemove", "func(index int, tag string) { /* this occurrence was removed */ }")
 			return g.call("TagInput", "TagInputOpts")
 		})
 }

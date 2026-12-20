@@ -52,7 +52,7 @@ func (l *lab) has(key string) bool { return l.byKey[key] != nil }
 
 // secret reports whether what is typed must stay out of the log.
 func (l *lab) secret() bool {
-	return (l.has("kind") && l.s("kind") == "password") || (l.has("mask") && l.b("mask"))
+	return (l.has("kind") && l.s("kind") == "password") || (l.has("mask") && l.byKey["mask"].kind == pFlag && l.b("mask"))
 }
 
 // attrs are the listeners for the browser events that are switched on.

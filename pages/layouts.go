@@ -21,13 +21,13 @@ var layoutGapCode = map[string]string{"none": "widgets.GapNone", "xs": "widgets.
 
 var (
 	layoutTools = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: start; gap: var(--fw-space-md) var(--fw-space-xl); border-top: var(--fw-line-rule); padding-block: var(--fw-space-md)")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: start; gap: var(--fw-space-md) var(--fw-space-xl); border-top: var(--fw-line-rule); padding-block: var(--fw-space-md)"))
 	}}
 	layoutStage = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("background: var(--fw-surface); padding: var(--fw-space-md); border: var(--fw-line-subtle); min-width: 0; overflow-wrap: anywhere")
+		return css.Style(css.Decls("background: var(--fw-surface); padding: var(--fw-space-md); border: var(--fw-line-subtle); min-width: 0; overflow-wrap: anywhere"))
 	}}
 	layoutFrame = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin-inline: auto; min-width: 0", ds.Attr(`[data-width="narrow"]`, "max-width: var(--fw-size-panel)"), ds.Attr(`[data-width="medium"]`, "max-width: var(--fw-size-measure)"))
+		return css.Style(css.Decls("margin-inline: auto; min-width: 0"), css.AttrSel(`[data-width="narrow"]`, css.Decls("max-width: var(--fw-size-panel)")), css.AttrSel(`[data-width="medium"]`, css.Decls("max-width: var(--fw-size-measure)")))
 	}}
 )
 
@@ -60,6 +60,9 @@ func LayoutsPage(ctx context.Context) h.Node {
 		func(ctx context.Context, row rx.Read[selection], _ rx.Read[int]) h.Node {
 			s := row.Get(rx.Untracked())
 			r := layoutRecipeFor(s.pattern)
+			if s.pattern == "landing" {
+				r.landing = newLandingRecipe(ctx)
+			}
 			for i := range r.blocks {
 				b := &r.blocks[i]
 				b.label = kit.Msg("layout." + b.key).Resolve(ctx)
@@ -80,13 +83,14 @@ func LayoutsPage(ctx context.Context) h.Node {
 		h.Header(headWrap.Sheet(), h.P(headKick.Sheet(), kit.Msg("layout.kicker").Node(ctx)),
 			h.H1(headTitle.Sheet(), kit.Msg("layout.title").Node(ctx)), h.P(headLead.Sheet(), kit.Msg("layout.lead").Node(ctx))),
 		h.Div(layoutTools.Sheet(),
-			layoutPicker(ctx, "pattern", pattern, "dashboard", "cards", "form", "sidebar", "filters"),
+			layoutPicker(ctx, "pattern", pattern, "dashboard", "cards", "form", "sidebar", "filters", "landing"),
 			layoutPicker(ctx, "gap", gap, "sm", "md", "lg"),
 			layoutPicker(ctx, "width", width, "narrow", "medium", "wide")),
 		preview)
 }
 
 type layoutRecipe struct {
+	landing *landingRecipe
 	columns int
 	wrap    bool
 	blocks  []layoutBlock
@@ -120,6 +124,9 @@ func layoutRecipeFor(pattern string) layoutRecipe {
 }
 
 func (r layoutRecipe) render(ctx context.Context, gap string) h.Node {
+	if r.landing != nil {
+		return r.landing.render(ctx, gap)
+	}
 	if r.wrap {
 		o := widgets.StackOpts{Gap: layoutGaps[gap], Row: true, Wrap: true}
 		for _, b := range r.blocks {
@@ -178,6 +185,9 @@ func (b layoutBlock) code() string {
 }
 
 func (r layoutRecipe) code(gap string) string {
+	if r.landing != nil {
+		return r.landing.code(gap)
+	}
 	var out strings.Builder
 	if r.wrap {
 		out.WriteString("widgets.Stack(ctx, widgets.StackOpts{\n\tRow: true, Wrap: true,\n")

@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -14,20 +15,35 @@ import (
 func segmentedLab() *lab {
 	return newLab("segmented", "Segmented", []*param{
 		textParam("label", "Label", "Range", false),
+		textParam("optionDescription", "Options[0].Description", "Choose a reporting interval.", false),
+		textParam("starting", "Value", "b", true),
 		textParam("first", "Options[0]", "Day", true),
 		textParam("second", "Options[1]", "Week", true),
 		textParam("third", "Options[2]", "Month", true),
 		flagParam("lastDisabled", "Options[2].Disabled", false, true),
 		flagParam("wrap", "Wrap", false, true),
+		choiceParam("orientation", "Orientation", "horizontal", true, "horizontal", "vertical"),
+		flagParam("equalWidth", "EqualWidth", false, true),
+		flagParam("dynamic", "OptionsFn", false, true),
+		flagParam("rtl", "RightToLeft", false, true),
 		callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		opts := []kit.Option{
-			{Value: "a", Label: kit.Lit(l.s("first"))},
+			{Value: "a", Label: kit.Lit(l.s("first")), Description: kit.Lit(l.s("optionDescription"))},
 			{Value: "b", Label: kit.Lit(l.s("second"))},
 			{Value: "c", Label: kit.Lit(l.s("third")), Disabled: l.b("lastDisabled")},
 		}
-		o := kit.SegmentedOpts{Common: l.common(), Label: l.text("label"), Value: rx.New("b"), Options: opts, Wrap: l.b("wrap")}
+		orientation := kit.Horizontal
+		if l.s("orientation") == "vertical" {
+			orientation = kit.Vertical
+		}
+		o := kit.SegmentedOpts{Common: l.common(), Label: l.text("label"), Value: rx.New(l.s("starting")), Options: opts, Wrap: l.b("wrap"), Orientation: orientation, EqualWidth: l.b("equalWidth"), RightToLeft: l.b("rtl")}
+		if l.b("dynamic") {
+			dynamic := rx.NewMemoEqual(ctx, nil, func(*rx.Track) []kit.Option { return opts })
+			o.Options = nil
+			o.OptionsFn = dynamic.Get
+		}
 		if l.b("onChange") {
 			o.OnChange = l.logValue("OnChange")
 		}
@@ -36,14 +52,27 @@ func segmentedLab() *lab {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
-		g.add("Value", "span // *rx.Signal[string]")
-		third := `{Value: "c", Label: ` + quote(l.sT(t, "third"))
+		g.add("Value", "rx.New("+strconv.Quote(l.sT(t, "starting"))+")")
+		third := `{Value: "c", Label: kit.Lit(` + strconv.Quote(l.sT(t, "third")) + `)`
 		if l.bT(t, "lastDisabled") {
 			third += ", Disabled: true"
 		}
-		g.add("Options", "[]kit.Option{\n\t\t{Value: \"a\", Label: "+quote(l.sT(t, "first"))+"},\n\t\t{Value: \"b\", Label: "+quote(l.sT(t, "second"))+"},\n\t\t"+third+"},\n\t}")
+		if !l.bT(t, "dynamic") {
+			g.add("Options", "[]kit.Option{\n\t\t{Value: \"a\", Label: kit.Lit("+strconv.Quote(l.sT(t, "first"))+"), Description: kit.Lit("+strconv.Quote(l.sT(t, "optionDescription"))+")},\n\t\t{Value: \"b\", Label: kit.Lit("+strconv.Quote(l.sT(t, "second"))+")},\n\t\t"+third+"},\n\t}")
+		} else {
+			g.add("OptionsFn", "func(*rx.Track) []kit.Option { return []kit.Option{{Value: \"a\", Label: kit.Lit("+strconv.Quote(l.sT(t, "first"))+"), Description: kit.Lit("+strconv.Quote(l.sT(t, "optionDescription"))+")}, {Value: \"b\", Label: kit.Lit("+strconv.Quote(l.sT(t, "second"))+")}, "+third+"}} }")
+		}
 		if l.bT(t, "wrap") {
 			g.add("Wrap", "true")
+		}
+		if l.sT(t, "orientation") == "vertical" {
+			g.add("Orientation", "kit.Vertical")
+		}
+		if l.bT(t, "equalWidth") {
+			g.add("EqualWidth", "true")
+		}
+		if l.bT(t, "rtl") {
+			g.add("RightToLeft", "true")
 		}
 		l.addCallback(t, g, "onChange", "OnChange", "func(value string) { /* the chosen option */ }")
 		return g.render("kit.Segmented(ctx, kit.SegmentedOpts")

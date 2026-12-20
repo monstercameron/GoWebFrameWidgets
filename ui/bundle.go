@@ -23,7 +23,7 @@ func newBundle() *i18n.Bundle {
 	for _, l := range supportedLocales {
 		code := l[0]
 		msgs := map[string]string{}
-		for _, src := range []map[string]string{kit.Catalog(code), pages.Catalog(code), barCatalog(code), widgets.Catalog(code), charts.Catalog(code), newsCatalog(code)} {
+		for _, src := range []map[string]string{kit.Catalog(code), pages.Catalog(code), pages.TreeSelectCatalog(code), pages.TransferListCatalog(code), pages.SankeyCatalog(code), pages.ComboCatalog(code), pages.WaterfallCatalog(code), pages.TreemapCatalog(code), pages.BoxPlotCatalog(code), pages.RangeBandCatalog(code), pages.CandlestickCatalog(code), barCatalog(code), widgets.Catalog(code), charts.Catalog(code), newsCatalog(code)} {
 			for k, v := range src {
 				msgs[k] = v
 			}

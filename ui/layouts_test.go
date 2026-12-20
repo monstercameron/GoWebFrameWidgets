@@ -24,14 +24,14 @@ func TestLayoutPageSSR(t *testing.T) {
 	}
 }
 
-func TestCatalogueProposals(t *testing.T) {
-	for _, tc := range []struct{ path, last, proposal, issue string }{
+func TestCatalogueTrackingLinks(t *testing.T) {
+	for _, tc := range []struct{ path, last, component, issue string }{
 		{"/controls", "kit.Kbd", "MaskedInput", "29"}, {"/widgets", "widgets.Divider", "UploadQueue", "87"}, {"/charts", "charts.Funnel", "Waterfall", "99"},
 	} {
 		html := testkit.New(t, testkit.WithApp(NewApp())).RenderSSR(tc.path).HTML
-		last, proposal := strings.Index(html, tc.last), strings.Index(html, tc.proposal)
-		if last < 0 || proposal <= last || !strings.Contains(html, "github.com/monstercameron/GoWebFrameWidgets/issues/"+tc.issue) {
-			t.Errorf("%s: want linked proposals following %s", tc.path, tc.last)
+		last, link := strings.Index(html, tc.last), strings.Index(html, "github.com/monstercameron/GoWebFrameWidgets/issues/"+tc.issue)
+		if last < 0 || link <= last || !strings.Contains(html, "kit."+tc.component) && !strings.Contains(html, "widgets."+tc.component) && !strings.Contains(html, "charts."+tc.component) {
+			t.Errorf("%s: want the component and its tracking link following %s", tc.path, tc.last)
 		}
 	}
 }

@@ -13,7 +13,7 @@ import (
 )
 
 // flush drops a paragraph's own margins: the disclosure body already pads it.
-var flush = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0") }}
+var flush = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("margin: 0")) }}
 
 // disclosureLab shows the browser's details and summary. With a group name two
 // disclosures are rendered so the one-at-a-time behaviour is visible.
@@ -22,11 +22,24 @@ func disclosureLab() *lab {
 		textParam("summary", "Summary", "Calibration notes", false).in("content"),
 		textParam("body", "Body", "Zero the dial against the reference block before every session.", false).in("content"),
 		flagParam("open", "Open", false, true).in("states"),
+		choiceParam("mount", "Mount", "eager", true, "eager", "lazy-once", "dispose-on-close").in("behaviour"),
+		choiceParam("indicator", "Indicator", "start", true, "start", "end").in("appearance"),
 		textParam("group", "Group", "", true).in("behaviour"),
 		callback("onToggle", "OnToggle"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Group: l.s("group"),
+		mount := kit.DisclosureEager
+		switch l.s("mount") {
+		case "lazy-once":
+			mount = kit.DisclosureLazyOnce
+		case "dispose-on-close":
+			mount = kit.DisclosureDisposeOnClose
+		}
+		indicator := kit.DisclosureIndicatorStart
+		if l.s("indicator") == "end" {
+			indicator = kit.DisclosureIndicatorEnd
+		}
+		o := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Mount: mount, Indicator: indicator, Group: l.s("group"),
 			Body: func(context.Context) h.Node { return h.P(ds.Soft, flush.Sheet(), h.Text(l.sFn("body"))) }}
 		if l.b("onToggle") {
 			o.OnToggle = l.logBool("OnToggle")
@@ -50,6 +63,14 @@ func disclosureLab() *lab {
 		g.add("Summary", quote(l.sT(t, "summary")))
 		if l.bT(t, "open") {
 			g.add("Open", "true")
+		}
+		if m := l.sT(t, "mount"); m == "lazy-once" {
+			g.add("Mount", "kit.DisclosureLazyOnce")
+		} else if m == "dispose-on-close" {
+			g.add("Mount", "kit.DisclosureDisposeOnClose")
+		}
+		if l.sT(t, "indicator") == "end" {
+			g.add("Indicator", "kit.DisclosureIndicatorEnd")
 		}
 		if s := l.sT(t, "group"); s != "" {
 			g.add("Group", strconv.Quote(s))

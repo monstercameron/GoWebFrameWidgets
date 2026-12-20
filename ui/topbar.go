@@ -23,39 +23,41 @@ var narrow = ds.BelowLG
 
 var (
 	barStyle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: sticky; top: 0; z-index: var(--fw-z-sticky); background: var(--fw-bar-bg); color: var(--fw-bar-fg); border-bottom: var(--fw-line-subtle); font-family: var(--fw-font-body); padding-top: env(safe-area-inset-top)", css.Media(ds.BelowMD, ds.Decl("position: relative")...), css.Media(ds.Short, ds.Decl("position: relative")...))
+		return css.Style(css.Decls("position: sticky; top: 0; z-index: var(--fw-z-sticky); background: var(--fw-bar-bg); color: var(--fw-bar-fg); border-bottom: var(--fw-line-subtle); font-family: var(--fw-font-body); padding-top: env(safe-area-inset-top)"), css.Media(ds.BelowMD, css.Decls("position: relative")), css.Media(ds.Short, css.Decls("position: relative")))
 	}}
 	// The bar's content is centred and follows the page width, so on an ultrawide
 	// screen the brand and the controls stay together instead of at the far edges.
 	barInner = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs) var(--fw-space-lg); min-height: var(--fw-size-bar); max-width: var(--fw-page-max); margin: 0 auto; padding-inline: var(--fw-inset-x)", css.Media(narrow, ds.Decl("padding-block: var(--fw-space-xs)")...), css.Media(ds.AtXL, ds.Decl("max-width: var(--fw-page-wide)")...), css.Media(ds.At2XL, ds.Decl("max-width: var(--fw-page-ultra)")...))
+		return css.Style(css.Decls("position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs) var(--fw-space-lg); min-height: var(--fw-size-bar); max-width: var(--fw-page-max); margin: 0 auto; padding-inline: var(--fw-inset-x)"), css.Media(narrow, css.Decls("padding-block: var(--fw-space-xs)")), css.Media(ds.AtXL, css.Decls("max-width: var(--fw-page-wide)")), css.Media(ds.At2XL, css.Decls("max-width: var(--fw-page-ultra)")))
 	}}
 	brandRow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-sm); color: var(--fw-bar-fg)")
+		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-sm); color: var(--fw-bar-fg)"))
 	}}
 	brandTxt = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-none)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-none)"))
 	}}
 	verPlate = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted); font-variant-numeric: tabular-nums")
+		return css.Style(css.Decls("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted); font-variant-numeric: tabular-nums"))
 	}}
 	tabsNav = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-2xs); margin-inline-start: auto", css.Media(narrow, ds.Decl("order: 4; flex-basis: 100%; margin-inline-start: 0; flex-wrap: wrap")...))
+		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-2xs); margin-inline-start: auto"), css.Media(narrow, css.Decls("order: 4; flex-basis: 100%; margin-inline-start: 0; flex-wrap: wrap")))
 	}}
 	tabLink = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-bar-dim); text-decoration: none; border-radius: var(--fw-radius-sm); white-space: nowrap",
-			ds.Hover("color: var(--fw-bar-fg); background: var(--fw-bar-hover)"), ds.FocusRing, ds.Touch(), css.Media(ds.Coarse, ds.Decl("display: inline-flex; align-items: center")...),
-			ds.Attr(`[aria-current="page"]`, "color: var(--fw-bar-fg); box-shadow: var(--fw-shadow-current)"))
+		return css.Style(css.Decls("padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-bar-dim); text-decoration: none; border-radius: var(--fw-radius-sm); white-space: nowrap"),
+			css.Hover(css.Decls("color: var(--fw-bar-fg); background: var(--fw-bar-hover)")), ds.FocusRing, ds.Touch(), css.Media(ds.Coarse, css.Decls("display: inline-flex; align-items: center")),
+			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-bar-fg); box-shadow: var(--fw-shadow-current)")))
 	}}
 
 	rightGroup = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)", css.Media(narrow, ds.Decl("margin-inline-start: auto")...))
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)"), css.Media(narrow, css.Decls("margin-inline-start: auto")))
 	}}
 
-	markSize  = ds.Lazy{Build: func() css.Sheet { return ds.SX("width: var(--fw-size-mark); height: var(--fw-size-mark)") }}
-	needle    = ds.Lazy{Build: func() css.Sheet { return ds.SX("stroke: var(--fw-bar-accent)") }}
+	markSize = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("width: var(--fw-size-mark); height: var(--fw-size-mark)"))
+	}}
+	needle    = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("stroke: var(--fw-bar-accent)")) }}
 	newsBadge = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("min-width: var(--fw-space-md); padding: 0 var(--fw-space-xs); text-align: center; font-family: var(--fw-font-body); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); background: var(--fw-red); color: var(--fw-red-ink); border-radius: var(--fw-radius-full)")
+		return css.Style(css.Decls("min-width: var(--fw-space-md); padding: 0 var(--fw-space-xs); text-align: center; font-family: var(--fw-font-body); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); background: var(--fw-red); color: var(--fw-red-ink); border-radius: var(--fw-radius-full)"))
 	}}
 )
 

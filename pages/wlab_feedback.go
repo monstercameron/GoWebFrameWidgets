@@ -29,13 +29,19 @@ func toasterLab() *lab {
 		choose("position", "Position", "bottom-end", "bottom-end", "bottom-start", "bottom", "top-end", "top-start", "top"),
 		choose("max", "Max", "3", "1", "3", "5"),
 		choose("duration", "Duration", "default", "default", "short", "stay"),
+		choose("dismissPolicy", "DismissPolicy", "inherit", "inherit", "show", "hide"),
+		choose("width", "Width", "default", "default", "menu", "panel"),
+		choose("gap", "Gap", "sm", "none", "xs", "sm", "md", "lg"),
+		choose("inset", "Inset", "md", "xs", "sm", "md", "lg"),
 		toggle("actionLabel", "ActionLabel", true),
+		toggle("replace", "ReplaceSameID", false),
+		toggle("keepOnAction", "KeepOnAction", false),
 		flagParam("noDismiss", "NoDismiss", false, true).in("behaviour"),
 		flagParam("newestFirst", "NewestFirst", false, true).in("behaviour"),
 	}
 	return widgetLab("feedback", "toaster", "Toaster", events(params, "OnDismiss", "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.ToasterOpts{Common: demo(l), Position: positions[l.s("position")], Max: l.num("max"), NoDismiss: l.b("noDismiss"), NewestFirst: l.b("newestFirst")}
+			o := widgets.ToasterOpts{Common: demo(l), Position: positions[l.s("position")], Max: l.num("max"), NoDismiss: l.b("noDismiss"), NewestFirst: l.b("newestFirst"), Width: widgets.ToastWidth(l.s("width")), Gap: widgets.Gap(l.s("gap")), Inset: widgets.ToastInset(l.s("inset"))}
 			if l.b("onDismiss") {
 				o.OnDismiss = l.logValue("OnDismiss")
 			}
@@ -43,11 +49,19 @@ func toasterLab() *lab {
 			count := 0
 			show := func() {
 				count++
-				toast := widgets.Toast{Title: kit.Lit(l.s("title") + " " + strconv.Itoa(count)), Text: l.text("text"), Tone: tones[l.s("tone")], Duration: durations[l.s("duration")]}
+				toast := widgets.Toast{Title: kit.Lit(l.s("title") + " " + strconv.Itoa(count)), Text: l.text("text"), Tone: tones[l.s("tone")], Duration: durations[l.s("duration")], KeepOnAction: l.b("keepOnAction"), DismissPolicy: widgets.ToastDismissPolicy(l.s("dismissPolicy"))}
+				if l.b("replace") {
+					toast.ID = "demo-toast"
+				}
 				if l.b("actionLabel") {
 					toast.ActionLabel = kit.Lit("Undo")
 					if l.b("onAction") {
-						toast.OnAction = func() { l.logf("OnAction()") }
+						toast.OnAction = func() {
+							l.logf("OnAction()")
+							if l.b("replace") {
+								toaster.Show(widgets.Toast{ID: "demo-toast", Title: kit.Lit("Reading restored"), Tone: widgets.ToneSuccess})
+							}
+						}
 					}
 				}
 				l.logf("Show() = " + strconv.Quote(toaster.Show(toast)))
@@ -61,6 +75,9 @@ func toasterLab() *lab {
 			g := sourceFor(t, l)
 			g.from("position", "Position", positionCode)
 			g.number("max", "Max", "3")
+			g.from("width", "Width", map[string]string{"menu": "widgets.ToastWidthMenu", "panel": "widgets.ToastWidthPanel"})
+			g.from("gap", "Gap", map[string]string{"none": "widgets.GapNone", "xs": "widgets.GapXS", "sm": "widgets.GapSM", "md": "widgets.GapMD", "lg": "widgets.GapLG"})
+			g.from("inset", "Inset", map[string]string{"xs": "widgets.ToastInsetXS", "sm": "widgets.ToastInsetSM", "md": "widgets.ToastInsetMD", "lg": "widgets.ToastInsetLG"})
 			g.yes("noDismiss", "NoDismiss")
 			g.yes("newestFirst", "NewestFirst")
 			g.on("OnDismiss", "func(id string) { /* the user closed it */ }")
@@ -77,10 +94,23 @@ func toasterLab() *lab {
 			if v := durationCode[g.val("duration")]; v != "" {
 				toast.add("Duration", v)
 			}
+			if g.has("replace") {
+				toast.add("ID", strconv.Quote("demo-toast"))
+			}
+			if v := map[string]string{"show": "widgets.ToastDismissShow", "hide": "widgets.ToastDismissHide"}[g.val("dismissPolicy")]; v != "" {
+				toast.add("DismissPolicy", v)
+			}
 			if g.has("actionLabel") {
 				toast.add("ActionLabel", quote("Undo"))
+				if g.has("keepOnAction") {
+					toast.add("KeepOnAction", "true")
+				}
 				if g.has("onAction") {
-					toast.add("OnAction", "func() { /* take it back */ }")
+					if g.has("replace") {
+						toast.add("OnAction", `func() { toaster.Show(widgets.Toast{ID: "demo-toast", Title: kit.Lit("Reading restored")}) }`)
+					} else {
+						toast.add("OnAction", "func() { /* take it back */ }")
+					}
 				}
 			}
 			return "toaster := " + g.render("widgets.NewToaster(ctx, widgets.ToasterOpts") + "\n\n// Once, anywhere in the page:\ntoaster.Node(ctx)\n\n// Whenever there is news:\n" + toast.render("toaster.Show(widgets.Toast")
@@ -93,6 +123,9 @@ func alertLab() *lab {
 		content("text", "Text", "This gauge was last checked 92 days ago."),
 		toneParam("warning"),
 		choose("variant", "Variant", "soft", "soft", "outline", "accent"),
+		choose("announce", "Announce", "auto", "auto", "polite", "assertive", "silent"),
+		choose("actionPlacement", "ActionPlacement", "below", "below", "trailing"),
+		content("icon", "Icon", ""),
 		toggle("noIcon", "NoIcon", false),
 		toggle("banner", "Banner", false),
 		toggle("actions", "Actions", true),
@@ -103,12 +136,12 @@ func alertLab() *lab {
 		func(ctx context.Context, l *lab) h.Node {
 			open := rx.New(true)
 			o := widgets.AlertOpts{Common: demo(l), Open: open, Title: l.text("title"), Text: l.text("text"), Tone: tones[l.s("tone")],
-				NoIcon: l.b("noIcon"), Banner: l.b("banner"), Dismissible: l.b("dismissible"), Live: l.b("live")}
+				NoIcon: l.b("noIcon"), Banner: l.b("banner"), Dismissible: l.b("dismissible"), Live: l.b("live"), Icon: l.s("icon"), Announce: widgets.Announcement(l.s("announce")), ActionPlacement: widgets.AlertActionPlacement(l.s("actionPlacement"))}
 			if v := l.s("variant"); v != "soft" {
 				o.Variant = widgets.AlertVariant(v)
 			}
 			if l.b("actions") {
-				o.Actions = []widgets.Action{{ID: "check", Label: kit.Lit("Check now"), Variant: kit.Secondary}}
+				o.Actions = []widgets.Action{{ID: "check", Label: kit.Lit("Check now"), Variant: kit.Secondary}, {ID: "details", Label: kit.Lit("View details"), Variant: kit.Ghost}}
 			}
 			if l.b("onDismiss") {
 				o.OnDismiss = func() { l.logf("OnDismiss()") }
@@ -124,31 +157,45 @@ func alertLab() *lab {
 			g := sourceFor(t, l)
 			g.str("title", "Title")
 			g.str("text", "Text")
+			g.add("Open", "open")
 			g.from("tone", "Tone", toneCode)
 			g.from("variant", "Variant", map[string]string{"outline": "widgets.AlertOutline", "accent": "widgets.AlertAccent"})
+			g.plain("icon", "Icon")
+			g.from("announce", "Announce", map[string]string{"polite": "widgets.AnnouncementPolite", "assertive": "widgets.AnnouncementAssertive", "silent": "widgets.AnnouncementSilent"})
+			g.from("actionPlacement", "ActionPlacement", map[string]string{"trailing": "widgets.AlertActionsTrailing"})
 			g.yes("noIcon", "NoIcon")
 			g.yes("banner", "Banner")
 			if g.has("actions") {
-				g.add("Actions", `[]widgets.Action{{ID: "check", Label: kit.Lit("Check now"), Variant: kit.Secondary}}`)
+				g.add("Actions", `[]widgets.Action{{ID: "check", Label: kit.Lit("Check now"), Variant: kit.Secondary}, {ID: "details", Label: kit.Lit("View details"), Variant: kit.Ghost}}`)
 			}
 			g.yes("dismissible", "Dismissible")
 			g.yes("live", "Live")
 			g.on("OnDismiss", "func() { /* it was closed */ }")
 			g.on("OnAction", "func(id string) { /* \"check\" */ }")
-			return g.call("Alert", "AlertOpts")
+			return "open := rx.New(true)\n\n" + g.call("Alert", "AlertOpts") + "\n\n// Reopen it after dismissal:\nopen.Set(true)"
 		})
 }
 
 func spinnerLab() *lab {
-	params := []*param{content("label", "Label", "Reading the gauge"), toggle("showLabel", "ShowLabel", true)}
+	params := []*param{content("label", "Label", "Reading the gauge"), toggle("showLabel", "ShowLabel", true), choose("labelPosition", "LabelPosition", "inline", "inline", "below"), choose("gap", "Gap", "default", "default", "none", "xs", "md", "lg"), toggle("still", "Still", false)}
 	return widgetLab("feedback", "spinner", "Spinner", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			return widgets.Spinner(ctx, widgets.SpinnerOpts{Common: demo(l), Label: l.text("label"), ShowLabel: l.b("showLabel")})
+			o := widgets.SpinnerOpts{Common: demo(l), Label: l.text("label"), ShowLabel: l.b("showLabel"), LabelPosition: widgets.SpinnerLabelPosition(l.s("labelPosition")), Still: l.b("still")}
+			if l.s("gap") != "default" {
+				gap := widgets.Gap(l.s("gap"))
+				o.Gap = &gap
+			}
+			return widgets.Spinner(ctx, o)
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.yes("showLabel", "ShowLabel")
+			g.from("labelPosition", "LabelPosition", map[string]string{"below": "widgets.SpinnerLabelBelow"})
+			if v := map[string]string{"none": "widgets.GapNone", "xs": "widgets.GapXS", "md": "widgets.GapMD", "lg": "widgets.GapLG"}[g.val("gap")]; v != "" {
+				g.add("Gap", "&"+v)
+			}
+			g.yes("still", "Still")
 			return g.call("Spinner", "SpinnerOpts")
 		})
 }
@@ -158,13 +205,25 @@ func skeletonLab() *lab {
 		content("label", "Label", "Loading readings"),
 		choose("shape", "Shape", "text", "text", "block", "circle"),
 		choose("lines", "Lines", "3", "1", "3", "5"),
+		choose("lastLine", "LastLine", "half", "full", "half", "short"),
+		choose("blockHeight", "BlockHeight", "default", "default", "short", "tall"),
+		choose("diameter", "Diameter", "default", "default", "small", "large"),
 		toggle("still", "Still", false),
 	}
 	return widgetLab("feedback", "skeleton", "Skeleton", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.SkeletonOpts{Common: demo(l), Label: l.text("label"), Lines: l.num("lines"), Still: l.b("still")}
+			o := widgets.SkeletonOpts{Common: demo(l), Label: l.text("label"), Still: l.b("still")}
 			if v := l.s("shape"); v != "text" {
 				o.Shape = widgets.SkeletonShape(v)
+			} else {
+				o.Lines = l.num("lines")
+				o.LastLine = widgets.SkeletonMeasure(l.s("lastLine"))
+			}
+			if l.s("shape") == "block" {
+				o.BlockHeight = widgets.SkeletonBlockHeight(l.s("blockHeight"))
+			}
+			if l.s("shape") == "circle" {
+				o.Diameter = widgets.SkeletonDiameter(l.s("diameter"))
 			}
 			return wide(widgets.Skeleton(ctx, o))
 		},
@@ -172,7 +231,16 @@ func skeletonLab() *lab {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.from("shape", "Shape", map[string]string{"block": "widgets.SkeletonBlock", "circle": "widgets.SkeletonCircle"})
-			g.number("lines", "Lines", "3")
+			if g.val("shape") == "text" {
+				g.number("lines", "Lines", "3")
+				g.from("lastLine", "LastLine", map[string]string{"full": "widgets.SkeletonMeasureFull", "short": "widgets.SkeletonMeasureShort"})
+			}
+			if g.val("shape") == "block" {
+				g.from("blockHeight", "BlockHeight", map[string]string{"short": "widgets.SkeletonBlockHeightShort", "tall": "widgets.SkeletonBlockHeightTall"})
+			}
+			if g.val("shape") == "circle" {
+				g.from("diameter", "Diameter", map[string]string{"small": "widgets.SkeletonDiameterSmall", "large": "widgets.SkeletonDiameterLarge"})
+			}
 			g.yes("still", "Still")
 			return g.call("Skeleton", "SkeletonOpts")
 		})
@@ -181,9 +249,13 @@ func skeletonLab() *lab {
 func emptyStateLab() *lab {
 	params := []*param{
 		content("icon", "Icon", "\u25ce"),
+		flagParam("leading", "Leading", false, true).in("content"),
 		content("title", "Title", "No readings yet"),
 		content("text", "Text", "Zero the dial, then record your first reading."),
 		choose("headingLevel", "HeadingLevel", "3", "2", "3", "4"),
+		choose("alignment", "Alignment", "center", "center", "start"),
+		choose("layout", "Layout", "stacked", "stacked", "side-by-side"),
+		choose("gap", "Gap", "md", "xs", "md", "lg"),
 		toggle("actions", "Actions", true),
 		toggle("bordered", "Bordered", true),
 		toggle("compact", "Compact", false),
@@ -191,9 +263,13 @@ func emptyStateLab() *lab {
 	return widgetLab("feedback", "emptystate", "EmptyState", events(params, "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.EmptyOpts{Common: demo(l), Icon: l.s("icon"), Title: l.text("title"), Text: l.text("text"), HeadingLevel: l.num("headingLevel"),
+				Alignment: widgets.EmptyAlignment(l.s("alignment")), Layout: widgets.EmptyLayout(l.s("layout")), Gap: gapFromLab(l.s("gap")),
 				Bordered: l.b("bordered"), Compact: l.b("compact")}
+			if l.b("leading") {
+				o.Leading = func(context.Context) h.Node { return h.Span(ds.Soft, h.T("◉")) }
+			}
 			if l.b("actions") {
-				o.Actions = []widgets.Action{{ID: "record", Label: kit.Lit("Record reading")}}
+				o.Actions = []widgets.Action{{ID: "record", Label: kit.Lit("Record reading")}, {ID: "import", Label: kit.Lit("Import readings"), Variant: kit.Ghost}}
 			}
 			if l.b("onAction") {
 				o.OnAction = l.logValue("OnAction")
@@ -206,8 +282,14 @@ func emptyStateLab() *lab {
 			g.str("title", "Title")
 			g.str("text", "Text")
 			g.number("headingLevel", "HeadingLevel", "3")
+			g.from("alignment", "Alignment", map[string]string{"start": "widgets.EmptyStart"})
+			g.from("layout", "Layout", map[string]string{"side-by-side": "widgets.EmptySideBySide"})
+			g.from("gap", "Gap", map[string]string{"xs": "widgets.GapXS", "md": "widgets.GapMD", "lg": "widgets.GapLG"})
+			if g.has("leading") {
+				g.add("Leading", "func(context.Context) h.Node { return h.Span(ds.Soft, h.T(\"◉\")) }")
+			}
 			if g.has("actions") {
-				g.add("Actions", `[]widgets.Action{{ID: "record", Label: kit.Lit("Record reading")}}`)
+				g.add("Actions", `[]widgets.Action{{ID: "record", Label: kit.Lit("Record reading")}, {ID: "import", Label: kit.Lit("Import readings"), Variant: kit.Ghost}}`)
 			}
 			g.yes("bordered", "Bordered")
 			g.yes("compact", "Compact")
@@ -218,7 +300,8 @@ func emptyStateLab() *lab {
 
 func badgeLab() *lab {
 	params := []*param{
-		content("label", "Label", "Alarms"),
+		content("label", "Label", ""),
+		content("removeLabel", "RemoveLabel", ""),
 		choose("count", "Count", "3", "none", "0", "3", "120"),
 		choose("max", "Max", "99", "9", "99", "999"),
 		toneParam("danger"),
@@ -226,11 +309,15 @@ func badgeLab() *lab {
 		toggle("dot", "Dot", false),
 		toggle("square", "Square", false),
 		flagParam("hideZero", "HideZero", false, true).in("behaviour"),
+		choose("placement", "Placement", "top-end", "top-end", "top-start", "bottom-end", "bottom-start"),
 	}
 	return widgetLab("feedback", "badge", "Badge", events(params, "OnRemove"),
 		func(ctx context.Context, l *lab) h.Node {
 			shown := rx.New(true)
-			o := widgets.BadgeOpts{Common: demo(l), Label: l.text("label"), Tone: tones[l.s("tone")], Max: l.num("max"), Dot: l.b("dot"), Square: l.b("square"), HideZero: l.b("hideZero")}
+			o := widgets.BadgeOpts{Common: demo(l), Label: l.text("label"), RemoveLabel: l.text("removeLabel"), Tone: tones[l.s("tone")], Max: l.num("max"), Dot: l.b("dot"), Square: l.b("square"), HideZero: l.b("hideZero"), Placement: widgets.BadgePlacement(l.s("placement")),
+				Anchor: func(ctx context.Context) h.Node {
+					return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-notification-anchor"}, Label: kit.Msg("wg.notifications"), Variant: kit.Ghost})
+				}}
 			if v := l.s("variant"); v != "soft" {
 				o.Variant = widgets.BadgeVariant(v)
 			}
@@ -249,6 +336,7 @@ func badgeLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
+			g.str("removeLabel", "RemoveLabel")
 			if g.val("count") != "none" {
 				g.add("Count", "count // rx.Getter[int], now "+g.val("count"))
 			}
@@ -258,6 +346,8 @@ func badgeLab() *lab {
 			g.yes("dot", "Dot")
 			g.yes("square", "Square")
 			g.yes("hideZero", "HideZero")
+			g.from("placement", "Placement", map[string]string{"top-start": "widgets.BadgeTopStart", "bottom-end": "widgets.BadgeBottomEnd", "bottom-start": "widgets.BadgeBottomStart"})
+			g.add("Anchor", `func(ctx context.Context) h.Node { return kit.Button(ctx, kit.ButtonOpts{Label: kit.Msg("wg.notifications")}) }`)
 			g.on("OnRemove", "func() { /* drop it */ }")
 			return g.call("Badge", "BadgeOpts")
 		})
@@ -267,22 +357,31 @@ func avatarLab() *lab {
 	params := []*param{
 		content("name", "Name", "Ada Lovelace"),
 		content("src", "Src", ""),
+		content("fallback", "Fallback", ""),
+		choose("background", "Background", "neutral", "neutral", "info", "success", "warning", "danger"),
 		content("statusLabel", "StatusLabel", "On shift"),
 		choose("status", "Status", "success", "neutral", "info", "success", "warning", "danger"),
 		toggle("square", "Square", false),
 	}
-	return widgetLab("feedback", "avatar", "Avatar", events(params),
+	return widgetLab("feedback", "avatar", "Avatar", events(params, "OnImageError"),
 		func(ctx context.Context, l *lab) h.Node {
-			return widgets.Avatar(ctx, widgets.AvatarOpts{Common: demo(l), Name: l.s("name"), Src: l.s("src"), Square: l.b("square"),
-				Status: tones[l.s("status")], StatusLabel: l.text("statusLabel")})
+			o := widgets.AvatarOpts{Common: demo(l), Name: l.s("name"), Src: l.s("src"), Fallback: l.text("fallback"), Background: tones[l.s("background")], Square: l.b("square"),
+				Status: tones[l.s("status")], StatusLabel: l.text("statusLabel")}
+			if l.b("onImageError") {
+				o.OnImageError = func(src string) { l.logf("OnImageError(" + strconv.Quote(src) + ")") }
+			}
+			return widgets.Avatar(ctx, o)
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.plain("name", "Name")
 			g.plain("src", "Src")
+			g.str("fallback", "Fallback")
+			g.from("background", "Background", toneCode)
 			g.yes("square", "Square")
 			g.from("status", "Status", toneCode)
 			g.str("statusLabel", "StatusLabel")
+			g.on("OnImageError", "func(src string) { /* image failed */ }")
 			return g.call("Avatar", "AvatarOpts")
 		})
 }

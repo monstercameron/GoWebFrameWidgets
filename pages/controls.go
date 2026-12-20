@@ -26,94 +26,94 @@ const installCmd = "go get github.com/monstercameron/GoWebFrameWidgets@latest"
 // tree, and know every control and everything it can change.
 var (
 	headWrap = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); padding-block: var(--fw-space-lg) var(--fw-space-md)")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-md); padding-block: var(--fw-space-lg) var(--fw-space-md)"))
 	}}
 	headKick = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)"))
 	}}
 	headTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-display); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-display); letter-spacing: var(--fw-tracking-display)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-display); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-display); letter-spacing: var(--fw-tracking-display)"))
 	}}
 	headLead = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; max-width: var(--fw-size-measure); font-size: var(--fw-text-lead); line-height: var(--fw-leading-normal); color: var(--fw-fg-soft)")
+		return css.Style(css.Decls("margin: 0; max-width: var(--fw-size-measure); font-size: var(--fw-text-lead); line-height: var(--fw-leading-normal); color: var(--fw-fg-soft)"))
 	}}
 
 	install = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); max-width: var(--fw-size-measure); padding-block: var(--fw-space-2xs); padding-inline: var(--fw-space-md) var(--fw-space-2xs); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm)")
+		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); max-width: var(--fw-size-measure); padding-block: var(--fw-space-2xs); padding-inline: var(--fw-space-md) var(--fw-space-2xs); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm)"))
 	}}
 	installCode = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--fw-font-code); font-size: var(--fw-text-sm)")
+		return css.Style(css.Decls("flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--fw-font-code); font-size: var(--fw-text-sm)"))
 	}}
-	installArt = ds.Lazy{Build: func() css.Sheet { return ds.SX("color: var(--fw-muted); user-select: none") }}
+	installArt = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("color: var(--fw-muted); user-select: none")) }}
 
 	statStrip = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; grid-template-columns: var(--fw-cols-stats); gap: var(--fw-border-width); margin: 0; padding: 0; list-style: none; background: var(--fw-border); border: var(--fw-line-rule)",
-			css.Media(ds.BelowMD, ds.Decl("grid-template-columns: var(--fw-cols-stats-narrow)")...))
+		return css.Style(css.Decls("display: grid; grid-template-columns: var(--fw-cols-stats); gap: var(--fw-border-width); margin: 0; padding: 0; list-style: none; background: var(--fw-border); border: var(--fw-line-rule)"),
+			css.Media(ds.BelowMD, css.Decls("grid-template-columns: var(--fw-cols-stats-narrow)")))
 	}}
 	statCell = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column-reverse; gap: var(--fw-space-2xs); padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg)")
+		return css.Style(css.Decls("display: flex; flex-direction: column-reverse; gap: var(--fw-space-2xs); padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg)"))
 	}}
 	statValue = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-none); font-variant-numeric: tabular-nums")
+		return css.Style(css.Decls("font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-none); font-variant-numeric: tabular-nums"))
 	}}
-	statLabel = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
+	statLabel = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("font-size: var(--fw-text-sm); color: var(--fw-muted)")) }}
 
 	bench = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; grid-template-columns: var(--fw-cols-bench); gap: var(--fw-space-lg) var(--fw-space-column); align-items: start; padding-top: var(--fw-space-md); border-top: var(--fw-line-rule)",
-			css.Media(ds.BelowLG, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))
+		return css.Style(css.Decls("display: grid; grid-template-columns: var(--fw-cols-bench); gap: var(--fw-space-lg) var(--fw-space-column); align-items: start; padding-top: var(--fw-space-md); border-top: var(--fw-line-rule)"),
+			css.Media(ds.BelowLG, css.Decls("grid-template-columns: var(--fw-cols-one)")))
 	}}
 	// The sidebar sticks under the top bar and scrolls on its own.
 	side = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: sticky; top: calc(var(--fw-size-bar) + var(--fw-space-md)); max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar) - var(--fw-space-lg)); overflow-y: auto; display: flex; flex-direction: column; gap: var(--fw-space-lg); min-width: 0; padding-inline-end: var(--fw-space-xs)",
-			css.Media(ds.BelowLG, ds.Decl("display: contents")...),
-			css.Media(ds.Short, ds.Decl("position: static; max-height: none; overflow: visible")...))
+		return css.Style(css.Decls("position: sticky; top: calc(var(--fw-size-bar) + var(--fw-space-md)); max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar) - var(--fw-space-lg)); overflow-y: auto; display: flex; flex-direction: column; gap: var(--fw-space-lg); min-width: 0; padding-inline-end: var(--fw-space-xs)"),
+			css.Media(ds.BelowLG, css.Decls("display: contents")),
+			css.Media(ds.Short, css.Decls("position: static; max-height: none; overflow: visible")))
 	}}
 	sideBlock = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0"))
 	}}
 	sideTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-tight)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-tight)"))
 	}}
 	sideNote = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); color: var(--fw-muted)")
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); color: var(--fw-muted)"))
 	}}
 
 	index = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: var(--fw-line-subtle)")
+		return css.Style(css.Decls("display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: var(--fw-line-subtle)"))
 	}}
-	indexItem = ds.Lazy{Build: func() css.Sheet { return ds.SX("border-bottom: var(--fw-line-subtle)") }}
+	indexItem = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("border-bottom: var(--fw-line-subtle)")) }}
 	indexBtn  = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; width: 100%; align-items: baseline; justify-content: space-between; gap: 0 var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-space-2xs); font: inherit; font-size: var(--fw-text-md); text-align: start; color: var(--fw-fg); background: none; border: none; cursor: pointer",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch())
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; width: 100%; align-items: baseline; justify-content: space-between; gap: 0 var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-space-2xs); font: inherit; font-size: var(--fw-text-md); text-align: start; color: var(--fw-fg); background: none; border: none; cursor: pointer"),
+			css.Hover(css.Decls("background: var(--fw-subtle-hover)")), ds.FocusRing, ds.Touch())
 	}}
 	// Both parts of an entry may break anywhere, so a long constructor such as
 	// widgets.CommandPalette wraps under the name instead of running past the
 	// sidebar.
-	indexName = ds.Lazy{Build: func() css.Sheet { return ds.SX("min-width: 0; overflow-wrap: anywhere") }}
+	indexName = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("min-width: 0; overflow-wrap: anywhere")) }}
 	indexCtor = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("min-width: 0; overflow-wrap: anywhere; font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--fw-muted)")
+		return css.Style(css.Decls("min-width: 0; overflow-wrap: anywhere; font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--fw-muted)"))
 	}}
 
 	controls = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-section); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-section); min-width: 0"))
 	}}
 	ctlSect = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; scroll-margin-top: calc(var(--fw-size-bar) + var(--fw-space-md))",
-			css.Media(ds.BelowLG, ds.Decl("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-size-browse) + var(--fw-space-md))")...),
-			css.Media(ds.BelowMD, ds.Decl("scroll-margin-top: calc(var(--fw-size-browse) + var(--fw-space-md))")...),
-			css.Media(ds.Short, ds.Decl("scroll-margin-top: var(--fw-space-md)")...))
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; scroll-margin-top: calc(var(--fw-size-bar) + var(--fw-space-md))"),
+			css.Media(ds.BelowLG, css.Decls("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-size-browse) + var(--fw-space-md))")),
+			css.Media(ds.BelowMD, css.Decls("scroll-margin-top: calc(var(--fw-size-browse) + var(--fw-space-md))")),
+			css.Media(ds.Short, css.Decls("scroll-margin-top: var(--fw-space-md)")))
 	}}
 	ctlHead = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fw-space-xs) var(--fw-space-md); padding-bottom: var(--fw-space-xs); border-bottom: var(--fw-line-rule)")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fw-space-xs) var(--fw-space-md); padding-bottom: var(--fw-space-xs); border-bottom: var(--fw-line-rule)"))
 	}}
 	ctlTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-tight)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-tight)"))
 	}}
 	ctlSig = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg-soft)")
+		return css.Style(css.Decls("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg-soft)"))
 	}}
 	ctlParams = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-flex; gap: var(--fw-space-2xs); margin-inline-start: auto; font-size: var(--fw-text-sm); color: var(--fw-muted)")
+		return css.Style(css.Decls("display: inline-flex; gap: var(--fw-space-2xs); margin-inline-start: auto; font-size: var(--fw-text-sm); color: var(--fw-muted)"))
 	}}
 )
 
@@ -160,7 +160,9 @@ func constructor(l *lab) string {
 	switch l.id {
 	case "date":
 		return "kit.DateField"
-	case "number", "color", "file":
+	case "money":
+		return "kit.Money"
+	case "number", "color", "file", "currency", "duration":
 		return "kit." + l.name + "Field"
 	case "radio":
 		return "kit.RadioGroup"

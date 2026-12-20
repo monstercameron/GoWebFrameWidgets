@@ -12,6 +12,7 @@ import (
 var controlOpts = map[string]any{
 	"button": kit.ButtonOpts{}, "segmented": kit.SegmentedOpts{}, "checkbox": kit.CheckboxOpts{}, "switch": kit.SwitchOpts{},
 	"radio": kit.RadioGroupOpts{}, "select": kit.SelectOpts{}, "textfield": kit.TextFieldOpts{}, "date": kit.DateFieldOpts{},
+	"signaturepad": kit.SignaturePadOpts{}, "timezoneselect": kit.TimeZoneSelectOpts{}, "duration": kit.DurationFieldOpts{}, "currency": kit.CurrencyFieldOpts{}, "money": kit.MoneyOpts{}, "maskedinput": kit.MaskedInputOpts{},
 	"number": kit.NumberFieldOpts{}, "slider": kit.SliderOpts{}, "color": kit.ColorFieldOpts{}, "file": kit.FileFieldOpts{},
 	"progress": kit.ProgressOpts{}, "meter": kit.MeterOpts{}, "disclosure": kit.DisclosureOpts{},
 	"search": kit.SearchFieldOpts{}, "rating": kit.RatingOpts{}, "range": kit.RangeSliderOpts{}, "combobox": kit.ComboboxOpts{},

@@ -5,11 +5,11 @@ package pages
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -21,7 +21,14 @@ import (
 // widgetLabs is one lab for each widget, in picker order.
 func widgetLabs() []*lab {
 	return []*lab{
-		dialogLab(), drawerLab(), popoverLab(), tooltipLab(), commandLab(),
+		dialogLab(), drawerLab(),
+		avatarGroupLab(), conversationLab(), dashboardGridLab(), expressionEditorLab(),
+		FilterBarLab(), iconLab(), imageGalleryLab(), matrixTableLab(),
+		dataGridLab(), nodeEditorLab(), periodPickerLab(), RecordRowLab(),
+		reviewQueueLab(), ruleBuilderLab(), statusPipelineLab(), TransferListLab(),
+		TreeSelectLab(), boardLab(), uploadQueueLab(), importWizardLab(),
+		repeaterLab(), editablePanelLab(), sortableListLab(), splitButtonLab(),
+		tokenFieldLab(), popoverLab(), tooltipLab(), commandLab(),
 		menuLab(), contextMenuLab(), menubarLab(), toolbarLab(), tabsLab(), breadcrumbsLab(), paginationLab(), stepperLab(), treeLab(),
 		formLab(), calendarLab(), tagInputLab(),
 		toasterLab(), alertLab(), spinnerLab(), skeletonLab(), emptyStateLab(), badgeLab(), avatarLab(),
@@ -34,6 +41,17 @@ func widgetLabs() []*lab {
 }
 
 func widgetLab(category, id, name string, specific []*param, preview func(context.Context, *lab) h.Node, code func(*rx.Track, *lab) string) *lab {
+	// A widget may opt into a smaller selection of native events.
+	hasBrowserEvents := false
+	for _, p := range specific {
+		if p.group == "rawevents" {
+			hasBrowserEvents = true
+			break
+		}
+	}
+	if !hasBrowserEvents {
+		specific = events(specific)
+	}
 	l := newLab(id, name, specific, preview, code)
 	l.category = category
 	return l
@@ -43,7 +61,7 @@ func widgetLab(category, id, name string, specific []*param, preview func(contex
 // so a widget's inner IDs never collide with those of the parameter inputs.
 func demo(l *lab) kit.Common { return withID(l.common(), "demo-"+l.id) }
 
-var wideStyle = ds.Lazy{Build: func() css.Sheet { return ds.SX("align-self: stretch; min-width: 0") }}
+var wideStyle = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("align-self: stretch; min-width: 0")) }}
 
 // wide gives a block widget the whole width of the stage.
 func wide(items ...h.Item) h.Node { return h.Div(append([]h.Item{wideStyle.Sheet()}, items...)...) }

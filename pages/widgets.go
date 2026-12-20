@@ -18,7 +18,9 @@ var Types = []string{"all", "overlay", "navigation", "input", "feedback", "data"
 
 // wbCount is the line that says how many widgets the category shows. The rest
 // of the layout is the controls page's sheets.
-var wbCount = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
+var wbCount = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)"))
+}}
 
 // WidgetsPage is the widget workbench. Every widget is on the page at once, each in
 // a section of its own with its constructor, a live preview, every option as a
@@ -65,7 +67,9 @@ func widgetSignature(ctor string, l *lab) string {
 		opts = "widgets.SplitOpts"
 	case "command":
 		opts = "widgets.CommandOpts"
-	case "table", "datatable":
+	case "repeater":
+		opts += "[K, T]"
+	case "table", "datatable", "board", "sortablelist", "datagrid":
 		opts += "[T]"
 	case "toaster", "modetoggle":
 		// Their constructors return a handle; its Node method renders it.

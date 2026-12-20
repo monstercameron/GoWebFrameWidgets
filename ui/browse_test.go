@@ -32,17 +32,17 @@ func TestSearchStartsFromTheURL(t *testing.T) {
 	}{
 		{"query shows a match", "/widgets?q=table", "widget-datatable", false, ""},
 		{"query hides a non match", "/widgets?q=table", "widget-dialog", true, ""},
-		{"kind hides other kinds", "/widgets?kind=overlay", "widget-table", true, "6 of 58 widgets shown"},
+		{"kind hides other kinds", "/widgets?kind=overlay", "widget-table", true, "6 of 83 widgets shown"},
 		{"kind shows its own", "/widgets?kind=overlay", "widget-dialog", false, ""},
 		{"kind and query combine", "/widgets?q=table&kind=data", "widget-tabs", true, ""},
 		{"kind and query keep a match", "/widgets?q=table&kind=data", "widget-datatable", false, ""},
-		{"unknown kind is all", "/widgets?kind=nope", "widget-table", false, "58 of 58 widgets shown"},
+		{"unknown kind is all", "/widgets?kind=nope", "widget-table", false, "83 of 83 widgets shown"},
 		{"escaped query", "/widgets?q=data%20table", "widget-datatable", false, ""},
 		{"accents are ignored", "/widgets?q=T%C3%A1ble", "widget-datatable", false, ""},
-		{"controls by option name", "/controls?q=Href", "control-link", false, "of 27 controls shown"},
+		{"controls by option name", "/controls?q=Href", "control-link", false, "of 33 controls shown"},
 		{"controls hide the rest", "/controls?q=Href", "control-kbd", true, ""},
-		{"charts by kind", "/charts?kind=trend", "chart-pie", true, "3 of 11 charts shown"},
-		{"nothing matches", "/charts?q=zzzz", "chart-line", true, "0 of 11 charts shown"},
+		{"charts by kind", "/charts?kind=trend", "chart-pie", true, "6 of 18 charts shown"},
+		{"nothing matches", "/charts?q=zzzz", "chart-line", true, "0 of 18 charts shown"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -93,14 +93,14 @@ func TestFilteredPreviewMountsOnlyMatches(t *testing.T) {
 
 func TestSearchCountIsInEveryLanguage(t *testing.T) {
 	for _, tc := range []struct{ locale, want string }{
-		{"en", "2 of 27 controls shown"},
-		{"es", "Se muestran 2 de 27 controles"},
+		{"en", "2 of 33 controls shown"},
+		{"es", "Se muestran 2 de 33 controles"},
 		{"ar", "تظهر ودجتان"},
 	} {
 		t.Run(tc.locale, func(t *testing.T) {
 			html := testkit.New(t, testkit.WithApp(NewApp()), testkit.WithLocale(tc.locale)).RenderSSR("/controls?q=Href").HTML
 			if tc.locale == "ar" {
-				tc.want = "يظهر عنصرا تحكم من 27"
+				tc.want = "يظهر عنصرا تحكم من 33"
 			}
 			if !strings.Contains(html, tc.want) {
 				t.Errorf("the page does not say %q", tc.want)

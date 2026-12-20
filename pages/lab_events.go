@@ -160,8 +160,8 @@ func rawEventsCode(t *rx.Track, l *lab) string {
 }
 
 var dropStyle = ds.Lazy{Build: func() css.Sheet {
-	return ds.SX("padding: var(--fw-space-md); text-align: center; font-size: var(--fw-text-md); color: var(--fw-muted); border: var(--fw-border-width-strong) dashed var(--fw-border-strong); border-radius: var(--fw-radius-md)",
-		ds.Attr(`[data-over="true"]`, "color: var(--fw-fg); border-color: var(--fw-red); background: var(--fw-accent-tint)"))
+	return css.Style(css.Decls("padding: var(--fw-space-md); text-align: center; font-size: var(--fw-text-md); color: var(--fw-muted); border: var(--fw-border-width-strong) dashed var(--fw-border-strong); border-radius: var(--fw-radius-md)"),
+		css.AttrSel(`[data-over="true"]`, css.Decls("color: var(--fw-fg); border-color: var(--fw-red); background: var(--fw-accent-tint)")))
 }}
 
 // dropZone is a drop target for the draggable button; it exercises the button's

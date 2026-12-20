@@ -7,11 +7,28 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Breaking
+
+- Removed `ds.SX`, `ds.Decl`, `ds.Attr` and `ds.Hover`. Pass `css.Decls` to `css.Style`, `css.AttrSel` or `css.Hover`. Put base sheets before overriding declarations. See the [migration guide](docs/migrations/unreleased.md).
+- Use keyed option literals. Additional render callbacks on `widgets.ListItem` and `widgets.Description` require comparing IDs or application data instead of entire values.
+
 ### Added
 
-- A Layouts page with five live examples, adjustable spacing and width, and copyable Go in English, Spanish and Arabic.
+- Exact minor-unit `CurrencyField` and `Money`, plus `DurationField`, `MaskedInput`, `SignaturePad` and `TimeZoneSelect`.
+- Forms with custom renderers, cancellable submission, and a `TypedForm` adapter for framework records.
+- Keyed and windowed tables, column sizing, controlled filtering, `MatrixTable`, `DataGrid`, `FilterBar` and `RecordRow`.
+- `Board`, `SortableList`, `DashboardGrid`, `NodeEditor`, `Conversation`, `ImageGallery`, `Icon` and `StatusPipeline`.
+- `PeriodPicker`, `TreeSelect`, `TransferList`, `SplitButton`, `TokenField`, `RuleBuilder`, `ExpressionEditor`, `EditablePanel`, `Repeater`, `UploadQueue`, `ImportWizard` and `ReviewQueue`.
+- `Sankey`, `Treemap`, `RangeBand`, `BoxPlot`, `Candlestick`, `Combo` and `Waterfall` charts with data examples and API references.
+- Coverage and Wasm size reports with previous-release comparisons.
+
+- `kit.Disclosure` now supports controlled state, eager/lazy-once/dispose-on-close body mounting and logical indicator placement. `kit.Fieldset` adds typed grid columns, spacing and span wrappers.
+- A Layouts page with six live examples, including a landing page, adjustable spacing and width, and copyable Go in English, Spanish and Arabic.
 - `widgets.Grid` and `GridItem` with container-based column counts, spans, full rows and a widget lab.
-- A [component roadmap](docs/component-roadmap.md) and proposed additions below each catalogue index.
+- Dialogs can target an action for initial focus and arrange footer actions; top and bottom drawers have compact, tall and full viewport-bounded height presets.
+- A [component roadmap](docs/component-roadmap.md) and links to the tracking issues below each catalogue index.
+- `widgets.EmptyState` adds start alignment and responsive side-by-side layout; Badge supports anchored counts and accessible removal names; Avatar supports explicit fallbacks, image errors and background tones.
+- `widgets.AvatarGroup` composes stable member avatars, overflow counts and an optional accessible member popover.
 
 ### Changed
 

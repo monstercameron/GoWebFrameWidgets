@@ -13,7 +13,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-func mediaNarrow(decls string) css.Rule { return css.Media(ds.BelowMD, ds.Decl(decls)...) }
+func mediaNarrow(decls string) css.Rule { return css.Media(ds.BelowMD, css.Decls(decls)) }
 
 func title(s string) string {
 	if s == "" {
@@ -25,8 +25,8 @@ func title(s string) string {
 // controlLabs is one lab for each control, in picker order.
 func controlLabs() []*lab {
 	return []*lab{buttonLab(), segmentedLab(), checkboxLab(), switchLab(), radioLab(), selectLab(), textFieldLab(),
-		dateLab(), numberLab(), sliderLab(), colorLab(), fileLab(), progressLab(), meterLab(), disclosureLab(),
-		searchLab(), ratingLab(), rangeLab(), comboboxLab(), multiselectLab(), pinLab(), toggleLab(), checkGroupLab(), chipLab(), linkLab(), fieldsetLab(), kbdLab()}
+		dateLab(), durationLab(), numberLab(), currencyLab(), moneyLab(), sliderLab(), colorLab(), fileLab(), progressLab(), meterLab(), disclosureLab(),
+		searchLab(), ratingLab(), rangeLab(), comboboxLab(), multiselectLab(), pinLab(), maskedInputLab(), signaturePadLab(), timeZoneSelectLab(), toggleLab(), checkGroupLab(), chipLab(), linkLab(), fieldsetLab(), kbdLab()}
 }
 
 // ---- Checkbox ----------------------------------------------------------------
@@ -36,13 +36,25 @@ func checkboxLab() *lab {
 		textParam("label", "Label", "Email me when readings drift", false),
 		flagParam("required", "Required", false, true),
 		flagParam("mixed", "Mixed", false, false),
+		textParam("name", "Name", "updates", true),
+		textParam("value", "Value", "yes", true),
+		textParam("form", "Form", "", true),
+		choiceParam("labelPos", "LabelPos", "start", true, "start", "end"),
+		flagParam("onMixedChange", "OnMixedChange", false, false),
 		flagParam("invalid", "Invalid", false, false),
 		textParam("error", "Error", "Confirm before you continue.", false),
 		callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.CheckboxOpts{Common: l.common(), Label: l.text("label"), Checked: rx.New(false), Required: l.b("required"),
+		pos := kit.CheckLabelStart
+		if l.s("labelPos") == "end" {
+			pos = kit.CheckLabelEnd
+		}
+		o := kit.CheckboxOpts{Common: l.common(), Label: l.text("label"), Checked: rx.New(false), Name: l.s("name"), Value: l.s("value"), Form: l.s("form"), LabelPos: pos, Required: l.b("required"),
 			Mixed: l.bFn("mixed"), Invalid: l.bFn("invalid"), Error: l.text("error")}
+		if l.b("onMixedChange") {
+			o.OnMixedChange = func() { l.logf("OnMixedChange: mixed state cleared") }
+		}
 		if l.b("onChange") {
 			o.OnChange = l.logBool("OnChange")
 		}
@@ -52,6 +64,21 @@ func checkboxLab() *lab {
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
 		g.add("Checked", "checked // *rx.Signal[bool]")
+		if l.sT(t, "name") != "" {
+			g.add("Name", strconv.Quote(l.sT(t, "name")))
+		}
+		if l.sT(t, "value") != "" {
+			g.add("Value", strconv.Quote(l.sT(t, "value")))
+		}
+		if l.sT(t, "form") != "" {
+			g.add("Form", strconv.Quote(l.sT(t, "form")))
+		}
+		if l.sT(t, "labelPos") == "end" {
+			g.add("LabelPos", "kit.CheckLabelEnd")
+		}
+		if l.bT(t, "onMixedChange") {
+			g.add("OnMixedChange", "func() { /* the mixed state was cleared */ }")
+		}
 		if l.bT(t, "required") {
 			g.add("Required", "true")
 		}
@@ -70,10 +97,17 @@ func switchLab() *lab {
 		textParam("label", "Label", "Autosave readings", false),
 		textParam("onText", "OnText", "On", true),
 		textParam("offText", "OffText", "Off", true),
+		textParam("name", "Name", "autosave", true),
+		textParam("value", "Value", "yes", true),
+		textParam("form", "Form", "", true),
+		flagParam("pending", "Pending", false, false),
+		flagParam("readOnly", "ReadOnly", false, false),
+		flagParam("invalid", "Invalid", false, false),
+		textParam("error", "Error", "Could not save this preference.", false),
 		callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.SwitchOpts{Common: l.common(), Label: l.text("label"), On: rx.New(true)}
+		o := kit.SwitchOpts{Common: l.common(), Label: l.text("label"), On: rx.New(true), Name: l.s("name"), Value: l.s("value"), Form: l.s("form"), Pending: l.bFn("pending"), ReadOnly: l.bFn("readOnly"), Invalid: l.bFn("invalid"), Error: l.text("error")}
 		if s := l.s("onText"); s != "" {
 			o.OnText = kit.Lit(s)
 		}
@@ -89,6 +123,19 @@ func switchLab() *lab {
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
 		g.add("On", "on // *rx.Signal[bool]")
+		if l.sT(t, "name") != "" {
+			g.add("Name", strconv.Quote(l.sT(t, "name")))
+		}
+		if l.sT(t, "value") != "" {
+			g.add("Value", strconv.Quote(l.sT(t, "value")))
+		}
+		if l.sT(t, "form") != "" {
+			g.add("Form", strconv.Quote(l.sT(t, "form")))
+		}
+		g.add("Pending", "pending // rx.Getter[bool]")
+		g.add("ReadOnly", "readOnly // rx.Getter[bool]")
+		g.add("Invalid", "invalid // rx.Getter[bool]")
+		g.add("Error", quote(l.sT(t, "error")))
 		if s := l.sT(t, "onText"); s != "" {
 			g.add("OnText", quote(s))
 		}
@@ -105,8 +152,13 @@ func switchLab() *lab {
 func radioLab() *lab {
 	return newLab("radio", "Radio group", []*param{
 		textParam("legend", "Legend", "Plan", false),
+		textParam("name", "Name", "plan", true),
+		choiceParam("initial", "Value", "standard", true, "basic", "standard", "pro"),
+		choiceParam("columns", "CardColumns", "0", true, "0", "2", "3"),
 		choiceParam("layout", "Layout", "stack", true, "stack", "inline", "cards"),
 		flagParam("required", "Required", false, true),
+		flagParam("invalid", "Invalid", false, false),
+		flagParam("live", "OptionsFn", false, true),
 		callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
@@ -117,27 +169,53 @@ func radioLab() *lab {
 		case "cards":
 			layout = kit.RadioCards
 		}
-		o := kit.RadioGroupOpts{Common: l.common(), Legend: l.text("legend"), Value: rx.New("standard"), Layout: layout, Required: l.b("required"),
+		o := kit.RadioGroupOpts{Common: l.common(), Legend: l.text("legend"), Name: l.s("name"), CardColumns: l.num("columns"), Value: rx.New(l.s("initial")), Layout: layout, Required: l.b("required"), Invalid: l.bFn("invalid"), Error: kit.Lit("Choose a plan."),
 			Options: []kit.Option{
 				{Value: "basic", Label: kit.Lit("Basic"), Description: kit.Lit("Readings only.")},
 				{Value: "standard", Label: kit.Lit("Standard"), Description: kit.Lit("Readings with tolerance bands.")},
 				{Value: "pro", Label: kit.Lit("Professional"), Description: kit.Lit("Adds sign-off.")}}}
+		var change h.Node = h.Fragment()
+		if l.b("live") {
+			options := o.Options
+			available := rx.NewEqual(options, nil)
+			change = kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit("Toggle Standard plan"), Variant: kit.Ghost, OnClick: func() {
+				if len(available.Peek()) == len(options) {
+					available.Set([]kit.Option{options[0], options[2]})
+				} else {
+					available.Set(options)
+				}
+			}})
+			o.Options = nil
+			o.OptionsFn = available.Get
+		}
 		if l.b("onChange") {
 			o.OnChange = l.logValue("OnChange")
 		}
-		return kit.RadioGroup(ctx, o)
+		return h.Div(ds.ColStack, kit.RadioGroup(ctx, o), change)
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
 		g.add("Legend", quote(l.sT(t, "legend")))
-		g.add("Value", "plan // *rx.Signal[string]")
+		g.add("Name", strconv.Quote(l.sT(t, "name")))
+		g.add("Value", "rx.New("+strconv.Quote(l.sT(t, "initial"))+")")
+		if n := l.sT(t, "columns"); n != "0" {
+			g.add("CardColumns", n)
+		}
 		if lay := l.sT(t, "layout"); lay != "stack" {
 			g.add("Layout", "kit.Radio"+title(lay))
 		}
 		if l.bT(t, "required") {
 			g.add("Required", "true")
 		}
-		g.add("Options", `[]kit.Option{{Value: "basic", Label: kit.Lit("Basic")}, /* and the rest */}`)
+		if l.bT(t, "invalid") {
+			g.add("Invalid", "invalid // rx.Getter[bool]")
+			g.add("Error", `kit.Lit("Choose a plan.")`)
+		}
+		if l.bT(t, "live") {
+			g.add("OptionsFn", "available.Get")
+		} else {
+			g.add("Options", `[]kit.Option{{Value: "basic", Label: kit.Lit("Basic")}, /* and the rest */}`)
+		}
 		l.addCallback(t, g, "onChange", "OnChange", "func(value string) { /* the chosen option */ }")
 		return g.render("kit.RadioGroup(ctx, kit.RadioGroupOpts")
 	})
@@ -152,6 +230,10 @@ func selectLab() *lab {
 		flagParam("clearable", "Clearable", false, true),
 		flagParam("groups", "Option groups", false, true),
 		flagParam("optionsFn", "OptionsFn", false, true),
+		flagParam("clearMissing", "ClearMissing", false, true),
+		flagParam("loading", "Loading", false, false),
+		textParam("noResults", "NoResults", "No instruments match.", true),
+		textParam("loadingText", "LoadingText", "Loading instruments…", true),
 		flagParam("available", "OptionsFn (Caliper)", false, false),
 		flagParam("placeholder", "Placeholder", true, true),
 		flagParam("required", "Required", false, true),
@@ -161,7 +243,7 @@ func selectLab() *lab {
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.SelectOpts{Common: l.common(), Label: l.text("label"), Value: rx.New(""), Searchable: l.b("searchable"), Clearable: l.b("clearable"), Required: l.b("required"),
-			Invalid: l.bFn("invalid"), Error: l.text("error"),
+			Invalid: l.bFn("invalid"), Error: l.text("error"), NoResults: l.text("noResults"), Loading: l.bFn("loading"), LoadingText: l.text("loadingText"),
 			Options: []kit.Option{{Value: "di", Label: kit.Lit("Dial indicator")}, {Value: "mc", Label: kit.Lit("Micrometer")},
 				{Value: "gb", Label: kit.Lit("Gauge blocks")}, {Value: "cp", Label: kit.Lit("Caliper"), Disabled: true}}}
 		if l.b("placeholder") {
@@ -169,10 +251,13 @@ func selectLab() *lab {
 		}
 		if l.b("optionsFn") {
 			base := o.Options
-			o.Options, o.Searchable = nil, false
+			o.Options = nil
+			o.ClearMissing = l.b("clearMissing")
 			o.OptionsFn = func(t *rx.Track) []kit.Option {
 				options := append([]kit.Option(nil), base...)
 				options[len(options)-1].Disabled = !l.bT(t, "available")
+				options[0].Group, options[1].Group, options[3].Group = kit.Lit("Measuring"), kit.Lit("Measuring"), kit.Lit("Measuring")
+				options[2].Group = kit.Lit("Reference")
 				return options
 			}
 		} else if l.b("groups") {
@@ -192,15 +277,25 @@ func selectLab() *lab {
 		if l.bT(t, "placeholder") {
 			g.add("Placeholder", quote("Choose one"))
 		}
+		if l.sT(t, "noResults") != "" {
+			g.add("NoResults", quote(l.sT(t, "noResults")))
+		}
+		if l.bT(t, "loading") {
+			g.add("Loading", "loading.Get")
+			g.add("LoadingText", quote(l.sT(t, "loadingText")))
+		}
 		if l.bT(t, "optionsFn") {
 			g.add("OptionsFn", `func(t *rx.Track) []kit.Option {
 		return []kit.Option{
-			{Value: "di", Label: kit.Lit("Dial indicator")},
-			{Value: "mc", Label: kit.Lit("Micrometer")},
-			{Value: "gb", Label: kit.Lit("Gauge blocks")},
-			{Value: "cp", Label: kit.Lit("Caliper"), Disabled: !available.Get(t)},
+			{Value: "di", Label: kit.Lit("Dial indicator"), Group: kit.Lit("Measuring")},
+			{Value: "mc", Label: kit.Lit("Micrometer"), Group: kit.Lit("Measuring")},
+			{Value: "gb", Label: kit.Lit("Gauge blocks"), Group: kit.Lit("Reference")},
+			{Value: "cp", Label: kit.Lit("Caliper"), Group: kit.Lit("Measuring"), Disabled: !available.Get(t)},
 		}
 	}`)
+			if l.bT(t, "clearMissing") {
+				g.add("ClearMissing", "true")
+			}
 		} else if l.bT(t, "groups") {
 			g.add("Options", `[]kit.Option{{Value: "di", Label: kit.Lit("Dial indicator"), Group: kit.Lit("Measuring")}, /* and the rest */}`)
 		} else {
@@ -209,7 +304,7 @@ func selectLab() *lab {
 		if l.bT(t, "clearable") {
 			g.add("Clearable", "true")
 		}
-		if l.bT(t, "searchable") && !l.bT(t, "optionsFn") {
+		if l.bT(t, "searchable") {
 			g.add("Searchable", "true")
 		}
 		if l.bT(t, "required") {
@@ -228,6 +323,9 @@ func textFieldLab() *lab {
 	return newLab("textfield", "Text field", []*param{
 		textParam("label", "Label", "Email", false),
 		textParam("placeholder", "Placeholder", "ada@example.com", false),
+		textParam("name", "Name", "email", true),
+		textParam("prefix", "Prefix", "", true), textParam("suffix", "Suffix", "", true),
+		flagParam("leadingAction", "LeadingActions", false, true), flagParam("trailingAction", "TrailingActions", false, true), flagParam("customCounter", "Counter", false, true),
 		choiceParam("kind", "Kind", "email", true, "text", "email", "tel", "url", "search", "password"),
 		textParam("pattern", "Pattern", "", true),
 		choiceParam("minLength", "MinLength", "0", true, "0", "3", "8"),
@@ -253,10 +351,21 @@ func textFieldLab() *lab {
 		if ac == "off" {
 			ac = ""
 		}
-		o := kit.TextFieldOpts{Common: l.common(), Autocomplete: ac, Label: l.text("label"), Value: rx.New(""), Kind: kit.TextKind(l.s("kind")),
+		o := kit.TextFieldOpts{Common: l.common(), Name: l.s("name"), Prefix: l.text("prefix"), Suffix: l.text("suffix"), Autocomplete: ac, Label: l.text("label"), Value: rx.New(""), Kind: kit.TextKind(l.s("kind")),
 			Placeholder: l.text("placeholder"), Multiline: l.b("multiline"), Rows: int(floatOf(l.s("rows"))), AutoGrow: l.b("autoGrow"), Clearable: l.b("clearable"), MaxLength: max, Required: l.b("required"),
 			Pattern: l.s("pattern"), MinLength: int(floatOf(l.s("minLength"))), NoSpellcheck: l.b("noSpellcheck"), Revealable: l.b("revealable"), InputMode: inputMode(l.s("inputMode")), Suggestions: suggestions(l.b("suggestions")),
 			ReadOnly: l.bFn("readOnly"), Invalid: l.bFn("invalid"), Error: l.text("error")}
+		if l.b("leadingAction") {
+			o.LeadingActions = []kit.TextFieldAction{{Label: kit.Lit("Action"), OnClick: l.logNone("Leading action")}}
+		}
+		if l.b("trailingAction") {
+			o.TrailingActions = []kit.TextFieldAction{{Label: kit.Lit("Action"), OnClick: l.logNone("Trailing action")}}
+		}
+		if l.b("customCounter") {
+			o.Counter = func(count, max int) kit.Text {
+				return kit.Lit(strconv.Itoa(count) + " / " + strconv.Itoa(max) + " characters")
+			}
+		}
 		if l.b("onInput") {
 			o.OnInput = l.logValue("OnInput")
 		}
@@ -269,6 +378,24 @@ func textFieldLab() *lab {
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
 		g.add("Value", "value // *rx.Signal[string]")
+		if n := l.sT(t, "name"); n != "" {
+			g.add("Name", strconv.Quote(n))
+		}
+		if p := l.sT(t, "prefix"); p != "" {
+			g.add("Prefix", quote(p))
+		}
+		if p := l.sT(t, "suffix"); p != "" {
+			g.add("Suffix", quote(p))
+		}
+		if l.bT(t, "leadingAction") {
+			g.add("LeadingActions", `[]kit.TextFieldAction{{Label: kit.Lit("Action"), OnClick: func() { /* handle action */ }}}`)
+		}
+		if l.bT(t, "trailingAction") {
+			g.add("TrailingActions", `[]kit.TextFieldAction{{Label: kit.Lit("Action"), OnClick: func() { /* handle action */ }}}`)
+		}
+		if l.bT(t, "customCounter") {
+			g.add("Counter", `func(count, max int) kit.Text { return kit.Lit("Character count") }`)
+		}
 		if k := l.sT(t, "kind"); k != "text" {
 			g.add("Kind", "kit.Kind"+title(k))
 		}
@@ -331,13 +458,27 @@ func sliderLab() *lab {
 		choiceParam("min", "Min", "0", true, "-100", "-10", "0"),
 		choiceParam("max", "Max", "100", true, "10", "100", "1000"),
 		choiceParam("step", "Step", "1", true, "1", "5", "10"),
+		choiceParam("orientation", "Orientation", "horizontal", true, "horizontal", "vertical"),
+		choiceParam("valuePosition", "ValuePosition", "end", true, "end", "below", "hidden"),
+		flagParam("snap", "SnapToMarks", false, true),
 		callback("onInput", "OnInput"), callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		min, _ := strconv.ParseFloat(l.s("min"), 64)
 		max, _ := strconv.ParseFloat(l.s("max"), 64)
 		step, _ := strconv.ParseFloat(l.s("step"), 64)
-		o := kit.SliderOpts{Common: l.common(), Label: l.text("label"), Value: rx.New((min + max) / 2), Min: min, Max: max, Step: step,
+		orientation := kit.SliderHorizontal
+		if l.s("orientation") == "vertical" {
+			orientation = kit.SliderVertical
+		}
+		position := kit.SliderValueEnd
+		if l.s("valuePosition") == "below" {
+			position = kit.SliderValueBelow
+		}
+		if l.s("valuePosition") == "hidden" {
+			position = kit.SliderValueHidden
+		}
+		o := kit.SliderOpts{Common: l.common(), Label: l.text("label"), Value: rx.New((min + max) / 2), Min: min, Max: max, Step: step, Orientation: orientation, ValuePosition: position, SnapToMarks: l.b("snap"), Marks: []kit.SliderMark{{Value: min, Label: kit.Lit("Low")}, {Value: (min + max) / 2, Label: kit.Lit("Mid")}, {Value: max, Label: kit.Lit("High")}},
 			Format: func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + " N" }}
 		if l.b("onInput") {
 			o.OnInput = l.logNumber("OnInput")
@@ -354,6 +495,19 @@ func sliderLab() *lab {
 		g.add("Min", l.sT(t, "min"))
 		g.add("Max", l.sT(t, "max"))
 		g.add("Step", l.sT(t, "step"))
+		if l.sT(t, "orientation") == "vertical" {
+			g.add("Orientation", "kit.SliderVertical")
+		}
+		switch l.sT(t, "valuePosition") {
+		case "below":
+			g.add("ValuePosition", "kit.SliderValueBelow")
+		case "hidden":
+			g.add("ValuePosition", "kit.SliderValueHidden")
+		}
+		g.add("Marks", `[]kit.SliderMark{{Value: 0, Label: kit.Lit("Low")}, {Value: 50, Label: kit.Lit("Mid")}, {Value: 100, Label: kit.Lit("High")}}`)
+		if l.bT(t, "snap") {
+			g.add("SnapToMarks", "true")
+		}
 		l.addCallback(t, g, "onInput", "OnInput", "func(v float64) { /* while the thumb moves */ }")
 		l.addCallback(t, g, "onChange", "OnChange", "func(v float64) { /* released */ }")
 		return g.render("kit.Slider(ctx, kit.SliderOpts")

@@ -17,15 +17,17 @@ import (
 // values as custom properties on its <main>, so every control on it is drawn
 // with the configuration while the top bar keeps the site's own.
 var (
-	themeForm  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs)") }}
+	themeForm = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs)"))
+	}}
 	themeLabel = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin-top: var(--fw-space-xs); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+		return css.Style(css.Decls("margin-top: var(--fw-space-xs); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)"))
 	}}
 	themeCodeHd = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)")
+		return css.Style(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)"))
 	}}
 	themeCodeT = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)"))
 	}}
 )
 
