@@ -63,13 +63,13 @@ type env struct {
 	t      *rx.Track
 	w      float64
 	size   kit.Size
-	hidden uint64
+	hidden []bool
 	locale string
 	id     string // the figure id, which the hatch patterns live under
 	rtl    bool
 }
 
-func (e *env) hiddenAt(i int) bool { return i < 64 && e.hidden&(1<<uint(i)) != 0 }
+func (e *env) hiddenAt(i int) bool { return i < len(e.hidden) && e.hidden[i] }
 
 // tx resolves a text for the active locale and tracks it.
 func (e *env) tx(t kit.Text) string { return t.Getter(e.ctx)(e.t) }

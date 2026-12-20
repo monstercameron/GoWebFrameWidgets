@@ -171,6 +171,9 @@ func (c *cart) bottomAxis(ticks []float64, sx linear, label func(float64) string
 // px; either may be nil when the chart has no such axis.
 func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) {
 	for _, a := range list {
+		if !finite(a.At) || !finite(a.To) {
+			continue
+		}
 		label := ""
 		if !a.Label.Zero() {
 			label = e.tx(a.Label)

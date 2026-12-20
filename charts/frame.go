@@ -3,6 +3,7 @@ package charts
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -43,10 +44,9 @@ type frame struct {
 	id     string
 	mm     *rx.Memo[*model]
 	width  *rx.Signal[float64]
-	hidden *rx.Signal[uint64]
+	hidden *rx.Signal[[]bool]
 	act    *rx.Signal[pos]
 	open   *rx.Signal[bool]
-	rtl    bool
 	seq    int
 }
 
@@ -54,7 +54,7 @@ type frame struct {
 // the live region and the data table.
 func render(ctx context.Context, sp frameSpec) h.Node {
 	f := &frame{sp: sp, id: sp.c.ElementID(ctx, "chart"),
-		hidden: rx.New(uint64(0)), act: rx.New(pos{}), open: rx.New(false)}
+		hidden: rx.NewEqual([]bool(nil), slices.Equal[[]bool]), act: rx.New(pos{}), open: rx.New(false)}
 	w := mt.widthD
 	if sp.compact {
 		w = mt.sparkW
@@ -66,9 +66,26 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		loc := locale(t)
 		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), locale: loc, rtl: i18n.Dir(loc) == "rtl"}
 		m := sp.build(e)
+		if m.empty {
+			m.desc = e.msg("ch.empty")
+		}
 		f.seq++
 		m.seq = f.seq
 		return m
+	})
+	// There are no stable series IDs. Keep toggles across value updates, but
+	// never apply an old position to a different label or a newly empty series.
+	var previous []legendItem
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		m := f.mm.Get(t)
+		disabled := sp.c.IsDisabled(t)
+		if !slices.Equal(previous, m.legend) {
+			previous = m.legend
+			f.hidden.Set(nil)
+			f.act.Set(pos{})
+		} else if _, ok := m.at(f.act.Peek()); disabled || !ok {
+			f.act.Set(pos{})
+		}
 	})
 	legendKey := rx.NewMemo(ctx, func(t *rx.Track) string { return f.mm.Get(t).legendKey() })
 	tableKey := rx.NewMemo(ctx, func(t *rx.Track) string { return f.mm.Get(t).table.key })
@@ -88,17 +105,19 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 	}
 	items = append(items, h.Aria("describedby", desc))
 
-	if !sp.compact {
-		caption := []h.Item{chCaption.Sheet()}
+	if !sp.title.Zero() || !sp.c.Description.Zero() {
+		style := chCaption.Sheet()
+		if sp.compact {
+			style = chSr.Sheet()
+		}
+		caption := []h.Item{style}
 		if !sp.title.Zero() {
 			caption = append(caption, h.P(chTitle.Sheet(), h.ID(id+"-title"), sp.title.Node(ctx)))
 		}
 		if !sp.c.Description.Zero() {
 			caption = append(caption, h.P(chDesc.Sheet(), h.ID(id+"-desc"), sp.c.Description.Node(ctx)))
 		}
-		if len(caption) > 1 {
-			items = append(items, h.Div(caption...))
-		}
+		items = append(items, h.Div(caption...))
 	}
 	items = append(items,
 		f.legendNode(ctx, legendKey.Get, LegendTop),
@@ -146,9 +165,22 @@ func (f *frame) plotNode(ctx context.Context) h.Node {
 			entered = true
 			return f.svg(row.Peek(), first)
 		})
-	items := []h.Item{chPlot.Sheet(), h.ID(id + "-plot"), h.Role("group"), h.TabIndex(0),
-		h.BindAttr("aria-label", f.name(ctx)), h.Aria("describedby", id+"-hint"),
-		h.BindAttr("data-disabled", func(*rx.Track) string { return strconv.FormatBool(f.disabled()) }),
+	disabled := func(t *rx.Track) string { return strconv.FormatBool(f.sp.c.IsDisabled(t)) }
+	items := []h.Item{chPlot.Sheet(), h.ID(id + "-plot"), h.Role("group"),
+		h.BindAttr("tabindex", func(t *rx.Track) string {
+			if f.sp.c.IsDisabled(t) || f.mm.Get(t).empty {
+				return "-1"
+			}
+			return "0"
+		}),
+		h.BindAttr("aria-label", f.name(ctx)),
+		h.BindAttr("aria-describedby", func(t *rx.Track) string {
+			if f.sp.c.IsDisabled(t) || f.mm.Get(t).empty {
+				return id + "-auto"
+			}
+			return id + "-hint"
+		}),
+		h.BindAttr("data-disabled", disabled), h.BindAttr("aria-disabled", disabled),
 		h.OnMount(func(mctx context.Context, el *h.ElRef) {
 			size := observers.ElementSize(mctx, el)
 			rx.WatchSync(mctx, func(t *rx.Track) {
@@ -191,6 +223,9 @@ func (f *frame) keydown(e h.Event) {
 		return
 	}
 	m := f.mm.Peek()
+	if m.empty {
+		return
+	}
 	p := f.act.Peek()
 	dx, dy, handled := 0, 0, true
 	switch e.Key() {
@@ -203,15 +238,12 @@ func (f *frame) keydown(e h.Event) {
 	case "ArrowUp":
 		dy = -1
 	case "Home", "End":
-		if p.on && p.s < len(m.grid) {
-			i := 0
-			if e.Key() == "End" {
-				i = len(m.grid[p.s]) - 1
-			}
-			f.set(pos{on: true, kbd: true, s: p.s, i: max(i, 0)})
-		} else {
-			f.set(m.move(pos{}, 0, 0))
+		p = m.move(p, 0, 0)
+		p.i = 0
+		if e.Key() == "End" && p.on {
+			p.i = len(m.grid[p.s]) - 1
 		}
+		f.set(p)
 		e.PreventDefault()
 		return
 	case "Escape":

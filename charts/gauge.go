@@ -139,19 +139,18 @@ func gaugeTable(ctx context.Context, id string, o GaugeOpts, reading rx.Getter[s
 	if !o.DataToggle {
 		return table
 	}
-	return h.Fragment(h.Div(chToolbar.Sheet(), kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id + "-show", Size: kit.SizeSm, Attrs: []h.Item{h.Aria("controls", id+"-table")}},
-		Label: kit.Msg("ch.showdata"), On: open})), table)
+	return h.Fragment(tableSwitch(ctx, id, o.Disabled, open), table)
 }
 
 // dial draws the site's dial indicator: a 0 to Revolution scale whose red needle
 // turns once per Revolution, a counter for the revolutions, and a readout.
 func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter[float64]) (h.Node, rx.Getter[string]) {
 	rev := o.Revolution
-	if rev <= 0 {
+	if rev <= 0 || !finite(rev) {
 		rev = 100
 	}
 	digits := o.Digits
-	if digits <= 0 {
+	if digits <= 0 || digits > 9 {
 		digits = 3
 	}
 	turns := func(t *rx.Track) float64 { return needle(t) / rev }
@@ -197,7 +196,7 @@ func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter
 // arc draws a 270 degree arc gauge from Min to Max with coloured, named bands.
 func (o GaugeOpts) arc(ctx context.Context, id string, needle, target rx.Getter[float64]) (h.Node, rx.Getter[string]) {
 	lo, hi := o.Min, o.Max
-	if hi <= lo {
+	if hi <= lo || !finite(lo) || !finite(hi) {
 		lo, hi = 0, 100
 	}
 	const cx, cy, r = 200.0, 190.0, 140.0
@@ -236,11 +235,13 @@ func (o GaugeOpts) arc(ctx context.Context, id string, needle, target rx.Getter[
 		return s
 	}
 	items := []h.Item{chDial.Sheet(), at("viewBox", "0 0 400 300"), h.Role("meter"), at("aria-valuemin", fg(lo)), at("aria-valuemax", fg(hi)),
-		h.BindAttr("aria-valuenow", func(t *rx.Track) string { return fg(target(t)) }), h.BindAttr("aria-valuetext", text)}
+		h.BindAttr("aria-valuenow", func(t *rx.Track) string { return fg(math.Max(lo, math.Min(target(t), hi))) }), h.BindAttr("aria-valuetext", text)}
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	} else if !o.Title.Zero() {
 		items = append(items, o.Title.Attr(ctx, "aria-label"))
+	} else {
+		items = append(items, kit.Msg("ch.untitled").Attr(ctx, "aria-label"))
 	}
 	items = append(items, h.Path(chTrack.Sheet(), at("d", strokeArc(cx, cy, r, a0, a1)), at("stroke-width", "var(--fw-chart-arc-width)")))
 	for _, b := range o.Bands {

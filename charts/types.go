@@ -23,7 +23,7 @@ type Values struct {
 // Domain fixes the range of an axis. The zero Domain lets the data decide.
 type Domain struct{ Min, Max float64 }
 
-func (d Domain) set() bool { return d.Max > d.Min }
+func (d Domain) set() bool { return finite(d.Min) && finite(d.Max) && d.Max > d.Min }
 
 // XScale is how the horizontal axis reads its numbers.
 type XScale int

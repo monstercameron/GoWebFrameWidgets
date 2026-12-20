@@ -6,6 +6,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -31,7 +32,7 @@ func hatchDefs(id string) h.Node {
 }
 
 // legendNode is the legend: a button for each series that hides or shows it.
-// It is rebuilt only when the names change, so focus survives a toggle.
+// It is rebuilt only when the entries change, so focus survives a toggle.
 func (f *frame) legendNode(ctx context.Context, key rx.Getter[string], where LegendPos) h.Node {
 	if f.sp.compact {
 		return h.Fragment()
@@ -44,26 +45,31 @@ func (f *frame) legendNode(ctx context.Context, key rx.Getter[string], where Leg
 		if eff == LegendAuto {
 			eff = LegendBottom
 		}
-		if !show || eff != where {
+		if n == 0 || !show || eff != where {
 			return nil
 		}
 		return []string{key(t)}
 	}, func(s string) string { return s }, func(a, b string) bool { return a == b },
-		func(_ context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node {
+		func(ctx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node {
 			m := f.mm.Peek()
 			btns := make([]h.Item, 0, len(m.legend)+3)
 			btns = append(btns, chLegend.Sheet(), h.Role("group"), kit.Msg("ch.legend").Attr(ctx, "aria-label"))
-			for _, it := range m.legend {
-				btns = append(btns, f.legendButton(ctx, it))
+			for i, it := range m.legend {
+				btns = append(btns, f.legendButton(ctx, i, it))
 			}
 			return h.Div(btns...)
 		})
 }
 
-func (f *frame) legendButton(ctx context.Context, it legendItem) h.Node {
-	i := it.index
-	bit := uint64(1) << uint(i%64)
-	visible := func(t *rx.Track) bool { return f.hidden.Get(t)&bit == 0 }
+func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
+	disabled := f.sp.c.Disabled
+	if !it.drawable {
+		disabled = rx.Const(true)
+	}
+	visible := func(t *rx.Track) bool {
+		hidden := f.hidden.Get(t)
+		return it.drawable && (i >= len(hidden) || !hidden[i])
+	}
 	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), seriesAttr(i), at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
 		h.BindAttr("data-off", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) })}
 	if f.sp.boxy {
@@ -74,7 +80,7 @@ func (f *frame) legendButton(ctx context.Context, it legendItem) h.Node {
 			h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(i, 8, 8, 3.5))))
 	}
 	return kit.Button(ctx, kit.ButtonOpts{
-		Common:  kit.Common{ID: f.id + "-legend-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: f.sp.c.Disabled, Attrs: []h.Item{h.Svg(sw...)}},
+		Common:  kit.Common{ID: f.id + "-legend-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: disabled, Attrs: []h.Item{h.Svg(sw...)}},
 		Label:   kit.Lit(it.name),
 		Variant: kit.Ghost,
 		Pressed: visible,
@@ -85,22 +91,25 @@ func (f *frame) legendButton(ctx context.Context, it legendItem) h.Node {
 // toggleSeries hides or shows a series. The last visible series stays.
 func (f *frame) toggleSeries(i int) {
 	m := f.mm.Peek()
-	bit := uint64(1) << uint(i%64)
-	cur := f.hidden.Peek()
+	if f.disabled() || i < 0 || i >= len(m.legend) || !m.legend[i].drawable {
+		return
+	}
+	next := make([]bool, len(m.legend))
+	copy(next, f.hidden.Peek())
 	shown := 0
-	for _, it := range m.legend {
-		if cur&(uint64(1)<<uint(it.index%64)) == 0 {
+	for j, it := range m.legend {
+		if it.drawable && !next[j] {
 			shown++
 		}
 	}
-	if cur&bit == 0 && shown <= 1 {
+	if !next[i] && shown <= 1 {
 		return
 	}
-	next := cur ^ bit
-	f.hidden.Set(next)
+	next[i] = !next[i]
 	f.set(pos{})
+	f.hidden.Set(next)
 	if f.sp.onToggle != nil {
-		f.sp.onToggle(i, next&bit == 0)
+		f.sp.onToggle(i, !next[i])
 	}
 }
 
@@ -140,7 +149,13 @@ func (f *frame) tableNode(ctx context.Context, key rx.Getter[string]) h.Node {
 	if !f.sp.toggle {
 		return h.Fragment(items...)
 	}
-	sw := kit.Switch(ctx, kit.SwitchOpts{Common: kit.Common{ID: id + "-show", Size: kit.SizeSm, Attrs: []h.Item{h.Aria("controls", id+"-table")}},
-		Label: kit.Msg("ch.showdata"), On: f.open})
-	return h.Fragment(h.Div(chToolbar.Sheet(), sw), items[0])
+	return h.Fragment(tableSwitch(ctx, id, f.sp.c.Disabled, f.open), items[0])
+}
+
+func tableSwitch(ctx context.Context, id string, disabled rx.Getter[bool], open *rx.Signal[bool]) h.Node {
+	sw := kit.Switch(ctx, kit.SwitchOpts{
+		Common: kit.Common{ID: id + "-show", Size: kit.SizeSm, Disabled: disabled, Attrs: []h.Item{h.Aria("controls", id+"-table")}},
+		Label:  kit.Msg("ch.showdata"), On: open,
+	})
+	return h.Div(chToolbar.Sheet(), sw)
 }

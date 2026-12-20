@@ -91,10 +91,21 @@ func niceExtent(lo, hi float64, count int) (ticks []float64, nlo, nhi, step floa
 		lo, hi = lo-pad, hi+pad
 	}
 	step = niceStep(hi-lo, count)
+	if !finite(hi-lo) || !finite(step) || step <= 0 {
+		return []float64{lo, hi}, lo, hi, 1
+	}
 	nlo = clean(math.Floor(lo/step)*step, step)
 	nhi = clean(math.Ceil(hi/step)*step, step)
-	for v := nlo; v <= nhi+step/2; v += step {
+	if !finite(nlo) || !finite(nhi) {
+		return []float64{lo, hi}, lo, hi, step
+	}
+	// The step can be smaller than the distance between adjacent floats at
+	// this offset. Do not keep appending the same tick in that case.
+	for v := nlo; finite(v) && v <= nhi+step/2; v += step {
 		ticks = append(ticks, clean(v, step))
+		if v+step <= v {
+			break
+		}
 	}
 	return ticks, nlo, nhi, step
 }
@@ -108,8 +119,14 @@ func ticksWithin(lo, hi float64, count int) (ticks []float64, step float64) {
 		return []float64{lo}, 1
 	}
 	step = niceStep(hi-lo, count)
-	for v := math.Ceil(lo/step) * step; v <= hi+step/1e6; v += step {
+	if !finite(hi-lo) || !finite(step) || step <= 0 {
+		return []float64{lo, hi}, 1
+	}
+	for v := math.Ceil(lo/step) * step; finite(v) && v <= hi+step/1e6; v += step {
 		ticks = append(ticks, clean(v, step))
+		if v+step <= v {
+			break
+		}
 	}
 	return ticks, step
 }
@@ -146,13 +163,16 @@ func timeTicks(lo, hi float64, count int) (ticks []float64, step float64) {
 		if s >= want {
 			for v := math.Ceil(lo/s) * s; v <= hi; v += s {
 				ticks = append(ticks, v)
+				if v+s <= v {
+					break
+				}
 			}
 			return ticks, s
 		}
 	}
 	months := []int{1, 3, 6, 12, 24, 60, 120, 240, 600}
 	for _, m := range months {
-		if float64(m)*30*day < want && m != months[len(months)-1] {
+		if float64(m)*30*day < want {
 			continue
 		}
 		t := time.Unix(int64(lo), 0).UTC()
@@ -160,12 +180,17 @@ func timeTicks(lo, hi float64, count int) (ticks []float64, step float64) {
 		if m >= 12 {
 			first = time.Date(t.Year()/(m/12)*(m/12), 1, 1, 0, 0, 0, 0, time.UTC)
 		}
-		for c := first; float64(c.Unix()) <= hi; c = c.AddDate(0, m, 0) {
+		c := first
+		for range count + 3 {
+			if float64(c.Unix()) > hi {
+				break
+			}
 			if v := float64(c.Unix()); v >= lo {
 				ticks = append(ticks, v)
 			}
+			c = c.AddDate(0, m, 0)
 		}
 		return ticks, float64(m) * 30 * day
 	}
-	return nil, day
+	return []float64{lo, hi}, hi - lo
 }

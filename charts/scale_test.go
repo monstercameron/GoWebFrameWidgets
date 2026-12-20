@@ -169,6 +169,34 @@ func TestBins(t *testing.T) {
 	}
 }
 
+func TestPrecisionLimitedRanges(t *testing.T) {
+	// At 1e16 adjacent floats are two units apart. A sub-unit tick step
+	// cannot advance even once, and adding one to a flat sample is a no-op.
+	const lo, hi = 1e16, 1e16 + 2
+	if ticks, _, _, _ := niceExtent(lo, hi, 10); len(ticks) > 2 {
+		t.Errorf("got %d extent ticks, want at most 2", len(ticks))
+	}
+	if ticks, _ := ticksWithin(lo, hi, 10); len(ticks) > 2 {
+		t.Errorf("got %d interior ticks, want at most 2", len(ticks))
+	}
+	if ticks, _ := timeTicks(lo, hi, 10); len(ticks) > 2 {
+		t.Errorf("got %d time ticks, want at most 2", len(ticks))
+	}
+	for _, samples := range [][]float64{{lo, lo}, {lo, hi}} {
+		edges, counts := bins(samples, 10)
+		if len(edges) != 2 || !slices.Equal(counts, []float64{2}) {
+			t.Errorf("got edges %v and counts %v, want one bin containing both samples", edges, counts)
+		}
+	}
+}
+
+func TestHistogramCoversNearBoundarySample(t *testing.T) {
+	edges, counts := bins([]float64{0, 1.00001}, 5)
+	if edges[len(edges)-1] < 1.00001 || counts[len(counts)-1] != 1 {
+		t.Errorf("got edges %v and counts %v, want final bin covering 1.00001", edges, counts)
+	}
+}
+
 func TestPaths(t *testing.T) {
 	p := []pt{{0, 10}, {10, 0}, {20, 10}}
 	for _, tc := range []struct {

@@ -92,6 +92,7 @@ func TestGaugeReadoutPadsAndNames(t *testing.T) {
 	}{
 		{"pads to three digits", GaugeOpts{Value: rx.Const(7.0), Still: true}, ">007<", "reading 007"},
 		{"digits", GaugeOpts{Value: rx.Const(7.0), Digits: 5, Still: true}, ">00007<", "reading 00007"},
+		{"invalid digits", GaugeOpts{Value: rx.Const(7.0), Digits: 10, Still: true}, ">007<", "reading 007"},
 		{"negative reads zero", GaugeOpts{Value: rx.Const(-3.0), Still: true}, ">000<", "reading 000"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -116,4 +117,22 @@ func TestGaugeArcIsAMeter(t *testing.T) {
 			t.Errorf("the arc gauge lacks %s", want)
 		}
 	}
+}
+
+func TestGaugeTracksDisabledAndMeterBounds(t *testing.T) {
+	disabled, value := rx.New(true), rx.New(125.0)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Gauge(ctx, GaugeOpts{Common: kit.Common{ID: "load", Disabled: disabled.Get}, Style: GaugeArc, Still: true, Value: value.Get, DataToggle: true})
+	})
+	meter := one(t, dom, "[role=meter]")
+	checkAttr(t, meter, "aria-label", "Untitled chart")
+	checkAttr(t, meter, "aria-valuenow", "100")
+	one(t, dom, "#load-show").Click()
+	checkAttr(t, one(t, dom, "#load-table"), "data-open", "false")
+	disabled.Set(false)
+	value.Set(-2)
+	dom.Flush()
+	checkAttr(t, meter, "aria-valuenow", "0")
+	one(t, dom, "#load-show").Click()
+	checkAttr(t, one(t, dom, "#load-table"), "data-open", "true")
 }
