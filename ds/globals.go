@@ -1,8 +1,6 @@
 package ds
 
 import (
-	"strings"
-
 	"github.com/monstercameron/GoWebFrameWerks/css"
 )
 
@@ -47,61 +45,6 @@ func keyframes() []css.GlobalRule {
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-dot")), css.Transform("scale(var(--fw-scale-dot))")}}),
 	}
 }
-
-// Decl compiles a compact declaration list into checked rules, one per
-// declaration. Empty segments are ignored. Unknown properties panic.
-func Decl(decls string) []css.Rule {
-	out := make([]css.Rule, 0, strings.Count(decls, ";")+1)
-	for item := range strings.SplitSeq(decls, ";") {
-		item = strings.TrimSpace(item)
-		if item == "" {
-			continue
-		}
-		prop, value, _ := strings.Cut(item, ":")
-		value = strings.TrimSpace(value)
-		if value == "" {
-			// Keep malformed declarations on the framework's coded error path.
-			out = append(out, css.Decls(item))
-			continue
-		}
-		switch strings.TrimSpace(prop) {
-		case "field-sizing":
-			// Auto-growing text areas. Absent from css.Decls in v1.7 (FW-008).
-			out = append(out, css.RawDecl("field-sizing", value))
-		case "-webkit-touch-callout":
-			// Native touch callouts. Absent from css.Decls in v1.7 (FW-008).
-			out = append(out, css.RawDecl("-webkit-touch-callout", value))
-		default:
-			out = append(out, css.Decls(item))
-		}
-	}
-	return out
-}
-
-// SX builds a style sheet from a declaration list plus optional typed rules
-// (variants such as Hover, Attr or css.Media, or other sheets).
-//
-// Other sheets passed in extra act as the base: they are applied first, so the
-// declaration list can override them.
-func SX(decls string, extra ...css.Rule) css.Sheet {
-	rules := make([]css.Rule, 0, len(extra)+8)
-	var variants []css.Rule
-	for _, r := range extra {
-		if base, ok := r.(css.Sheet); ok {
-			rules = append(rules, base)
-		} else {
-			variants = append(variants, r)
-		}
-	}
-	rules = append(rules, Decl(decls)...)
-	return css.Style(append(rules, variants...)...)
-}
-
-// Hover applies a declaration list on :hover.
-func Hover(d string) css.Rule { return css.Hover(Decl(d)...) }
-
-// Attr applies a declaration list when the attribute selector matches.
-func Attr(sel string, d string) css.Rule { return css.AttrSel(sel, Decl(d)...) }
 
 // FocusRing is the visible keyboard focus indicator, built from focus tokens.
 var FocusRing = css.FocusVisible(

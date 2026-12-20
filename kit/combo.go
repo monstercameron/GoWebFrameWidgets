@@ -20,12 +20,19 @@ import (
 
 // comboList is the popup of one type-ahead control.
 type comboList struct {
-	cb        *a11y.Combobox
-	field     h.ElRef // the box the popup hangs from
-	popup     h.ElRef
-	multi     bool
-	noResults Text
-	chosen    func(t *rx.Track, value string) bool // marks the chosen options
+	cb            *a11y.Combobox
+	field         h.ElRef // the box the popup hangs from
+	popup         h.ElRef
+	multi         bool
+	noResults     Text
+	chosen        func(t *rx.Track, value string) bool // marks the chosen options
+	loading       rx.Getter[bool]
+	loadError     rx.Getter[bool]
+	loadErrorText Text
+	options       []Option
+	optionLabel   func(Option) string
+	optionContent func(context.Context, Option) h.Node
+	retry         func()
 }
 
 // newComboOptions turns kit options into the a11y model's options, in the
@@ -75,6 +82,11 @@ func syncSelection(ctx context.Context, cb *a11y.Combobox, value *rx.Signal[stri
 func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.Node {
 	cb := l.cb
 	width := rx.New(0.0)
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		if l.loading != nil && l.loading(t) || l.loadError != nil && l.loadError(t) {
+			cb.ActiveIndexSignal().Set(-1)
+		}
+	})
 	place := a11y.PositionOverlay(ctx, &l.field, &l.popup, a11y.PositionOptions{Placement: a11y.BottomStart, Offset: ds.Pixels("--fw-space-2xs"), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true})
 	// Typing changes the popup's height, and the arrow keys can leave the
 	// highlighted option outside its scroll box.
@@ -88,7 +100,15 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 			follow(func() { l.popup.Find("#" + cb.OptionID(i)).ScrollIntoView(h.ScrollOpts{Block: "nearest"}) })
 		}
 	})
-	empty := func(t *rx.Track) bool { return cb.OpenSignal().Get(t) && len(cb.Filtered(t)) == 0 }
+	empty := func(t *rx.Track) bool {
+		return cb.OpenSignal().Get(t) && len(cb.Filtered(t)) == 0 && (l.loading == nil || !l.loading(t)) && (l.loadError == nil || !l.loadError(t))
+	}
+	filtered := func(t *rx.Track) []int {
+		if l.loading != nil && l.loading(t) || l.loadError != nil && l.loadError(t) {
+			return nil
+		}
+		return cb.Filtered(t)
+	}
 	row := func(_ context.Context, item rx.Read[int], _ rx.Read[int]) h.Node {
 		idx := item.Peek()
 		opt := options[idx]
@@ -114,7 +134,16 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 				return ""
 			})))
 		}
-		return h.Li(append(li, h.Span(cText.Sheet(), h.T(opt.Label)))...)
+		body := []h.Item{h.Span(cText.Sheet(), h.T(opt.Label))}
+		if idx < len(l.options) {
+			if l.optionContent != nil {
+				body = append([]h.Item{l.optionContent(ctx, l.options[idx])}, body...)
+			}
+			if l.optionLabel != nil {
+				li = append(li, h.Aria("label", l.optionLabel(l.options[idx])))
+			}
+		}
+		return h.Li(append(li, body...)...)
 	}
 	list := h.If(cb.OpenSignal().Get, func(context.Context) h.Node {
 		items := []h.Item{cMenuPanel.Sheet(), cb.Listbox(), h.Ref(&l.popup), place.Style(), css.BindPx("--c-pop-w", width.Get),
@@ -128,7 +157,12 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 		if l.multi {
 			items = append(items, h.Aria("multiselectable", "true"))
 		}
-		items = append(items, h.ForSlice(cb.Filtered, func(i int) int { return i }, func(a, b int) bool { return a == b }, row),
+		items = append(items, h.If(func(t *rx.Track) bool { return l.loading != nil && l.loading(t) }, func(context.Context) h.Node {
+			return h.Li(cOptNone.Sheet(), h.Role("presentation"), Msg("kit.searching").Node(ctx))
+		}), h.If(func(t *rx.Track) bool { return l.loadError != nil && l.loadError(t) }, func(context.Context) h.Node {
+			return h.Li(cOptNone.Sheet(), h.Role("presentation"), l.loadErrorText.Node(ctx), Button(ctx, ButtonOpts{Common: Common{Size: SizeSm}, Label: Msg("kit.retry"), Variant: Ghost, OnClick: l.retry}))
+		}))
+		items = append(items, h.ForSlice(filtered, func(i int) int { return i }, func(a, b int) bool { return a == b }, row),
 			h.If(empty, func(context.Context) h.Node {
 				return h.Li(cOptNone.Sheet(), h.Role("presentation"), l.noResults.Node(ctx))
 			}))
@@ -143,20 +177,22 @@ func indexOf(options []a11y.ComboboxOption, value string) int {
 }
 
 var (
-	cOptRow  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; align-items: baseline; gap: var(--fw-space-xs)") }}
+	cOptRow = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; align-items: baseline; gap: var(--fw-space-xs)"))
+	}}
 	cOptMark = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-block; flex: none; inline-size: var(--fw-text-base); text-align: center", cMark.Sheet())
+		return css.Style(cMark.Sheet(), css.Decls("display: inline-block; flex: none; inline-size: var(--fw-text-base); text-align: center"))
 	}}
 	cOptNone = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); color: var(--fw-muted)")
+		return css.Style(css.Decls("list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); color: var(--fw-muted)"))
 	}}
 	// cChevron is the button at the end of a type-ahead field. It is not in the
 	// tab order: the field itself opens the list from the keyboard.
 	cChevron = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-md); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
+		return css.Style(css.Decls("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-md); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
 			motion(css.Transition("var(--fw-transition-control)")),
 			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
-			ds.Attr(`[aria-expanded="true"]`, "color: var(--fw-fg); transform: rotate(calc(360deg / 2))"),
-			ds.FocusRing, ds.TouchChip(), css.Disabled(ds.Decl(ctlDisabled+"; background: none; color: var(--fw-muted)")...))
+			css.AttrSel(`[aria-expanded="true"]`, css.Decls("color: var(--fw-fg); transform: rotate(calc(360deg / 2))")),
+			ds.FocusRing, ds.TouchChip(), css.Disabled(css.Decls(ctlDisabled+"; background: none; color: var(--fw-muted)")))
 	}}
 )

@@ -13,12 +13,32 @@ import (
 // DisclosureOpts parameterises Disclosure.
 type DisclosureOpts struct {
 	Common
-	Summary  Text                         // always visible; toggles the body
-	Open     bool                         // initially open
-	Group    string                       // disclosures sharing a group name open one at a time
-	Body     func(context.Context) h.Node // the content revealed
-	OnToggle func(open bool)              // the body was shown or hidden
+	Summary   Text                         // always visible; toggles the body
+	Open      bool                         // initially open
+	State     *rx.Signal[bool]             // optional controlled open state
+	Mount     DisclosureMount              // body construction policy
+	Indicator DisclosureIndicator          // native marker placement
+	Group     string                       // disclosures sharing a group name open one at a time
+	Body      func(context.Context) h.Node // the content revealed
+	OnToggle  func(open bool)              // the body was shown or hidden
 }
+
+// DisclosureMount controls when Disclosure constructs its body.
+type DisclosureMount uint8
+
+const (
+	DisclosureEager DisclosureMount = iota
+	DisclosureLazyOnce
+	DisclosureDisposeOnClose
+)
+
+// DisclosureIndicator places the native disclosure marker.
+type DisclosureIndicator uint8
+
+const (
+	DisclosureIndicatorStart DisclosureIndicator = iota
+	DisclosureIndicatorEnd
+)
 
 // Disclosure renders the browser's own details and summary: keyboard and
 // screen reader behaviour come from the platform, with no scripting.
@@ -28,7 +48,11 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "dc")
 	items := []h.Item{discBox.Sheet(), h.ID(id), o.SizeAttr()}
-	if o.Open {
+	open := o.Open
+	if o.State != nil {
+		open = o.State.Peek()
+	}
+	if open {
 		items = append(items, h.Open(true))
 	}
 	if o.Group != "" {
@@ -48,19 +72,63 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 			}
 		}))
 	}
-	if o.OnToggle != nil {
+	if o.OnToggle != nil || o.State != nil {
 		// Browsers also send toggle for a disclosure that starts open, so only
 		// report a change.
-		was := o.Open
+		was := open
 		items = append(items, h.OnToggle(func(e h.Event) {
 			if open, ok := detailsOpen(e); ok && open != was {
 				was = open
-				o.OnToggle(open)
+				if o.State != nil {
+					o.State.Set(open)
+				}
+				if o.OnToggle != nil {
+					o.OnToggle(open)
+				}
 			}
 		}))
 	}
+	if o.State != nil {
+		items = append(items, h.BindAttr("open", func(t *rx.Track) string {
+			if o.State.Get(t) {
+				return "open"
+			}
+			return ""
+		}))
+	}
+	if o.Indicator == DisclosureIndicatorEnd {
+		items = append(items, h.Attr("data-indicator", "end"))
+	}
 	items = append(items, o.Attrs...)
-	items = append(items, h.Summary(summary...), h.Div(discBody.Sheet(), slot(ctx, o.Body)))
+	var body h.Node
+	switch o.Mount {
+	case DisclosureLazyOnce, DisclosureDisposeOnClose:
+		mounted := rx.New(open)
+		if o.State != nil {
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				isOpen := o.State.Get(t)
+				if o.Mount == DisclosureLazyOnce && isOpen {
+					mounted.Set(true)
+				}
+				if o.Mount == DisclosureDisposeOnClose {
+					mounted.Set(isOpen)
+				}
+			})
+		}
+		if o.State == nil {
+			items = append(items, h.OnToggle(func(e h.Event) {
+				if isOpen, ok := detailsOpen(e); ok {
+					if o.Mount == DisclosureDisposeOnClose || isOpen {
+						mounted.Set(isOpen)
+					}
+				}
+			}))
+		}
+		body = h.If(func(t *rx.Track) bool { return mounted.Get(t) }, func(context.Context) h.Node { return h.Div(discBody.Sheet(), slot(ctx, o.Body)) })
+	default:
+		body = h.Div(discBody.Sheet(), slot(ctx, o.Body))
+	}
+	items = append(items, h.Summary(summary...), body)
 	return o.Themed(h.Details(items...), true)
 }
 
@@ -68,15 +136,16 @@ var (
 	discBox = ds.Lazy{Build: func() css.Sheet {
 		return csx("min-width: 0; overflow-wrap: break-word; background: var(--fw-surface-elev); color: var(--fw-fg); font-size: var(--c-text); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)",
 			motion(css.Transition("var(--fw-transition-fill)")),
-			ds.Attr(`[open]`, "border-color: var(--fw-fg); --c-summary-fill: var(--fw-surface)"),
-			ds.Attr(`[data-disabled="true"]`, "transition: none; --c-summary-fill: transparent; --c-summary-hover: transparent"))
+			css.AttrSel(`[open]`, css.Decls("border-color: var(--fw-fg); --c-summary-fill: var(--fw-surface)")),
+			css.AttrSel(`[data-disabled="true"]`, css.Decls("transition: none; --c-summary-fill: transparent; --c-summary-hover: transparent")))
 	}}
 	discSummary = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("padding: var(--c-pad); font-weight: var(--fw-weight-semibold); cursor: pointer; background: var(--c-summary-fill, transparent)",
+		return css.Style(css.Decls("padding: var(--c-pad); font-weight: var(--fw-weight-semibold); cursor: pointer; background: var(--c-summary-fill, transparent)"),
+			css.AttrSel(`[data-indicator="end"]`, css.Decls("list-style-position: inside; text-align: end")),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			pointerHover("background: var(--c-summary-hover, var(--fw-surface-hover))"), ds.FocusRing, ds.Touch(), ds.Attr(`[aria-disabled="true"]`, "cursor: not-allowed; transition: none"))
+			pointerHover("background: var(--c-summary-hover, var(--fw-surface-hover))"), ds.FocusRing, ds.Touch(), css.AttrSel(`[aria-disabled="true"]`, css.Decls("cursor: not-allowed; transition: none")))
 	}}
 	discBody = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("padding: var(--c-pad); border-top: var(--fw-line-subtle); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+		return css.Style(css.Decls("padding: var(--c-pad); border-top: var(--fw-line-subtle); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"))
 	}}
 )

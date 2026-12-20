@@ -163,6 +163,26 @@ func TestCheckboxGroupSelectAll(t *testing.T) {
 	}
 }
 
+func TestCheckboxGroupNameAndLimit(t *testing.T) {
+	values := NewList("a")
+	var calls int
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return CheckboxGroup(ctx, CheckboxGroupOpts{Common: Common{ID: "group"}, Name: "choices", Values: values, Max: 2,
+			Options: []Option{{Value: "a", Label: Lit("A")}, {Value: "b", Label: Lit("B")}, {Value: "c", Label: Lit("C")}}, OnChange: func([]string) { calls++ }})
+	})
+	if got := attrOf(t, dom.QueryAll("#group-0")[0], "name"); got != "choices" {
+		t.Fatalf("name %q, want choices", got)
+	}
+	dom.QueryAll("#group-1")[0].Check(true)
+	dom.QueryAll("#group-2")[0].Check(true)
+	if got := values.Peek(); !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("got values %v, want [a b]", got)
+	}
+	if calls != 1 {
+		t.Errorf("got %d change callbacks, want 1", calls)
+	}
+}
+
 func TestChipToggleAndRemove(t *testing.T) {
 	selected := rx.New(false)
 	removed := 0

@@ -2,6 +2,9 @@ package kit
 
 import (
 	"context"
+	"math"
+	"strconv"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -32,11 +35,122 @@ type DateFieldOpts struct {
 	ReadOnly     rx.Getter[bool]
 	Clearable    bool // shows a translated clear button while there is a value
 	Autocomplete string
-	Invalid      rx.Getter[bool]
-	Error        Text
+	// Name is the native form submission name.
+	Name string
+	// RawValue, when set, preserves in-progress and rejected browser input.
+	RawValue *rx.Signal[string]
+	// Validate returns translated feedback for a normalized local value. A nonzero
+	// result rejects a commit and leaves both the input and committed Value intact.
+	Validate func(string) Text
+	// OnInput reports edits, including incomplete input. OnChange reports accepted commits.
+	OnInput func(string)
+	Invalid rx.Getter[bool]
+	Error   Text
 	// OnChange reports a date or time that was picked, typed or cleared. While a
 	// year is typed the browser reports each partial one, such as 0002-12-19.
 	OnChange func(string)
+}
+
+func dateInRange(kind DateKind, value, min, max string) bool {
+	if kind == DateClock && min != "" && max != "" && min > max {
+		return value >= min || value <= max
+	}
+	return (min == "" || value >= min) && (max == "" || value <= max)
+}
+
+func dateStepFits(kind DateKind, value, min, step string) bool {
+	if step == "" || step == "any" {
+		return true
+	}
+	n, err := strconv.ParseFloat(step, 64)
+	if err != nil || n <= 0 {
+		return true
+	}
+	var valueUnits, baseUnits float64
+	switch kind {
+	case DateDay:
+		v, e1 := time.Parse("2006-01-02", value)
+		b, e2 := time.Parse("2006-01-02", min)
+		if min == "" {
+			b = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+		if e1 != nil || e2 != nil && min != "" {
+			return false
+		}
+		valueUnits, baseUnits = float64(v.Unix()/86400), float64(b.Unix()/86400)
+	case DateClock:
+		v, e1 := time.Parse("15:04:05", dateSeconds(value))
+		b, e2 := time.Parse("15:04:05", dateSeconds(min))
+		if min == "" {
+			b = time.Time{}
+		}
+		if e1 != nil || e2 != nil && min != "" {
+			return false
+		}
+		valueUnits, baseUnits = float64(v.Hour()*3600+v.Minute()*60+v.Second()), float64(b.Hour()*3600+b.Minute()*60+b.Second())
+	case DateLocal:
+		v, e1 := time.Parse("2006-01-02T15:04:05", dateLocalSeconds(value))
+		b, e2 := time.Parse("2006-01-02T15:04:05", dateLocalSeconds(min))
+		if min == "" {
+			b = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+		if e1 != nil || e2 != nil && min != "" {
+			return false
+		}
+		valueUnits, baseUnits = float64(v.Unix()), float64(b.Unix())
+	case DateMonth:
+		v, e1 := time.Parse("2006-01", value)
+		b, e2 := time.Parse("2006-01", min)
+		if min == "" {
+			b = time.Date(1970, time.January, 1, 0, 0, 0, 0, time.UTC)
+		}
+		if e1 != nil || e2 != nil && min != "" {
+			return false
+		}
+		valueUnits = float64(v.Year()*12 + int(v.Month()))
+		baseUnits = float64(b.Year()*12 + int(b.Month()))
+	case DateWeek:
+		weekIndex := func(s string) (int, bool) {
+			if !dateFits(DateWeek, s) {
+				return 0, false
+			}
+			year, _ := strconv.Atoi(s[:4])
+			week, _ := strconv.Atoi(s[6:])
+			jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, time.UTC)
+			monday := jan4.AddDate(0, 0, -int((jan4.Weekday()+6)%7)).AddDate(0, 0, (week-1)*7)
+			return int(monday.Unix() / (7 * 24 * 60 * 60)), true
+		}
+		v, ok := weekIndex(value)
+		if !ok {
+			return false
+		}
+		base := 0
+		if min != "" {
+			base, ok = weekIndex(min)
+			if !ok {
+				return false
+			}
+		}
+		valueUnits, baseUnits = float64(v), float64(base)
+	default:
+		return true
+	}
+	delta := (valueUnits - baseUnits) / n
+	return math.Abs(delta-math.Round(delta)) < 1e-9
+}
+
+func dateSeconds(s string) string {
+	if len(s) == len("15:04") {
+		return s + ":00"
+	}
+	return s
+}
+
+func dateLocalSeconds(s string) string {
+	if len(s) == len("2006-01-02T15:04") {
+		return s + ":00"
+	}
+	return s
 }
 
 // DateField renders the browser's own date, time, date-time, month or week
@@ -54,7 +168,42 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 	if kind == "" {
 		kind = DateDay
 	}
-	in := append(inputBase(ctx, id, o.Common, o.Required, o.Invalid, !o.Error.Zero()), h.Type(string(kind)), h.BindValue(o.Value), readOnlyItem(o.ReadOnly))
+	raw := o.RawValue
+	if raw == nil {
+		raw = rx.New(o.Value.Peek())
+		rx.WatchSync(ctx, func(t *rx.Track) { raw.Set(o.Value.Get(t)) })
+	}
+	validation := rx.New(false)
+	invalid := func(t *rx.Track) bool { return orFalse(o.Invalid, t) || validation.Get(t) }
+	locked := func() bool { return o.IsDisabled(rx.Untracked()) || orFalse(o.ReadOnly, rx.Untracked()) }
+	commit := func(s string) bool {
+		validation.Set(false)
+		if locked() {
+			return false
+		}
+		if s != "" && !dateFits(kind, s) {
+			return false
+		}
+		if s != "" && !dateInRange(kind, s, o.Min, o.Max) || s != "" && !dateStepFits(kind, s, o.Min, o.Step) {
+			return false
+		}
+		if o.Validate != nil {
+			if msg := o.Validate(s); !msg.Zero() {
+				validation.Set(true)
+				return false
+			}
+		}
+		o.Value.Set(s)
+		return true
+	}
+	in := append(inputBase(ctx, id, o.Common, o.Required, invalid, !o.Error.Zero() || o.Validate != nil), h.Type(string(kind)), h.BindValueFn(raw.Get, func(s string) {
+		if locked() {
+			return
+		}
+		validation.Set(false)
+		raw.Set(s)
+		emit(o.OnInput, s)
+	}), readOnlyItem(o.ReadOnly))
 	if o.Min != "" {
 		in = append(in, h.Attr("min", o.Min))
 	}
@@ -67,17 +216,38 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 	if o.Autocomplete != "" {
 		in = append(in, h.AutoComplete(o.Autocomplete))
 	}
-	in = append(in, valueEvents(nil, o.OnChange)...)
+	if o.Name != "" {
+		in = append(in, h.Name(o.Name))
+	}
+	in = append(in, h.OnChange(func(e h.Event) {
+		s := e.Value()
+		if commit(s) {
+			emit(o.OnChange, s)
+		}
+	}))
 	in = append(in, o.Attrs...)
 	if o.Clearable {
 		in = append(in, h.Attr("data-trail", "clear"))
 	}
 	wrap := []h.Item{cWrapRel.Sheet(), h.Input(in...)}
 	if o.Clearable {
-		wrap = append(wrap, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
-			o.Value.Set("")
+		wrap = append(wrap, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return raw.Get(t) != "" }, func() {
+			raw.Set("")
+			emit(o.OnInput, "")
+			if !commit("") {
+				return
+			}
 			emit(o.OnChange, "")
 		}))
 	}
-	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	err := o.Error
+	if o.Validate != nil {
+		err = Fn(func(t *rx.Track) string {
+			if validation.Get(t) {
+				return o.Validate(raw.Get(t)).Getter(ctx)(t)
+			}
+			return o.Error.Getter(ctx)(t)
+		})
+	}
+	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, err)), true)
 }

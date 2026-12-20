@@ -48,6 +48,16 @@ const (
 	IconEnd   IconPos = "end"
 )
 
+// ButtonAlign is the alignment of content inside a button.
+type ButtonAlign string
+
+const (
+	// ButtonAlignCenter centres the button content.
+	ButtonAlignCenter ButtonAlign = ""
+	// ButtonAlignStart aligns the button content to the inline start.
+	ButtonAlignStart ButtonAlign = "start"
+)
+
 // Shape is the button's corner treatment.
 type Shape string
 
@@ -95,6 +105,7 @@ type ButtonOpts struct {
 	Label    Text
 	Icon     string                       // decorative glyph, hidden from assistive tech
 	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
+	Trailing func(context.Context) h.Node // independent trailing content, hidden from assistive tech
 	IconPos  IconPos                      // IconStart (default) or IconEnd
 	IconOnly bool                         // square icon button; set AriaLabel (falls back to Label)
 	Badge    Text                         // small count or tag after the label
@@ -103,8 +114,9 @@ type ButtonOpts struct {
 	// Appearance.
 	Variant Variant
 	Shape   Shape
-	Block   bool // fill the container width
-	Flat    bool // the instrument-panel look: no shadow, and a hover that recolours the fill instead of brightening it
+	Block   bool        // fill the container width
+	Flat    bool        // the instrument-panel look: no shadow, and a hover that recolours the fill instead of brightening it
+	Align   ButtonAlign // ButtonAlignCenter (default) or ButtonAlignStart
 
 	// Motion.
 	HoverFX HoverFX
@@ -119,6 +131,9 @@ type ButtonOpts struct {
 
 	// Behaviour.
 	Type          ButtonType    // TypeButton (default), TypeSubmit or TypeReset
+	Name          string        // submitted name; applies to native buttons, not links
+	Value         string        // submitted value; applies to native buttons, not links
+	Form          string        // id of an associated form; applies to native buttons, not links
 	Href          string        // renders a link that looks like a button; a path in this app (starting with /) goes through the router
 	Target        string        // link target, for example _blank
 	ConfirmLabel  Text          // first click shows this; a second click within ConfirmWindow activates
@@ -174,6 +189,9 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if o.Block {
 		items = append(items, h.Attr("data-block", "true"))
 	}
+	if o.Align == ButtonAlignStart {
+		items = append(items, h.Attr("data-content-align", "start"))
+	}
 	if o.Flat {
 		items = append(items, h.Attr("data-flat", "true"))
 	}
@@ -225,6 +243,15 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			typ = TypeButton
 		}
 		items = append(items, h.Type(string(typ)))
+		if o.Name != "" {
+			items = append(items, h.Name(o.Name))
+		}
+		if o.Value != "" {
+			items = append(items, h.Value(o.Value))
+		}
+		if o.Form != "" {
+			items = append(items, h.Attr("form", o.Form))
+		}
 		if dis != nil {
 			items = append(items, h.DisabledIf(dis))
 		}
@@ -340,6 +367,9 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 		} else {
 			lead = append(lead, icon())
 		}
+	}
+	if o.Trailing != nil && !o.IconOnly {
+		trail = append(trail, h.Span(btnSlot.Sheet(), h.Aria("hidden", "true"), o.Trailing(ctx)))
 	}
 	items = append(items, o.Events.items()...)
 	items = append(items, lead...)

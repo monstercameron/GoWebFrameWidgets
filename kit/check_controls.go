@@ -80,19 +80,33 @@ func (o SwitchOpts) problems() []string {
 	if o.On == nil {
 		p = append(p, nilSignal("On", "rx.New(false)"))
 	}
-	return p
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
 
 func (o RadioGroupOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
-	return append(p, strayValue(o.Value, o.Options)...)
+	if o.OptionsFn == nil {
+		p = append(p, optionProblems(o.Options)...)
+		p = append(p, strayValue(o.Value, o.Options)...)
+	}
+	p = append(p, unknownLayout("Layout", o.Layout)...)
+	if o.CardColumns < 0 {
+		p = append(p, "CardColumns is negative")
+	}
+	if o.OptionsFn != nil && len(o.Options) > 0 {
+		p = append(p, "OptionsFn replaces Options; set only one")
+	}
+	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
 
 func (o SegmentedOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
-	p = append(p, strayValue(o.Value, o.Options)...)
+	if o.OptionsFn == nil {
+		p = append(p, optionProblems(o.Options)...)
+		p = append(p, strayValue(o.Value, o.Options)...)
+	} else if len(o.Options) > 0 {
+		p = append(p, "OptionsFn replaces Options, so set only one of them")
+	}
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by Segmented; put the text beside it")
 	}
@@ -194,9 +208,13 @@ func dateFits(kind DateKind, s string) bool {
 		if len(s) != len("2006-W01") || s[4:6] != "-W" {
 			return false
 		}
-		_, yearErr := strconv.Atoi(s[:4])
+		year, yearErr := strconv.Atoi(s[:4])
 		week, weekErr := strconv.Atoi(s[6:])
-		return yearErr == nil && weekErr == nil && week >= 1 && week <= 53
+		if yearErr != nil || weekErr != nil || week < 1 || week > 53 {
+			return false
+		}
+		_, lastWeek := time.Date(year, time.December, 28, 0, 0, 0, 0, time.UTC).ISOWeek()
+		return week <= lastWeek
 	}
 	for _, l := range layouts {
 		if _, err := time.Parse(l, s); err == nil {
@@ -521,6 +539,15 @@ func (o ToggleGroupOpts) problems() []string {
 	if !o.Multiple && len(o.Values.Peek()) > 1 {
 		p = append(p, "Values holds several values but Multiple is off, so the first press replaces them")
 	}
+	if o.MinSelections < 0 {
+		p = append(p, "MinSelections cannot be negative, so set it to zero or greater")
+	}
+	if o.MaxSelections < 0 {
+		p = append(p, "MaxSelections cannot be negative, so set it to zero or greater")
+	}
+	if o.MaxSelections > 0 && o.MinSelections > o.MaxSelections {
+		p = append(p, "MinSelections cannot exceed MaxSelections, so raise the maximum or lower the minimum")
+	}
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by ToggleGroup; put the text beside it")
 	}
@@ -529,15 +556,31 @@ func (o ToggleGroupOpts) problems() []string {
 
 func (o CheckboxGroupOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
+	if o.OptionsFn == nil {
+		p = append(p, optionProblems(o.Options)...)
+	}
 	p = append(p, unknownLayout("Layout", o.Layout)...)
 	if o.Values == nil {
 		p = append(p, nilSignal("Values", "kit.NewList()"))
 	} else {
-		p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+		if o.OptionsFn == nil {
+			p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+		}
 	}
-	if o.SelectAll && len(o.Options) < 2 {
+	if o.SelectAll && o.OptionsFn == nil && len(o.Options) < 2 {
 		p = append(p, "SelectAll needs at least two options to be useful")
+	}
+	if o.Min < 0 || o.Max < 0 {
+		p = append(p, "Min and Max cannot be negative")
+	}
+	if o.Max > 0 && o.Min > o.Max {
+		p = append(p, "Min is greater than Max")
+	}
+	if o.Max > 0 && o.Values != nil && len(o.Values.Peek()) > o.Max {
+		p = append(p, "Values has more than Max selections")
+	}
+	if o.OptionsFn != nil && len(o.Options) > 0 {
+		p = append(p, "OptionsFn replaces Options; set only one")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -587,7 +630,7 @@ func (o FieldsetOpts) problems() []string {
 
 func (o KbdOpts) problems() []string {
 	p := o.Common.Problems()
-	if strings.TrimSpace(o.Keys) == "" {
+	if strings.TrimSpace(o.Keys) == "" && len(o.Steps) == 0 {
 		p = append(p, "Keys is empty, so nothing is drawn")
 	}
 	if strings.Contains(o.Keys, " ") {

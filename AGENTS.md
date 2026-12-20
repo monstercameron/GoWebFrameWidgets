@@ -260,13 +260,14 @@ icon-only button takes its label as its accessible name.
 
 ## 6. Styling code
 
-- Build styles with `ds.SX("declarations", extraRules...)`. Other sheets passed
-  in act as the base. Variants: `ds.Hover`, `ds.Attr`, `css.Media`,
-  `css.AttrSel`, `css.Active`, `css.Focus`, `css.FocusVisible`, `css.Disabled`.
+- Build sheets with `css.Style(css.Decls("display: flex"), ...)`. Put base
+  sheets first so later declarations take precedence. Apply checked variants
+  with `css.Hover`, `css.AttrSel`, `css.Media`, `css.Active`, `css.Focus`,
+  `css.FocusVisible` and `css.Disabled`.
 - Use `ds.FocusRing` for keyboard focus. Every interactive element needs a
   visible focus state.
 - State and variants go in data attributes (`data-size`, `data-shape`,
-  `data-hover`, `[aria-pressed="true"]`) matched with `ds.Attr`. Do not stack two
+  `data-hover`, `[aria-pressed="true"]`) matched with `css.AttrSel`. Do not stack two
   sheets that set the same property: the later class is not guaranteed to win.
 - Use logical properties (`padding-inline-start`, `inset-inline-end`,
   `border-inline-start`, `text-align: start`) so right-to-left works. Position a

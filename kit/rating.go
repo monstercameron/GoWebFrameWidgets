@@ -15,16 +15,35 @@ import (
 // RatingOpts parameterises Rating.
 type RatingOpts struct {
 	Common
-	Label     Text
-	Value     *rx.Signal[int] // 0 means no rating yet
-	Max       int             // number of stars; 0 means 5
-	ReadOnly  rx.Getter[bool] // shows the rating without letting it change
-	Clearable bool            // choosing the current rating again, or Delete, goes back to none
-	Required  bool
-	Invalid   rx.Getter[bool]
-	Error     Text
-	OnChange  func(int) // the user chose a rating; 0 when cleared
+	Label              Text
+	Value              *rx.Signal[int]                                        // 0 means no rating yet
+	Fractional         *rx.Signal[float64]                                    // when set, enables fractional values and takes precedence over Value
+	Step               float64                                                // fractional increment; 0 defaults to 0.5 when Fractional is set
+	Symbol             RatingSymbol                                           // RatingStars (default), RatingHearts or RatingCircles
+	RenderSymbol       func(index int, active bool) h.Node                    // optional custom visual; accessible labels remain text
+	ValueLabel         func(ctx context.Context, value float64, max int) Text // localized accessible name for each choice
+	Max                int                                                    // number of stars; 0 means 5
+	ReadOnly           rx.Getter[bool]                                        // shows the rating without letting it change
+	Clearable          bool                                                   // choosing the current rating again, or Delete, goes back to none
+	Required           bool
+	Invalid            rx.Getter[bool]
+	Error              Text
+	OnChange           func(int)     // the user chose a rating; 0 when cleared
+	OnInput            func(float64) // a rating value was selected
+	OnFractionalChange func(float64) // called for fractional selections when Fractional is set
 }
+
+// RatingSymbol selects a built-in visual scale for Rating.
+type RatingSymbol uint8
+
+const (
+	// RatingStars uses the traditional star glyphs.
+	RatingStars RatingSymbol = iota
+	// RatingHearts uses heart glyphs.
+	RatingHearts
+	// RatingCircles uses filled and empty circles.
+	RatingCircles
+)
 
 // Rating renders a row of stars as a radio group: Tab reaches the chosen star,
 // the arrow keys move and choose, Home and End jump to the ends. Each star is
@@ -35,6 +54,9 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 	}
 	if o.Value == nil {
 		o.Value = rx.New(0)
+	}
+	if o.Fractional != nil {
+		return fractionalRating(ctx, o)
 	}
 	n := o.Max
 	if n <= 0 {
@@ -52,6 +74,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 			return
 		}
 		o.Value.Set(v)
+		emit(o.OnInput, float64(v))
 		emit(o.OnChange, v)
 	}
 	// Choosing the star that is already chosen clears it, when that is allowed.
@@ -163,20 +186,20 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 
 var (
 	cStarRow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0")
+		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0"))
 	}}
-	cStars = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: inline-flex; flex-wrap: wrap; min-width: 0") }}
+	cStars = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: inline-flex; flex-wrap: wrap; min-width: 0")) }}
 	cStar  = ds.Lazy{Build: func() css.Sheet {
 		return tcsx(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
 			motion(css.Transition("var(--fw-transition-fill)")),
-			ds.Attr(`[data-on="true"]`, "color: var(--fw-fg); --c-star-scale: var(--fw-scale-pop)"),
-			ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-2xl)"),
-			ds.Attr(`[data-size="sm"]`, "font-size: var(--fw-text-lg)"),
-			ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled+"; --c-star-scale: 1")...))
+			css.AttrSel(`[data-on="true"]`, css.Decls("color: var(--fw-fg); --c-star-scale: var(--fw-scale-pop)")),
+			css.AttrSel(`[data-size="lg"]`, css.Decls("font-size: var(--fw-text-2xl)")),
+			css.AttrSel(`[data-size="sm"]`, css.Decls("font-size: var(--fw-text-lg)")),
+			ds.FocusRing, css.Disabled(css.Decls(ctlDisabled+"; --c-star-scale: 1")))
 	}}
 	// Only the glyph grows. The hit target and keyboard ring stay fixed.
 	cStarGlyph = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("min-width: 0", motion(css.Transition("var(--fw-transition-spring)"), css.Transform("scale(var(--c-star-scale, 1))")))
+		return css.Style(css.Decls("min-width: 0"), motion(css.Transition("var(--fw-transition-spring)"), css.Transform("scale(var(--c-star-scale, 1))")))
 	}}
 	cStarClear = ds.Lazy{Build: func() css.Sheet {
 		return tcsx(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",

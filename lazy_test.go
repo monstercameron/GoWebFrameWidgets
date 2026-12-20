@@ -14,7 +14,7 @@ import (
 var sheetBuilders = map[string]bool{"SX": true, "Style": true, "csx": true, "tcsx": true, "bsx": true, "sized": true, "SizedSheet": true}
 
 // TestComponentSheetsAreLazy keeps component styles out of start-up code. A
-// package variable set by ds.SX or css.Style is compiled when the program
+// package variable set by css.Style is compiled when the program
 // starts and is always linked; a ds.Lazy variable costs nothing until its
 // component renders, so an application pays only for what it uses.
 func TestComponentSheetsAreLazy(t *testing.T) {

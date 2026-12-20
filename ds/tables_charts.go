@@ -45,6 +45,8 @@ const chartsFixedTable = `--fw-chart-height-sm|11rem
 --fw-chart-width|40rem
 --fw-chart-width-min|10rem
 --fw-chart-spark|2.5rem
+--fw-chart-spark-sm|2rem
+--fw-chart-spark-lg|3.5rem
 --fw-chart-spark-width|8rem
 --fw-chart-glyph|0.58
 --fw-chart-tick-x|5.5rem
@@ -53,6 +55,8 @@ const chartsFixedTable = `--fw-chart-height-sm|11rem
 --fw-chart-point-active|0.4rem
 --fw-chart-bar-gap|0.22
 --fw-chart-donut|0.58
+--fw-chart-donut-thin|0.74
+--fw-chart-donut-thick|0.4
 --fw-chart-heat-low|0.12
 --fw-chart-tip-pad|0.5rem
 --fw-chart-arc-width|1.5rem
@@ -61,6 +65,8 @@ const chartsFixedTable = `--fw-chart-height-sm|11rem
 --fw-chart-dial-small|13px
 --fw-chart-hatch-size|6px
 --fw-chart-fill-opacity|0.22
+--fw-chart-fill-light|0.11
+--fw-chart-fill-strong|0.33
 --fw-chart-ref-dash|6 4
 --fw-chart-tip-width|16rem
 --fw-chart-dial-max|32.5rem`
