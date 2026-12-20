@@ -126,3 +126,36 @@ func TestResetColumnWidthsUsesDeclaredWidths(t *testing.T) {
 		t.Fatalf("reset notification = %v, want %v", notified, want)
 	}
 }
+
+func TestTableResizeRespectsColumnBounds(t *testing.T) {
+	widths := rx.NewEqual(map[string]ColumnWidth{"a": ColumnWidthWide}, maps.Equal[map[string]ColumnWidth, map[string]ColumnWidth])
+	changes := 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Table(withWidgetMessages(ctx), TableOpts[string]{Title: kit.Lit("Names"), Widths: widths, Rows: rx.NewEqual([]string{"Ann"}, nil), Key: func(s string) string { return s },
+			Columns: []Column[string]{{ID: "a", Title: kit.Lit("Name"), Width: ColumnWidthCompact, MaxWidth: ColumnWidthStandard, Value: func(s string) string { return s }},
+				{ID: "b", Title: kit.Lit("Team"), MinWidth: ColumnWidthStandard, Width: ColumnWidthWide}},
+			OnWidthsChange: func(map[string]ColumnWidth) { changes++ }})
+	})
+	handles := dom.QueryAll("[role=separator]")
+	for _, attr := range []string{"aria-valuemax", "aria-valuenow"} {
+		if got, _ := handles[0].Attr(attr); got != "2" {
+			t.Fatalf("got %s %q, want 2", attr, got)
+		}
+	}
+	if got, _ := dom.QueryAll("tbody td")[0].Attr("data-column-width"); got != "standard" {
+		t.Fatalf("got width %q, want standard", got)
+	}
+	if got, _ := handles[1].Attr("aria-valuemin"); got != "2" {
+		t.Fatalf("got minimum %q, want 2", got)
+	}
+	handles[0].KeyDown("ArrowRight")
+	handles[1].KeyDown("ArrowLeft")
+	handles[1].KeyDown("ArrowLeft")
+	if changes != 1 || widths.Peek()["b"] != ColumnWidthStandard {
+		t.Fatalf("got %d changes and %v, want one change to standard", changes, widths.Peek())
+	}
+	handles[0].KeyDown("Home")
+	if widths.Peek()["a"] != ColumnWidthCompact {
+		t.Fatalf("got reset width %q, want compact", widths.Peek()["a"])
+	}
+}
