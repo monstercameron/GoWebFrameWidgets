@@ -8,6 +8,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -81,6 +82,8 @@ type nodeEditor struct {
 	zoom        *rx.Signal[int]
 	panX, panY  *rx.Signal[int]
 	connectFrom *rx.Signal[nodeEditorPortKey]
+	status      *rx.Signal[string]
+	restored    *rx.Signal[uint64]
 	nodeRows    *rx.KeyedList[string, EditorNode]
 	edgeRows    *rx.KeyedList[string, EditorEdge]
 }
@@ -137,68 +140,74 @@ func NodeEditor(ctx context.Context, o NodeEditorOpts) h.Node {
 	}
 	nodeRows := rx.NewKeyedListEqual(cloneEditorNodes(o.Nodes), func(n EditorNode) string { return n.ID }, nil)
 	edgeRows := rx.NewKeyedList(cloneEditorEdges(o.Edges), func(edge EditorEdge) string { return edge.ID })
-	e := &nodeEditor{NodeEditorOpts: o, nodes: rx.NewEqual(cloneEditorNodes(o.Nodes), nil), edges: rx.NewEqual(cloneEditorEdges(o.Edges), nil), undo: rx.NewEqual([]nodeEditorSnapshot{}, nil), zoom: rx.New(100), panX: rx.New(0), panY: rx.New(0), connectFrom: rx.New(nodeEditorPortKey{}), nodeRows: nodeRows, edgeRows: edgeRows}
-	ref := &NodeEditorRef{editor: e}
+	e := &nodeEditor{NodeEditorOpts: o, nodes: rx.NewEqual(cloneEditorNodes(o.Nodes), nil), edges: rx.NewEqual(cloneEditorEdges(o.Edges), nil), undo: rx.NewEqual([]nodeEditorSnapshot{}, nil), zoom: rx.New(100), panX: rx.New(0), panY: rx.New(0), connectFrom: rx.New(nodeEditorPortKey{}), status: rx.New("select"), restored: rx.New(uint64(0)), nodeRows: nodeRows, edgeRows: edgeRows}
 	if o.Ref != nil {
 		o.Ref.editor = e
 	}
-	root := box(ctx, o.Common, o.ElementID(ctx, "node-editor"), nodeEditorStyle.Sheet())
+	id := o.ElementID(ctx, "node-editor")
+	// Restored snapshots can reuse IDs with different ports, labels and detail
+	// builders. Invalidate the structural bindings only when restoring a graph.
+	return h.Key(e.restored.Get, func(ctx context.Context, _ uint64) h.Node { return e.render(ctx, id) })
+}
+
+func (e *nodeEditor) render(ctx context.Context, id string) h.Node {
+	o := e.NodeEditorOpts
+	ref := &NodeEditorRef{editor: e}
+	root := box(ctx, o.Common, id, nodeEditorStyle.Sheet())
 	root = append(root, h.Role("region"), o.Label.Attr(ctx, "aria-label"))
-	root = append(root, h.Section(nodeEditorCanvas.Sheet(), h.Attr("aria-label", nodeEditorText("canvas").Resolve(ctx)),
+	root = append(root, h.Section(nodeEditorCanvas.Sheet(), nodeEditorText("canvas").Attr(ctx, "aria-label"),
 		h.Div(nodeEditorControls.Sheet(),
-			kit.Button(ctx, kit.ButtonOpts{Label: nodeEditorText("zoomOut"), Variant: kit.Secondary, OnClick: func() { e.changeZoom(-10) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("zoomOut"), Variant: kit.Secondary, OnClick: func() { e.changeZoom(-10) }}),
 			h.Text(func(t *rx.Track) string { return strconv.Itoa(e.zoom.Get(t)) + "%" }),
-			kit.Button(ctx, kit.ButtonOpts{Label: nodeEditorText("zoomIn"), Variant: kit.Secondary, OnClick: func() { e.changeZoom(10) }}),
-			kit.Button(ctx, kit.ButtonOpts{Label: nodeEditorText("fit"), Variant: kit.Secondary, OnClick: func() { ref.Fit() }}),
-			kit.Button(ctx, kit.ButtonOpts{Label: nodeEditorText("panLeft"), Variant: kit.Secondary, OnClick: func() { ref.Pan(-int(ds.Pixels("--fw-space-xl")), 0) }}),
-			kit.Button(ctx, kit.ButtonOpts{Label: nodeEditorText("panRight"), Variant: kit.Secondary, OnClick: func() { ref.Pan(int(ds.Pixels("--fw-space-xl")), 0) }}),
-			kit.Button(ctx, kit.ButtonOpts{Label: nodeEditorText("panUp"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, -int(ds.Pixels("--fw-space-xl"))) }}),
-			kit.Button(ctx, kit.ButtonOpts{Label: nodeEditorText("panDown"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, int(ds.Pixels("--fw-space-xl"))) }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: func(t *rx.Track) bool { return len(e.undo.Get(t)) == 0 }}, Label: nodeEditorText("undo"), Variant: kit.Secondary, OnClick: func() { ref.Undo() }})),
-		h.Ul(nodeEditorNodeList.Sheet(), h.Attr("aria-label", nodeEditorText("nodes").Resolve(ctx)),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("zoomIn"), Variant: kit.Secondary, OnClick: func() { e.changeZoom(10) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("fit"), Variant: kit.Secondary, OnClick: func() { ref.Fit() }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panLeft"), Variant: kit.Secondary, OnClick: func() { ref.Pan(-int(ds.Pixels("--fw-space-xl")), 0) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panRight"), Variant: kit.Secondary, OnClick: func() { ref.Pan(int(ds.Pixels("--fw-space-xl")), 0) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panUp"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, -int(ds.Pixels("--fw-space-xl"))) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panDown"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, int(ds.Pixels("--fw-space-xl"))) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || len(e.undo.Get(t)) == 0 }}, Label: nodeEditorText("undo"), Variant: kit.Secondary, OnClick: func() { ref.Undo() }})),
+		h.Ul(nodeEditorNodeList.Sheet(), nodeEditorText("nodes").Attr(ctx, "aria-label"),
 			css.BindProp("--w-ne-zoom", func(t *rx.Track) string { return strconv.Itoa(e.zoom.Get(t)) + "%" }),
 			css.BindProp("--w-ne-pan-x", func(t *rx.Track) string { return strconv.Itoa(e.panX.Get(t)) + "px" }),
 			css.BindProp("--w-ne-pan-y", func(t *rx.Track) string { return strconv.Itoa(e.panY.Get(t)) + "px" }),
-			h.For(e.nodeRows, func(_ context.Context, row rx.Read[EditorNode], _ rx.Read[int]) h.Node {
+			h.For(e.nodeRows, func(ctx context.Context, row rx.Read[EditorNode], _ rx.Read[int]) h.Node {
 				n := row.Peek()
 
 				return h.Li(nodeEditorNode.Sheet(), h.Data("node", n.ID),
 					css.BindProp("--w-ne-col", func(t *rx.Track) string {
-						node, _ := editorNode(e.nodes.Get(t), n.ID)
+						node := row.Get(t)
 						return strconv.Itoa(max(1, node.X+1))
 					}),
 					css.BindProp("--w-ne-row", func(t *rx.Track) string {
-						node, _ := editorNode(e.nodes.Get(t), n.ID)
+						node := row.Get(t)
 						return strconv.Itoa(max(1, node.Y+1))
 					}),
 					h.BindAttr("data-selected", func(t *rx.Track) string { return strconv.FormatBool(e.selected().Get(t) == n.ID) }),
-					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Attrs: []h.Item{h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(e.selected().Get(t) == n.ID) })}}, Label: editorNodeLabel(n), Variant: kit.Ghost, OnClick: func() { e.selected().Set(n.ID) }}),
+					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled, Attrs: []h.Item{h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(e.selected().Get(t) == n.ID) })}}, Label: editorNodeLabel(n), Variant: kit.Ghost, OnClick: func() { e.selected().Set(n.ID) }}),
 					h.Div(nodeEditorControls.Sheet(), nodeEditorPorts(ctx, e, n, n.Inputs), nodeEditorPorts(ctx, e, n, n.Outputs)),
 					h.Div(nodeEditorControls.Sheet(),
-						kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(editorAction(ctx, "moveLeft", n)), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, -1, 0) }}),
-						kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(editorAction(ctx, "moveRight", n)), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, 1, 0) }}),
-						kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(editorAction(ctx, "moveUp", n)), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, 0, -1) }}),
-						kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(editorAction(ctx, "moveDown", n)), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, 0, 1) }})),
+						kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: editorAction(ctx, "moveLeft", n), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, -1, 0) }}),
+						kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: editorAction(ctx, "moveRight", n), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, 1, 0) }}),
+						kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: editorAction(ctx, "moveUp", n), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, 0, -1) }}),
+						kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: editorAction(ctx, "moveDown", n), Variant: kit.Secondary, OnClick: func() { ref.Move(n.ID, 0, 1) }})),
 				)
 			}))))
-	root = append(root, h.Section(nodeEditorPanel.Sheet(), h.Attr("aria-label", nodeEditorText("inspector").Resolve(ctx)), h.H3(nodeEditorText("connections").Node(ctx)),
-		h.Ul(h.For(e.edgeRows, func(_ context.Context, row rx.Read[EditorEdge], _ rx.Read[int]) h.Node {
+	root = append(root, h.Section(nodeEditorPanel.Sheet(), nodeEditorText("inspector").Attr(ctx, "aria-label"), h.H3(nodeEditorText("connections").Node(ctx)),
+		h.Ul(h.For(e.edgeRows, func(ctx context.Context, row rx.Read[EditorEdge], _ rx.Read[int]) h.Node {
 			edge := row.Peek()
-			return h.Li(h.T(editorEdgeName(ctx, e.nodes.Peek(), edge)), kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(nodeEditorText("remove").Resolve(ctx) + " " + edge.ID), Variant: kit.Danger, OnClick: func() { ref.Remove(edge.ID) }}))
+			return h.Li(h.Data("edge", edge.ID), h.Text(func(t *rx.Track) string { i18n.Locale(ctx)(t); return editorEdgeName(ctx, e.nodes.Peek(), edge) }), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: kit.Fn(func(t *rx.Track) string { return nodeEditorText("remove").Getter(ctx)(t) + " " + edge.ID }), Variant: kit.Danger, OnClick: func() { ref.Remove(edge.ID) }}))
 		})),
-		h.If(func(t *rx.Track) bool { return e.selected().Get(t) != "" }, func(ctx context.Context) h.Node {
-			n, _ := editorNode(e.nodes.Peek(), e.selected().Peek())
+		h.Key(e.selected().Get, func(ctx context.Context, id string) h.Node {
+			n, ok := editorNode(e.nodes.Peek(), id)
+			if !ok {
+				return h.Fragment()
+			}
 			if n.Details != nil {
 				return n.Details(ctx)
 			}
 			return h.P(nodeEditorText("help").Node(ctx))
 		}),
-		h.P(h.Attr("role", "status"), h.Attr("aria-live", "polite"), h.Text(func(t *rx.Track) string {
-			if e.connectFrom.Get(t).node != "" {
-				return nodeEditorText("chooseInput").Resolve(ctx)
-			}
-			return nodeEditorText("select").Resolve(ctx)
-		}))))
+		h.P(h.Attr("role", "status"), h.Attr("aria-live", "polite"), h.Text(func(t *rx.Track) string { return nodeEditorText(e.status.Get(t)).Getter(ctx)(t) }))))
 	return o.Themed(h.Div(root...), true)
 }
 
@@ -221,8 +230,9 @@ func nodeEditorPorts(ctx context.Context, e *nodeEditor, n EditorNode, ports []N
 		if p.Direction == PortOutput {
 			verb = "chooseOutput"
 		}
-		accessible := nodeEditorText(verb).Resolve(ctx) + " " + editorNodeName(ctx, n) + " · " + label.Resolve(ctx)
-		items = append(items, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{AriaLabel: kit.Lit(accessible)}, Label: label, Variant: kit.Outline, OnClick: func() { e.activatePort(n, p) }}))
+		action, title, port := nodeEditorText(verb).Getter(ctx), editorNodeLabel(n).Getter(ctx), label.Getter(ctx)
+		accessible := kit.Fn(func(t *rx.Track) string { return action(t) + " " + title(t) + " \u00b7 " + port(t) })
+		items = append(items, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: e.Disabled, AriaLabel: accessible, Attrs: []h.Item{h.Data("port", n.ID+"/"+p.ID), h.Data("direction", verb)}}, Label: label, Variant: kit.Outline, OnClick: func() { e.activatePort(n, p) }}))
 	}
 	return h.Div(append([]h.Item{nodeEditorControls.Sheet()}, items...)...)
 }
@@ -234,25 +244,35 @@ func (e *nodeEditor) changeZoom(delta int) {
 }
 func (e *nodeEditor) activatePort(n EditorNode, p NodePort) {
 	if p.Direction == PortOutput {
+		if e.connectFrom.Peek() == (nodeEditorPortKey{node: n.ID, port: p.ID}) {
+			e.connectFrom.Set(nodeEditorPortKey{})
+			e.status.Set("select")
+			return
+		}
 		e.connectFrom.Set(nodeEditorPortKey{node: n.ID, port: p.ID})
 		e.selected().Set(n.ID)
+		e.status.Set("chooseInput")
 		return
 	}
 	from := e.connectFrom.Peek()
 	if from.node == "" {
 		e.selected().Set(n.ID)
+		e.status.Set("select")
 		return
 	}
 	fi := slices.IndexFunc(e.nodes.Peek(), func(x EditorNode) bool { return x.ID == from.node })
 	fn, ok := editorNode(e.nodes.Peek(), from.node)
 	if !ok || fi < 0 {
+		e.status.Set("connectRejected")
 		return
 	}
 	fp, ok := editorPort(fn, from.port)
 	if !ok || !e.connect(fn, fp, n, p) {
+		e.status.Set("connectRejected")
 		return
 	}
 	e.connectFrom.Set(nodeEditorPortKey{})
+	e.status.Set("connected")
 }
 
 // Move changes a node's integer canvas position and records one undo step.
@@ -392,7 +412,7 @@ func (r *NodeEditorRef) Undo() bool {
 		return false
 	}
 	last := stack[len(stack)-1]
-	e.undo.Set(stack[:len(stack)-1])
+	e.undo.Set(slices.Clone(stack[:len(stack)-1]))
 	e.nodes.Set(cloneEditorNodes(last.nodes))
 	e.edges.Set(cloneEditorEdges(last.edges))
 	e.nodeRows.SetAll(last.nodes)
@@ -440,6 +460,11 @@ func (r *NodeEditorRef) Restore(snapshot EditorSnapshot) {
 	r.editor.edgeRows.SetAll(edges)
 	r.editor.undo.Set(nil)
 	r.editor.connectFrom.Set(nodeEditorPortKey{})
+	r.editor.status.Set("select")
+	if _, ok := editorNode(nodes, r.Selected()); !ok {
+		r.editor.selected().Set("")
+	}
+	r.editor.restored.Update(func(n uint64) uint64 { return n + 1 })
 	if r.editor.OnChange != nil {
 		r.editor.OnChange(cloneEditorNodes(nodes), cloneEditorEdges(edges))
 	}
@@ -470,7 +495,13 @@ func (e *nodeEditor) connect(a EditorNode, p NodePort, b EditorNode, q NodePort)
 	return true
 }
 func (e *nodeEditor) pushUndo() {
-	s := append(slices.Clone(e.undo.Peek()), nodeEditorSnapshot{cloneEditorNodes(e.nodes.Peek()), cloneEditorEdges(e.edges.Peek())})
+	// Retain a bounded history even during a long editing session.
+	const maxUndo = 100
+	previous := e.undo.Peek()
+	if len(previous) >= maxUndo {
+		previous = previous[len(previous)-maxUndo+1:]
+	}
+	s := append(slices.Clone(previous), nodeEditorSnapshot{cloneEditorNodes(e.nodes.Peek()), cloneEditorEdges(e.edges.Peek())})
 	e.undo.Set(s)
 }
 func (e *nodeEditor) commit(nodes []EditorNode, edges []EditorEdge) {

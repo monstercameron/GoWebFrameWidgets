@@ -34,10 +34,11 @@ func nodeEditorLab() *lab {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.add("Nodes", `[]widgets.EditorNode{
-				{ID: "source", Label: kit.Lit("Monthly total"), Outputs: []widgets.NodePort{{ID: "value", Label: kit.Lit("Amount"), Type: "number", Direction: widgets.PortOutput}}},
-				{ID: "output", Label: kit.Lit("Preview"), Inputs: []widgets.NodePort{{ID: "value", Label: kit.Lit("Amount"), Type: "number"}}, Details: func(ctx context.Context) h.Node { return h.Output(h.T("Synthetic preview: $1,240")) }},
+				{ID: "source", Label: kit.Lit("Monthly total"), X: 1, Y: 1, Outputs: []widgets.NodePort{{ID: "value", Label: kit.Lit("Amount"), Type: "number", Direction: widgets.PortOutput}}},
+				{ID: "output", Label: kit.Lit("Preview"), X: 3, Y: 1, Inputs: []widgets.NodePort{{ID: "value", Label: kit.Lit("Amount"), Type: "number"}}, Details: func(ctx context.Context) h.Node { return h.Output(h.T("Synthetic preview: $1,240")) }},
+				{ID: "format", Label: kit.Lit("Format amount"), X: 2, Y: 3, Inputs: []widgets.NodePort{{ID: "amount", Label: kit.Lit("Amount"), Type: "number"}}, Outputs: []widgets.NodePort{{ID: "text", Label: kit.Lit("Formatted text"), Type: "text", Direction: widgets.PortOutput}}},
 			}`)
-			g.add("Edges", `[]widgets.EditorEdge{{ID: "source/value->output/value", FromNode: "source", FromPort: "value", ToNode: "output", ToPort: "value"}}`)
+			g.add("Edges", `nil`)
 			g.on("OnChange", "func(nodes []widgets.EditorNode, edges []widgets.EditorEdge) { /* persist the proposed snapshot */ }")
 			g.on("OnConnect", "func(edge widgets.EditorEdge) { /* evaluate or record the connection */ }")
 			g.on("OnDisconnect", "func(edge widgets.EditorEdge) { /* remove the host-side connection */ }")
@@ -50,5 +51,5 @@ func nodeEditorFixture() ([]widgets.EditorNode, []widgets.EditorEdge) {
 		{ID: "source", Label: kit.Lit("Monthly total"), X: 1, Y: 1, Outputs: []widgets.NodePort{{ID: "value", Label: kit.Lit("Amount"), Type: "number", Direction: widgets.PortOutput}}},
 		{ID: "output", Label: kit.Lit("Preview"), X: 3, Y: 1, Inputs: []widgets.NodePort{{ID: "value", Label: kit.Lit("Amount"), Type: "number"}}, Details: func(context.Context) h.Node { return h.Output(h.T("Synthetic preview: $1,240")) }},
 		{ID: "format", Label: kit.Lit("Format amount"), X: 2, Y: 3, Inputs: []widgets.NodePort{{ID: "amount", Label: kit.Lit("Amount"), Type: "number"}}, Outputs: []widgets.NodePort{{ID: "text", Label: kit.Lit("Formatted text"), Type: "text", Direction: widgets.PortOutput}}},
-	}, []widgets.EditorEdge{{ID: "source/value->output/value", FromNode: "source", FromPort: "value", ToNode: "output", ToPort: "value"}}
+	}, nil
 }
