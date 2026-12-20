@@ -14,7 +14,7 @@ import (
 
 // codeScope re-points the colour tokens inside a code surface, so the controls
 // in it keep their own styles and still read on the dark ground.
-const codeScope = "--fw-fg: var(--fw-code-fg); --fw-fg-soft: var(--fw-code-fg); --fw-muted: var(--fw-code-fg); --fw-bg: var(--fw-code-bg); --fw-surface: var(--fw-code-bg); --fw-border-strong: var(--fw-code-fg); --fw-focus: var(--fw-code-fg); --fw-subtle-hover: var(--fw-surface-hover)"
+const codeScope = "--fw-fg: var(--fw-code-fg); --fw-fg-soft: var(--fw-code-fg); --fw-muted: var(--fw-code-fg); --fw-bg: var(--fw-code-bg); --fw-surface: var(--fw-code-bg); --fw-border-strong: var(--fw-code-fg); --fw-focus: var(--fw-code-fg); --fw-subtle-hover: var(--fw-onblock-hover); --w-outline: var(--fw-onblock-rule)"
 
 // copier writes text to the clipboard and keeps what happened for a status line.
 type copier struct {
@@ -57,16 +57,18 @@ func (c *copier) label(ctx context.Context, own, done kit.Text) kit.Text {
 }
 
 // status is the line that says whether the copy worked, in a polite live region.
-func (c *copier) status(ctx context.Context) h.Node {
-	return h.P(hintStyle.Sheet(), h.Role("status"), h.Text(func(t *rx.Track) string {
-		switch c.state.Get(t) {
-		case "ok":
-			return kit.Msg("wg.copied.note").Resolve(ctx)
-		case "failed":
-			return kit.Msg("wg.copyfail").Resolve(ctx)
-		}
-		return ""
-	}))
+func (c *copier) status(ctx context.Context, note kit.Text) h.Node {
+	if note.Zero() {
+		note = kit.Msg("wg.copied.note")
+	}
+	return h.If(func(t *rx.Track) bool { return c.state.Get(t) != "" }, func(ctx context.Context) h.Node {
+		return h.P(hintStyle.Sheet(), h.Role("status"), h.Text(func(t *rx.Track) string {
+			if c.state.Get(t) == "failed" {
+				return kit.Msg("wg.copyfail").Resolve(ctx)
+			}
+			return note.Getter(ctx)(t)
+		}))
+	})
 }
 
 // ---- CopyField -----------------------------------------------------------------
@@ -80,12 +82,13 @@ type CopyFieldOpts struct {
 	Label       kit.Text // names the line for screen readers
 	CopyLabel   kit.Text // the button; "Copy" when unset
 	CopiedLabel kit.Text // the button after a copy; "Copied" when unset
+	Note        kit.Text // the line shown after a copy; "Copied to the clipboard." when unset
 	OnCopy      func(ok bool)
 }
 
 var (
 	installStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); box-sizing: border-box; min-width: 0; max-width: var(--fw-size-install); padding: var(--fw-space-xs); padding-inline-start: var(--fw-space-cell); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm); font-size: var(--c-text); " + codeScope)
+		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); box-sizing: border-box; min-width: 0; max-width: var(--fw-size-install); padding: var(--fw-space-install); padding-inline-start: var(--fw-space-install-start); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm); font-size: var(--c-text); " + codeScope)
 	}}
 	installCode = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-family: var(--fw-font-code); font-size: var(--fw-text-sm)", ds.FocusRing)
@@ -127,8 +130,8 @@ func CopyField(ctx context.Context, o CopyFieldOpts) h.Node {
 	}
 	line = append(line, h.T(o.Value))
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-button", Size: kit.SizeSm, Disabled: o.Disabled},
-		Label: c.label(ctx, o.CopyLabel, o.CopiedLabel), Variant: kit.Secondary, OnClick: func() { c.copy(ctx, o.Value) }})
-	items := append(box(ctx, o.Common, id, installWrap.Sheet()), h.Div(installStyle.Sheet(), o.SizeAttr(), h.Code(line...), button), c.status(ctx))
+		Label: c.label(ctx, o.CopyLabel, o.CopiedLabel), Variant: kit.Outline, Flat: true, OnClick: func() { c.copy(ctx, o.Value) }})
+	items := append(box(ctx, o.Common, id, installWrap.Sheet()), h.Div(installStyle.Sheet(), o.SizeAttr(), h.Code(line...), button), c.status(ctx, o.Note))
 	return o.Themed(h.Div(items...), true)
 }
 
@@ -194,6 +197,6 @@ func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
 		items = append(items, h.Div(head...))
 	}
 	items = append(items, h.Pre(blockPre.Sheet(), h.ID(id+"-pre"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label"),
-		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-tall", strconv.FormatBool(o.Tall)), h.Code(h.T(o.Code))), c.status(ctx))
+		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-tall", strconv.FormatBool(o.Tall)), h.Code(h.T(o.Code))), c.status(ctx, kit.Text{}))
 	return o.Themed(h.Elem("figure", items...), true)
 }

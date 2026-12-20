@@ -27,7 +27,8 @@ var controlRef = map[string][]refRow{
 		{"IconOnly", "bool", "false", "Square icon button; the label becomes aria-label.", ""},
 		{"Badge", "kit.Text", "none", "Small count or tag after the label.", ""},
 		{"Shortcut", "string", `""`, "Hint shown after the label and exposed as aria-keyshortcuts.", ""},
-		{"Variant", "kit.Variant", "Primary", "Primary, Secondary, Ghost or Danger.", ""},
+		{"Variant", "kit.Variant", "Primary", "Primary, Secondary, Ghost, Danger or Outline.", ""},
+		{"Flat", "bool", "false", "The instrument-panel look: no shadow, and a hover that recolours the fill instead of brightening it.", ""},
 		{"Shape", "kit.Shape", "ShapeDefault", "ShapeDefault, ShapePill or ShapeSquare.", ""},
 		{"Block", "bool", "false", "Fill the container width.", ""},
 		{"HoverFX", "kit.HoverFX", "HoverNone", "Pointer-over effect: HoverLift, HoverGrow or HoverGlow.", ""},
@@ -310,6 +311,8 @@ var controlRef = map[string][]refRow{
 		{"Href", "string", `""`, "A path in this app (through the router, with aria-current) or a full URL. Empty renders plain text.", ""},
 		{"External", "bool", "false", "Opens in a new tab with rel noopener, a drawn arrow and a spoken hint.", ""},
 		{"Quiet", "bool", "false", "Underlined only on hover and focus, for links inside a menu or a list.", ""},
+		{"Inherit", "bool", "false", "Takes the type size of the text around it, for a link inside a paragraph, a table or a row of links.", ""},
+		{"NoMark", "bool", "false", "An external link without the drawn arrow; the spoken hint stays.", ""},
 		{"OnClick", "func()", "nil", "Called before the link is followed.", ""},
 	},
 	"fieldset": {

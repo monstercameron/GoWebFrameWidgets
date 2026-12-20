@@ -21,6 +21,7 @@ var siteRef = map[string][]refRow{
 		{"StorageKey", "string", `"gwfw.mode"`, "Where the choice is kept in the browser.", ""},
 		{"Segmented", "bool", "false", "Every mode as its own button.", ""},
 		{"IconOnly", "bool", "false", "Only the icon on the button.", ""},
+		{"Bar", "bool", "false", "The quiet outlined button of a top bar, with a drawn half-disc and the name of the next mode.", ""},
 		{"OnChange", "func(string)", "nil", "The visitor chose a mode; empty means the system's.", ""},
 	},
 	"footer": {
@@ -43,6 +44,7 @@ var siteRef = map[string][]refRow{
 		{"Label", "kit.Text", "none", "Names the line for screen readers.", ""},
 		{"CopyLabel", "kit.Text", `"Copy"`, "The button's words.", ""},
 		{"CopiedLabel", "kit.Text", `"Copied"`, "The button's words after a copy.", ""},
+		{"Note", "kit.Text", `"Copied to the clipboard."`, "The line spoken and shown after a copy.", ""},
 		{"OnCopy", "func(bool)", "nil", "A copy finished; false when the browser blocked it.", ""},
 	},
 	"codeblock": {
@@ -140,6 +142,7 @@ var siteRef = map[string][]refRow{
 		{"Label", "kit.Text", "none", "Names the group.", ""},
 		{"Items", "[]widgets.StatItem", "none", "Label, Value, Unit.", "count"},
 		{"Columns", "int", "4", "2 to 4; phones always use 2.", ""},
+		{"Strip", "bool", "false", "A single instrument strip: one row of cells on hairlines, with a Kind line and an optional lamp on each.", ""},
 	},
 	"carousel": {
 		{"Label", "kit.Text", "none", "Names the carousel.", ""},

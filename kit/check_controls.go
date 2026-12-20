@@ -12,8 +12,8 @@ import (
 
 func (o ButtonOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
-	if o.Variant < Primary || o.Variant > Danger {
-		p = append(p, "Variant "+strconv.Itoa(int(o.Variant))+" is not Primary, Secondary, Ghost or Danger, so Primary is used")
+	if o.Variant < Primary || o.Variant > Outline {
+		p = append(p, "Variant "+strconv.Itoa(int(o.Variant))+" is not Primary, Secondary, Ghost, Danger or Outline, so Primary is used")
 	}
 	p = append(p, unknown("Shape", o.Shape, ShapeDefault, ShapePill, ShapeSquare)...)
 	p = append(p, unknown("IconPos", o.IconPos, IconStart, IconEnd)...)

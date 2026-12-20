@@ -7,6 +7,22 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Added
+- `kit.ButtonOpts.Flat` and `kit.Outline`: the flat instrument-panel button, with no shadow and a hover that recolours the fill, and an outline-only variant.
+- `kit.LinkOpts.Inherit` (a link takes the size of the text around it) and `NoMark` (an external link without the drawn arrow).
+- `widgets.ModeToggleOpts.Bar`: the quiet outlined top-bar button with a drawn half-disc.
+- `widgets.CopyFieldOpts.Note`: the line shown after a copy.
+- `widgets.StatGridOpts.Strip` and `StatItem.Kind`, `Lamp` and `Lit`: a one-row instrument strip with change lamps.
+- `widgets.TableOpts.Ruled` and `NoHead`, `Column.RowHeader`, `Look` and `NoWrap`, and the `Look` values `LookFigure`, `LookSoft`, `LookIndex`, `LookCode`, `LookNumber`, `LookStrong` and `LookKey`: the ruled inspection-report table that stacks into records on a phone.
+- `widgets.IndexList`: a ruled list of numbered rows, each one link, with tags in the code face.
+- `widgets.GapLinks` and `widgets.FooterLink.NoMark` and `Attrs`.
+- Tokens for the above, and the `--fw-text-flow` token: set it to change the type size of layout widgets (`Stack`, `SpecSection`, `Hero`) without changing their controls.
+
+### Changed
+- A `Stack` no longer inherits the gap of the `Stack` it sits in.
+- `Container` keeps its content width inside the gutters, so a page column is `--fw-size-page-site` wide including them.
+- `AppShell` main sets the body type size; `PageHeader` has a 2rem gap below it; `NavBar` actions sit 0.5rem from the links.
+
 ## [0.11.0] - 2026-12-19
 
 The library grows from 15 controls and 31 widgets to 27 controls, 55 widgets

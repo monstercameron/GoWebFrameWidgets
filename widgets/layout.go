@@ -60,7 +60,7 @@ var (
 	}}
 	containerInner = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("width: 100%; min-width: 0",
-			ds.Attr(`[data-fit=""]`, "max-width: var(--fw-size-page-site)"),
+			ds.Attr(`[data-fit=""]`, "max-width: calc(var(--fw-size-page-site) - 2 * var(--fw-gutter-site))"),
 			ds.Attr(`[data-fit="reading"]`, "max-width: var(--fw-size-measure)"),
 			ds.Attr(`[data-fit="wide"]`, "max-width: var(--fw-page-wide)"),
 			ds.Attr(`[data-fit="full"]`, "max-width: none"))
@@ -89,12 +89,13 @@ type Gap string
 
 // The gaps.
 const (
-	GapMD   Gap = ""
-	GapNone Gap = "none"
-	GapXS   Gap = "xs"
-	GapSM   Gap = "sm"
-	GapLG   Gap = "lg"
-	GapXL   Gap = "xl"
+	GapMD    Gap = ""
+	GapNone  Gap = "none"
+	GapXS    Gap = "xs"
+	GapSM    Gap = "sm"
+	GapLG    Gap = "lg"
+	GapXL    Gap = "xl"
+	GapLinks Gap = "links" // the space between links in a row
 )
 
 // StackOpts parameterises Stack.
@@ -110,9 +111,9 @@ type StackOpts struct {
 }
 
 var stackStyle = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: flex; flex-direction: column; gap: var(--w-gap, var(--fw-space-md)); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)",
+	return sized("display: flex; flex-direction: column; --w-gap: var(--fw-space-md); gap: var(--w-gap); min-width: 0; max-width: 100%; font-size: var(--fw-text-flow, var(--c-text)); color: var(--fw-fg)",
 		ds.Attr(`[data-gap="none"]`, "--w-gap: 0"), ds.Attr(`[data-gap="xs"]`, "--w-gap: var(--fw-space-xs)"), ds.Attr(`[data-gap="sm"]`, "--w-gap: var(--fw-space-sm)"),
-		ds.Attr(`[data-gap="lg"]`, "--w-gap: var(--fw-space-lg)"), ds.Attr(`[data-gap="xl"]`, "--w-gap: var(--fw-space-xl)"),
+		ds.Attr(`[data-gap="lg"]`, "--w-gap: var(--fw-space-lg)"), ds.Attr(`[data-gap="xl"]`, "--w-gap: var(--fw-space-xl)"), ds.Attr(`[data-gap="links"]`, "--w-gap: var(--fw-space-links)"),
 		ds.Attr(`[data-row="true"]`, "flex-direction: row; align-items: center"),
 		ds.Attr(`[data-wrap="true"]`, "flex-wrap: wrap"),
 		ds.Attr(`[data-between="true"]`, "justify-content: space-between"),
@@ -134,7 +135,7 @@ func Stack(ctx context.Context, o StackOpts) h.Node {
 		if o.Columns < 0 || o.Columns > 4 {
 			p = append(p, "Columns is 1 to 4")
 		}
-		warn("Stack", o.Common, append(p, unknownValue("Gap", o.Gap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL)...))
+		warn("Stack", o.Common, append(p, unknownValue("Gap", o.Gap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)...))
 	}
 	id := o.ElementID(ctx, "stack")
 	items := append(box(ctx, o.Common, id, stackStyle.Sheet()), h.Attr("data-gap", string(o.Gap)),
@@ -211,16 +212,16 @@ type SpecSectionOpts struct {
 
 var (
 	specStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; grid-template-columns: var(--fw-cols-spec); gap: var(--fw-space-md) var(--fw-space-column); min-width: 0; padding-top: var(--fw-space-rule); border-top: var(--fw-line-rule); color: var(--fw-fg); font-size: var(--c-text)",
+		return sized("display: grid; grid-template-columns: var(--fw-cols-spec); gap: var(--fw-space-md) var(--fw-space-column); min-width: 0; padding-top: var(--fw-space-rule); border-top: var(--fw-line-rule); color: var(--fw-fg); font-size: var(--fw-text-flow, var(--c-text))",
 			ds.Attr(`[data-full="true"]`, "grid-template-columns: var(--fw-cols-one)"),
 			ds.Attr(`[data-plain="true"]`, "border-top: none; padding-top: 0"),
 			css.Media(belowSplit, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))
 	}}
 	specTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-spec); line-height: var(--fw-leading-snug)")
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-spec); line-height: var(--fw-leading-spec)")
 	}}
 	specNote = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; padding-top: var(--fw-space-xs); font-size: var(--fw-text-md); color: var(--fw-muted); max-width: var(--fw-size-note)")
+		return ds.SX("margin: 0; padding-top: var(--fw-space-note); font-size: var(--fw-text-md); color: var(--fw-muted); max-width: var(--fw-size-note)")
 	}}
 	specBody = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0")
@@ -242,7 +243,7 @@ func SpecSection(ctx context.Context, o SpecSectionOpts) h.Node {
 	if !o.Title.Zero() && o.AriaLabel.Zero() {
 		items = append(items, h.Aria("labelledby", id+"-title"))
 	}
-	items = append(items, h.Div(colTight.Sheet(),
+	items = append(items, h.Div(
 		when(!o.Title.Zero(), func() h.Node {
 			return heading(headLevel(o.HeadingLevel, 2), specTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx))
 		}),
@@ -273,10 +274,10 @@ type PageHeaderOpts struct {
 
 var (
 	pageHead = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; padding-bottom: var(--fw-space-lg)")
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; padding-bottom: var(--fw-pad-page-head)")
 	}}
 	pageTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-display); letter-spacing: var(--fw-tracking-display); max-width: var(--fw-size-title); text-wrap: balance; overflow-wrap: break-word")
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-page); letter-spacing: var(--fw-tracking-page); max-width: var(--fw-size-title); text-wrap: balance; overflow-wrap: break-word")
 	}}
 	pageLead = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("margin: 0; font-size: var(--fw-text-lead); line-height: var(--fw-leading-body); color: var(--fw-fg-soft); max-width: var(--fw-size-lead); text-wrap: pretty")
@@ -320,7 +321,7 @@ type HeroOpts struct {
 
 var (
 	heroStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; grid-template-columns: var(--fw-cols-hero); grid-template-rows: auto 1fr; gap: var(--fw-space-lg) var(--fw-space-hero); min-width: 0; padding-bottom: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg)",
+		return sized("display: grid; grid-template-columns: var(--fw-cols-hero); grid-template-rows: auto 1fr; gap: var(--fw-space-lg) var(--fw-space-hero); min-width: 0; padding-bottom: var(--fw-space-md); font-size: var(--fw-text-flow, var(--c-text)); color: var(--fw-fg)",
 			css.GridTemplateAreas(`"copy visual" "controls visual"`),
 			css.Media(belowSplit, css.GridTemplateAreas(`"copy" "visual" "controls"`)),
 			css.Media(belowSplit, ds.Decl("grid-template-columns: var(--fw-cols-one)")...))

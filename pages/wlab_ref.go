@@ -279,6 +279,8 @@ var widgetRef = map[string][]refRow{
 		{"SortBy", "string", `""`, "Column sorted at first.", ""},
 		{"Descending", "bool", "false", "Sort that column downwards.", ""},
 		{"Dense", "bool", "false", "Tighter rows.", ""},
+		{"Ruled", "bool", "false", "An inspection-report look: a rule above, hairlines between rows, tabular figures, and rows that stack into short records on a phone. Columns choose a Look.", ""},
+		{"NoHead", "bool", "false", "Hides the header row from sight but keeps it for screen readers, for a two-column list of terms.", ""},
 		{"Striped", "bool", "false", "Shade every other row.", ""},
 		{"Sticky", "bool", "false", "Cap the height and keep the headings in view.", ""},
 		{"Stack", "bool", "false", "On phones each row becomes a record with the column titles beside the values.", ""},

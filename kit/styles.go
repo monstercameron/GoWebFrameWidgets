@@ -46,11 +46,16 @@ var (
 	cBtnPrimary = ds.Lazy{Build: func() css.Sheet {
 		return bsx(ctlBase+"background: var(--fw-cyan); color: var(--fw-cyan-ink); border-color: var(--fw-cyan); box-shadow: var(--fw-shadow-sm)",
 			ds.Hover("filter: var(--fw-filter-hover)"), css.Active(ds.Decl("filter: var(--fw-filter-press); box-shadow: var(--fw-shadow-inset)")...), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
+			ds.Attr(`[data-flat="true"]`, "padding-inline: calc(var(--c-px) + var(--fw-pad-flat-fill))"),
+			css.AttrSel(`[data-flat="true"]`, css.Hover(ds.Decl("filter: none; background: var(--fw-blue); border-color: var(--fw-blue)")...)),
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
 	cBtnSecondary = ds.Lazy{Build: func() css.Sheet {
 		return bsx(ctlBase+"background: var(--fw-surface-elev); color: var(--fw-fg); border: var(--fw-line-default); box-shadow: var(--fw-shadow-sm)",
+			ds.Attr(`[data-flat="true"]`, "border: var(--fw-line-subtle)"),
+			css.AttrSel(`[data-flat="true"]`, css.Hover(ds.Decl("border-color: var(--fw-border-strong); background: var(--fw-surface)")...)),
 			ds.Hover("background: var(--fw-surface-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
+			css.AttrSel(`[aria-pressed="true"]`, css.Hover(ds.Decl("background: var(--fw-fg); border-color: var(--fw-fg)")...)),
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
 	cBtnGhost = ds.Lazy{Build: func() css.Sheet {
@@ -63,7 +68,11 @@ var (
 			ds.Hover("filter: var(--fw-filter-hover)"), css.Active(ds.Decl("filter: var(--fw-filter-press); box-shadow: var(--fw-shadow-inset)")...), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
-	btnSheets = []css.Sheet{cBtnPrimary.Sheet(), cBtnSecondary.Sheet(), cBtnGhost.Sheet(), cBtnDanger.Sheet()}
+	cBtnOutline = ds.Lazy{Build: func() css.Sheet {
+		return bsx(ctlBase+"background: transparent; color: var(--fw-fg); border: var(--fw-border-width) solid var(--w-outline, var(--fw-border-strong))",
+			ds.Hover("background: var(--fw-subtle-hover); border-color: var(--fw-fg)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
+			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
+	}}
 
 	// A segmented group is either a connected strip that scrolls when it is too
 	// wide, or (Wrap) separate chips that flow onto more rows.
