@@ -17,11 +17,12 @@ func expressionEditorLab() *lab {
 	return widgetLab("input", "expressioneditor", "ExpressionEditor", []*param{
 		textParam("label", "Label", "Formula", false).in("content"),
 		textParam("placeholder", "Placeholder", "Type a formula", false).in("content"),
+		choiceParam("debounce", "Debounce", "150", true, "0", "150", "300").in("behaviour"),
 		callback("onDraft", "OnDraft"), callback("onInsert", "OnInsert"), callback("onUndo", "OnUndo"),
 	}, func(ctx context.Context, l *lab) h.Node {
 		draft := rx.New("$revenue - $cost")
 		identifiers := []widgets.ExpressionIdentifier{{ID: "revenue", Name: "Revenue", Group: "Metrics"}, {ID: "cost", Name: "Cost", Group: "Metrics"}, {ID: "tax", Name: "Tax", Group: "Adjustments"}}
-		previewRevision := rx.New(uint64(0))
+
 		o := widgets.ExpressionEditorOpts{Common: demo(l), Label: l.text("label"), Placeholder: l.text("placeholder"), CompletionLabel: kit.Msg("wg.expression.variables"), DiagnosticsLabel: kit.Msg("wg.expression.checks"), Draft: draft, Identifiers: identifiers,
 			Diagnostics: func(t *rx.Track) []widgets.ExpressionDiagnostic {
 				if strings.Contains(draft.Get(t), "$cost") {
@@ -29,16 +30,20 @@ func expressionEditorLab() *lab {
 				}
 				return nil
 			},
-			Preview: func(t *rx.Track) widgets.ExpressionPreview {
-				return widgets.ExpressionPreview{Revision: previewRevision.Get(t), Result: kit.Lit("$1,240.00"), Pending: draft.Get(t) == ""}
+			Debounce: ms(l.s("debounce")),
+			Preview: func(_ context.Context, source string) kit.Text {
+				if source == "" {
+					return kit.Text{}
+				}
+				if strings.Contains(source, "$cost") {
+					return kit.Msg("wg.expression.cost")
+				}
+				return kit.Lit("$1,240.00")
 			}}
 		if l.b("onDraft") {
 			o.OnDraft = func(source string, revision uint64) {
-				previewRevision.Set(revision)
 				l.logf("OnDraft(" + strconv.Quote(source) + ", " + strconv.FormatUint(revision, 10) + ")")
 			}
-		} else {
-			o.OnDraft = func(_ string, revision uint64) { previewRevision.Set(revision) }
 		}
 		if l.b("onInsert") {
 			o.OnInsert = func(item widgets.ExpressionIdentifier) { l.logf("OnInsert(" + strconv.Quote(item.ID) + ")") }
@@ -52,10 +57,15 @@ func expressionEditorLab() *lab {
 		g.str("label", "Label")
 		g.str("placeholder", "Placeholder")
 		g.add("Draft", "draft // *rx.Signal[string]")
-		g.add("Identifiers", `[]widgets.ExpressionIdentifier{{ID: "revenue", Name: "Revenue", Group: "Metrics"}, {ID: "cost", Name: "Cost", Group: "Metrics"}}`)
+		g.add("Identifiers", `[]widgets.ExpressionIdentifier{{ID: "revenue", Name: "Revenue", Group: "Metrics"}, {ID: "cost", Name: "Cost", Group: "Metrics"}, {ID:"tax",Name:"Tax",Group:"Adjustments"}}`)
 		g.add("Diagnostics", "diagnostics // rx.Getter[[]widgets.ExpressionDiagnostic]")
-		g.add("Preview", "preview // rx.Getter[widgets.ExpressionPreview]")
-		g.on("OnDraft", "func(source string, revision uint64) { /* cancel older validation and return this revision */ }")
+		g.add("Debounce", l.sT(t, "debounce")+" * time.Millisecond")
+		g.add("Preview", `func(ctx context.Context, source string) kit.Text {
+   if source == "" { return kit.Text{} }
+   if strings.Contains(source, "$cost") { return kit.Msg("wg.expression.cost") }
+   return kit.Lit("$1,240.00")
+  }`)
+		g.on("OnDraft", "func(source string, revision uint64) { /* observe the new draft and revision */ }")
 		g.on("OnInsert", "func(item widgets.ExpressionIdentifier) { /* track a selected variable */ }")
 		g.on("OnUndo", "func() { /* restore the prior draft snapshot */ }")
 		return g.call("ExpressionEditor", "ExpressionEditorOpts")
@@ -70,9 +80,10 @@ func expressionEditorRef() []refRow {
 		{"CompletionLabel", "kit.Text", "none", "Accessible name for the identifier suggestions.", ""},
 		{"DiagnosticsLabel", "kit.Text", "none", "Accessible name for the diagnostic list.", ""},
 		{"Draft", "*rx.Signal[string]", "empty", "Formula source; edits and paste preserve multiline text.", ""},
-		{"Identifiers", "[]widgets.ExpressionIdentifier", "none", "Stable identifier, searchable name and group for insertion.", ""},
+		{"Identifiers", "[]widgets.ExpressionIdentifier", "none", "Search by name, ID or group. Ctrl+Space focuses the first match. Enter completes a partial $name.", ""},
 		{"Diagnostics", "rx.Getter[[]widgets.ExpressionDiagnostic]", "nil", "Application supplied UTF-8 byte ranges and localized messages.", ""},
-		{"Preview", "rx.Getter[widgets.ExpressionPreview]", "nil", "Application result; revisions older than the draft are hidden.", ""},
+		{"Preview", "func(context.Context, string) kit.Text", "nil", "Application preview after mount. A new draft or disposal cancels the context and discards late results.", ""},
+		{"Debounce", "time.Duration", "0", "Time to wait after each edit before requesting a preview.", "debounce"},
 		{"OnDraft", "func(string, uint64)", "nil", "Called for each edit with a revision for stale response rejection.", ""},
 		{"OnInsert", "func(widgets.ExpressionIdentifier)", "nil", "A variable was inserted at the current selection.", ""},
 		{"OnUndo", "func()", "nil", "Called after the editor applies a local undo; local undo and redo are built in.", ""},

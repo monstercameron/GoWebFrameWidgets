@@ -44,17 +44,21 @@ func TestExpressionIdentifierValidation(t *testing.T) {
 
 func TestExpressionHistoryUndoRedoAndBranching(t *testing.T) {
 	var history expressionHistory
-	history.apply("draft", "draft + tax")
-	history.apply("draft + tax", "draft + tax + fees")
-	if got, ok := history.previous("draft + tax + fees"); !ok || got != "draft + tax" {
-		t.Errorf("undo: got %q, %v, want prior draft", got, ok)
+	draft := expressionSnapshot{"draft", 1, 3}
+	tax := expressionSnapshot{"draft + tax", 11, 11}
+	fees := expressionSnapshot{"draft + tax + fees", 18, 18}
+	history.apply(draft)
+	history.apply(tax)
+	if got, ok := history.restore(fees, false); !ok || got != tax {
+		t.Fatalf("undo got %+v, want %+v", got, tax)
 	}
-	if got, ok := history.next("draft + tax"); !ok || got != "draft + tax + fees" {
-		t.Errorf("redo: got %q, %v, want redone draft", got, ok)
+	if got, ok := history.restore(tax, true); !ok || got != fees {
+		t.Fatalf("redo got %+v, want %+v", got, fees)
 	}
-	history.apply("draft + tax + fees", "draft + tax + rebate")
-	if _, ok := history.next("draft + tax + rebate"); ok {
-		t.Error("got redo after a new edit, want redo history cleared")
+	history.restore(fees, false)
+	history.apply(tax)
+	if _, ok := history.restore(expressionSnapshot{source: "new draft"}, true); ok {
+		t.Error("redo survived a branch")
 	}
 }
 
