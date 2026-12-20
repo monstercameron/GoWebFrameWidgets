@@ -17,14 +17,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
 
-// Types are the widget categories the top bar filters by.
+// Types are the widget categories the page's sidebar filters by.
 var Types = []string{"all", "overlay", "navigation", "input", "feedback", "data", "layout"}
-
-// Filter is which widgets the widgets page offers. The top bar writes it.
-type Filter struct{ Type *rx.Signal[string] }
-
-// NewFilter starts with every widget.
-func NewFilter() *Filter { return &Filter{Type: rx.New("all")} }
 
 func inCategory(labs []*lab, category string) []*lab {
 	var out []*lab
@@ -45,16 +39,17 @@ var wbCount = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-si
 // labelled input named after its Go field, the Go code and the API table. A
 // sticky sidebar filters by category and indexes the sections, so a person can
 // scan the page and an agent can read it from the text or the accessibility tree.
-func WidgetsPage(ctx context.Context, rc *router.Context, filter *Filter) h.Node {
+func WidgetsPage(ctx context.Context, rc *router.Context) h.Node {
+	category := rx.New("all")
 	toasts, copy := copier(ctx)
 	labs := widgetLabs()
 	refs := make([]h.ElRef, len(labs))
 	self := func(s string) string { return s }
 	same := func(a, b string) bool { return a == b }
-	shown := func(t *rx.Track, l *lab) bool { c := filter.Type.Get(t); return c == "all" || c == l.category }
+	shown := func(t *rx.Track, l *lab) bool { c := category.Get(t); return c == "all" || c == l.category }
 
 	// The index follows the category, so it only lists what the page shows.
-	list := h.ForSlice(func(t *rx.Track) []string { return []string{filter.Type.Get(t)} }, self, same,
+	list := h.ForSlice(func(t *rx.Track) []string { return []string{category.Get(t)} }, self, same,
 		func(ctx context.Context, category rx.Read[string], _ rx.Read[int]) h.Node {
 			entries := []h.Item{index.Sheet(), kit.Msg("wb.index").Attr(ctx, "aria-label")}
 			for _, l := range inCategory(labs, category.Peek()) {
@@ -62,7 +57,7 @@ func WidgetsPage(ctx context.Context, rc *router.Context, filter *Filter) h.Node
 				ref := &refs[at]
 				entries = append(entries, h.Li(indexItem.Sheet(),
 					h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
-						h.Span(h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(widgetCtor(l))))))
+						h.Span(indexName.Sheet(), h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(widgetCtor(l))))))
 			}
 			return h.Ul(entries...)
 		})
@@ -86,7 +81,7 @@ func WidgetsPage(ctx context.Context, rc *router.Context, filter *Filter) h.Node
 		typeOpts[i] = kit.Option{Value: t, Label: kit.Msg("wb.type." + t)}
 	}
 	count := kit.Fn(func(t *rx.Track) string {
-		return kit.Msg("wb.count", i18n.Str("shown", strconv.Itoa(len(inCategory(labs, filter.Type.Get(t))))), i18n.Str("total", strconv.Itoa(len(labs)))).Resolve(ctx)
+		return kit.Msg("wb.count", i18n.Str("shown", strconv.Itoa(len(inCategory(labs, category.Get(t))))), i18n.Str("total", strconv.Itoa(len(labs)))).Resolve(ctx)
 	})
 
 	return h.Main(ctlPage.Sheet(),
@@ -98,7 +93,7 @@ func WidgetsPage(ctx context.Context, rc *router.Context, filter *Filter) h.Node
 			h.Aside(side.Sheet(), kit.Msg("wb.side").Attr(ctx, "aria-label"),
 				h.Section(sideBlock.Sheet(), h.Aria("labelledby", "wb-filter-title"),
 					h.H2(sideTitle.Sheet(), h.ID("wb-filter-title"), kit.Msg("wb.filter").Node(ctx)),
-					kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: "wb-category", Size: kit.SizeSm}, Label: kit.Msg("wb.filter"), Value: filter.Type, Options: typeOpts, Wrap: true}),
+					kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: "wb-category", Size: kit.SizeSm}, Label: kit.Msg("wb.filter"), Value: category, Options: typeOpts, Wrap: true}),
 					h.P(wbCount.Sheet(), h.Role("status"), count.Node(ctx))),
 				h.Nav(sideBlock.Sheet(), h.Aria("labelledby", "wb-index-title"),
 					h.H2(sideTitle.Sheet(), h.ID("wb-index-title"), kit.Msg("wb.index").Node(ctx)),

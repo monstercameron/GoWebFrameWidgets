@@ -496,10 +496,10 @@ controls, no unlabelled inputs, no parameter named differently from its field.
 - The colour mode lives on the shell (`data-shell`, `data-theme`), because
   nothing can set an attribute on `<html>` (FW-015). It follows the system
   setting until the visitor picks one with the top bar's mode button, which is
-  stored under `gwfw.mode` (`ui/mode.go`).
+  stored under `gwfw.mode`; `ui/app.go` makes one `widgets.ModeToggle` for each route and the top bar renders it.
 - The widget lab builds only the picked widget, so the overlays and hotkeys of
   the others stay out of the page. Parameters survive switching.
-- The category filter is shared with the top bar through `pages.Filter`.
+- The category filter lives in the widgets page's own sidebar, beside the index, not in the top bar.
 
 ## 13. Go engineering rules
 

@@ -13,6 +13,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/pages"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
 
 // rootStyle paints the whole page. The shell carries the colour mode, so it
@@ -42,35 +43,39 @@ func NewApp(opts ...router.MuxOption) *app.App {
 		app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: newBundle()}))
 }
 
-// shell puts the top bar above a page body. filter is non-nil only on the
-// widgets page, where the bar shows the gallery filters. The colour mode is set
-// here, on the shell, because the framework cannot set attributes on <html>
+// newMode is the page's colour mode switch. It follows the system until the
+// visitor chooses, and keeps the choice under widgets.DefaultModeKey.
+func newMode(ctx context.Context) *widgets.ModeToggle {
+	return widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Common: kit.Common{ID: "mode-toggle", Size: kit.SizeSm}})
+}
+
+// shell puts the top bar above a page body. The colour mode is set here, on
+// the shell, because the framework cannot set attributes on <html>
 // (FRAMEWORK_ERRORS.md, FW-015).
-func shell(ctx context.Context, rc *router.Context, page string, filter *pages.Filter, mode *colourMode, body h.Node) h.Node {
+func shell(ctx context.Context, rc *router.Context, page string, mode *widgets.ModeToggle, body h.Node) h.Node {
 	i18n.SyncDocumentLang(ctx)
-	return h.Div(rootStyle.Sheet(), h.Attr("data-shell", ""), h.BindAttr("data-theme", mode.Current),
+	return h.Div(rootStyle.Sheet(), h.Attr("data-shell", ""), h.BindAttr("data-theme", mode.Mode()),
 		head.BindTitle(kit.Msg("bar.title."+page).Getter(ctx)),
-		TopBar(ctx, rc, page, filter, mode),
+		TopBar(ctx, rc, page, mode),
 		body,
 		h.Div(h.ID("modal-root")), // portal target for dialogs, drawers and toasts
 	)
 }
 
 func tokensRoute(ctx context.Context, rc *router.Context) h.Node {
-	return shell(ctx, rc, "tokens", nil, newColourMode(ctx), pages.TokensPage(ctx, rc))
+	return shell(ctx, rc, "tokens", newMode(ctx), pages.TokensPage(ctx, rc))
 }
 
 func controlsRoute(ctx context.Context, rc *router.Context) h.Node {
-	mode := newColourMode(ctx)
-	return shell(ctx, rc, "controls", nil, mode, pages.ControlsPage(ctx, mode.Current))
+	mode := newMode(ctx)
+	return shell(ctx, rc, "controls", mode, pages.ControlsPage(ctx, mode.Mode()))
 }
 
 func chartsRoute(ctx context.Context, rc *router.Context) h.Node {
-	mode := newColourMode(ctx)
-	return shell(ctx, rc, "charts", nil, mode, pages.ChartsPage(ctx, mode.Current))
+	mode := newMode(ctx)
+	return shell(ctx, rc, "charts", mode, pages.ChartsPage(ctx, mode.Mode()))
 }
 
 func widgetsRoute(ctx context.Context, rc *router.Context) h.Node {
-	f := pages.NewFilter()
-	return shell(ctx, rc, "widgets", f, newColourMode(ctx), pages.WidgetsPage(ctx, rc, f))
+	return shell(ctx, rc, "widgets", newMode(ctx), pages.WidgetsPage(ctx, rc))
 }

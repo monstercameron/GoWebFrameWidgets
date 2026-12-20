@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -12,8 +11,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
-	"github.com/monstercameron/GoWebFrameWidgets/pages"
 	"github.com/monstercameron/GoWebFrameWidgets/version"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
 
 // The bar is the instrument head, drawn like the GoWebFrameWerks site: the page
@@ -49,12 +48,6 @@ var (
 			ds.Attr(`[aria-current="page"]`, "color: var(--fw-bar-fg); box-shadow: var(--fw-shadow-current)"))
 	}}
 
-	filterNav = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm) var(--fw-space-lg)",
-			css.Media(narrow, ds.Decl("display: none; flex-basis: 100%; min-width: 0; order: 5; flex-direction: column; align-items: stretch; padding-block: var(--fw-space-sm); border-top: var(--fw-border-width) solid var(--fw-bar-line)")...),
-			ds.Attr(`[data-open="true"]`, "display: flex"))
-	}}
-	toggleWrap = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: none", css.Media(narrow, ds.Decl("display: block")...)) }}
 	rightGroup = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)", css.Media(narrow, ds.Decl("margin-inline-start: auto")...))
 	}}
@@ -66,9 +59,8 @@ var (
 	}}
 )
 
-// TopBar renders the sticky top bar. filter is non-nil on the widgets page.
-func TopBar(ctx context.Context, rc *router.Context, page string, filter *pages.Filter, mode *colourMode) h.Node {
-	filtersOpen := rx.New(false)
+// TopBar renders the sticky top bar.
+func TopBar(ctx context.Context, rc *router.Context, page string, mode *widgets.ModeToggle) h.Node {
 	locale := rx.New(i18n.Locale(ctx)(rx.Untracked()))
 
 	parts := []h.Item{barInner.Sheet(),
@@ -79,22 +71,6 @@ func TopBar(ctx context.Context, rc *router.Context, page string, filter *pages.
 			router.Link("/widgets", tabLink.Sheet(), kit.Msg("bar.widgets").Node(ctx)),
 			router.Link("/charts", tabLink.Sheet(), kit.Msg("bar.charts").Node(ctx)))}
 
-	if filter != nil {
-		parts = append(parts, h.Div(toggleWrap.Sheet(), kit.Button(ctx, kit.ButtonOpts{
-			Common: kit.Common{Size: kit.SizeSm, Attrs: []h.Item{
-				h.Aria("controls", "widget-filters"),
-				h.BindAttr("aria-expanded", func(t *rx.Track) string { return strconv.FormatBool(filtersOpen.Get(t)) })}},
-			Label: kit.Msg("bar.filters"), Variant: kit.Secondary,
-			OnClick: func() { filtersOpen.Update(func(v bool) bool { return !v }) }})))
-		typeOpts := make([]kit.Option, len(pages.Types))
-		for i, t := range pages.Types {
-			typeOpts[i] = kit.Option{Value: t, Label: kit.Msg("type." + t)}
-		}
-		parts = append(parts, h.Nav(filterNav.Sheet(), h.ID("widget-filters"), kit.Msg("bar.filters").Attr(ctx, "aria-label"),
-			h.BindAttr("data-open", func(t *rx.Track) string { return strconv.FormatBool(filtersOpen.Get(t)) }),
-			kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("bar.type"), Value: filter.Type, Options: typeOpts, Wrap: true})))
-	}
-
 	langOpts := make([]kit.Option, len(supportedLocales))
 	for i, l := range supportedLocales {
 		langOpts[i] = kit.Option{Value: l[0], Label: kit.Lit(l[1])}
@@ -103,25 +79,9 @@ func TopBar(ctx context.Context, rc *router.Context, page string, filter *pages.
 		h.Div(rightGroup.Sheet(),
 			kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("bar.language"), Value: locale, Options: langOpts,
 				OnChange: func(code string) { i18n.SetLocale(ctx, code) }}),
-			modeToggle(ctx, mode),
+			mode.Node(ctx),
 			newsDrawer(ctx)))
 	return h.Header(barStyle.Sheet(), h.Div(parts...))
-}
-
-// modeToggle cycles the colour mode: light, dark, contrast. Until it is used,
-// the page follows the system setting.
-func modeToggle(ctx context.Context, mode *colourMode) h.Node {
-	name := map[string]rx.Getter[string]{}
-	for _, m := range ds.Modes {
-		name[m.ID] = i18n.BindT(ctx, "mode."+m.ID)
-	}
-	modeLabel := i18n.BindT(ctx, "bar.mode")
-	return kit.Button(ctx, kit.ButtonOpts{
-		Common: kit.Common{ID: "mode-toggle", Size: kit.SizeSm,
-			AriaLabel: kit.Fn(func(t *rx.Track) string { return modeLabel(t) + ": " + name[mode.Current(t)](t) })},
-		Variant: kit.Secondary, Icon: "\u25D0",
-		Label:   kit.Fn(func(t *rx.Track) string { return name[mode.Current(t)](t) }),
-		OnClick: mode.Next})
 }
 
 // dialMark is the small gauge logo: a dial ring with a signal-red needle.

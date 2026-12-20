@@ -30,7 +30,7 @@ func ChartsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 		ctor := chartCtor(l)
 		entries = append(entries, h.Li(indexItem.Sheet(),
 			h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
-				h.Span(h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(ctor)))))
+				h.Span(indexName.Sheet(), h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(ctor)))))
 		title := "chart-" + l.id + "-title"
 		sections = append(sections, h.Section(ctlSect.Sheet(), h.ID("chart-"+l.id), h.Aria("labelledby", title), h.Ref(ref),
 			h.Div(ctlHead.Sheet(),

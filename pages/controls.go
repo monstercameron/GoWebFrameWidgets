@@ -83,11 +83,15 @@ var (
 	}}
 	indexItem = ds.Lazy{Build: func() css.Sheet { return ds.SX("border-bottom: var(--fw-line-subtle)") }}
 	indexBtn  = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: var(--fw-space-sm); padding: var(--fw-space-xs) var(--fw-space-2xs); font: inherit; font-size: var(--fw-text-md); text-align: start; color: var(--fw-fg); background: none; border: none; cursor: pointer",
+		return ds.SX("display: flex; flex-wrap: wrap; width: 100%; align-items: baseline; justify-content: space-between; gap: 0 var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-space-2xs); font: inherit; font-size: var(--fw-text-md); text-align: start; color: var(--fw-fg); background: none; border: none; cursor: pointer",
 			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch())
 	}}
+	// Both parts of an entry may break anywhere, so a long constructor such as
+	// widgets.CommandPalette wraps under the name instead of running past the
+	// sidebar.
+	indexName = ds.Lazy{Build: func() css.Sheet { return ds.SX("min-width: 0; overflow-wrap: anywhere") }}
 	indexCtor = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--fw-muted)")
+		return ds.SX("min-width: 0; overflow-wrap: anywhere; font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--fw-muted)")
 	}}
 
 	controls = ds.Lazy{Build: func() css.Sheet {
@@ -128,7 +132,7 @@ func ControlsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 		ctor := constructor(l)
 		entries = append(entries, h.Li(indexItem.Sheet(),
 			h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
-				h.Span(h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(ctor)))))
+				h.Span(indexName.Sheet(), h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(ctor)))))
 		title := "control-" + l.id + "-title"
 		sections = append(sections, h.Section(ctlSect.Sheet(), h.ID("control-"+l.id), h.Aria("labelledby", title), h.Ref(ref),
 			h.Div(ctlHead.Sheet(),
