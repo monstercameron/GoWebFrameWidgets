@@ -322,13 +322,15 @@ var (
 		return sized("display: grid; grid-template-columns: var(--fw-cols-stats); gap: var(--fw-border-width); margin: 0; padding: 0; min-width: 0; background: var(--fw-border); border: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)",
 			ds.Attr(`[data-columns="2"]`, "grid-template-columns: var(--fw-cols-two)"),
 			ds.Attr(`[data-columns="3"]`, "grid-template-columns: var(--fw-cols-three)"),
-			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, ds.Decl("grid-template-columns: var(--fw-cols-stats-narrow)")...)))
+			// Phones always get two columns, whether Columns is 2, 3 or left at 4.
+			css.Media(ds.BelowMD, append(ds.Decl("grid-template-columns: var(--fw-cols-stats-narrow)"),
+				css.AttrSel(`[data-columns]`, ds.Decl("grid-template-columns: var(--fw-cols-stats-narrow)")...))...))
 	}}
 	statsCell = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--fw-space-2xs); min-width: 0; margin: 0; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg)")
 	}}
 	statsValue = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-figure); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-snug); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
+		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-figure); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-snug); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric); overflow-wrap: anywhere")
 	}}
 	statsNote = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: block; font-family: var(--fw-font-body); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-regular); letter-spacing: normal; color: var(--fw-muted)")

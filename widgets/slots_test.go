@@ -4,10 +4,12 @@ package widgets
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
@@ -119,5 +121,22 @@ func TestDialogBodyIsBuiltWhenItOpens(t *testing.T) {
 	open.Set(true)
 	if built != 1 {
 		t.Errorf("got %d builds after opening, want 1", built)
+	}
+}
+
+func TestStatGridUsesTwoColumnsOnPhonesWhateverTheColumnCount(t *testing.T) {
+	_, rules := css.MergeSheets(statsStyle.Sheet())
+	var phone []string
+	for _, r := range rules {
+		if strings.Contains(r.CSS, "@media") && strings.Contains(r.CSS, "fw-cols-stats-narrow") {
+			phone = append(phone, r.CSS)
+		}
+	}
+	if len(phone) == 0 {
+		t.Fatalf("got no phone rule in %d rules, want one that sets the narrow columns on the grid itself", len(rules))
+	}
+	// A bare [data-columns] rule alone would leave the default four columns on phones.
+	if !slices.ContainsFunc(phone, func(r string) bool { return !strings.Contains(r, "[data-columns") }) {
+		t.Errorf("got only attribute-scoped phone rules %q, want one for the grid without Columns set", phone)
 	}
 }
