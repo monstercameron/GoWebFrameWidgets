@@ -1,3 +1,4 @@
+import { editors } from "./editors.mjs"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { mkdtemp, rm, rmdir, writeFile } from "node:fs/promises"
@@ -174,6 +175,15 @@ async function interactions(page) {
   assert.equal(await $("#demo-typed-result").textContent(), "")
   await search.fill("")
   await last.waitFor()
+  const command = "go get example.org/" + "long-path/".repeat(16) + "module@latest"
+  await $("#param-copyfield-value").fill(command)
+  const copyField = $("#demo-copyfield-button")
+  await copyField.click()
+  await page.getByText("The browser blocked the copy. Select the text and copy it yourself.", { exact: true }).first().waitFor()
+  await page.evaluate(() => { delete window.copiedCode })
+  await copyField.click()
+  await page.getByText("Copied to the clipboard.", { exact: true }).first().waitFor()
+  assert.equal(await page.evaluate(() => window.copiedCode), command)
   await fileSelection(page, "demo-filedrop-input", "filedrop", "readings")
   assert.equal(await last.getAttribute("aria-selected"), "true")
   await list.press("Home")
@@ -474,6 +484,24 @@ async function touchExamples() {
     }
     assert.equal(await $("[data-shell]").getAttribute("data-theme"), "contrast")
     if (path === "/controls") {
+      const masked = $("#lab-maskedinput")
+      await masked.fill("12345678")
+      assert.equal(await masked.inputValue(), "1234-5678")
+      await masked.evaluate(el => el.setSelectionRange(5,5))
+      await masked.press("Backspace")
+      assert.equal(await masked.inputValue(), "1235-678")
+      assert.equal(await masked.evaluate(el => el.selectionStart), 3)
+      await masked.press("Delete")
+      assert.equal(await masked.inputValue(), "1236-78")
+      await masked.evaluate(el => {
+        el.dispatchEvent(new CompositionEvent("compositionstart", {bubbles:true}))
+        el.value = "9876x54"
+        el.dispatchEvent(new InputEvent("input", {bubbles:true,isComposing:true}))
+      })
+      assert.equal(await masked.inputValue(), "9876x54")
+      await masked.dispatchEvent("compositionend")
+      assert.equal(await masked.inputValue(), "9876-54")
+
       const text = $("#lab-textfield")
       await $("#param-textfield-kind").getByText("password", {exact:true}).tap()
       await $("#param-textfield-prefix").fill("USD")
@@ -543,6 +571,7 @@ async function touchExamples() {
       await amount.fill("\u0661\u066c\u0662\u0663\u0664\u066b\u0665")
       assert.match(await output.innerText(), /123450/)
     } else if (path === "/widgets") {
+      await editors(page)
       const pipeline = $("#demo-statuspipeline")
       const states = () => pipeline.locator("[data-stage]").evaluateAll(stages => stages.map(s => s.dataset.state))
       assert.deepEqual(await states(), ["ready", "offline", "unknown"])

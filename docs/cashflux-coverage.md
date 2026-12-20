@@ -7,7 +7,7 @@ CashFlux uses GoWebComponents v8. Its existing components return different node 
 ## Start with the ledger
 
 1. **Preserve amounts.** Use `kit.CurrencyField` with an integer signal for minor units. Keep the scale and currency with the record. Use `kit.Money` for display.
-2. **Keep editing safe.** Use `widgets.TypedForm` for a Go record, `Repeater` for keyed splits and `FilterBar` for scoped queries. Put delayed saves in the asynchronous submit handler and test cancellation when navigating away.
+2. **Keep editing safe.** Use `widgets.Form[T]` for a Go record, `Repeater` for keyed splits and `FilterBar` for scoped queries. Put delayed saves in the asynchronous submit handler and test cancellation when navigating away.
 3. **Scale the history.** Use `DataTable` with keyed rows and a fixed-height virtual window for long ledgers. Filtering and sorting still process the supplied records. Use server-side queries for a history too large to keep in memory.
 4. **Separate layout from editing.** Use `Grid` for responsive spans and `DashboardGrid` for user-configured placement. The host application owns persistence.
 

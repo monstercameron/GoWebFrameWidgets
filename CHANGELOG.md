@@ -9,12 +9,23 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Breaking
 
+- The minimum framework and CLI version is v1.10.0. Menus use native radio roles and trigger IDs. Text selection now uses the portable framework API.
+- `widgets.Form[T]` requires a `validate.TypedForm[T]` model. Bind controls with `FormField[T]`. The public `FormState` map and its constructor have been removed. `OnSubmit` now receives a cancellable context and the whole record, including hidden and disabled values.
 - Removed `ds.SX`, `ds.Decl`, `ds.Attr` and `ds.Hover`. Pass `css.Decls` to `css.Style`, `css.AttrSel` or `css.Hover`. Put base sheets before overriding declarations. See the [migration guide](docs/migrations/unreleased.md).
 - Use keyed option literals. Additional render callbacks on `widgets.ListItem` and `widgets.Description` require comparing IDs or application data instead of entire values.
 
 ### Fixed
 
+- Conversation follows streamed turns within the transcript. Scrolling back pauses updates to the scroll position. The latest action resumes following.
+- MatrixTable keeps row, column and value labels together and offers a translated single-period view on phones.
+
+- Masked inputs preserve the caret during edits and composition, skip separators on deletion and submit the canonical value.
+- Board moves use the final position. Node editor snapshots restore connections. Import mapping rejects duplicate targets.
+- Long lab previews stay reachable on short screens. Nested menus remain within the viewport and selecting a leaf closes the menu once.
+
 - Reveal, clear and custom text actions have separate hit areas in both reading directions. Search ignores Enter and Escape during composition. Rejected button activations suppress native submission and link navigation.
+- Changing a rule field rebuilds incompatible operand controls. Expression completions follow the caret when editing the middle of a draft.
+- Side navigation references its actual dialog. Split panes, submenu keys, icons and table resizing follow the reading direction. Sparse width maps support resizing every column.
 - Sankey now uses the shared reactive chart renderer, keyboard navigation and accessible table. `OnActivate` distinguishes explicit actions from focus changes.
 - Currency fields scale fractional digits correctly, reject misplaced grouping and accept Arabic decimal and grouping marks. The preview follows the exact minor-unit value.
 - The reporting period follows live language changes. Discarding a memo restores the last saved text in the editor lab.
@@ -25,7 +36,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 ### Added
 
 - Exact minor-unit `CurrencyField` and `Money`, plus `DurationField`, `MaskedInput`, `SignaturePad` and `TimeZoneSelect`.
-- Forms with custom renderers, cancellable submission, and a `TypedForm` adapter for framework records.
+- Forms with custom renderers and cancellable submission.
 - Keyed and windowed tables, column sizing, controlled filtering, `MatrixTable`, `DataGrid`, `FilterBar` and `RecordRow`.
 - `Board`, `SortableList`, `DashboardGrid`, `NodeEditor`, `Conversation`, `ImageGallery`, `Icon` and `StatusPipeline`.
 - `PeriodPicker`, `TreeSelect`, `TransferList`, `SplitButton`, `TokenField`, `RuleBuilder`, `ExpressionEditor`, `EditablePanel`, `Repeater`, `UploadQueue`, `ImportWizard` and `ReviewQueue`.

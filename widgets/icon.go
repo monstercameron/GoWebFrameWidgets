@@ -5,6 +5,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -92,8 +94,9 @@ func iconNode(ctx context.Context, o IconOpts, shape ...h.Item) h.Node {
 		warn("Icon", o.Common, []string{"set Label for a named image or Decorative for an icon beside a named control"})
 	}
 	items := []h.Item{iconStyle.Sheet(), o.SizeAttr(), h.Attr("data-icon", string(o.Name)), h.Attr("viewBox", "0 0 24 24"), h.Attr("fill", "none"), h.Attr("stroke", "currentColor"), h.Attr("stroke-width", "2"), h.Attr("stroke-linecap", "round"), h.Attr("stroke-linejoin", "round"), h.Attr("focusable", "false")}
-	if o.MirrorRTL && rtl(ctx) {
-		items = append(items, h.Attr("data-mirror-rtl", "true"))
+	if o.MirrorRTL {
+		locale := i18n.Locale(ctx)
+		items = append(items, h.BindAttr("data-mirror-rtl", flag(func(t *rx.Track) bool { return i18n.Dir(locale(t)) == "rtl" })))
 	}
 	if o.Decorative || o.Label.Zero() {
 		items = append(items, h.Aria("hidden", "true"))

@@ -164,3 +164,26 @@ func TestAvatarFallbackBackgroundAndAvatarGroupPopover(t *testing.T) {
 		t.Errorf("popover member avatars = %d, want 2", got)
 	}
 }
+
+func TestAvatarImageFailure(t *testing.T) {
+	reports := 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Avatar(ctx, AvatarOpts{Common: kit.Common{ID: "avatar", AriaLabel: kit.Lit("Account")}, Src: "/missing.png", Fallback: kit.Lit("A"), Status: ToneSuccess, StatusLabel: kit.Lit("Online"),
+			OnImageError: func(src string) {
+				reports++
+				if src != "/missing.png" {
+					t.Errorf("got failed source %q, want /missing.png", src)
+				}
+			},
+		})
+	})
+	image := dom.QueryAll("#avatar img")[0]
+	image.DispatchEventData("error", testkit.EventData{})
+	if reports != 1 || len(dom.QueryAll("#avatar img")) != 0 {
+		t.Fatalf("got %d reports and %d images, want one report and no image", reports, len(dom.QueryAll("#avatar img")))
+	}
+	avatar := dom.QueryAll("#avatar")[0]
+	if label, _ := avatar.Attr("aria-label"); label != "Account, Online" || avatar.Text() != "A" {
+		t.Errorf("got label %q and fallback %q, want Account, Online and A", label, avatar.Text())
+	}
+}

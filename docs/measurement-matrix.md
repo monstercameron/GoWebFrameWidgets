@@ -27,6 +27,10 @@ Each fixture uses the same Go toolchain, pinned framework, `production` tag,
 Go and framework versions. The fixture builds are intended for relative
 comparison; they are not claims about every application's exact bundle.
 
+A separate `icon` fixture builds `widgets.CheckIcon` alone. The native test
+checks that its SVG path is present in the Wasm and the unused close and
+directional arrow paths are absent.
+
 ## Component interaction matrix
 
 This matrix separates native Go coverage from behavior that needs a browser.
@@ -44,7 +48,7 @@ when changing a contract.
 | CurrencyField draft and precision | `TestCurrencyParseExact`, `TestCurrencyFieldLocalizedDraft` | Reject excess precision, preserve a value above 2^53 and enter Arabic digits on a touch screen. |
 | Repeater and table identity | `TestRepeaterKeepsKeyedRowsAndBlocksSubmission`, `TestTableWindowEndKeyMountsAndFocusesLastRow` | Move an edited allocation twice. Navigate to bill 10,000 and check the bounded row count and focus. |
 | Menu and Popover ownership | `TestMenuTriggerIDKeepsARIAReferencesUnique`, `TestPopoverCustomTriggerForwardsStateAndEscape` | Resolve controls and labels to unique elements. Check focus after Escape. |
-| TypedForm validation | `TestTypedFormBindingPreservesModelDuringIncompleteEdit` | Submit an incomplete number, verify error focus, correct the record and reset. |
+| `Form[T]` validation | `TestTypedFormBindingPreservesModelDuringIncompleteEdit` | Submit an incomplete number, verify error focus, correct the record and reset. |
 | Button and checkbox events | `TestButtonDisabledNamedSubmitDoesNotActivate`, `TestButtonNamedFormActionAndSlots` | Disable a named action, submit by keyboard and inspect native form entries. Reset the enclosing form. |
 | EditablePanel remount | `TestEditablePanelPreservesFailedDraftAndReturnsFocus` | Discard an edit, check trigger focus, reopen the editor and save a second draft. |
 | Charts and activation | `TestBarStableKeysSelectionAndActivation`, `TestSankeyLiveFlowActivation` | Count tap and Enter activations separately from arrow inspection. Activate a flow in the table, then change its dataset. |
@@ -52,5 +56,7 @@ when changing a contract.
 
 Run `go test -count=1 ./...` for the native suite. Browser coverage uses the
 release showcase and includes Arabic RTL, reduced motion and contrast mode.
-The async reset, duplicate-submit and stale-error tests use controlled Go
-callbacks. They do not measure IndexedDB transaction behavior.
+The lifecycle fixture runs in Chromium with both `fwdev` and `production`.
+It checks a delayed IndexedDB write and read, duplicate submission, navigation
+during a pending save and transcript scrolling. Native tests cover cancellation
+on reset and errors returned after the model has changed.

@@ -44,7 +44,9 @@ styled components, typed forms, keyed data and large lists.
 The development branch removes the `ds.SX`, `ds.Decl`, `ds.Attr` and
 `ds.Hover` helpers. Component users can keep using the built-in tokens
 and options. For custom sheets, use `css.Style(css.Decls("display: grid"))`.
-See the [migration guide](docs/migrations/unreleased.md) for variant rules,
+Forms now accept a `validate.TypedForm[T]` and submit a record. Remove
+`FormState` and initialize the record with your defaults. See the
+[invoice example](#widgets) and [migration guide](docs/migrations/unreleased.md) for variant rules,
 base-sheet order and changes to option structs.
 
 ## Use it in your app
@@ -102,7 +104,7 @@ func NewApp() *app.App {
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.
 - Build with `-tags production` to leave the development warnings out.
-- Needs GoWebFrameWerks v1.7.0 or newer; `go get` raises yours if it is older.
+- The development branch requires GoWebFrameWerks v1.10.0 or newer.
 
 ### Widgets
 
@@ -121,9 +123,9 @@ func invoiceEditor(ctx context.Context, saveInvoice func(context.Context, Invoic
 		func(v Invoice) float64 { return v.Quantity },
 		func(v *Invoice, n float64) { v.Quantity = n },
 	))
-	return widgets.TypedForm(ctx, widgets.TypedFormOpts[Invoice]{
+	return widgets.Form(ctx, widgets.FormOpts[Invoice]{
 		Model: model,
-		Fields: []widgets.TypedFormField[Invoice]{{
+		Fields: []widgets.FormField[Invoice]{{
 			Field: widgets.Field{Name: "quantity", Kind: widgets.FieldNumber,
 				Label: kit.Lit("Quantity"), Required: true},
 			Binding: widgets.BindTypedField(validate.FloatFieldAdapter(quantity)),
@@ -164,10 +166,12 @@ and `BarMenu.TriggerID` for each menubar command. The widget owns the
 trigger ID, `aria-controls`, `aria-expanded` and panel `aria-labelledby`
 relationship. Leave those attributes out of `Common.Attrs`.
 
-Use `Form` for metadata-driven fields. Its `OnSubmit` receives a
-`map[string]string`. For a typed record, connect
-`validate.TypedForm` adapters through `widgets.BindTypedField` to
-`widgets.TypedForm`. Use `FormOpts.OnSubmitAsync` for cancellable saves.
+Use `widgets.Form[T]` for records and filter drafts. Supply a
+`validate.TypedForm[T]` model and bind each editable field with
+`widgets.BindTypedField`. `OnSubmit(ctx, record)` runs outside the DOM event
+handler. Reset or navigation cancels the save context. Hidden and disabled
+controls skip validation, but their values remain in the record. Choose a
+dedicated record type that contains only data the server should receive.
 
 ### Large lists and controlled fields
 
@@ -281,7 +285,7 @@ Every component follows the same shape, so one example teaches them all:
 Requirements: Go 1.25 or newer, and a Chromium, Firefox or Safari browser.
 
 ```sh
-go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.7.0
+go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.10.0
 fw dev        # builds the client and serves http://127.0.0.1:3000
 ```
 
@@ -336,8 +340,10 @@ npm test
 
 Set `WIDGET_URL` to an existing local server to skip startup, or
 `WIDGET_SERVER` to a compiled server path. `CHROMIUM_PATH` selects an installed
-Chromium binary. The suite tests real Wasm interactions, keyboard focus,
-console errors and layout at 375, 768, 1280 and 1920 px in all three themes
+Chromium binary. The suite builds a separate fixture in `fwdev` and
+`production` to check typed saves with real IndexedDB, cancellation on
+navigation and transcript scrolling. It also tests showcase interactions,
+keyboard focus, console errors and layout at 320, 375, 768, 1280 and 1920 px in all three themes
 and languages. A separate mobile axe scan checks WCAG 2.1 A/AA rules.
 Manual assistive technology testing remains necessary.
 
