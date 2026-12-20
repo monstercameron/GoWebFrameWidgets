@@ -1,0 +1,32 @@
+package consumer
+
+import (
+	"testing"
+
+	"github.com/monstercameron/GoWebFrameWidgets/charts"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets"
+)
+
+// TestPublicSurfaceCompile keeps a representative downstream use of each
+// public package compiling as release APIs evolve.
+func TestPublicSurfaceCompile(t *testing.T) {
+	button := kit.ButtonOpts{Label: kit.Lit("Save"), Common: kit.Common{ID: "save"}}
+	if button.ID != "save" {
+		t.Fatalf("got %q, want save", button.ID)
+	}
+	config := ds.Config{Density: ds.DensityCompact}
+	if len(config.Globals()) == 0 {
+		t.Fatal("configured design system returned no global rules")
+	}
+	series := []charts.Series{{Key: "balance", Name: kit.Lit("Balance"), Points: []charts.Point{{X: 1, Y: 2}}}}
+	if len(series[0].Points) != 1 {
+		t.Fatalf("got %d points, want 1", len(series[0].Points))
+	}
+	rows := []widgets.TableSortState{{Column: "date"}}
+	indexed := map[widgets.TableSortState]struct{}{rows[0]: {}}
+	if _, ok := indexed[rows[0]]; !ok {
+		t.Fatal("comparable table state was not usable as a map key")
+	}
+}
