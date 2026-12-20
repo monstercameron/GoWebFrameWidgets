@@ -173,6 +173,50 @@ handler. Reset or navigation cancels the save context. Hidden and disabled
 controls skip validation, but their values remain in the record. Choose a
 dedicated record type that contains only data the server should receive.
 
+### Boards and editors
+
+For a controlled `Board[T]`, pass `LanesFn: lanes.Get` and a stable `Key` that
+is unique across all lanes. A new snapshot remounts the cards, so keep
+editable card state in your model. Pass the same `Active` signal when
+regrouping to restore focus by card ID. Use `AllowMove` to guard destinations
+for drag, keyboard and menu moves. Save the old snapshot for undo.
+
+```go
+// initial is []widgets.BoardLane[Task]. Each Task has a string ID.
+lanes := rx.NewEqual(initial, nil)
+key := func(t Task) string { return t.ID }
+var previous []widgets.BoardLane[Task]
+onMove := func(move widgets.BoardMove) {
+    before := lanes.Peek()
+    if next, ok := widgets.ApplyBoardMove(before, key, move); ok {
+        previous = before
+        lanes.Set(next)
+    }
+}
+undo := func() {
+    if previous != nil {
+        lanes.Set(previous)
+        previous = nil
+    }
+}
+```
+
+On a move handle, press Space, use the arrows to pick a destination and
+press Enter to move or Escape to cancel. The **Move to** menu appends a card
+to another lane. `ToIndex` is the final zero-based position after removal.
+
+In `ExpressionEditor`, Ctrl+Space focuses a matching identifier and Enter
+completes it. Supply diagnostic ranges as UTF-8 byte offsets. The editor
+converts them to browser selection offsets and restores selections on undo
+and redo. Set `Debounce` to delay `Preview(ctx, draft)`. Honor `ctx.Done()`
+during expensive work. Editing or unmounting cancels the request and late
+results are discarded. The application owns evaluation.
+
+`NodeEditor` supports keyboard connections and an inspector for selecting
+nodes and removing edges. Save the graph with `NodeEditorRef.Snapshot()`
+and reopen it with `Restore`. For independent processing stages, give each
+`StatusPipeline` stage its own state and local retry action.
+
 ### Large lists and controlled fields
 
 `VirtualList` renders a window of fixed-height, single-line options. Supply a

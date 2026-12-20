@@ -1,3 +1,5 @@
+import { nodes } from "./nodes.mjs"
+import { board } from "./board.mjs"
 import { editors } from "./editors.mjs"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
@@ -697,13 +699,8 @@ async function touchExamples() {
       assert.match(await output.innerText(), /123450/)
     } else if (path === "/widgets") {
       await editors(page)
-      const pipeline = $("#demo-statuspipeline")
-      const states = () => pipeline.locator("[data-stage]").evaluateAll(stages => stages.map(s => s.dataset.state))
-      assert.deepEqual(await states(), ["ready", "offline", "unknown"])
-      const retry = pipeline.getByRole("button")
-      await retry.tap()
-      await retry.press("Enter")
-      assert.deepEqual(await states(), ["ready", "offline", "unknown"])
+      await nodes(page)
+      await $("#demo-statuspipeline").getByRole("button").press("Enter")
       const log = $("#clear-statuspipeline").locator("xpath=../..").locator("pre")
       assert.match(await log.innerText(), /OnAction\(transport, retry\)/)
       await $("#param-popover-customTrigger").tap()
@@ -754,13 +751,7 @@ async function touchExamples() {
       assert.equal(await owners.getAttribute("aria-expanded"), "true")
       await page.keyboard.press("Escape")
       assert.equal(await owners.getAttribute("aria-expanded"), "false")
-      const move = $("#demo-board-todo-0-move")
-      await move.tap()
-      await move.press("Space")
-      await move.press("ArrowDown")
-      assert.equal(await $("#demo-board [data-moving=true]").count(), 1)
-      await move.press("Escape")
-      assert.equal(await $("#demo-board [data-moving=true]").count(), 0)
+      await board(page)
       const picker = $("#demo-periodpicker")
       const period = picker.locator("p[role=status]").first()
       const original = await period.innerText()

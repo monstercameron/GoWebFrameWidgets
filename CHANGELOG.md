@@ -16,6 +16,11 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Board now supports controlled regrouping with focus retention, pointer capture, a destination menu and immutable moves for undo.
+- ExpressionEditor restores Unicode selections on undo and redo, completes identifiers by keyboard and cancels superseded preview requests.
+- NodeEditor refreshes ports and inspector content after restore and announces keyboard connection outcomes in the current locale.
+- StatusPipeline names each live region and the retry demo updates only the transport stage.
+
 - RangeSlider keeps decimal steps, locked intervals and conflicting gap constraints inside the available scale.
 - Searchable selects retain the focused draft during a dynamic refresh and drop disabled or missing active options. Required selects expose native validity.
 - FileDrop now reports the original file positions and reasons for rejected batches. The lab includes a CSV validator.

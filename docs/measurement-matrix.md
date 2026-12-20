@@ -66,6 +66,10 @@ when changing a contract.
 
 | Component and contract | Native regression | Chromium check |
 | --- | --- | --- |
+| Board moves | `TestApplyBoardMove`, `TestBoardControlledRegroupRetainsActiveCardAndFocus`, `TestBoardRefreshesSameKeyAndRespectsDisabled` | Cancel, drag and move the last card by keyboard and menu. Check the announcement, blocked destination, undo and focus after regrouping. |
+| ExpressionEditor | `TestExpressionPreviewLifetime`, `TestExpressionDiagnosticRefresh` | Complete a partial identifier, paste several lines, select a diagnostic after an emoji and restore the caret with undo and redo. |
+| NodeEditor | `TestNodeEditorRestoresLiveInspector`, `TestNodeEditorConnectMoveUndoAndRestore` | Reject incompatible ports, connect by keyboard, move and undo, inspect the output and tap to remove an edge. |
+| StatusPipeline | `TestStatusPipelineKeepsStagesIndependentAndActionsLocal` | Retry a stage and observe one changed live region with no navigation. |
 | RadioGroup and Select refresh | `TestDynamicOptionsRefreshSameKey`, `TestDynamicSearchableSelectRefreshAndMissingPolicy` | Remove the selected plan, check validity and form data, then restore the option without changing a new selection. |
 | RangeSlider gap and step constraints | `TestRangeSliderBoundaries` | Drag a decimal interval and count commits. Move both thumbs to their limits by keyboard in Arabic and check focus. |
 | FileDrop rejection | `TestValidateFilesRejectsWholeBatchByMetadata` | Drop and pick the same invalid batch, then check position, reason and native validity. |

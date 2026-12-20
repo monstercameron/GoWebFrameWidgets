@@ -74,6 +74,34 @@ export async function editors(page) {
   await page.keyboard.press("Alt+ArrowDown")
   assert.ok(await focused($("#demo-datagrid-row-b-amount")))
 
+  const pipeline = $("#demo-statuspipeline")
+  const transport = pipeline.locator('[data-stage="transport"]')
+  const value = transport.getByRole("status")
+  assert.equal(await transport.getAttribute("data-state"), "offline")
+  assert.equal(await value.getAttribute("aria-atomic"), "true")
+  assert.ok(await value.getAttribute("aria-label"))
+  const beforeURL = page.url()
+  await pipeline.evaluate(el => {
+    const edits = []
+    el.changes = edits
+    el.observer = new MutationObserver(records => {
+      for (const record of records) {
+        const node = record.target.parentElement
+        if (node.closest('[role="status"]')) edits.push(node.closest("[data-stage]").dataset.stage)
+      }
+    })
+    el.observer.observe(el, { subtree: true, childList: true, characterData: true })
+  })
+  await transport.getByRole("button").tap()
+  assert.equal(await transport.getAttribute("data-state"), "ready")
+  assert.equal(await pipeline.locator('[data-stage="local"]').getAttribute("data-state"), "ready")
+  assert.equal(await pipeline.locator('[data-stage="remote"]').getAttribute("data-state"), "unknown")
+  assert.equal(page.url(), beforeURL)
+  assert.deepEqual(await pipeline.evaluate(el => {
+    el.observer.disconnect()
+    return el.changes
+  }), ["transport"])
+
   const rules = $("#demo-rulebuilder")
   const condition = rules.locator("select").filter({has:page.locator('option[value="issued"]')}).first()
   await condition.selectOption("issued")
@@ -92,6 +120,37 @@ export async function editors(page) {
   assert.equal(await editor.inputValue(), "x + ${tax} + y")
   await editor.press("Control+z")
   assert.equal(await editor.inputValue(), text)
+
+  const selection = () => editor.evaluate(el => [el.selectionStart, el.selectionEnd])
+  assert.deepEqual(await selection(), [4, 4])
+  await editor.press("Control+Shift+z")
+  assert.equal(await editor.inputValue(), "x + ${tax} + y")
+  assert.deepEqual(await selection(), [10, 10])
+  await editor.press("Control+z")
+  const clipboard = "\u{1f9ee} \u00e9\n$cost"
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.evaluate(text => navigator.clipboard.writeText(text), clipboard)
+  await editor.press("Control+v")
+  assert.equal(await editor.inputValue(), "x + " + clipboard + " + y")
+  const formula = $("#demo-expressioneditor")
+  const diagnostic = formula.getByRole("group").last().getByRole("button")
+  await diagnostic.tap()
+  assert.ok(await focused(editor))
+  assert.deepEqual(await selection(), [9, 14], "diagnostic uses the complete UTF-16 selection")
+  await editor.press("Control+z")
+  assert.equal(await editor.inputValue(), text)
+  assert.deepEqual(await selection(), [4, 4])
+  await editor.press("Control+Shift+z")
+  assert.deepEqual(await selection(), [9, 14])
+  await editor.fill("$ta")
+  await editor.press("Control+Space")
+  assert.ok(await focused(formula.getByRole("button", {name:"Tax"})))
+  await page.keyboard.press("Enter")
+  assert.equal(await editor.inputValue(), "${tax}")
+  assert.deepEqual(await selection(), [6,6])
+  await editor.fill("ready")
+  await formula.locator("output").filter({hasText:"$1,240.00"}).waitFor()
+  await page.context().clearPermissions()
 
   const matrix = $("#demo-matrixtable")
   const periodCells = matrix.locator('[role="gridcell"]:visible')
