@@ -8,8 +8,12 @@ A test (`framework_errors_test.go`) fails when a file uses `syscall/js`,
 `Event.Raw`, `ElRef.JS`, `h.RawHTML` or `css.RawDecl` and no entry names it. It
 cannot see workarounds written in plain Go, so those rely on review.
 
-Entries FW-001 to FW-013 were found on GoWebFrameWerks v1.6.8, and the rest on
-v1.6.26. All of them were rechecked on v1.6.27. Recheck them on every upgrade.
+Entries FW-001 to FW-013 were found on GoWebFrameWerks v1.6.8, FW-014 to FW-017
+on v1.6.26, and the rest on v1.6.28. All of them were rechecked on v1.6.29.
+Recheck them on every upgrade. Two problems found while building the charts and
+the new controls were fixed in the framework instead of worked around: keyed
+rows whose keys need URL escaping crashed the server render (v1.6.28), and the
+server formatted numbers differently from the browser (v1.6.29).
 Numbers are never reused: FW-011 (fixed in v1.6.26) and FW-016 (fixed in
 v1.6.27) are gone with their workarounds.
 
@@ -176,3 +180,47 @@ v1.6.27) are gone with their workarounds.
   token. The firewall may ask to allow it.
 - **Fixed by:** a LAN option for `fw dev` that serves the page without the MCP
   endpoint.
+
+## FW-018: no builders for `figure`, `figcaption`, `caption` and `kbd`
+
+- **Where:** `charts/frame.go`, `charts/gauge.go`, `charts/parts.go`,
+  `kit/kbd.go`, `widgets/snippet.go`
+- **Missing:** `h` has no `Figure`, `Figcaption`, `Caption` or `Kbd`.
+- **Workaround:** `h.Elem("figure", ...)` and the same for the others.
+- **Fixed by:** the four builders in `h`.
+
+## FW-019: a file input or drop gives only a count
+
+- **Where:** `widgets/filedrop.go`
+- **Missing:** `h.Event` exposes `FilesCount()` and `Value()` for files. There
+  is no name, size, type or content for each file.
+- **Workaround:** FileDrop reports a count and shows the browser's fake path
+  for the first file. It cannot list files or read them.
+- **Fixed by:** a typed file list on `h.Event` (name, size, type, and a reader).
+
+## FW-020: no styling for a range thumb, and no pointer capture
+
+- **Where:** `kit/rangeslider.go`
+- **Missing:** `css` has no pseudo-element selectors such as
+  `::-webkit-slider-thumb` and `::-moz-range-thumb`, and `h.ElRef` cannot
+  capture the pointer.
+- **Workaround:** RangeSlider is two native range inputs laid over one track,
+  with a drawn fill between the thumbs. The thumbs keep the browser's look.
+- **Fixed by:** typed thumb and track selectors, and `ElRef.CapturePointer`.
+
+## FW-021: an attribute selector takes one attribute
+
+- **Where:** `widgets/` styles that need two conditions
+- **Problem:** `css.AttrSel` refuses `,`, `[` and `]`, so a rule cannot match two
+  attributes at once.
+- **Workaround:** set one data attribute that combines both conditions.
+- **Fixed by:** an `AttrSel` that accepts a list of attribute tests.
+
+## FW-022: a media rule takes only a query string
+
+- **Where:** `widgets/` responsive rules
+- **Problem:** `css.Media` takes a raw query, and the design system's
+  breakpoint helper (`ds.beside`) stays unexported because a query built from a
+  token has to be concatenated: `"(width < " + ds.Value(token) + ")"`.
+- **Workaround:** build the query string from the token value.
+- **Fixed by:** typed width conditions, such as `css.MaxWidth(value)`.
