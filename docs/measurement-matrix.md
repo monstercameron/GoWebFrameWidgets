@@ -31,6 +31,20 @@ A separate `icon` fixture builds `widgets.CheckIcon` alone. The native test
 checks that its SVG path is present in the Wasm and the unused close and
 directional arrow paths are absent.
 
+## Keyed table updates
+
+Run these native Go benchmarks from the module root.
+
+```sh
+go test -run '^$' -bench 'Benchmark(KeyedBillEditWithFacet|TableKeyedWindowUpdate)$' -benchmem -count=3 ./widgets
+```
+
+Both fixtures mount a window over 10,000 bills and edit one visible price.
+The first reports how often the status column is read when a facet is
+available. The second counts the price cells read without a facet. Compare
+the reads, bytes and allocations per edit on the same machine. Mounting is
+outside the measured loop. Chromium checks scrolling and focus separately.
+
 ## Component interaction matrix
 
 This matrix separates native Go coverage from behavior that needs a browser.
@@ -46,7 +60,7 @@ when changing a contract.
 | --- | --- | --- |
 | RadioGroup and Select refresh | `TestDynamicOptionsRefreshSameKey`, `TestDynamicSearchableSelectRefreshAndMissingPolicy` | Remove the selected plan, check validity and form data, then restore the option without changing a new selection. |
 | CurrencyField draft and precision | `TestCurrencyParseExact`, `TestCurrencyFieldLocalizedDraft` | Reject excess precision, preserve a value above 2^53 and enter Arabic digits on a touch screen. |
-| Repeater and table identity | `TestRepeaterKeepsKeyedRowsAndBlocksSubmission`, `TestTableWindowEndKeyMountsAndFocusesLastRow` | Move an edited allocation twice. Navigate to bill 10,000 and check the bounded row count and focus. |
+| Repeater and table identity | `TestRepeaterKeepsKeyedRowsAndBlocksSubmission`, `TestTableWindowEndKeyMountsAndFocusesLastRow`, `TestTableWindowPageOffsetAndKeyboard`, `TestDataTableKeyedEditWithFacet` | Move an edited allocation twice. Jump between interior rows and bill 10,000. Check the painted rows, scroll height, mounted row count and keyboard focus beneath the sticky heading. |
 | Menu and Popover ownership | `TestMenuTriggerIDKeepsARIAReferencesUnique`, `TestPopoverCustomTriggerForwardsStateAndEscape` | Resolve controls and labels to unique elements. Check focus after Escape. |
 | `Form[T]` validation | `TestTypedFormBindingPreservesModelDuringIncompleteEdit` | Submit an incomplete number, verify error focus, correct the record and reset. |
 | Button and checkbox events | `TestButtonDisabledNamedSubmitDoesNotActivate`, `TestButtonNamedFormActionAndSlots` | Disable a named action, submit by keyboard and inspect native form entries. Reset the enclosing form. |

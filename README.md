@@ -208,9 +208,17 @@ table := widgets.DataTable(ctx, widgets.DataTableOpts[Bill]{
 })
 ```
 
-Windowing bounds the rendered rows. Sorting and filtering can still scan
-the full source. Use pagination for variable-height rows or
-`DataGrid` for cell editing.
+Set `WindowRows` to limit the viewport and `Overscan` to mount extra rows on
+each side. The window uses a sticky header and fixed-height, single-line
+rows even on phones. `RowHeight` defaults to the touch target token. With
+`PageSize` set, scrolling and Home/End stay within the current page while
+assistive technology gets row numbers across the full filtered result.
+Use pagination alone for wrapping content or `DataGrid` for cell editing.
+
+Keyed tables reuse row identities when scrolling. A price edit can refresh
+the price cell without rebuilding an unrelated status filter. Changing the
+query, sort or facet can still scan the full source. See the
+[10,000-bill benchmarks](docs/measurement-matrix.md#keyed-table-updates).
 
 - Set `SelectOpts.Clearable` to offer a reset button in native and searchable selects.
 - Use `NumberFieldOpts.RawValue` with an `*rx.Signal[string]` for optional

@@ -201,11 +201,62 @@ async function interactions(page) {
   await billTable.waitFor()
   const mounted = billTable.locator("tbody tr[aria-rowindex]")
   assert.ok(await mounted.count() <= 20, "10,000 bills must stay windowed")
+  // Two interior jumps leave both spacers mounted. Row counts alone cannot
+  // detect a stale spacer that paints the entire window blank.
+  const fullHeight = await windowed.evaluate(el => el.scrollHeight)
+  for (const fraction of [0.1, 0.5, 0.8, 1, 0.25]) {
+    await windowed.evaluate((el, ratio) => { el.scrollTop = ratio * (el.scrollHeight - el.clientHeight) }, fraction)
+    await page.waitForFunction(ratio => {
+      const el = document.querySelector("#demo-datatable div[data-windowed=true]")
+      const box = el.getBoundingClientRect()
+      const rows = Array.from(el.querySelectorAll("tbody tr[aria-rowindex]"))
+      const center = (box.top + box.bottom) / 2
+      return rows.some(row => {
+        const r = row.getBoundingClientRect()
+        return r.top <= center && r.bottom >= center && Math.abs(+row.getAttribute("aria-rowindex") - 10000 * ratio) < 20
+      })
+    }, fraction)
+    assert.ok(Math.abs(await windowed.evaluate(el => el.scrollHeight) - fullHeight) <= 2, "Scroll height should stay stable")
+    assert.ok(await mounted.count() <= 20)
+    if (fraction === 1) assert.match(await mounted.last().innerText(), /Bill 10000/)
+  }
   await windowed.press("End")
   const lastBill = billTable.locator('tr[aria-rowindex="10001"]')
   await lastBill.waitFor()
   assert.match(await lastBill.innerText(), /Bill 10000/)
   assert.ok(await lastBill.evaluate(el => document.activeElement === el), "End focuses the last bill")
+  await page.keyboard.press("ArrowUp")
+  assert.equal(await page.locator(":focus").getAttribute("aria-rowindex"), "10000")
+  await page.keyboard.press("Home")
+  assert.equal(await page.locator(":focus").getAttribute("aria-rowindex"), "2")
+  for (const key of ["PageDown", "ArrowUp", "PageUp"]) await page.keyboard.press(key)
+  await page.waitForFunction(() => {
+    const el = document.querySelector("#demo-datatable div[data-windowed=true]")
+    const row = document.activeElement
+    return row.getAttribute("aria-rowindex") === "2" &&
+      row.getBoundingClientRect().top >= el.querySelector("thead th").getBoundingClientRect().bottom - 1
+  })
+  await windowed.evaluate(el => el.scrollIntoView({ block: "center" }))
+  await windowed.press("End")
+  await lastBill.waitFor()
+  const sortBills = billTable.locator("thead button").first()
+  assert.match(await sortBills.innerText(), /Bill/)
+  // Locator.click scrolls a sticky button towards the center of the
+  // viewport, changing which bill is anchored before the click.
+  const headerBox = await sortBills.boundingBox()
+  await page.mouse.click(headerBox.x + headerBox.width / 2, headerBox.y + headerBox.height / 2)
+  await billTable.locator('thead th[aria-sort="ascending"]').waitFor()
+  const anchoredBill = mounted.filter({ hasText: "Bill 10000" })
+  await anchoredBill.waitFor()
+  assert.ok(await anchoredBill.evaluate(row => {
+    const box = row.closest("div[data-windowed]").getBoundingClientRect()
+    const bounds = row.getBoundingClientRect()
+    return bounds.bottom > box.top && bounds.top < box.bottom
+  }), "Sorting keeps the keyboard anchor in view")
+  for (const [lang, label] of [["ES", "Factura"], ["AR", "\u0641\u0627\u062a\u0648\u0631\u0629"], ["EN", "Bill"]]) {
+    await page.locator("header").getByText(lang, { exact: true }).click()
+    await mounted.filter({ hasText: label + " 10000" }).waitFor()
+  }
   await $("#demo-datatable-search").fill("Bill 9876")
   await grid.locator('table[aria-rowcount="2"]').waitFor()
   assert.match(await grid.locator("tbody").innerText(), /Bill 9876/)

@@ -420,12 +420,6 @@ func dataTableLab() *lab {
 	return widgetLab("data", "datatable", "DataTable", events(params, "OnSort", "OnSelect", "OnRowClick", "OnPage", "OnFilter", "OnSearch", "OnWidthsChange", "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
 			rows := readings
-			if l.s("source") == "keyed" {
-				rows = make([]reading, 10000)
-				for i := range rows {
-					rows[i] = reading{ID: "bill-" + strconv.Itoa(i+1), Gauge: "Bill " + strconv.Itoa(i+1), Value: float64(i%10000) / 100, State: "OK"}
-				}
-			}
 			if l.b("noRows") {
 				rows = nil
 			}
@@ -434,7 +428,7 @@ func dataTableLab() *lab {
 			if stickyHeight == "default" {
 				stickyHeight = widgets.StickyHeightDefault
 			}
-			columnWidth := widgets.ColumnWidth(l.s("columnWidth"))
+			columnWidth := labColumnWidth(l.s("columnWidth"))
 			query := rx.New(l.s("query"))
 			o := widgets.DataTableOpts[reading]{Common: demo(l), Title: l.text("title"), Empty: l.text("empty"),
 				Rows: rx.NewEqual(rows, func(a, b []reading) bool { return len(a) == 0 && len(b) == 0 }), Key: func(r reading) string { return r.ID },
@@ -448,9 +442,10 @@ func dataTableLab() *lab {
 					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter, Facet: l.b("facet"), Width: widgets.ColumnWidthStandard},
 				}}
 			if l.s("source") == "keyed" {
-				list := rx.NewKeyedListEqual(rows, func(r reading) string { return r.ID }, func(a, b reading) bool { return a == b })
-				o.Source = widgets.KeyedTableRows(list, func(r reading) string { return r.ID }, func(id string) string { return id })
 				o.Rows = nil
+				o.Title = billLabel(ctx, l, "title", "Readings")
+				o.Empty = billLabel(ctx, l, "empty", "No readings")
+				o.Source = billHistory(ctx, o.Columns, l.b("noRows"))
 			}
 			if l.b("facetValues") {
 				facets := map[string]*rx.Signal[string]{"gauge": rx.New(facetValue(l.s("facetGauge"))), "state": rx.New(facetValue(l.s("facetState")))}
@@ -507,7 +502,7 @@ func dataTableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			g.str("title", "Title")
+			idTitle, amountTitle, stateTitle, formatValue, totals := tableLabLabels(g)
 			widthCode := map[string]string{"auto": "widgets.ColumnWidthAuto", "compact": "widgets.ColumnWidthCompact", "standard": "widgets.ColumnWidthStandard", "wide": "widgets.ColumnWidthWide"}[g.val("columnWidth")]
 			facet := ""
 			if g.has("facet") {
@@ -518,8 +513,8 @@ func dataTableLab() *lab {
 				// Bill IDs are unique. Avoid creating 10,000 filter options.
 				gaugeFacet = ""
 			}
-			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }, Sortable: true, Width: "+widthCode+gaugeFacet+
-				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span(h.T(\"Reading totals\")) }},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Value: func(r Reading) string { return r.State }"+facet+", Width: widgets.ColumnWidthStandard},\n\t}")
+			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: "+idTitle+", Value: "+tableNameValue(g)+", Sortable: true, Width: "+widthCode+gaugeFacet+
+				"},\n\t\t{ID: \"value\", Title: "+amountTitle+", Value: "+formatValue+", Less: byValue, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span("+totals+") }},\n\t\t{ID: \"state\", Title: "+stateTitle+", Value: func(r Reading) string { return r.State }"+facet+", Width: widgets.ColumnWidthStandard},\n\t}")
 			if g.val("source") != "keyed" {
 				g.add("Rows", "rows // *rx.Signal[[]Reading]")
 			}
@@ -560,7 +555,11 @@ func dataTableLab() *lab {
 			if g.has("actions") && g.val("selection") != "none" {
 				g.add("Actions", "[]widgets.Action{{ID: \"export\", Label: kit.Lit(\"Export\")}, {ID: \"delete\", Label: kit.Lit(\"Delete\"), Variant: kit.Danger}}")
 			}
-			g.str("empty", "Empty")
+			if g.val("source") == "keyed" && g.val("empty") == "No readings" {
+				g.add("Empty", quote("No bills"))
+			} else {
+				g.str("empty", "Empty")
+			}
 			g.add("Loading", "loading // rx.Getter[bool]")
 			g.on("OnSort", "func(column string, descending bool) { /* sorted */ }")
 			g.on("OnSelect", "func(keys []string) { /* the chosen rows */ }")

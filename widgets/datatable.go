@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
-
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -89,6 +88,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	query := signal(o.Query, "")
 	var size *rx.Signal[string]
 	var facets []tableFacet[T]
+	records := tableRecords(ctx, o.Source)
 	total := func(t *rx.Track) int {
 		if o.Source != nil {
 			return o.Source.Len(t)
@@ -112,6 +112,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 				}
 			}})))
 	}
+	allLabel := kit.Fn(kit.Msg("wg.dt.all").Getter(ctx))
 	for _, c := range o.Columns {
 		if !c.Facet || c.Value == nil {
 			continue
@@ -124,24 +125,34 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		// themselves already track the active locale.
 		type facetChoices struct{ values []string }
 		same := func(a, b *facetChoices) bool { return slices.Equal(a.values, b.values) }
+		var blocks rx.Getter[[]*rx.Memo[[]string]]
+		if records != nil {
+			blocks = tableBlocks(ctx, records, slices.Equal[[]string], func(t *rx.Track, rows []tableRecord[T]) []string {
+				names := make([]string, len(rows))
+				for i, row := range rows {
+					names[i] = c.Value(row.read.Get(t))
+				}
+				return names
+			})
+		}
 		values := rx.NewMemoEqual(ctx, same, func(t *rx.Track) *facetChoices {
 			seen := map[string]bool{}
 			var out []string
-			add := func(row T) {
-				if v := c.Value(row); v != "" && !seen[v] {
+			add := func(v string) {
+				if v != "" && !seen[v] {
 					seen[v] = true
 					out = append(out, v)
 				}
 			}
-			if o.Source != nil {
-				for i, n := 0, o.Source.Len(t); i < n; i++ {
-					if _, read, ok := o.Source.KeyAt(t, i); ok {
-						add(read.Get(t))
+			if blocks != nil {
+				for _, block := range blocks(t) {
+					for _, v := range block.Get(t) {
+						add(v)
 					}
 				}
 			} else {
 				for _, row := range rows.Get(t) {
-					add(row)
+					add(c.Value(row))
 				}
 			}
 			slices.SortFunc(out, compareText)
@@ -156,7 +167,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		facets = append(facets, tableFacet[T]{value: c.Value, current: current})
 		bar = append(bar, h.Div(dtField.Sheet(), h.Key(values.Get, func(ctx context.Context, options *facetChoices) h.Node {
 			opts := make([]kit.Option, 1, len(options.values)+1)
-			opts[0] = kit.Option{Value: "", Label: kit.Msg("wg.dt.all")}
+			opts[0] = kit.Option{Value: "", Label: allLabel}
 			for _, v := range options.values {
 				opts = append(opts, kit.Option{Value: v, Label: kit.Lit(v)})
 			}
@@ -183,7 +194,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		Rows: rows, Source: o.Source, WindowRows: o.WindowRows, RowHeight: o.RowHeight, Overscan: o.Overscan, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: o.PageSize, SortBy: o.SortBy, Descending: o.Descending,
 		Dense: o.Dense, Striped: o.Striped, Sticky: o.Sticky, Stack: !o.NoStack, Empty: o.Empty, Loading: o.Loading,
 		StickyHeight: o.StickyHeight, Busy: o.Busy, Widths: o.Widths, OnWidthsChange: o.OnWidthsChange, Sort: o.Sort, TotalsScope: o.TotalsScope,
-		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, facets, size)
+		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, records, facets, size)
 	chosen := func(t *rx.Track) int { return len(selected.Get(t)) }
 	counts := func(t *rx.Track) string {
 		locale(t)

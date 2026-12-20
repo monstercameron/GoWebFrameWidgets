@@ -21,6 +21,13 @@ func Catalog(locale string) map[string]string {
 }
 
 var messagesEN = map[string]string{
+	"lab.bills.title":  "Bill history",
+	"lab.bills.id":     "Bill",
+	"lab.bills.amount": "Amount",
+	"lab.bills.empty":  "No bills",
+	"lab.bills.state":  "Status",
+	"lab.bills.totals": "Totals",
+
 	"lab.record.limit":     "Limit",
 	"lab.record.confirmed": "Confirmed",
 	"lab.record.date":      "Last checked",
@@ -75,6 +82,13 @@ var messagesEN = map[string]string{
 }
 
 var messagesES = map[string]string{
+	"lab.bills.title":  "Historial de facturas",
+	"lab.bills.id":     "Factura",
+	"lab.bills.amount": "Importe",
+	"lab.bills.empty":  "Sin facturas",
+	"lab.bills.state":  "Estado",
+	"lab.bills.totals": "Totales",
+
 	"lab.record.limit":     "Límite",
 	"lab.record.confirmed": "Confirmado",
 	"lab.record.date":      "Última revisión",
@@ -129,6 +143,13 @@ var messagesES = map[string]string{
 }
 
 var messagesAR = map[string]string{
+	"lab.bills.title":  "سجل الفواتير",
+	"lab.bills.id":     "فاتورة",
+	"lab.bills.amount": "المبلغ",
+	"lab.bills.empty":  "لا توجد فواتير",
+	"lab.bills.state":  "الحالة",
+	"lab.bills.totals": "الإجماليات",
+
 	"lab.record.limit":     "الحد",
 	"lab.record.confirmed": "مؤكد",
 	"lab.record.date":      "آخر فحص",

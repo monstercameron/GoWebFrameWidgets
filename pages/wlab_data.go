@@ -31,6 +31,72 @@ var readings = []reading{
 
 func millimetres(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
 
+func labColumnWidth(value string) widgets.ColumnWidth {
+	if value == "auto" {
+		return widgets.ColumnWidthAuto
+	}
+	return widgets.ColumnWidth(value)
+}
+
+func billHistory(ctx context.Context, columns []widgets.Column[reading], empty bool) widgets.TableRowSource[reading] {
+	columns[0].Title = kit.Msg("lab.bills.id")
+	columns[1].Title = kit.Msg("lab.bills.amount")
+	columns[2].Title = kit.Msg("lab.bills.state")
+	columns[1].FooterCell = func(ctx context.Context, scope widgets.TotalsScope) h.Node {
+		return h.Span(kit.Msg("lab.bills.totals").Node(ctx), h.T(" ("+string(scope)+")"))
+	}
+	key := func(r reading) string { return r.ID }
+	// A language switch only repaints mounted labels. The stable numeric
+	// part also gives sorting the same order in every language.
+	label := rx.NewMemo(ctx, columns[0].Title.Getter(ctx))
+	columns[0].Value = func(r reading) string { return label.Peek() + " " + r.Gauge }
+	columns[0].Less = func(a, b reading) int { return strings.Compare(a.Gauge, b.Gauge) }
+	columns[0].Cell = func(ctx context.Context, r reading) h.Node {
+		return h.Text(func(t *rx.Track) string { return label.Get(t) + " " + r.Gauge })
+	}
+	var rows []reading
+	if !empty {
+		rows = make([]reading, 10000)
+		for i := range rows {
+			n := strconv.Itoa(i + 1)
+			rows[i] = reading{ID: "bill-" + n, Gauge: n, Value: float64(i) / 100, State: "OK"}
+		}
+	}
+	list := rx.NewKeyedList(rows, key)
+	return widgets.KeyedTableRows(list, key, func(id string) string { return id })
+}
+
+func billLabel(ctx context.Context, l *lab, key, initial string) kit.Text {
+	translated := kit.Msg("lab.bills." + key).Getter(ctx)
+	return kit.Fn(func(t *rx.Track) string {
+		v := l.sT(t, key)
+		if v == initial {
+			return translated(t)
+		}
+		return v
+	})
+}
+
+func tableNameValue(g *source) string {
+	if g.val("source") == "keyed" {
+		return `func(r Reading) string { return "Bill " + r.Gauge }`
+	}
+	return "func(r Reading) string { return r.Gauge }"
+}
+
+func tableLabLabels(g *source) (id, amount, state, value, totals string) {
+	if g.val("source") != "keyed" {
+		g.str("title", "Title")
+		return quote("Gauge"), quote("mm"), quote("State"), "millimetres", `h.T("Reading totals: " + string(scope))`
+	}
+	if g.val("title") == "Readings" {
+		g.add("Title", quote("Bill history"))
+	} else {
+		g.str("title", "Title")
+	}
+	return quote("Bill"), quote("Amount"), quote("Status"), `func(r Reading) string { return strconv.FormatFloat(r.Value, 'f', 2, 64) }`, `h.T("Totals (" + string(scope) + ")")`
+}
+
 func tableLab() *lab {
 	params := []*param{
 		content("title", "Title", "Readings"),
@@ -64,17 +130,11 @@ func tableLab() *lab {
 	return widgetLab("data", "table", "Table", events(params, "OnSort", "OnSelect", "OnRowClick", "OnPage", "OnWidthsChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			rows := readings
-			if l.s("source") == "keyed" {
-				rows = make([]reading, 10000)
-				for i := range rows {
-					rows[i] = reading{ID: "bill-" + strconv.Itoa(i+1), Gauge: "Bill " + strconv.Itoa(i+1), Value: float64(i%10000) / 100, State: "OK"}
-				}
-			}
 			if l.b("noRows") {
 				rows = nil
 			}
 			sortable := l.b("sortable")
-			width := widgets.ColumnWidth(l.s("columnWidth"))
+			width := labColumnWidth(l.s("columnWidth"))
 			stickyHeight := widgets.StickyHeight(l.s("stickyHeight"))
 			if stickyHeight == "default" {
 				stickyHeight = widgets.StickyHeightDefault
@@ -115,9 +175,10 @@ func tableLab() *lab {
 				}
 			}
 			if l.s("source") == "keyed" {
-				list := rx.NewKeyedListEqual(rows, func(r reading) string { return r.ID }, func(a, b reading) bool { return a == b })
-				o.Source = widgets.KeyedTableRows(list, func(r reading) string { return r.ID }, func(id string) string { return id })
 				o.Rows = nil
+				o.Title = billLabel(ctx, l, "title", "Readings")
+				o.Empty = billLabel(ctx, l, "empty", "No readings")
+				o.Source = billHistory(ctx, o.Columns, l.b("noRows"))
 			}
 			if v := l.s("selection"); v != "none" {
 				o.Selection = widgets.SelectMode(v)
@@ -140,7 +201,7 @@ func tableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			g.str("title", "Title")
+			idTitle, amountTitle, stateTitle, formatValue, totals := tableLabLabels(g)
 			widthCode := map[string]string{"auto": "widgets.ColumnWidthAuto", "compact": "widgets.ColumnWidthCompact", "standard": "widgets.ColumnWidthStandard", "wide": "widgets.ColumnWidthWide"}[g.val("columnWidth")]
 			sorts := ""
 			if g.has("sortable") {
@@ -153,8 +214,8 @@ func tableLab() *lab {
 			if g.has("rowHeader") {
 				rowHeader = ", RowHeader: true"
 			}
-			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }, Width: "+widthCode+noWrap+rowHeader+sorts+
-				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true, Width: widgets.ColumnWidthCompact"+sorts+", FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span(h.T(\"Reading totals\")) }},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Value: func(r Reading) string { return r.State }, Cell: stateBadge, Align: widgets.AlignCenter, Width: widgets.ColumnWidthStandard},\n\t}")
+			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: "+idTitle+", Value: "+tableNameValue(g)+", Width: "+widthCode+noWrap+rowHeader+sorts+
+				"},\n\t\t{ID: \"value\", Title: "+amountTitle+", Value: "+formatValue+", Less: byValue, Numeric: true, Width: widgets.ColumnWidthCompact"+sorts+", FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span("+totals+") }},\n\t\t{ID: \"state\", Title: "+stateTitle+", Value: func(r Reading) string { return r.State }, Cell: stateBadge, Align: widgets.AlignCenter, Width: widgets.ColumnWidthStandard},\n\t}")
 			if g.val("source") != "keyed" {
 				g.add("Rows", "rows // *rx.Signal[[]Reading]")
 			}
@@ -187,7 +248,11 @@ func tableLab() *lab {
 				g.add("Widths", "widths // *rx.Signal[map[string]widgets.ColumnWidth]")
 			}
 			g.on("OnWidthsChange", "func(widths map[string]widgets.ColumnWidth) { /* persist the widths */ }")
-			g.str("empty", "Empty")
+			if g.val("source") == "keyed" && g.val("empty") == "No readings" {
+				g.add("Empty", quote("No bills"))
+			} else {
+				g.str("empty", "Empty")
+			}
 			g.add("Loading", "loading // rx.Getter[bool]")
 			g.on("OnSort", "func(column string, descending bool) { /* sorted */ }")
 			g.on("OnSelect", "func(keys []string) { /* the chosen rows */ }")

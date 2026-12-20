@@ -5,6 +5,7 @@ package widgets
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -170,4 +171,142 @@ func BenchmarkTableKeyedWindowUpdate(b *testing.B) {
 		}
 	}
 	b.ReportMetric(float64(reads)/float64(b.N), "cell-reads/op")
+}
+
+// The lab offers a status facet even when the user has selected no filter.
+// Editing a price must not rematerialize the complete bill history.
+func BenchmarkKeyedBillEditWithFacet(b *testing.B) {
+	type bill struct {
+		id, price int
+		status    string
+	}
+	key := func(v bill) int { return v.id }
+	initial := make([]bill, 10000)
+	for i := range initial {
+		initial[i] = bill{i, i, "paid"}
+	}
+	list := rx.NewKeyedList(initial, key)
+	reads := 0
+	dom := testkit.Mount(b, func(ctx context.Context) h.Node {
+		return DataTable(withWidgetMessages(ctx), DataTableOpts[bill]{Title: kit.Lit("Bills"), Source: KeyedTableRows(list, key, strconv.Itoa), WindowRows: 12, Overscan: 2,
+			Columns: []Column[bill]{
+				{ID: "price", Title: kit.Lit("Price"), Value: func(v bill) string { return strconv.Itoa(v.price) }},
+				{ID: "status", Title: kit.Lit("Status"), Facet: true, Value: func(v bill) string { reads++; return v.status }},
+			},
+		})
+	})
+	if got := len(dom.QueryAll("tbody tr[data-windowed='true']")); got != 14 {
+		b.Fatalf("got %d rows, want 14", got)
+	}
+	reads = 0
+	b.ReportAllocs()
+	for b.Loop() {
+		list.UpdateKey(0, func(v *bill) { v.price++ })
+	}
+	b.ReportMetric(float64(reads)/float64(b.N), "facet-reads/op")
+}
+
+func TestDataTableKeyedEditWithFacet(t *testing.T) {
+	type bill struct {
+		id, price int
+		status    string
+	}
+	key := func(v bill) int { return v.id }
+	initial := make([]bill, 10000)
+	for i := range initial {
+		initial[i] = bill{i, i, "paid"}
+	}
+	list := rx.NewKeyedList(initial, key)
+	reads := 0
+	selected := rx.NewEqual([]string{"0"}, nil)
+	facet := rx.New("")
+	query := rx.New("")
+	shown := rx.New(true)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return h.If(shown.Get, func(ctx context.Context) h.Node {
+			return DataTable(withWidgetMessages(ctx), DataTableOpts[bill]{Title: kit.Lit("Bills"), Source: KeyedTableRows(list, key, strconv.Itoa), WindowRows: 12, Overscan: 2,
+				Selection: SelectMultiple, Selected: selected, Query: query, FacetValues: map[string]*rx.Signal[string]{"status": facet},
+				Columns: []Column[bill]{
+					{ID: "price", Title: kit.Lit("Price"), Value: func(v bill) string { return strconv.Itoa(v.price) }, Sortable: true},
+					{ID: "status", Title: kit.Lit("Status"), Facet: true, Value: func(v bill) string { reads++; return v.status }},
+				},
+			})
+		})
+	})
+	checkEdit := func(amount int) {
+		t.Helper()
+		reads = 0
+		list.UpdateKey(0, func(v *bill) { v.price = amount })
+		if reads >= len(initial) {
+			t.Fatalf("got %d status reads for one price edit, want a partial scan", reads)
+		}
+		if got := dom.QueryAll("tbody tr[aria-rowindex]")[0].Text(); got != strconv.Itoa(amount)+"paid" {
+			t.Fatalf("got first bill %q, want price %d and paid", got, amount)
+		}
+	}
+	checkEdit(12345)
+	facet.Set("paid")
+	checkEdit(23456)
+	reads = 0
+	dom.QueryAll("div[data-windowed='true']")[0].DispatchEventData("scroll", testkit.EventData{ScrollTop: 44000})
+	if reads >= len(initial) {
+		t.Fatalf("got %d status reads on scroll, want only visible rows", reads)
+	}
+	list.Prepend(bill{-1, 12, "pending"})
+	list.UpdateKey(9999, func(v *bill) { v.status = "pending" })
+	facet.Set("pending")
+	dom.QueryAll("thead button")[0].Click()
+	first := func() string { return dom.QueryAll("tbody tr[aria-rowindex]")[0].Text() }
+	if got := first(); got != "12pending" {
+		t.Fatalf("got first pending bill %q, want 12pending", got)
+	}
+	list.UpdateKey(9999, func(v *bill) { v.price = 3 })
+	if got := first(); got != "3pending" {
+		t.Fatalf("got first pending bill after re-sort %q, want 3pending", got)
+	}
+	query.Set("12")
+	if got := first(); got != "12pending" {
+		t.Fatalf("got filtered bill %q, want 12pending", got)
+	}
+	if _, ok := list.RemoveKey(0); !ok || len(selected.Peek()) != 0 {
+		t.Fatalf("got selection %v after removal, want empty", selected.Peek())
+	}
+	query.Set("")
+	list.UpdateKey(-1, func(v *bill) { v.status = "paid" })
+	list.UpdateKey(9999, func(v *bill) { v.status = "paid" })
+	if facet.Peek() != "" || !strings.Contains(dom.Text(), "Showing 10000 of 10000 rows.") {
+		t.Fatalf("got facet %q, want cleared filter and all rows", facet.Peek())
+	}
+	shown.Set(false)
+	reads = 0
+	list.UpdateKey(10, func(v *bill) { v.status = "pending" })
+	if reads != 0 {
+		t.Fatalf("got %d status reads after unmount, want none", reads)
+	}
+}
+
+func TestTableWindowPageOffsetAndKeyboard(t *testing.T) {
+	rows := rx.NewEqual([]int{10, 11, 12, 13, 14, 15}, nil)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Table(ctx, TableOpts[int]{Title: kit.Lit("Bills"), Rows: rows, Key: strconv.Itoa, PageSize: 3, WindowRows: 1,
+			Columns: []Column[int]{{ID: "bill", Title: kit.Lit("Bill"), Value: strconv.Itoa}}})
+	})
+	wrap := dom.QueryAll("div[data-windowed='true']")[0]
+	check := func(index, value string) {
+		t.Helper()
+		found := dom.QueryAll("tbody tr[aria-rowindex='" + index + "']")
+		if len(found) != 1 || found[0].Text() != value {
+			t.Fatalf("got %d matching rows at index %s, want bill %s", len(found), index, value)
+		}
+	}
+	wrap.KeyDown("End")
+	check("4", "12")
+	dom.QueryAll("nav button")[2].Click()
+	check("5", "13")
+	wrap.KeyDown("End")
+	check("7", "15")
+	wrap.KeyDown("ArrowUp")
+	check("6", "14")
+	rows.Set([]int{9, 10, 11, 12, 13, 14, 15})
+	check("7", "14")
 }

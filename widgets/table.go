@@ -155,7 +155,12 @@ var (
 			css.AttrSel(`[data-sticky="true"]`, css.Decls("max-height: var(--fw-size-table); overflow-y: auto")),
 			css.AttrSel(`[data-sticky-height="compact"]`, css.Decls("max-height: var(--fw-size-table-compact)")),
 			css.AttrSel(`[data-sticky-height="tall"]`, css.Decls("max-height: var(--fw-size-table-tall)")),
-			css.AttrSel(`[data-windowed="true"]`, css.Decls("height: var(--w-window); max-height: var(--w-window); overflow-y: auto; overflow-anchor: none")))
+			css.AttrSel(`[data-windowed="true"]`, css.Decls("height: var(--w-window); max-height: var(--w-window); overflow-y: auto; overflow-anchor: none; scroll-padding-top: var(--w-heading)")))
+	}}
+	tableWindowContent = ds.Lazy{Build: func() css.Sheet {
+		// Table cells treat height as a minimum. Clip oversized custom content
+		// inside the cell so one tall child cannot shift every later row.
+		return css.Style(css.Decls("max-height: calc(var(--w-row-height) - var(--fw-border-width)); overflow: hidden; text-overflow: ellipsis"))
 	}}
 	tableWindowSpacer = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("height: var(--w-spacer); padding: 0; border: 0; line-height: 0; font-size: 0"))
@@ -182,8 +187,8 @@ var (
 	}}
 	tableTd = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--w-cell) var(--fw-space-sm); text-align: start; vertical-align: middle; border-bottom: var(--fw-line-subtle)"),
-			css.AttrSel(`[data-windowed="true"]`, css.Decls("height: var(--w-row-height); max-height: var(--w-row-height); overflow: hidden")),
 			css.AttrSel(`[data-ruled="true"]`, css.Decls("padding: var(--fw-pad-cell-ruled); vertical-align: top")),
+			css.AttrSel(`[data-windowed="true"]`, css.Decls("padding-block: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; height: var(--w-row-height)")),
 			css.AttrSel(`[data-nowrap="true"]`, css.Decls("white-space: nowrap")),
 			css.AttrSel(`[data-rowhead="true"]`, css.Decls("font-weight: var(--fw-weight-medium)")),
 			css.AttrSel(`[data-look="figure"]`, css.Decls("font-family: var(--fw-font-display); font-size: var(--fw-text-result); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-tight); letter-spacing: var(--fw-tracking-numeric); white-space: nowrap")),
@@ -311,11 +316,11 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	if ds.Dev {
 		warn("Table", o.Common, o.problems())
 	}
-	node, _ := table(ctx, o, nil, nil)
+	node, _ := table(ctx, o, tableRecords(ctx, o.Source), nil, nil)
 	return node
 }
 
-func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], size *rx.Signal[string]) (h.Node, rx.Getter[int]) {
+func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]], facets []tableFacet[T], size *rx.Signal[string]) (h.Node, rx.Getter[int]) {
 	id := o.ElementID(ctx, "table")
 	if o.Busy != nil {
 		previous := o.Disabled
@@ -349,84 +354,10 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 		}
 	}
 	order := newTableSort(ctx, o)
-	visible, count, nav := tableView(ctx, o, facets, size, order)
-	windowTop := rx.New(0.0)
-	windowFocus := rx.New(-1)
-	windowAnchor := rx.New("")
-	windowAnchorIndex := rx.New(0)
-	wrapRef := &h.ElRef{}
-	windowRange := rx.NewMemo(ctx, func(t *rx.Track) virtual.Range {
-		if o.WindowRows <= 0 {
-			return virtual.Range{}
-		}
-		height := o.RowHeight
-		if height <= 0 {
-			height = ds.Pixels("--fw-touch-target")
-		}
-		return virtual.ComputeRange(max(0, windowTop.Get(t)-height), float64(o.WindowRows)*height, height, len(visible(t)), o.Overscan)
-	})
-	windowStart := rx.NewMemo(ctx, func(t *rx.Track) int {
-		all := visible(t)
-		if o.WindowRows <= 0 {
-			return 0
-		}
-		height := o.RowHeight
-		if height <= 0 {
-			height = ds.Pixels("--fw-touch-target")
-		}
-		first := int(max(0, windowTop.Get(t)-height) / height)
-		return min(max(first, 0), max(0, len(all)-o.WindowRows))
-	})
-	if o.Source != nil && o.WindowRows > 0 {
-		var previousVersion uint64
-		var previousQuery string
-		var previousSort virtual.TableSortState
-		previousFacets := make([]string, len(facets))
-		initialized := false
-		rx.WatchSync(ctx, func(t *rx.Track) {
-			version := o.Source.Version(t)
-			query := o.Query.Get(t)
-			sort := order.State(t)
-			changed := initialized && (version != previousVersion || query != previousQuery || sort != previousSort)
-			for i, facet := range facets {
-				value := facet.current.Get(t)
-				if initialized && value != previousFacets[i] {
-					changed = true
-				}
-				previousFacets[i] = value
-			}
-			all := visible(t)
-			previousVersion, previousQuery, previousSort, initialized = version, query, sort, true
-			if !changed || len(all) == 0 {
-				return
-			}
-			at := -1
-			if key := windowAnchor.Peek(); key != "" {
-				for i := range all {
-					if all[i].key == key {
-						at = i
-						break
-					}
-				}
-			}
-			if at < 0 {
-				at = min(windowAnchorIndex.Peek(), len(all)-1)
-			}
-			height := o.RowHeight
-			if height <= 0 {
-				height = ds.Pixels("--fw-touch-target")
-			}
-			windowTop.Set(float64(max(0, at-o.WindowRows+2)) * height)
-			windowAnchorIndex.Set(at)
-			rx.AfterCommit(ctx, func() {
-				if row := wrapRef.Find(`[aria-rowindex="` + strconv.Itoa(at+2) + `"]`); row != nil {
-					row.ScrollIntoView(h.ScrollOpts{Block: "nearest", Inline: "nearest"})
-				}
-			})
-		})
-	}
+	visible, count, offset, nav := tableView(ctx, o, records, facets, size, order)
+	window := newTableWindow(ctx, o, visible, offset)
 	if o.Selection != SelectNone {
-		reconcileTableSelection(ctx, o)
+		reconcileTableSelection(ctx, o, records)
 	}
 	selected := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) map[string]bool {
 		keys := o.Selected.Get(t)
@@ -551,7 +482,7 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 		if o.WindowRows <= 0 {
 			return all
 		}
-		rangeNow := windowRange.Get(t)
+		rangeNow := window.span.Get(t)
 		return all[rangeNow.Start:rangeNow.End]
 	}
 	body := h.ForSlice(rows, func(r tableRecord[T]) string { return r.key }, func(a, b tableRecord[T]) bool {
@@ -565,13 +496,15 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 		chosen := func(t *rx.Track) bool { return selected.Get(t)[k] }
 		tr := []h.Item{tableRow.Sheet(), as("row"), h.Attr("data-stack", stack)}
 		if o.WindowRows > 0 {
-			tr = append(tr, h.Attr("data-windowed", "true"), h.TabIndex(-1))
+			tr = append(tr, h.Attr("data-windowed", "true"), h.TabIndex(-1),
+				h.OnFocus(func(h.Event) { window.focus = window.span.Peek().Start + at.Peek() }),
+				h.OnBlur(func(h.Event) { window.focus = -1 }))
 		}
 		if o.Striped {
 			tr = append(tr, h.BindAttr("data-stripe", flag(func(t *rx.Track) bool {
 				index := at.Get(t)
 				if o.WindowRows > 0 {
-					index += windowRange.Get(t).Start
+					index += window.span.Get(t).Start
 				}
 				return index%2 == 1
 			})))
@@ -611,7 +544,7 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 				}
 				return kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)(t)
 			}
-			tr = append(tr, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack),
+			tr = append(tr, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-windowed", strconv.FormatBool(o.WindowRows > 0)),
 				h.Input(tableCheck.Sheet(), h.Type(kind), o.SizeAttr(), h.DisabledIf(o.Disabled),
 					h.BindAttr("aria-label", label), h.BindCheckedFn(chosen, func(on bool) { choose(k, on) }),
 					h.OnClick(func(e h.Event) { e.StopPropagation() }),
@@ -673,6 +606,9 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 				}
 				td = append(td, value)
 			}
+			if o.WindowRows > 0 && c.Cell != nil {
+				td[len(td)-1] = h.Div(tableWindowContent.Sheet(), td[len(td)-1])
+			}
 			if c.RowHeader {
 				tr = append(tr, h.Th(td...))
 			} else {
@@ -683,15 +619,19 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 			if o.WindowRows <= 0 {
 				return ""
 			}
-			return strconv.Itoa(windowRange.Get(t).Start + at.Get(t) + 2)
+			return strconv.Itoa(offset(t) + window.span.Get(t).Start + at.Get(t) + 2)
 		}))...)
 	})
-	windowSpacer := func(rows int) h.Node {
-		height := o.RowHeight
-		if height <= 0 {
-			height = ds.Pixels("--fw-touch-target")
-		}
-		return h.Tr(h.Attr("aria-hidden", "true"), h.Td(tableWindowSpacer.Sheet(), h.Attr("colspan", strconv.Itoa(columns)), css.BindPx("--w-spacer", func(*rx.Track) float64 { return float64(max(0, rows)) * height })))
+	// An existing spacer stays mounted through most scroll events. Its height
+	// must track the range independently of the conditional mount.
+	windowSpacer := func(above bool) h.Node {
+		return h.Tr(h.Attr("aria-hidden", "true"), h.Td(tableWindowSpacer.Sheet(), h.Attr("colspan", strconv.Itoa(columns)), css.BindPx("--w-spacer", func(t *rx.Track) float64 {
+			span := window.span.Get(t)
+			if above {
+				return span.OffsetTop
+			}
+			return span.TotalHeight - float64(span.End)*window.height
+		})))
 	}
 	empty := o.Empty
 	if empty.Zero() {
@@ -721,21 +661,22 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 		table = append(table, h.Attr("data-windowed", "true"))
 	}
 	var footer []h.Item
-	scope := o.TotalsScope
-	if scope == "" {
-		scope = TotalsAll
-	}
-	for _, c := range o.Columns {
-		cell := []h.Item{tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
-		cell = append(cell, columnSizingItems(c, o.Widths)...)
-		if c.FooterCell != nil {
-			footer = append(footer, tableFooter(ctx, c, o.Widths, scope, stack, ruled))
-		} else {
-			footer = append(footer, h.Td(cell...))
+	if slices.ContainsFunc(o.Columns, func(c Column[T]) bool { return c.FooterCell != nil }) {
+		scope := o.TotalsScope
+		if scope == "" {
+			scope = TotalsAll
 		}
-	}
-	if o.Selection != SelectNone {
-		footer = append([]h.Item{h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled))}, footer...)
+		if o.Selection != SelectNone {
+			footer = append(footer, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)))
+		}
+		for _, c := range o.Columns {
+			if c.FooterCell != nil {
+				footer = append(footer, tableFooter(ctx, c, o.Widths, scope, stack, ruled))
+				continue
+			}
+			cell := []h.Item{tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
+			footer = append(footer, h.Td(append(cell, columnSizingItems(c, o.Widths)...)...))
+		}
 	}
 	table = append(table, h.BindAttr("aria-busy", func(t *rx.Track) string {
 		if o.Busy != nil && o.Busy(t) {
@@ -744,58 +685,16 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 		return ""
 	}), h.Attr("data-stack", stack), as("table"), text(ctx, o.Title, "caption", tableCaption.Sheet()),
 		h.Thead(tableHead.Sheet(), noHead(o.NoHead), h.Attr("data-stack", stack), as("rowgroup"), h.Tr(head...)), h.Tbody(tableGroup.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), status, h.If(func(t *rx.Track) bool {
-			return o.WindowRows > 0 && windowRange.Get(t).Start > 0
-		}, func(ctx context.Context) h.Node { return windowSpacer(windowRange.Get(rx.Untracked()).Start) }), body, h.If(func(t *rx.Track) bool { return o.WindowRows > 0 && windowRange.Get(t).End < len(visible(t)) }, func(ctx context.Context) h.Node {
-			return windowSpacer(len(visible(rx.Untracked())) - windowRange.Get(rx.Untracked()).End)
+			return o.WindowRows > 0 && window.span.Get(t).Start > 0
+		}, func(ctx context.Context) h.Node { return windowSpacer(true) }), body, h.If(func(t *rx.Track) bool { return o.WindowRows > 0 && window.span.Get(t).End < len(visible(t)) }, func(ctx context.Context) h.Node {
+			return windowSpacer(false)
 		})), h.If(func(*rx.Track) bool { return len(footer) > 0 }, func(context.Context) h.Node {
 			return h.Tfoot(h.Tr(append([]h.Item{tableHeadRow.Sheet(), as("row")}, footer...)...))
 		}))
 	wrap := []h.Item{tableWrap.Sheet(), h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky), h.Attr("data-sticky-height", string(o.StickyHeight)), h.Attr("data-ruled", ruled)}
 	if o.WindowRows > 0 {
-		wrap = append(wrap, h.Ref(wrapRef), h.OnKeyDown(func(e h.Event) {
-			if o.IsDisabled(rx.Untracked()) || e.IsComposing() || e.CtrlKey() || e.MetaKey() || e.AltKey() {
-				return
-			}
-			total := len(visible(rx.Untracked()))
-			if total == 0 {
-				return
-			}
-			current := min(max(windowFocus.Peek(), -1), total-1)
-			next := current
-			switch e.Key() {
-			case "Home":
-				next = 0
-			case "End":
-				next = total - 1
-			case "ArrowDown":
-				next = min(total-1, current+1)
-			case "ArrowUp":
-				next = max(0, current-1)
-			case "PageDown":
-				next = min(total-1, current+o.WindowRows)
-			case "PageUp":
-				next = max(0, current-o.WindowRows)
-			default:
-				return
-			}
-			e.PreventDefault()
-			windowFocus.Set(next)
-			if all := visible(rx.Untracked()); next < len(all) {
-				windowAnchor.Set(all[next].key)
-				windowAnchorIndex.Set(next)
-			}
-			height := o.RowHeight
-			if height <= 0 {
-				height = ds.Pixels("--fw-touch-target")
-			}
-			windowTop.Set(float64(max(0, next-o.WindowRows+2)) * height)
-			rx.AfterCommit(ctx, func() {
-				if row := wrapRef.Find(`[aria-rowindex="` + strconv.Itoa(next+2) + `"]`); row != nil {
-					row.ScrollIntoView(h.ScrollOpts{Block: "nearest", Inline: "nearest"})
-					row.Focus()
-				}
-			})
-		}))
+		wrap = append(wrap, window.controls(ctx, o, visible, offset)...)
+
 	}
 	if !name.Zero() {
 		wrap = append(wrap, name.Attr(ctx, "aria-label"))
@@ -805,21 +704,6 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 	if o.Searchable {
 		items = append(items, kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Msg("wg.search")},
 			Value: o.Query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true}))
-	}
-	if o.WindowRows > 0 {
-		height := o.RowHeight
-		if height <= 0 {
-			height = ds.Pixels("--fw-touch-target")
-		}
-		wrap = append(wrap, h.Attr("data-windowed", "true"), css.BindPx("--w-window", func(*rx.Track) float64 { return (float64(o.WindowRows) + 1) * height }), css.BindPx("--w-row-height", func(*rx.Track) float64 { return height }), h.OnScroll(func(e h.Event) {
-			windowTop.Set(e.ScrollTop())
-			at := windowStart.Peek()
-			windowFocus.Set(at)
-			if rows := visible(rx.Untracked()); at < len(rows) {
-				windowAnchor.Set(rows[at].key)
-				windowAnchorIndex.Set(at)
-			}
-		}, h.Passive()))
 	}
 	items = append(items, h.Div(append(wrap, h.Table(table...))...))
 	items = append(items, nav)

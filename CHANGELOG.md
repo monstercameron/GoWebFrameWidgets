@@ -16,6 +16,10 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- The 10,000-bill examples use localized bill headings and amounts in place of the gauge and millimetre labels.
+- Column resize controls apply the declared minimum and maximum widths to keyboard steps, pointer drags and the range announced to assistive technology.
+- Table and DataTable update both spacer heights on every window change. Keyboard navigation keeps the target row visible beneath sticky headings, and paged windows announce logical row indexes across pages.
+- Keyed table edits reuse the row order and recheck a block of facet values. Editing a price no longer rebuilds the entire status filter.
 - Conversation follows streamed turns within the transcript. Scrolling back pauses updates to the scroll position. The latest action resumes following.
 - MatrixTable keeps row, column and value labels together and offers a translated single-period view on phones.
 
