@@ -85,7 +85,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh api repos/monstercameron/GoWebFrameWidgets/releases/latest --jq .tag_name)
+          gh api --paginate 'repos/monstercameron/GoWebFrameWidgets/tags?per_page=100' --jq '.[].name' > "$RUNNER_TEMP/widgets-tags"
+          tag=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' "$RUNNER_TEMP/widgets-tags" | sort -V | tail -1)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Run isolated compatibility lane
@@ -95,12 +96,14 @@ jobs:
         env:
           TAG: ${{ matrix.framework_tag }}
           LANE: ${{ matrix.lane }}
+          WIDGETS: ${{ steps.widgets.outputs.tag }}
           RESULT: ${{ job.status }}
         run: |
           {
             echo "## Framework compatibility"
             echo "- Framework tag: \`$TAG\`"
             echo "- Widgets lane: \`$LANE\`"
+            if [[ "$LANE" == release ]]; then echo "- Widgets tag: `$WIDGETS`"; else echo "- Widgets commit: `$(git rev-parse HEAD)`"; fi
             echo "- Result: \`$RESULT\`"
             if [[ "$RESULT" != success ]]; then
               echo "- Review this job's failing command and logs. No credentials or write permissions are available to the tested source."

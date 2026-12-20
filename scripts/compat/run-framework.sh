@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+trap 'echo "Compatibility failure in $lane at line $LINENO: $BASH_COMMAND" >&2' ERR
 
 framework_tag=${1:?framework tag required}
 lane=${2:?lane must be release or development}
@@ -7,7 +8,10 @@ widgets_tag=${3:-}
 module=github.com/monstercameron/GoWebFrameWerks
 widgets_module=github.com/monstercameron/GoWebFrameWidgets
 root=$GITHUB_WORKSPACE
-framework_dir=$(go mod download -json "$module@$framework_tag" | python3 -c 'import json,sys; print(json.load(sys.stdin)["Dir"])')
+export GOWORK=off
+[[ "$lane" == release || "$lane" == development ]] || exit 2
+export GOBIN="$RUNNER_TEMP/widgets-cli"
+export PATH="$GOBIN:$PATH"
 go install "$module/cmd/fw@$framework_tag"
 
 if [[ $lane == release ]]; then
@@ -22,8 +26,6 @@ modfile="$RUNNER_TEMP/widgets-${lane}.mod"
 cp "$root/go.mod" "$modfile"
 if [[ -f $root/go.sum ]]; then cp "$root/go.sum" "${modfile%.mod}.sum"; fi
 go mod edit -modfile="$modfile" -require="$module@$framework_tag"
-go mod edit -modfile="$modfile" -replace="$module=$framework_dir"
-export GOWORK=off
 export GOFLAGS="-mod=mod -modfile=$modfile"
 export GOMAXPROCS=2
 cd "$root"
@@ -38,8 +40,11 @@ fi
 selected=$(go list -m -f '{{.Version}}' "$module")
 echo "Framework selected: $selected"
 [[ $selected == "$framework_tag" ]] || exit 1
-fw version
+cli=$(fw version)
+echo "$cli"
+[[ "${cli%%$'\n'*}" == "fw $framework_tag" ]]
 go list -m all
+bash "$GITHUB_WORKSPACE/scripts/compat/check-pair.sh"
 go test -p 1 -count=1 ./...
 GOOS=js GOARCH=wasm go build -p 1 ./...
 fw vet
