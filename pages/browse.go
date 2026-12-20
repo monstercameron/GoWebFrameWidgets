@@ -227,7 +227,24 @@ func (b *browse) index(ctx context.Context) h.Node {
 			h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
 				h.Span(indexName.Sheet(), h.T(it.lab.name)), h.Span(indexCtor.Sheet(), h.T(it.ctor)))))
 	}
-	return h.Ul(entries...)
+	var names, issue string
+	switch b.spec.section {
+	case "control":
+		names = "MaskedInput · DurationField · CurrencyField · TokenField · SignaturePad · TimeZoneSelect"
+		issue = "29"
+	case "widget":
+		names = "FilterBar · UploadQueue · TreeSelect · DataGrid · SortableList · SplitButton · ImageGallery · TransferList"
+		issue = "87"
+	case "chart":
+		names = "Combo · BoxPlot · Waterfall · RangeBand · Treemap · Candlestick · Sankey"
+		issue = "99"
+	default:
+		return h.Ul(entries...)
+	}
+	return h.Fragment(h.Ul(entries...), h.Div(sideBlock.Sheet(),
+		h.P(sideTitle.Sheet(), kit.Msg("layout.roadmap").Node(ctx)),
+		h.P(sideNote.Sheet(), h.Attr("dir", "ltr"), h.T(names)),
+		kit.Link(ctx, kit.LinkOpts{Label: kit.Msg("layout.priorities"), External: true, Href: "https://github.com/monstercameron/GoWebFrameWidgets/issues/" + issue})))
 }
 
 // sections is the column of components, each in a section of its own.

@@ -32,11 +32,11 @@ func TestSearchStartsFromTheURL(t *testing.T) {
 	}{
 		{"query shows a match", "/widgets?q=table", "widget-datatable", false, ""},
 		{"query hides a non match", "/widgets?q=table", "widget-dialog", true, ""},
-		{"kind hides other kinds", "/widgets?kind=overlay", "widget-table", true, "6 of 57 widgets shown"},
+		{"kind hides other kinds", "/widgets?kind=overlay", "widget-table", true, "6 of 58 widgets shown"},
 		{"kind shows its own", "/widgets?kind=overlay", "widget-dialog", false, ""},
 		{"kind and query combine", "/widgets?q=table&kind=data", "widget-tabs", true, ""},
 		{"kind and query keep a match", "/widgets?q=table&kind=data", "widget-datatable", false, ""},
-		{"unknown kind is all", "/widgets?kind=nope", "widget-table", false, "57 of 57 widgets shown"},
+		{"unknown kind is all", "/widgets?kind=nope", "widget-table", false, "58 of 58 widgets shown"},
 		{"escaped query", "/widgets?q=data%20table", "widget-datatable", false, ""},
 		{"accents are ignored", "/widgets?q=T%C3%A1ble", "widget-datatable", false, ""},
 		{"controls by option name", "/controls?q=Href", "control-link", false, "of 27 controls shown"},
@@ -80,7 +80,7 @@ func TestFilteredPreviewMountsOnlyMatches(t *testing.T) {
 	if !strings.Contains(html, `id="demo-virtuallist"`) || strings.Contains(html, `id="demo-form"`) {
 		t.Error("expected only matching previews to mount")
 	}
-	for _, path := range []string{"/", "/widgets", "/controls", "/charts"} {
+	for _, path := range []string{"/", "/widgets", "/controls", "/charts", "/layouts"} {
 		html := testkit.New(t, testkit.WithApp(NewApp())).RenderSSR(path).HTML
 		if got := strings.Count(html, "<main"); got != 1 {
 			t.Errorf("%s has %d main landmarks, want 1", path, got)

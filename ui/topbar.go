@@ -40,7 +40,7 @@ var (
 		return ds.SX("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted); font-variant-numeric: tabular-nums")
 	}}
 	tabsNav = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-2xs); margin-inline-start: auto", css.Media(narrow, ds.Decl("order: 4; flex-basis: 100%; margin-inline-start: 0; overflow-x: auto")...))
+		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-2xs); margin-inline-start: auto", css.Media(narrow, ds.Decl("order: 4; flex-basis: 100%; margin-inline-start: 0; flex-wrap: wrap")...))
 	}}
 	tabLink = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-bar-dim); text-decoration: none; border-radius: var(--fw-radius-sm); white-space: nowrap",
@@ -69,7 +69,8 @@ func TopBar(ctx context.Context, rc *router.Context, page string, mode *widgets.
 			router.Link("/", tabLink.Sheet(), kit.Msg("bar.tokens").Node(ctx)),
 			router.Link("/controls", tabLink.Sheet(), kit.Msg("bar.controls").Node(ctx)),
 			router.Link("/widgets", tabLink.Sheet(), kit.Msg("bar.widgets").Node(ctx)),
-			router.Link("/charts", tabLink.Sheet(), kit.Msg("bar.charts").Node(ctx)))}
+			router.Link("/charts", tabLink.Sheet(), kit.Msg("bar.charts").Node(ctx)),
+			router.Link("/layouts", tabLink.Sheet(), kit.Msg("bar.layouts").Node(ctx)))}
 
 	langOpts := make([]kit.Option, len(supportedLocales))
 	for i, l := range supportedLocales {

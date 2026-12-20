@@ -56,6 +56,46 @@ func containerLab() *lab {
 		})
 }
 
+func gridLab() *lab {
+	params := []*param{
+		choose("count", "Items", "6", "2", "4", "6", "9"),
+		choose("columns", "Columns", "3", "0", "1", "2", "3", "4"),
+		choose("gap", "Gap", "md", "none", "xs", "sm", "md", "lg", "xl", "links"),
+		choose("span", "Items[0].Span", "2", "1", "2", "3", "4"),
+		toggle("full", "Items[last].Full", true),
+	}
+	return widgetLab("layout", "grid", "Grid", events(params),
+		func(ctx context.Context, l *lab) h.Node {
+			o := widgets.GridOpts{Common: demo(l), Columns: l.num("columns"), Gap: layoutGaps[l.s("gap")]}
+			for i, body := range tiles(l.num("count")) {
+				item := widgets.GridItem{Body: body, Full: i == l.num("count")-1 && l.b("full")}
+				if i == 0 {
+					item.Span = l.num("span")
+				}
+				o.Items = append(o.Items, item)
+			}
+			return wide(widgets.Grid(ctx, o))
+		}, func(t *rx.Track, l *lab) string {
+			g := sourceFor(t, l)
+			g.number("columns", "Columns", "0")
+			g.from("gap", "Gap", layoutGapCode)
+			count, _ := strconv.Atoi(g.val("count"))
+			items := "[]widgets.GridItem{\n"
+			for i := range count {
+				items += "\t\t{"
+				if i == 0 && g.val("span") != "1" {
+					items += "Span: " + g.val("span") + ", "
+				}
+				if i == count-1 && g.has("full") {
+					items += "Full: true, "
+				}
+				items += "Body: func(context.Context) h.Node { return h.Div(h.T(" + strconv.Quote(strconv.Itoa(i+1)) + ")) }},\n"
+			}
+			g.add("Items", items+"\t}")
+			return g.call("Grid", "GridOpts")
+		})
+}
+
 func stackLab() *lab {
 	params := []*param{
 		choose("count", "Items", "6", "2", "4", "6", "9"),
@@ -66,17 +106,16 @@ func stackLab() *lab {
 		toggle("between", "Between", false),
 		toggle("grid", "Grid", true),
 	}
-	gaps := map[string]widgets.Gap{"none": widgets.GapNone, "xs": widgets.GapXS, "sm": widgets.GapSM, "md": widgets.GapMD, "lg": widgets.GapLG, "xl": widgets.GapXL}
-	gapCode := map[string]string{"none": "widgets.GapNone", "xs": "widgets.GapXS", "sm": "widgets.GapSM", "lg": "widgets.GapLG", "xl": "widgets.GapXL"}
+
 	return widgetLab("layout", "stack", "Stack", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			return wide(widgets.Stack(ctx, widgets.StackOpts{Common: demo(l), Items: tiles(l.num("count")), Gap: gaps[l.s("gap")], Columns: l.num("columns"),
+			return wide(widgets.Stack(ctx, widgets.StackOpts{Common: demo(l), Items: tiles(l.num("count")), Gap: layoutGaps[l.s("gap")], Columns: l.num("columns"),
 				Row: l.b("row"), Wrap: l.b("wrap"), Between: l.b("between"), Grid: l.b("grid")}))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.add("Items", "[]func(context.Context) h.Node{first, second, third}")
-			g.from("gap", "Gap", gapCode)
+			g.from("gap", "Gap", layoutGapCode)
 			g.number("columns", "Columns", "0")
 			g.yes("row", "Row")
 			g.yes("wrap", "Wrap")

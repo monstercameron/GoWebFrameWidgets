@@ -47,21 +47,21 @@ func barCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
-			"bar.pages": "Páginas", "bar.tokens": "Tokens de diseño", "bar.controls": "Controles", "bar.widgets": "Widgets", "bar.charts": "Gráficos",
+			"bar.pages": "Páginas", "bar.tokens": "Tokens de diseño", "bar.controls": "Controles", "bar.widgets": "Widgets", "bar.charts": "Gráficos", "bar.layouts": "Diseños", "bar.title.layouts": "Diseños · GoWebFrame Widgets",
 			"bar.news":     "Novedades",
 			"bar.language": "Idioma", "bar.releases": "versiones",
 			"bar.title.tokens": "Tokens de diseño · GoWebFrame Widgets", "bar.title.controls": "Controles · GoWebFrame Widgets", "bar.title.widgets": "Widgets · GoWebFrame Widgets", "bar.title.charts": "Gráficos · GoWebFrame Widgets",
 		}
 	case "ar":
 		return map[string]string{
-			"bar.pages": "الصفحات", "bar.tokens": "رموز التصميم", "bar.controls": "عناصر التحكم", "bar.widgets": "الأدوات", "bar.charts": "المخططات",
+			"bar.pages": "الصفحات", "bar.tokens": "رموز التصميم", "bar.controls": "عناصر التحكم", "bar.widgets": "الأدوات", "bar.charts": "المخططات", "bar.layouts": "التخطيطات", "bar.title.layouts": "التخطيطات · GoWebFrame Widgets",
 			"bar.news":     "الأخبار",
 			"bar.language": "اللغة", "bar.releases": "إصدارات",
 			"bar.title.tokens": "رموز التصميم · GoWebFrame Widgets", "bar.title.controls": "عناصر التحكم · GoWebFrame Widgets", "bar.title.widgets": "الأدوات · GoWebFrame Widgets", "bar.title.charts": "المخططات · GoWebFrame Widgets",
 		}
 	}
 	return map[string]string{
-		"bar.pages": "Pages", "bar.tokens": "Design tokens", "bar.controls": "Controls", "bar.widgets": "Widgets", "bar.charts": "Charts",
+		"bar.pages": "Pages", "bar.tokens": "Design tokens", "bar.controls": "Controls", "bar.widgets": "Widgets", "bar.charts": "Charts", "bar.layouts": "Layouts", "bar.title.layouts": "Layouts · GoWebFrame Widgets",
 		"bar.news":     "News",
 		"bar.language": "Language", "bar.releases": "releases",
 		"bar.title.tokens": "Design tokens · GoWebFrame Widgets", "bar.title.controls": "Controls · GoWebFrame Widgets", "bar.title.widgets": "Widgets · GoWebFrame Widgets", "bar.title.charts": "Charts · GoWebFrame Widgets",

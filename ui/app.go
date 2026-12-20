@@ -26,7 +26,7 @@ var rootStyle = ds.Lazy{Build: func() css.Sheet {
 // its own here; the Controls page tunes a copy live.
 var theme = ds.Config{}
 
-// NewApp wires the routes: design tokens first, then controls, widgets and charts.
+// NewApp wires the routes: design tokens first, then controls, widgets, charts and layouts.
 // The options configure the router.
 func NewApp(opts ...router.MuxOption) *app.App {
 	mux := router.New(opts...)
@@ -34,6 +34,9 @@ func NewApp(opts ...router.MuxOption) *app.App {
 	mux.Handle("/controls", controlsRoute)
 	mux.Handle("/widgets", widgetsRoute)
 	mux.Handle("/charts", chartsRoute)
+	mux.Handle("/layouts", func(ctx context.Context, rc *router.Context) h.Node {
+		return shell(ctx, rc, "layouts", newMode(ctx), pages.LayoutsPage(ctx))
+	})
 	// base.css comes first: an @import is ignored after any other rule. It
 	// holds the fonts and the document rules typed CSS cannot write
 	// (FRAMEWORK_ERRORS.md, FW-012 and FW-015).

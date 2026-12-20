@@ -85,6 +85,11 @@ var siteRef = map[string][]refRow{
 		{"Tag", "string", `"div"`, "div, main, section, header, footer or nav.", ""},
 		{"Body", bodyFn, "nil", "The content.", ""},
 	},
+	"grid": {
+		{"Columns", "int", "0", "Auto-fit cards at zero, or up to one, two, three or four tracks as space permits.", ""},
+		{"Gap", "widgets.Gap", "GapMD", "Space between rows and columns, from GapNone to GapXL or GapLinks.", ""},
+		{"Items", "[]widgets.GridItem", "none", "Body builds a cell. Span requests tracks in fixed grids. Full takes a whole row in any grid.", "count"},
+	},
 	"stack": {
 		{"Items", "[]func(context.Context) h.Node", "none", "The blocks to lay out.", "count"},
 		{"Row", "bool", "false", "Side by side instead of one under another.", ""},

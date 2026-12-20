@@ -9,7 +9,7 @@ import { chromium } from "playwright"
 
 const require = createRequire(import.meta.url)
 const baseURL = process.env.WIDGET_URL || "http://127.0.0.1:34781"
-const routes = ["/widgets", "/controls", "/charts", "/"]
+const routes = ["/widgets", "/controls", "/charts", "/layouts", "/"]
 const errors = []
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 const server = process.env.WIDGET_URL ? null : spawn(process.env.WIDGET_SERVER || "./server", [], {
@@ -196,6 +196,16 @@ async function interactions(page) {
   assert.equal(await $("#demo-tabs-limits").getAttribute("aria-selected"), "true")
 
   await open(page, "/controls")
+  const summary = $("#lab-disclosure summary")
+  await $("#param-disclosure-disabled").click()
+  assert.equal(await summary.getAttribute("aria-disabled"), "true")
+  await summary.press("Enter")
+  assert.equal(await $("#lab-disclosure").getAttribute("open"), null)
+  await summary.click()
+  assert.equal(await $("#lab-disclosure").getAttribute("open"), null)
+  await $("#param-disclosure-disabled").click()
+  await summary.press("Space")
+  assert.notEqual(await $("#lab-disclosure").getAttribute("open"), null)
   await fileSelection(page, "lab-file", "file", "attachments")
   const number = $("#lab-number")
   await number.fill("1.05")
@@ -228,6 +238,62 @@ async function interactions(page) {
   assert.equal(await $("#lab-link").getAttribute("aria-disabled"), "true")
 }
 
+async function layoutRecipes(page) {
+  await open(page, "/layouts")
+  const $ = selector => page.locator(selector)
+  const preview = $("#layout-preview")
+  const tracks = preview.locator("[data-columns]")
+  const code = $("#layout-code pre")
+  const press = async id => {
+    const button = $("#layout-" + id)
+    await button.press("Space")
+    assert.equal(await button.getAttribute("aria-pressed"), "true")
+    assert.ok(await button.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"))
+  }
+  const motion = async el => el.evaluate(node => getComputedStyle(node).transitionDuration.split(",").some(t => parseFloat(t) > 0))
+  for (const [width, columns] of [["wide", 4], ["medium", 2], ["narrow", 1]]) {
+    await press("width-" + width)
+    assert.equal(await tracks.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length), columns)
+    assert.equal(await tracks.locator("[data-span]").count(), 6)
+    assert.equal(await tracks.evaluate(el => el.scrollWidth <= el.clientWidth), true)
+  }
+  await press("pattern-form")
+  const field = preview.locator("input").first()
+  await field.fill("Ada")
+  await press("gap-lg")
+  await press("width-wide")
+  assert.equal(await field.inputValue(), "Ada")
+  assert.match(await code.innerText(), /Gap: widgets.GapLG/)
+  assert.match(await code.innerText(), /Full: true/)
+  assert.match(await code.innerText(), /Value: rx\.New\(""\)/)
+  assert.ok(await preview.locator("textarea").isVisible())
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { async writeText(text) { window.copiedCode = text } },
+  }))
+  await $("#layout-code button").first().press("Enter")
+  assert.equal(await page.evaluate(() => window.copiedCode), await code.textContent())
+  await press("pattern-sidebar")
+  assert.match(await code.innerText(), /Span: 3/)
+  assert.ok(await preview.locator("svg").first().isVisible())
+  await press("pattern-cards")
+  assert.equal(await tracks.getAttribute("data-columns"), "0")
+  await press("pattern-filters")
+  assert.match(await code.innerText(), /widgets\.Stack\(/)
+  const chip = preview.locator("button").first()
+  await chip.press("Space")
+  await press("gap-sm")
+  assert.equal(await chip.getAttribute("aria-pressed"), "false")
+  const choice = $("#layout-pattern-form")
+  assert.equal(await motion(choice), false)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  assert.equal(await motion(choice), true)
+  await press("pattern-form")
+  assert.equal(await field.inputValue(), "Ada")
+  await page.locator("header").getByText("AR", { exact: true }).click()
+  assert.equal(await field.inputValue(), "Ada")
+  assert.match(await code.innerText(), /[\u0600-\u06ff]/)
+}
+
 async function layouts(page) {
   for (const path of routes) {
     await open(page, path)
@@ -240,10 +306,16 @@ async function layouts(page) {
         await page.locator("#mode-toggle").click()
         const theme = await page.locator("[data-shell]").getAttribute("data-theme")
         modes.add(theme)
-        for (const width of [375, 768, 1280, 1920]) {
+        for (const width of [320, 375, 768, 1280, 1920]) {
           await page.setViewportSize({ width, height: 900 })
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
           assert.ok(overflow <= 0, [path, language, theme, width, overflow].join(" "))
+          if (path === "/layouts") {
+            assert.ok(await page.locator("header nav a").last().evaluate(el => {
+              const rect = el.getBoundingClientRect()
+              return rect.left >= 0 && rect.right <= innerWidth
+            }), "Layout navigation must be visible on small screens")
+          }
         }
       }
       assert.deepEqual(modes, new Set(["light", "dark", "contrast"]))
@@ -282,6 +354,7 @@ try {
     if (response.status() >= 400) errors.push(response.status() + " " + response.url())
   })
   await interactions(page)
+  await layoutRecipes(page)
   console.log("Interactions passed")
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await layouts(page)

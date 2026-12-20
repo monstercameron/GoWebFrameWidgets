@@ -31,7 +31,7 @@ var optsTypes = map[string]any{
 	"hovercard": widgets.HoverCardOpts{}, "filedrop": widgets.FileDropOpts{}, "daterange": widgets.DateRangePickerOpts{}, "modetoggle": widgets.ModeToggleOpts{},
 	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "navbar": widgets.NavBarOpts{},
 	"navrail": widgets.NavRailOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
-	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
+	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "grid": widgets.GridOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
 }
 
 // fields lists the exported options of t, looking inside embedded structs but
@@ -107,7 +107,7 @@ func TestWidgetCodeNamesRealThings(t *testing.T) {
 	for _, v := range []any{widgets.SurfaceOpts{}, widgets.Action{}, widgets.Command{}, widgets.MenuEntry{}, widgets.BarMenu{}, widgets.ToolItem{}, widgets.Tab{},
 		widgets.Crumb{}, widgets.Step{}, widgets.TreeItem{}, widgets.Field{}, widgets.Toast{}, widgets.Description{}, widgets.Moment{}, widgets.Section{},
 		widgets.Column[reading]{}, widgets.NavLink{}, widgets.FooterCell{}, widgets.FooterLink{}, widgets.StatItem{}, widgets.ListItem{}, widgets.Slide{},
-		widgets.NavItem{}, widgets.NavGroup{}, kit.Common{}, kit.Option{}} {
+		widgets.GridItem{}, widgets.NavItem{}, widgets.NavGroup{}, kit.Common{}, kit.Option{}} {
 		types[reflect.TypeOf(v).Name()] = reflect.TypeOf(v)
 	}
 	for _, v := range optsTypes {
