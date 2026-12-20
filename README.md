@@ -7,24 +7,30 @@ download of about 2 MB compressed, so give the first load a moment)
 
 ![The widget lab: a table preview beside its parameters](docs/widgets.png)
 
-A showcase and starting point for a strong widget framework built on
-[GoWebFrameWerks](https://github.com/monstercameron/GoWebFrameWerks). Everything
-is Go compiled to WebAssembly, styled only from design tokens, animated only
-with the framework's native `anim` package, and the site itself is built from
-its own controls.
+A configurable component library for
+[GoWebFrameWerks](https://github.com/monstercameron/GoWebFrameWerks): 27
+controls, 55 widgets and 11 charts, all in Go compiled to WebAssembly, styled
+only from design tokens and animated only with the framework's native `anim`
+package. One `ds.Config` retunes all of them, and an application pays only for
+the components it renders.
 
-Three pages show it working:
+Four pages show it working. Each is a workbench: every component is on the page
+at once with a live preview, every option as an input named after its Go field,
+its events in a log, the Go code that builds it and its API table. A person or
+an agent reading the page can see everything each component can do.
 
 - **Design tokens** (`/`): every colour, type, space, radius, shadow and motion
   token in light, dark and high-contrast modes. Click a token to copy it.
-- **Controls** (`/controls`): the control lab. Pick a control, change any of its
-  parameters live, try its events and watch them in the log, and copy the Go code
-  that builds it.
-- **Widgets** (`/widgets`): the widget lab. The same, for 31 widgets: overlays,
-  menus and navigation, forms and other input, feedback, data and layout,
-  filterable by kind from the top bar.
+- **Controls** (`/controls`): the 27 form and settings controls of `kit`, beside
+  a theme playground that writes the `ds.Config` code for what you pick.
+- **Widgets** (`/widgets`): the 55 widgets, filterable by kind: overlays,
+  navigation, input, feedback, data and layout, including the pieces a whole
+  documentation site is made of.
+- **Charts** (`/charts`): the 11 SVG charts of `charts`, with data presets.
 
-The site is translated into English, Spanish and Arabic (right to left).
+Everything is translated into English, Spanish and Arabic (right to left), works
+from 320 px to 2560 px, by keyboard and with a screen reader, and follows the
+visitor's light, dark or high-contrast setting.
 
 ## Use it in your app
 
@@ -70,9 +76,13 @@ func NewApp() *app.App {
 
 - `ds.Globals()` includes a CSS reset and puts the tokens on `:root`. Set
   `data-theme="dark"` or `"contrast"` on any element to re-colour what is in it.
-- Catalogues exist for `en`, `es` and `ar`, in `kit` and `widgets`. Your bundle's other messages are
-  merged, not replaced. Without the catalogue the kit's own strings show in
-  English.
+- To make it yours, pass a `ds.Config` instead: accent and signal colours,
+  corners, density, fonts and any token by name.
+  `app.WithGlobalCSS(ds.Config{Accent: ds.Accents[1].Colour, Corners: ds.CornersSoft}.Globals()...)`.
+  The theme playground on the Controls page writes this line for you.
+- Catalogues exist for `en`, `es` and `ar`, in `kit`, `widgets` and `charts`.
+  Your bundle's other messages are merged, not replaced. Without the catalogue
+  the components' own strings show in English.
 - Build with `-tags production` to leave the development warnings out.
 - Needs GoWebFrameWerks v1.6.29 or newer; `go get` raises yours if it is older.
 
@@ -100,12 +110,53 @@ return h.Main(
 
 | Kind | Widgets |
 | --- | --- |
-| Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `CommandPalette` |
-| Menus and navigation | `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Tabs`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
-| Input | `Form`, `Calendar`, `TagInput` |
-| Feedback | `NewToaster`, `Alert`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar` |
-| Data | `Table`, `Stat`, `Descriptions`, `Timeline` |
-| Layout | `Panel`, `SplitPane`, `Accordion` |
+| Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette` |
+| Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
+| Input | `Form`, `Calendar`, `DateRangePicker`, `TagInput`, `FileDrop`, `CopyField`, `ModeToggle` |
+| Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar` |
+| Data | `DataTable`, `Table`, `List`, `Stat`, `StatGrid`, `Descriptions`, `Timeline`, `CodeBlock` |
+| Layout | `AppShell`, `Container`, `Stack`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer` |
+
+The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
+text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
+`FileField`, `Select`, `Combobox`, `MultiSelect`, `Checkbox`,
+`CheckboxGroup`, `RadioGroup`, `Switch`, `Segmented`, `ToggleGroup`, `Chip`,
+`Slider`, `RangeSlider`, `Rating`, `PinInput`, `Fieldset`, `Disclosure`,
+`Progress`, `Meter` and `Kbd`.
+
+### Charts
+
+`charts` draws accessible SVG charts from the same tokens: `Line`, `Area`, `Bar`
+(vertical or horizontal, grouped or stacked), `Pie` (and donut), `Sparkline`,
+`Scatter`, `Gauge` (a dial or an arc with bands), `Heatmap`, `Histogram`,
+`Radar` and `Funnel`. Each is a labelled figure with a keyboard path through its
+points, a data table for screen readers, a legend that hides series, and
+patterns as well as colours in high-contrast mode. Data comes in as getters, so a
+chart redraws when its signal changes.
+
+```go
+charts.Line(ctx, charts.LineOpts{
+	Title:  kit.Lit("Requests"),
+	Series: rx.Const([]charts.Series{{Name: kit.Lit("API"), Points: points}}),
+})
+```
+
+### API rules
+
+Every component follows the same shape, so one example teaches them all:
+
+- `Name(ctx, NameOpts) h.Node`, or `NewName(ctx, NameOpts) *Name` for a widget
+  you call methods on (`NewToaster`, `NewModeToggle`). A zero `NameOpts`
+  renders something sensible.
+- Every user-facing string is a `kit.Text`: `kit.Lit("Save")`,
+  `kit.Msg("app.save")` or `kit.Fn(getter)`.
+- Two-way state is a `*rx.Signal` named for what it holds (`Value`, `Values`,
+  `Open`, `Selected`); a read-only input is an `rx.Getter`.
+- A slot of content is `func(ctx) h.Node` named for its place (`Header`, `Body`,
+  `Footer`, `Side`, `Media`, `Trailing`); buttons are `[]widgets.Action` named
+  `Actions`.
+- A link has one `Href`. Paths inside the app navigate without a reload.
+- `OnChange` reports the new value and `OnSelect` the selected ids.
 
 ## Getting started
 
@@ -159,7 +210,7 @@ The full definition of done, including the browser checks, is in
 | [`widgets`](widgets) | The widget library: overlays, menus, navigation, feedback, data, layout and forms, built from `kit` and the framework's `a11y` models, animated through `anim`. |
 | [`pages`](pages) | The Design tokens page, the control lab and the widget lab, plus their message catalogue. |
 | [`ui`](ui) | The application: routes, the top bar (built from `kit`), the news ledger and the merged i18n bundle. |
-| [`version`](version) | The semantic version, `0.10.0`. |
+| [`version`](version) | The semantic version, `0.11.0`. |
 | `cmd/`, `assets.go` | The client and server entry points, the static-hosting client (`cmd/pages`) and the embedded `dist`. |
 
 Dependencies point one way: `ds` ← `kit` ← `widgets` ← `pages` ← `ui`.

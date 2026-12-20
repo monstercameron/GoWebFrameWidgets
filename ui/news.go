@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.11.0.date": "19 dic 2026", "news.0.11.0.title": "Widgets, gráficos y una sola API",
+			"news.0.11.0.body": "27 controles, 55 widgets y 11 gráficos con las mismas reglas de API. Cada componente se prueba en vivo en su banco de trabajo, y una aplicación solo paga los estilos de lo que muestra.",
 			"news.0.10.0.date": "19 dic 2026", "news.0.10.0.title": "Kit de controles, tokens y configurador",
 			"news.0.10.0.body": "Botones, casillas, botones de opción, interruptores, listas y campos de texto, cada uno con tamaño, estado activado, texto de accesibilidad y traducciones, además de un modo de color por control.",
 			"news.0.9.0.date":  "19 dic 2026", "news.0.9.0.title": "Acordeón, progreso y avisos",
@@ -52,6 +54,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.11.0.date": "19 ديسمبر 2026", "news.0.11.0.title": "أدوات ومخططات وواجهة برمجية موحدة",
+			"news.0.11.0.body": "27 عنصر تحكم و55 أداة و11 مخططًا تتبع قواعد الواجهة البرمجية نفسها. يُجرَّب كل مكوّن مباشرة في منضدة عمله، ولا يدفع التطبيق إلا أنماط ما يعرضه.",
 			"news.0.10.0.date": "19 ديسمبر 2026", "news.0.10.0.title": "مجموعة عناصر التحكم والرموز وأداة الضبط",
 			"news.0.10.0.body": "أزرار ومربعات اختيار وأزرار انتقاء ومفاتيح تبديل وقوائم وحقول نصية، لكل منها حجم وحالة تفعيل ونص لإمكانية الوصول وترجمات، إضافة إلى نمط ألوان لكل عنصر.",
 			"news.0.9.0.date":  "19 ديسمبر 2026", "news.0.9.0.title": "الأقسام القابلة للطي والتقدم والإشعارات",
@@ -61,6 +65,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.11.0.date": "19 Dec 2026", "news.0.11.0.title": "Widgets, charts and one API",
+		"news.0.11.0.body": "27 controls, 55 widgets and 11 charts under the same API rules. Every component can be tried live on its workbench, and an application pays only for the styles of what it renders.",
 		"news.0.10.0.date": "19 Dec 2026", "news.0.10.0.title": "Controls kit, tokens and a configurator",
 		"news.0.10.0.body": "Buttons, checkboxes, radios, switches, selects and text fields, each with size, enable state, accessibility text and translations, plus a per-control colour mode.",
 		"news.0.9.0.date":  "19 Dec 2026", "news.0.9.0.title": "Accordion, progress and toast",

@@ -406,6 +406,9 @@ version is `0.y.z`, and the old name is removed, never aliased.
   application pays only for the components it renders. `lazy_test.go` checks it.
 - **Constants.** Fixed data for a getter is `rx.Const`; fixed labels are
   `kit.Lits`.
+- **Density.** `Dense` tightens the rows of a collection (Table, DataTable,
+  List); `Compact` is a smaller version of a whole widget (Empty, Pagination,
+  Timeline). Size, from `Common`, scales the type and controls of either.
 
 ## 9. Accessibility
 
@@ -578,12 +581,16 @@ GOOS=js GOARCH=wasm GOEXPERIMENT=nojsonv2 go build -tags production -trimpath "-
 - **Client WebAssembly:** at most **7.5 MiB raw and 2.0 MiB gzipped**
   (7.14 MiB and 1.84 MiB at v0.10.0). A change that grows it by more than
   100 KB says why in its commit message.
-- **Over budget now:** with the widget library and its labs the client is
-  9.18 MiB raw and 2.28 MiB gzipped (8.94 and 2.22 before framework v1.6.27,
-  the colour mode button, `ds.Config` and the workbench Controls page). About 0.8 MB of code is `widgets` and
-  1.1 MB the lab pages that demonstrate it; an app that imports the library
-  pays only for what it uses. Raising the limit or trimming the showcase is
-  not yet decided.
+- **Over budget now:** the demo app renders every control, widget and chart
+  with its lab, so at v0.11.0 the client is 12.77 MiB raw and 3.03 MiB gzipped
+  (9.18 and 2.28 at v0.10.0, before the new controls, widgets and charts).
+  Raising the limit or trimming the showcase is not yet decided.
+- **What an application pays:** every component sheet is a `ds.Lazy`, so the
+  linker drops the style of any component an application does not render.
+  Adding the tokens, a `kit.Button` and a `widgets.Tabs` to an existing app
+  costs about 151 KB. Keep it that way: a package-level sheet must stay lazy
+  (`lazy_test.go`), and a `ds` table or catalogue entry costs every
+  application, so keep them short.
 - **Runtime:** no work per animation frame outside `anim`; lists are keyed;
   filters hide instead of rebuilding; no layout thrash (read, then write).
 - **Console:** zero errors, zero warnings from this repository's code, and zero

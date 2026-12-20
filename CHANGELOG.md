@@ -7,7 +7,40 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+The library grows from 15 controls and 31 widgets to 27 controls, 55 widgets
+and 11 charts, under one set of API rules. Style sheets are built on first use,
+so an application pays only for the components it renders: adding the tokens,
+a button and a tab bar to an existing app costs about 151 KB, down from 257 KB.
+
+The demo app renders every component at once, so its client grows to 12.77 MiB
+raw and 3.03 MiB gzipped (from 9.18 and 2.28). The cost is the three new
+workbench pages and the lazy wrappers, not what an application pays.
+
 ### Breaking
+- Slots are named for their place and button lists `Actions`:
+  `CardOpts.Footer`, `PanelOpts.Footer`, `PopoverOpts.Footer` and
+  `SurfaceOpts.Footer` are now `Actions`; `PanelOpts.Header` is
+  `HeaderActions`; `NavBarOpts.Actions` and `PageHeaderOpts.Actions` are
+  `Trailing`; `DrawerOpts.Side` is `Edge` (`widgets.EdgeEnd`, `EdgeStart`,
+  `EdgeBottom`, `EdgeTop`).
+- `kit.DisclosureOpts.Body` and `kit.FieldsetOpts.Body` are
+  `func(context.Context) h.Node`, like every other slot.
+- A link has one field: `Route` is gone from `NavLink`, `NavItem` and
+  `FooterLink`, and `NavBarOpts.BrandRoute` from `NavBar`. Use `Href`; paths
+  inside the app navigate without a reload.
+- `charts.Const` is gone (use `rx.Const`), and `charts.Labels` is `kit.Lits`.
+- One name for one idea: `TableOpts.Caption` and `DataTableOpts.Caption` are
+  `Title`; `GaugeOpts.Caption` is `Engraving`; `Column.Text` is `Value`;
+  `StepperOpts.Current` is `Value`; `FileDropOpts.OnFiles` is `OnChange`;
+  `CopyFieldOpts.Prompt` and `NoPrompt` are `Sigil` and `NoSigil`;
+  `Toast.Message` is `Text`; `Level` is `HeadingLevel` on Card, FeatureGrid,
+  Hero, PageHeader and SpecSection.
+- `TreeOpts.OnSelect` reports the selected ids in tree order
+  (`func(ids []string)`).
+- `ui.TopBar` takes a `*widgets.ModeToggle`; `pages.WidgetsPage` owns its
+  category filter, and `pages.Filter` and `pages.NewFilter` are gone.
 - `pages.ControlsPage` takes the colour mode getter instead of the router
   context, and `pages.ControlLab` is gone: the Controls page shows every control
   at once.
@@ -17,10 +50,30 @@ breaking change is a minor bump and is listed under **Breaking**.
 - The module path is now `github.com/monstercameron/GoWebFrameWidgets` (was
   `gowebframewidgets`). Update import paths.
 - The widgets gallery is replaced by the widget library: `widgets.Gallery`,
-  `widgets.Filter`, `widgets.NewFilter` and `widgets.Types` are gone. The filter
-  of the widgets page is now `pages.Filter`.
+  `widgets.Filter`, `widgets.NewFilter` and `widgets.Types` are gone.
+- `ui.TopBar`'s fifth argument (the colour mode) was added in this release and
+  then replaced by the `*widgets.ModeToggle` above.
 
 ### Added
+- Controls: `SearchField`, `Rating`, `RangeSlider`, `Combobox`, `MultiSelect`,
+  `PinInput`, `ToggleGroup`, `CheckboxGroup`, `Chip`, `Link`, `Fieldset` and
+  `Kbd`; `kit.NewList`; `TextField.Rows` and `AutoGrow`; `kit.Lits`.
+- Widgets: `Container`, `Stack`, `Divider`, `SpecSection`, `PageHeader`,
+  `Hero`, `NavBar`, `NewModeToggle`, `Footer`, `AppShell`, `CopyField`,
+  `CodeBlock`, `StatGrid`, `FeatureGrid`, `Card`, `Callout`, `Banner`, `List`,
+  `Carousel`, `FileDrop`, `DateRangePicker`, `HoverCard`, `NavRail` and the
+  generic `DataTable[T]` (sorting, filtering, paging, selection and facets);
+  `Table` gains `Stack` and `Column.Facet`.
+- A `charts` package: `Line`, `Area`, `Bar`, `Pie`, `Sparkline`, `Scatter`,
+  `Gauge`, `Heatmap`, `Histogram`, `Radar` and `Funnel`, each a labelled figure
+  with a keyboard path through its points, a data table for screen readers, a
+  legend that hides series and patterns in contrast mode; `charts.Catalog` and
+  the `--fw-chart-*` tokens.
+- A Charts page, and a workbench Widgets page with a category sidebar.
+- `ds.Lazy`: component style sheets are built on first use, and a test keeps
+  every kit, widgets and charts sheet lazy.
+- API rules in AGENTS.md, and a test that checks slot, action and link fields.
+- A test that fails when two token tables define the same token.
 - `ds.Config` makes the design system configurable per application: accent and
   signal colours (`ds.Accents`, `ds.Signals` presets or any `ds.Pair`), corner
   radius (`ds.CornersSoft`, `ds.CornersRound`), control density
@@ -92,7 +145,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 ### Changed
 - The look follows the GoWebFrameWerks site: a page-coloured top bar with a
   red current-page underline, Barlow type, ruled sections and stat strips.
-- Framework and `fw` pinned to GoWebFrameWerks v1.6.27 (from v1.6.2). Top bar links use
+- Framework and `fw` pinned to GoWebFrameWerks v1.6.29 (from v1.6.2). Top bar links use
   `router.Link`, which is hash-aware, so the `linkPrefix` workaround is gone.
 - `--fw-text-display` is larger (`clamp(2.25rem, 5vw, 3.5rem)`), as on the
   framework site.
@@ -121,6 +174,12 @@ breaking change is a minor bump and is listed under **Breaking**.
   and filter choices wrap, and the top bar is shorter on phones.
 
 ### Fixed
+- Keyed rows whose keys need URL escaping no longer crash the server render
+  (framework v1.6.28), and numbers rendered on the server match the browser's
+  (framework v1.6.29), so charts hydrate without a flash.
+- The colour mode survives a reload on every page, and follows
+  `prefers-contrast: more` until the visitor picks one.
+- Long names in the workbench index wrap instead of being cut off.
 - The two Play buttons on the Design tokens page no longer share an id.
 - The lab's code no longer comments out a closing brace when a control is
   disabled, and its option lists are valid Go.
