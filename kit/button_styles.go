@@ -19,8 +19,9 @@ func btnFX() []css.Rule {
 	squash := css.Active(ds.Decl("transform: scale(var(--fw-scale-squash-x), var(--fw-scale-squash-y)); box-shadow: var(--fw-shadow-inset)")...)
 	return []css.Rule{
 		ds.Touch(),
-		ds.Attr(`[data-flat="true"]`, "box-shadow: none"),
-		css.Media("(pointer: fine)", css.AttrSel(`[data-flat="true"]`, ds.Decl("min-height: 0")...)),
+		// A flat button is the compact kind, so it keeps its own height on a touch
+		// screen; it is still above the 24 px that WCAG 2.2 asks for.
+		ds.Attr(`[data-flat="true"]`, "box-shadow: none; min-height: 0"),
 		ds.Attr(`[data-shape="pill"]`, "border-radius: var(--fw-radius-full)"),
 		ds.Attr(`[data-shape="square"]`, "border-radius: 0"),
 		css.AttrSel(`[data-hover="lift"]`, lift),

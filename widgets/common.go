@@ -173,9 +173,9 @@ func sliceSignal[T comparable](s *rx.Signal[[]T]) *rx.Signal[[]T] {
 	return s
 }
 
-// heading is an h2 to h6 at level, 3 when unset.
+// heading is an h1 to h6 at level, 3 when unset.
 func heading(level int, items ...h.Item) h.Node {
-	if level < 2 || level > 6 {
+	if level < 1 || level > 6 {
 		level = 3
 	}
 	return h.Elem("h"+strconv.Itoa(level), items...)

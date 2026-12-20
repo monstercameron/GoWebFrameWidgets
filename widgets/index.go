@@ -54,7 +54,7 @@ var (
 			css.Media(below("--fw-bp-index"), ds.Decl("grid-column: 2")...))
 	}}
 	indexTag = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-flex; align-items: center; padding: var(--fw-pad-tag); border-radius: var(--fw-radius-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); background: var(--fw-surface-alt); color: var(--fw-fg-soft); border: var(--fw-line-subtle)")
+		return ds.SX("display: inline-flex; align-items: center; padding: var(--fw-pad-tag); border-radius: var(--fw-radius-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); background: var(--fw-surface-alt); color: var(--fw-fg-soft); border: var(--fw-line-subtle)")
 	}}
 )
 

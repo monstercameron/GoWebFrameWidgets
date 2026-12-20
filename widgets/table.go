@@ -97,6 +97,7 @@ type TableOpts[T any] struct {
 }
 
 var (
+	tableCode = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-sm)") }}
 	tableWrap = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("position: relative; max-width: 100%; overflow-x: auto; border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
 			ds.Attr(`[data-ruled="true"]`, "border: none; border-top: var(--fw-line-rule); border-radius: 0"),
@@ -127,7 +128,6 @@ var (
 			ds.Attr(`[data-look="figure"]`, "font-family: var(--fw-font-display); font-size: var(--fw-text-result); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-tight); letter-spacing: var(--fw-tracking-numeric); white-space: nowrap"),
 			ds.Attr(`[data-look="soft"]`, "color: var(--fw-fg-soft)"),
 			ds.Attr(`[data-look="index"]`, "font-family: var(--fw-font-display); font-size: var(--fw-text-body); letter-spacing: var(--fw-tracking-numeric); color: var(--fw-muted)"),
-			ds.Attr(`[data-look="code"]`, "font-family: var(--fw-font-code); font-size: var(--fw-text-sm)"),
 			ds.Attr(`[data-look="number"]`, "font-family: var(--fw-font-display); letter-spacing: var(--fw-tracking-numeric)"),
 			ds.Attr(`[data-look="strong"]`, "font-family: var(--fw-font-display); letter-spacing: var(--fw-tracking-numeric); font-weight: var(--fw-weight-semibold)"),
 			ds.Attr(`[data-look="key"]`, "font-weight: var(--fw-weight-semibold)"),
@@ -456,6 +456,9 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			switch {
 			case c.Cell != nil:
 				td = append(td, c.Cell(ctx, row))
+			case c.Value != nil && c.Look == LookCode:
+				// The name is code, so it is marked up as code; the cell keeps its own line.
+				td = append(td, h.Code(tableCode.Sheet(), h.T(c.Value(row))))
 			case c.Value != nil:
 				td = append(td, h.T(c.Value(row)))
 			}
