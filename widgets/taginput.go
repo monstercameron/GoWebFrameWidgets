@@ -179,7 +179,7 @@ func TagInput(ctx context.Context, o TagInputOpts) h.Node {
 
 	trans := anim.Scale(anim.WithDuration(ds.Duration("--fw-duration-moderate")))
 	flip := anim.FLIPOpts{Duration: ds.Duration("--fw-duration-slow"), Easing: ds.Value("--fw-ease"), Enter: &trans, Exit: &trans, PopLayout: true}
-	rows := anim.ForFLIP(list, flip, func(ctx context.Context, row rx.Read[tagOccurrence], _ rx.Read[int]) h.Node {
+	rows := motionRows(o.Common, list, flip, func(ctx context.Context, row rx.Read[tagOccurrence], _ rx.Read[int]) h.Node {
 		item := row.Peek()
 		tag := item.tag
 		return h.Span(tagChip.Sheet(), h.Span(tag0.Sheet(), h.T(tag)), h.If(func(t *rx.Track) bool { return !locked(t) }, func(ctx context.Context) h.Node {
@@ -189,6 +189,7 @@ func TagInput(ctx context.Context, o TagInputOpts) h.Node {
 	})
 
 	items := []h.Item{root.Sheet(), o.SizeAttr()}
+	items = append(items, o.MotionItems()...)
 	items = append(items, o.Attrs...)
 	if !o.Label.Zero() {
 		items = append(items, h.Label(tagLabel.Sheet(), h.HtmlFor(id+"-field"), o.Label.Node(ctx)))

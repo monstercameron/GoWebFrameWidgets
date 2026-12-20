@@ -132,5 +132,7 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 		}
 		items = append(items, h.Button(b...))
 	}
-	return o.Themed(h.Div(append(items, o.Attrs...)...), false)
+	items = append(items, o.Attrs...)
+	items = append(items, o.MotionItems()...)
+	return o.Themed(h.Div(items...), false)
 }

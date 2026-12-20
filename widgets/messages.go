@@ -57,6 +57,7 @@ func base(locale string) map[string]string {
 		return map[string]string{
 			"wg.close":         "Cerrar",
 			"wg.dismiss":       "Descartar",
+			"wg.pipeline":      "Estado de las etapas",
 			"wg.loading":       "Cargando",
 			"wg.breadcrumb":    "Ruta de navegación",
 			"wg.more":          "Mostrar páginas ocultas",
@@ -123,6 +124,7 @@ func base(locale string) map[string]string {
 		return map[string]string{
 			"wg.close":         "إغلاق",
 			"wg.dismiss":       "تجاهل",
+			"wg.pipeline":      "حالة المراحل",
 			"wg.loading":       "جارٍ التحميل",
 			"wg.breadcrumb":    "مسار التنقل",
 			"wg.more":          "إظهار الصفحات المخفية",
@@ -195,6 +197,7 @@ func baseEN() map[string]string {
 	return map[string]string{
 		"wg.close":         "Close",
 		"wg.dismiss":       "Dismiss",
+		"wg.pipeline":      "Stage status",
 		"wg.loading":       "Loading",
 		"wg.breadcrumb":    "Breadcrumb",
 		"wg.more":          "Show hidden pages",

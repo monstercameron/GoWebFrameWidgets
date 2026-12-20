@@ -118,7 +118,7 @@ func ReviewQueue(ctx context.Context, o ReviewQueueOpts) h.Node {
 		warn("ReviewQueue", o.Common, problems)
 	}
 	if len(problems) > 0 {
-		return o.Themed(h.P(h.ID(o.ElementID(ctx, "review-queue")), h.Role("alert"), reviewQueueError.Sheet(), kit.Msg("wg.review.invalid").Node(ctx)), true)
+		return o.Themed(h.P(append(o.MotionItems(), h.ID(o.ElementID(ctx, "review-queue")), h.Role("alert"), reviewQueueError.Sheet(), kit.Msg("wg.review.invalid").Node(ctx))...), true)
 	}
 	id := o.ElementID(ctx, "review-queue")
 	active := signal(o.ActiveID, firstReviewID(o.Items))
@@ -313,7 +313,7 @@ func ReviewQueue(ctx context.Context, o ReviewQueueOpts) h.Node {
 		focus(nextReviewIndex(o.Items, left, currentIndex()-1))
 	}
 
-	root := []h.Item{reviewQueueStyle.Sheet(), h.ID(id), o.SizeAttr(), h.Role("region")}
+	root := append(o.MotionItems(), reviewQueueStyle.Sheet(), h.ID(id), o.SizeAttr(), h.Role("region"))
 	label := o.Label
 	if !o.AriaLabel.Zero() {
 		label = o.AriaLabel

@@ -92,14 +92,14 @@ func Popover(ctx context.Context, o PopoverOpts) h.Node {
 	triggerAttrs = append(triggerAttrs, o.Attrs...)
 	var trigger h.Node
 	if o.Trigger != nil {
-		trigger = o.Trigger(ctx, triggerAttrs)
+		trigger = o.Trigger(ctx, append(triggerAttrs, o.MotionItems()...))
 	} else {
-		trigger = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel,
+		trigger = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: o.Motion,
 			Attrs: triggerAttrs[1:]}, Label: o.Label, Icon: o.Icon, Variant: o.Variant})
 	}
-	panel := anim.If(open.Get, ds.FadeTrans, func(ctx context.Context) h.Node {
+	panel := anim.Presence(open.Get, o.Transition(ds.FadeTrans), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
 		items := []h.Item{popoverStyle.Sheet(), h.ID(id + "-panel"), h.Role("dialog"), h.TabIndex(-1), h.Attr("data-panel-width", string(o.PanelWidth)), o.SizeAttr()}
-		items = append(items, place(ctx, anchor, o.Placement, o.MatchWidth)...)
+		items = append(items, place(ctx, phase, anchor, o.Placement, o.MatchWidth)...)
 		if o.PanelWidth == PopoverWidthExact {
 			width := rx.New(anchor.BoundingRect().Width)
 			items = append(items, css.BindPx("--c-pop-w", width.Get), h.OnMount(func(_ context.Context, _ *h.ElRef) { width.Set(anchor.BoundingRect().Width) }), h.OnWindow("resize", func(h.Event) { width.Set(anchor.BoundingRect().Width) }))
@@ -255,14 +255,14 @@ func Tooltip(ctx context.Context, o TooltipOpts) h.Node {
 	anchor := &h.ElRef{}
 	var trigger h.Node
 	if o.For != nil {
-		trigger = o.For(ctx, append(attrs, o.Attrs...))
+		trigger = o.For(ctx, append(append(attrs, o.MotionItems()...), o.Attrs...))
 	} else {
-		trigger = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Attrs: append(attrs, o.Attrs...)},
+		trigger = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: o.Motion, Attrs: append(attrs, o.Attrs...)},
 			Label: o.Label, Icon: o.Icon, Variant: o.Variant, IconOnly: o.Label.Zero() && o.Icon != ""})
 	}
 	// The description has to exist for aria-describedby even while hidden.
 	said := h.Span(ds.SrOnly, h.ID(id+"-tip"), h.Role("tooltip"), o.Text.Node(ctx))
-	bubble := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
+	bubble := anim.Presence(open.Get, o.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast")))), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
 		items := []h.Item{tooltipStyle.Sheet(), h.Aria("hidden", "true"), h.Attr("data-tip-width", string(o.MaxWidth)), o.SizeAttr(), o.Text.Node(ctx)}
 		if o.Hoverable {
 			items = append(items, h.Attr("data-hoverable", "true"), h.On("mouseenter", func(h.Event) {
@@ -278,7 +278,7 @@ func Tooltip(ctx context.Context, o TooltipOpts) h.Node {
 				}
 			}))
 		}
-		return h.Span(append(items, place(ctx, anchor, at, false)...)...)
+		return h.Span(append(items, place(ctx, phase, anchor, at, false)...)...)
 	})
 	return o.Themed(h.Span(fit.Sheet(), h.Ref(anchor), o.SizeAttr(), trigger, said, bubble), false)
 }

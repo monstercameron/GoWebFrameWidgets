@@ -181,7 +181,7 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 		items = append(items, h.Div(accItem.Sheet(), h.Attr("data-first", first),
 			heading(o.HeadingLevel, accHead.Sheet(), h.Button(button...)),
 			h.Div(h.ID(acc.PanelID(i)), h.Role("region"), h.Aria("labelledby", acc.TriggerID(i)),
-				anim.If(open, anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse")))), func(ctx context.Context) h.Node {
+				anim.If(open, o.Transition(anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse"))))), func(ctx context.Context) h.Node {
 					part := []h.Item{accContent.Sheet()}
 					if o.ContentPadding != nil {
 						part = append(part, h.Attr("data-pad", string(*o.ContentPadding)))

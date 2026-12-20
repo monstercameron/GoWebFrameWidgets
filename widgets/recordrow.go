@@ -144,7 +144,7 @@ func RecordRow(ctx context.Context, o RecordRowOpts) h.Node {
 				}
 			},
 		}))
-		items = append(items, h.Div(h.ID(id+"-editor"), anim.If(open.Get, anim.Collapse(), func(ctx context.Context) h.Node { return h.Div(o.Edit(ctx)) })))
+		items = append(items, h.Div(h.ID(id+"-editor"), anim.If(open.Get, o.Transition(anim.Collapse()), func(ctx context.Context) h.Node { return h.Div(o.Edit(ctx)) })))
 	}
 	return o.Themed(h.Div(items...), false)
 }

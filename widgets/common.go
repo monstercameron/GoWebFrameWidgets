@@ -134,6 +134,7 @@ func box(ctx context.Context, c kit.Common, id string, style h.Item) []h.Item {
 	if !c.Description.Zero() {
 		items = append(items, h.Aria("describedby", id+"-desc"))
 	}
+	items = append(items, c.MotionItems()...)
 	return append(items, c.Attrs...)
 }
 

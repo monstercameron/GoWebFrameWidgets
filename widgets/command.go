@@ -131,7 +131,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 	disabled := func() bool { return o.IsDisabled(rx.Untracked()) }
 
 	trigger := []h.Item{fit.Sheet(), o.SizeAttr(), when(!o.TriggerLabel.Zero(), func() h.Node {
-		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger()}, o.Attrs...)},
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Motion: o.Motion, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger()}, o.Attrs...)},
 			Label: o.TriggerLabel, Variant: kit.Secondary, Shortcut: o.Hotkey})
 	})}
 	if o.Hotkey != "" {
@@ -219,7 +219,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 				}
 				return h.Li(row...)
 			}, paletteUL.Sheet(), h.Attr("data-list-height", string(o.ListHeight))),
-			anim.IfInOut(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, ds.FadeTrans, anim.Transition{}, func(context.Context) h.Node {
+			anim.IfInOut(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, o.Transition(ds.FadeTrans), anim.Transition{}, func(context.Context) h.Node {
 				return h.P(subStyle.Sheet(), h.Role("status"), empty.Node(ctx))
 			}),
 		}
@@ -234,9 +234,9 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 			mode = h.BindAttr("data-theme", o.Mode)
 		}
 		return h.Div(mode,
-			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
+			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
 			h.Div(layer.Sheet(), h.Attr("data-top", "true"),
-				anim.If(dlg.IsOpen, ds.FadeTrans, palette)))
+				anim.If(dlg.IsOpen, o.Transition(ds.FadeTrans), palette)))
 	})
 	return h.Fragment(h.Span(trigger...), overlay)
 }

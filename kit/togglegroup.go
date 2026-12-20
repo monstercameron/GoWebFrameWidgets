@@ -118,7 +118,9 @@ func ToggleGroup(ctx context.Context, o ToggleGroupOpts) h.Node {
 		items = append(items, h.Button(b...))
 	}
 	items = append(items, h.Div(ds.SrOnly, h.Aria("live", "polite"), h.Text(limitStatus.Get)))
-	return o.Themed(h.Div(append(items, o.Attrs...)...), false)
+	items = append(items, o.Attrs...)
+	items = append(items, o.MotionItems()...)
+	return o.Themed(h.Div(items...), false)
 }
 
 func maxInt(a, b int) int {

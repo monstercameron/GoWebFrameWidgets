@@ -38,6 +38,7 @@ type Common struct {
 	Description Text              // visible helper text, wired via aria-describedby
 	AriaLabel   Text              // accessible name when it differs from the visible label
 	Mode        rx.Getter[string] // per-control colour mode: light, dark or contrast; empty inherits
+	Motion      Motion            // opt-in entrance and replay, plus built-in transition overrides
 	Attrs       []h.Item          // escape hatch for extra attributes
 }
 

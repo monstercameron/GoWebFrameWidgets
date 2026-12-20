@@ -130,19 +130,9 @@ func StatusPipeline(ctx context.Context, o StatusPipelineOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "pipeline")
 	common := o.Common
-	if !o.Label.Zero() {
-		common.AriaLabel = kit.Text{}
-	}
-	items := box(ctx, common, id, statusPipelineStyle.Sheet())
-	if o.Label.Zero() && o.AriaLabel.Zero() {
-		if ds.Dev {
-			warn("StatusPipeline", o.Common, []string{"set Label or AriaLabel to name the stage group"})
-		}
-	} else if !o.Label.Zero() {
-		items = append(items, h.Role("group"), o.Label.Attr(ctx, "aria-label"))
-	} else {
-		items = append(items, h.Role("group"))
-	}
+	fallback := statusLabel(ctx, o.AriaLabel, kit.Msg("wg.pipeline"))
+	common.AriaLabel = statusLabel(ctx, o.Label, fallback)
+	items := append(box(ctx, common, id, statusPipelineStyle.Sheet()), h.Role("group"))
 	if !o.Summary.Zero() {
 		items = append(items, h.P(bodyStyle.Sheet(), o.Summary.Node(ctx)))
 	}

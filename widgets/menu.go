@@ -69,7 +69,7 @@ const (
 
 var (
 	menuStyle = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(floating.Sheet(), css.Decls("position: fixed; top: var(--w-menu-y, 0); left: var(--w-menu-x, 0); min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none"))
+		return css.Style(floating.Sheet(), css.Decls("min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none"))
 	}}
 	menuRow = ds.Lazy{Build: func() css.Sheet {
 		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; white-space: nowrap"),
@@ -167,12 +167,22 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 }
 
 // menuPanel is the popup of a button menu, mounted while open.
-func menuPanel(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, gap string, report func(string)) h.Node {
-	return menuPanelAt(menu, commands, before, anchor, at, match, mode, triggerID, "--fw-space-2xs", gap, nil, report, nil)
+func menuPanel(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, gap string, report func(string), common kit.Common) h.Node {
+	return menuPanelAt(menu, commands, before, anchor, at, match, mode, triggerID, "--fw-space-2xs", gap, nil, report, nil, common)
 }
 
-func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, offset, gap string, parent *h.ElRef, report func(string), size h.Item) h.Node {
-	return anim.If(menu.OpenSignal().Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
+func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, offset, gap string, parent *h.ElRef, report func(string), size h.Item, common kit.Common) h.Node {
+	tr := common.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))))
+	// A retained WAAPI transform makes the scrolling menu a containing block
+	// even when its computed transform is none (Werks #118). Play movement
+	// with backwards fill and let Presence own a non-transforming exit.
+	var entrance anim.Transition
+	if len(tr.Enter) > 0 && tr.Enter[0]["transform"] != "" {
+		entrance = tr
+		tr.Enter = nil
+		tr.Exit = ds.FadeTrans.Exit
+	}
+	return anim.Presence(menu.OpenSignal().Get, tr, func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
 		if size == nil {
 			size = h.Attr("data-size", "md")
 		}
@@ -187,7 +197,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 		if mode != nil {
 			attrs = append(attrs, h.BindAttr("data-theme", mode))
 		}
-		attrs = append(attrs, positionPopup(ctx, anchor, at, match, offset, true)...)
+		attrs = append(attrs, placeOffset(ctx, phase, anchor, at, match, offset, entrance)...)
 		if parent != nil {
 			// Handle Escape before the framework menu and keep navigation
 			// from bubbling to ancestor menus.
@@ -272,7 +282,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 						ref.Focus()
 					}
 				}),
-				glyph(e.Icon, menuLead.Sheet()), h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report))
+				glyph(e.Icon, menuLead.Sheet()), h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report, common))
 			rowIndex++
 		}
 		attrs = append(attrs, h.OnKeyDown(func(e h.Event) {
@@ -293,9 +303,9 @@ func submenuModel(ctx context.Context, entries []MenuEntry, report func(string))
 	return a11y.NewMenu(ctx, a11y.MenuOptions{Items: items})
 }
 
-func submenuPanel(ctx context.Context, menu *a11y.Menu, entries []MenuEntry, anchor *h.ElRef, mode rx.Getter[string], gap string, report func(string)) h.Node {
+func submenuPanel(ctx context.Context, menu *a11y.Menu, entries []MenuEntry, anchor *h.ElRef, mode rx.Getter[string], gap string, report func(string), common kit.Common) h.Node {
 	_, commands, before := menuModel(ctx, entries, report)
-	return menuPanelAt(menu, commands, before, anchor, submenuPlacement(), false, mode, "", gap, gap, anchor, report, nil)
+	return menuPanelAt(menu, commands, before, anchor, submenuPlacement(), false, mode, "", gap, gap, anchor, report, nil, common)
 }
 
 func submenuGap(g MenuSubmenuGap) string {
@@ -334,7 +344,7 @@ func menu(ctx context.Context, o MenuOpts) h.Node {
 	menu := a11y.NewMenu(ctx, a11y.MenuOptions{TriggerID: o.TriggerID, Items: items, Loop: &loop, OnOpenChange: o.OnOpenChange})
 	anchor := &h.ElRef{}
 	opts := kit.ButtonOpts{
-		Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Attrs: append([]h.Item{menu.Trigger(), h.Data("menu", id)}, o.Attrs...)},
+		Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: o.Motion, Attrs: append([]h.Item{menu.Trigger(), h.Data("menu", id)}, o.Attrs...)},
 		Label:  o.Label, Icon: o.Icon, Leading: o.Leading, IconOnly: o.IconOnly, Variant: o.Variant,
 	}
 	if o.Icon == "" && o.Leading == nil && !o.NoCaret && !o.IconOnly {
@@ -342,7 +352,7 @@ func menu(ctx context.Context, o MenuOpts) h.Node {
 	}
 	return o.Themed(h.Span(fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr(),
 		kit.Button(ctx, opts),
-		menuPanel(menu, commands, before, anchor, o.Placement, o.MatchWidth, o.Mode, o.TriggerID, submenuGap(o.SubmenuGap), o.OnSelect)), false)
+		menuPanel(menu, commands, before, anchor, o.Placement, o.MatchWidth, o.Mode, o.TriggerID, submenuGap(o.SubmenuGap), o.OnSelect, o.Common)), false)
 }
 
 // ContextMenuOpts parameterises ContextMenu.
@@ -446,8 +456,9 @@ func contextMenu(ctx context.Context, o ContextMenuOpts) h.Node {
 	anchor := h.Span(contextPin.Sheet(), h.Aria("hidden", "true"), h.Ref(pin),
 		css.BindPx("--c-x", func(t *rx.Track) float64 { return cm.Position(t).X }),
 		css.BindPx("--c-y", func(t *rx.Track) float64 { return cm.Position(t).Y }))
-	popup := menuPanelAt(cm.Menu(), commands, before, pin, o.Placement, false, o.Mode, o.TriggerID, o.Offset, submenuGap(MenuSubmenuGapMd), nil, o.OnSelect, o.SizeAttr())
-	return o.Themed(h.Div(root.Sheet(), h.ID(id), o.SizeAttr(), target, hint(ctx, o.Common, id), anchor, popup), true)
+	popup := menuPanelAt(cm.Menu(), commands, before, pin, o.Placement, false, o.Mode, o.TriggerID, o.Offset, submenuGap(MenuSubmenuGapMd), nil, o.OnSelect, o.SizeAttr(), o.Common)
+	rootItems := append([]h.Item{root.Sheet(), h.ID(id), o.SizeAttr()}, o.MotionItems()...)
+	return o.Themed(h.Div(append(rootItems, target, hint(ctx, o.Common, id), anchor, popup)...), true)
 }
 
 // BarMenu is one menu of a Menubar.
@@ -598,7 +609,7 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 		bar.ActiveIndexSignal().Set(next)
 		refs[next].Focus()
 	})
-	items := []h.Item{barStyle.Sheet(), h.Role("menubar"), keys, h.ID(id), o.SizeAttr()}
+	items := append([]h.Item{barStyle.Sheet(), h.Role("menubar"), keys, h.ID(id), o.SizeAttr()}, o.MotionItems()...)
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
@@ -632,7 +643,7 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 				if o.OnSelect != nil {
 					o.OnSelect(m.ID, item)
 				}
-			})))
+			}, o.Common)))
 	}
 	return o.Themed(h.Div(root.Sheet(), o.SizeAttr(), h.Div(items...), hint(ctx, o.Common, id)), true)
 }

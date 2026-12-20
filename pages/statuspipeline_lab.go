@@ -90,7 +90,7 @@ func statusPipelineLab() *lab {
 // statusPipelineRef documents the public pipeline options for the widget lab.
 func statusPipelineRef() []refRow {
 	return []refRow{
-		{"Label", "kit.Text", "none", "Accessible name for the group of independent stages; Common.AriaLabel can provide the name instead.", "label"},
+		{"Label", "kit.Text", `"Stage status"`, "A blank group name uses Common.AriaLabel, then the localized default.", "label"},
 		{"Summary", "kit.Text", "none", "Optional context before the stages.", "summary"},
 		{"Stages", "[]widgets.StatusStage", "none", "Ordered stages. Each uses a stable ID, Icon, Title, Value, Detail, Timestamp, Tone, reactive State and optional local Action. The lab selects two or three synthetic stages.", "stages"},
 		{"Layout", "widgets.StatusPipelineLayout", "StatusPipelineRow", "StatusPipelineRow or StatusPipelineStacked; narrow screens stack automatically.", "layout"},

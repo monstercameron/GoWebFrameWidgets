@@ -154,7 +154,7 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 		list = append(list, h.Li(h.Button(button...)))
 		panels = append(panels, h.Div(stepPanel.Sheet(), h.ID(steps.PanelID(i)), h.Role("group"), h.Aria("labelledby", steps.StepID(i)),
 			h.BindBoolAttr("inert", func(t *rx.Track) bool { return steps.ActiveIndex(t) != i }),
-			anim.If(func(t *rx.Track) bool { return steps.ActiveIndex(t) == i }, ds.FadeTrans, func(ctx context.Context) h.Node {
+			anim.If(func(t *rx.Track) bool { return steps.ActiveIndex(t) == i }, o.Transition(ds.FadeTrans), func(ctx context.Context) h.Node {
 				return content(ctx, s.Body)
 			})))
 	}

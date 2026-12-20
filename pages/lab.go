@@ -73,8 +73,9 @@ type lab struct {
 	preview  func(ctx context.Context, l *lab) h.Node
 	code     func(t *rx.Track, l *lab) string
 
-	log *rx.Signal[string] // event log, newest first
-	seq int
+	replay *rx.Signal[int]
+	log    *rx.Signal[string] // event log, newest first
+	seq    int
 }
 
 // logf records an event in the log shown beside the preview.
@@ -99,13 +100,15 @@ func standardParams() []*param {
 		choiceParam("size", "Size", "md", false, "sm", "md", "lg").in("common"),
 		choiceParam("mode", "Mode", "inherit", false, "inherit", "light", "dark", "contrast").in("common"),
 		flagParam("disabled", "Disabled", false, false).in("common"),
+		choiceParam("motion", "Motion.Preset", "", true, "", "none", "fade", "scale", "rise", "drop", "left", "right").in("common"),
+		choiceParam("motionSpeed", "Motion.Speed", "", true, "", "fast", "slow").in("common"),
 		textParam("description", "Description", "", true).in("common"),
 		textParam("ariaLabel", "AriaLabel", "", true).in("common"),
 	}
 }
 
 func newLab(id, name string, specific []*param, preview func(context.Context, *lab) h.Node, code func(*rx.Track, *lab) string) *lab {
-	l := &lab{id: id, name: name, params: append(specific, standardParams()...), byKey: map[string]*param{}, preview: preview, code: code, log: rx.New("")}
+	l := &lab{id: id, name: name, params: append(specific, standardParams()...), byKey: map[string]*param{}, preview: preview, code: code, log: rx.New(""), replay: rx.New(0)}
 	for _, p := range l.params {
 		l.byKey[p.key] = p
 	}
@@ -149,6 +152,7 @@ func (l *lab) common() kit.Common {
 	c := kit.Common{
 		ID:       "lab-" + l.id,
 		Attrs:    l.attrs(),
+		Motion:   kit.Motion{Preset: kit.MotionPreset(l.s("motion")), Speed: kit.MotionSpeed(l.s("motionSpeed")), Replay: l.replay.Get},
 		SizeFn:   l.sFn("size"),
 		Disabled: l.bFn("disabled"),
 		Mode: func(t *rx.Track) string {
@@ -203,6 +207,18 @@ func (l *lab) commonCode(t *rx.Track) string {
 	}
 	if m := l.sT(t, "mode"); m != "inherit" {
 		parts = append(parts, "Mode: func(*rx.Track) string { return "+strconv.Quote(m)+" }")
+	}
+	var motion []string
+	if preset := l.sT(t, "motion"); preset != "" {
+		name := map[string]string{"none": "MotionNone", "fade": "MotionFade", "scale": "MotionScale", "rise": "MotionRise", "drop": "MotionDrop", "left": "MotionLeft", "right": "MotionRight"}[preset]
+		motion = append(motion, "Preset: kit."+name)
+	}
+	if speed := l.sT(t, "motionSpeed"); speed != "" {
+		name := map[string]string{"fast": "MotionFast", "slow": "MotionSlow"}[speed]
+		motion = append(motion, "Speed: kit."+name)
+	}
+	if len(motion) != 0 {
+		parts = append(parts, "Motion: kit.Motion{"+strings.Join(motion, ", ")+"}")
 	}
 	if d := l.sT(t, "description"); d != "" {
 		parts = append(parts, "Description: "+quote(d))
@@ -324,7 +340,13 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy copyCode) 
 	var cancel func()
 	copyLabel, copiedLabel := i18n.BindT(ctx, "lab.copy"), i18n.BindT(ctx, "lab.copied")
 
-	left := []h.Item{labLeft.Sheet(), h.Div(labStage.Sheet(), h.P(labHeading.Sheet(), kit.Msg("lab.preview").Node(ctx)), preview),
+	replay := h.If(func(t *rx.Track) bool {
+		preset := l.sT(t, "motion")
+		return preset != "" && preset != "none"
+	}, func(ctx context.Context) h.Node {
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "replay-" + l.id, Size: kit.SizeSm}, Variant: kit.Secondary, Label: kit.Msg("lab.replayMotion"), OnClick: func() { l.replay.Update(func(n int) int { return n + 1 }) }})
+	})
+	left := []h.Item{labLeft.Sheet(), h.Div(labStage.Sheet(), h.Div(ds.RowBetween, h.P(labHeading.Sheet(), kit.Msg("lab.preview").Node(ctx)), replay), preview),
 		h.Div(ds.ColTight,
 			h.Div(ds.RowBetween, h.P(labHeading.Sheet(), kit.Msg("lab.log").Node(ctx)),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "clear-" + l.id, Size: kit.SizeSm}, Variant: kit.Ghost, Label: kit.Msg("lab.clear"),

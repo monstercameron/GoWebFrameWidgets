@@ -6,6 +6,14 @@ Use GoWebFrameWerks and the fw CLI at v1.11.0 or newer. A corrected
 numeric draft no longer marks the field as touched before blur. Use
 `FormOpts.Live` for validation on every edit.
 
+## Motion
+
+Use keyed literals for `kit.Common`. Its new `Motion` field is optional.
+Omitting it preserves the component defaults. For example, use
+`kit.Common{Motion: kit.Motion{Preset: kit.MotionFade, Speed: kit.MotionFast}}`
+for a quick entrance. Use `kit.MotionNone` to skip the preset and built-in
+presence and list transitions. The replay key is optional.
+
 ## Staged imports
 
 Applications using the development version of `ImportWizardState` should
@@ -117,6 +125,7 @@ The following entries identify the affected surface for the compatibility job.
 - api:kit.CheckboxOpts
 - api:kit.ChipOpts
 - api:kit.ColorFieldOpts
+- api:kit.Common
 - api:kit.ComboboxOpts
 - api:kit.DateFieldOpts
 - api:kit.DisclosureOpts

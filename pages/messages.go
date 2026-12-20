@@ -57,7 +57,8 @@ var messagesEN = map[string]string{
 
 	"lab.title": "Control lab", "lab.note": "Change the parameters and the preview follows. The code below follows your changes too.",
 	"lab.pick": "Control", "lab.preview": "Preview", "lab.config": "Parameters", "lab.code": "Go code", "lab.copy": "Copy code", "lab.copied": "Copied",
-	"lab.api": "API", "lab.col.field": "Field", "lab.col.type": "Type", "lab.col.default": "Default", "lab.col.doc": "What it does", "lab.col.live": "Adjustable", "lab.yes": "yes",
+	"lab.replayMotion": "Replay animation",
+	"lab.api":          "API", "lab.col.field": "Field", "lab.col.type": "Type", "lab.col.default": "Default", "lab.col.doc": "What it does", "lab.col.live": "Adjustable", "lab.yes": "yes",
 	"lab.group.general": "General", "lab.group.content": "Content", "lab.group.appearance": "Appearance", "lab.group.motion": "Motion",
 	"lab.group.states": "States", "lab.group.behaviour": "Behaviour", "lab.group.events": "Events", "lab.group.common": "Common to every control",
 	"lab.log": "Event log", "lab.clear": "Clear",
@@ -133,7 +134,8 @@ var messagesES = map[string]string{
 
 	"lab.title": "Laboratorio de controles", "lab.note": "Cambia los parámetros y la vista previa los sigue. El código de abajo también sigue tus cambios.",
 	"lab.pick": "Control", "lab.preview": "Vista previa", "lab.config": "Parámetros", "lab.code": "Código Go", "lab.copy": "Copiar código", "lab.copied": "Copiado",
-	"lab.api": "API", "lab.col.field": "Campo", "lab.col.type": "Tipo", "lab.col.default": "Valor por defecto", "lab.col.doc": "Qué hace", "lab.col.live": "Ajustable", "lab.yes": "sí",
+	"lab.replayMotion": "Repetir animación",
+	"lab.api":          "API", "lab.col.field": "Campo", "lab.col.type": "Tipo", "lab.col.default": "Valor por defecto", "lab.col.doc": "Qué hace", "lab.col.live": "Ajustable", "lab.yes": "sí",
 	"lab.group.general": "General", "lab.group.content": "Contenido", "lab.group.appearance": "Apariencia", "lab.group.motion": "Movimiento",
 	"lab.group.states": "Estados", "lab.group.behaviour": "Comportamiento", "lab.group.events": "Eventos", "lab.group.common": "Común a todos los controles",
 	"lab.log": "Registro de eventos", "lab.clear": "Borrar",
@@ -209,7 +211,8 @@ var messagesAR = map[string]string{
 
 	"lab.title": "مختبر عناصر التحكم", "lab.note": "غيّر المعاملات وستتبعها المعاينة. وتتبع الشيفرة أدناه تغييراتك أيضًا.",
 	"lab.pick": "عنصر التحكم", "lab.preview": "المعاينة", "lab.config": "المعاملات", "lab.code": "شيفرة Go", "lab.copy": "نسخ الشيفرة", "lab.copied": "تم النسخ",
-	"lab.api": "واجهة البرمجة", "lab.col.field": "الحقل", "lab.col.type": "النوع", "lab.col.default": "الافتراضي", "lab.col.doc": "وظيفته", "lab.col.live": "قابل للضبط", "lab.yes": "نعم",
+	"lab.replayMotion": "إعادة الحركة",
+	"lab.api":          "واجهة البرمجة", "lab.col.field": "الحقل", "lab.col.type": "النوع", "lab.col.default": "الافتراضي", "lab.col.doc": "وظيفته", "lab.col.live": "قابل للضبط", "lab.yes": "نعم",
 	"lab.group.general": "عام", "lab.group.content": "المحتوى", "lab.group.appearance": "المظهر", "lab.group.motion": "الحركة",
 	"lab.group.states": "الحالات", "lab.group.behaviour": "السلوك", "lab.group.events": "الأحداث", "lab.group.common": "مشترك بين كل عناصر التحكم",
 	"lab.log": "سجل الأحداث", "lab.clear": "مسح",

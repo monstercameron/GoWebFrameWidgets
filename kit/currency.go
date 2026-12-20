@@ -51,6 +51,7 @@ func Money(ctx context.Context, o MoneyOpts) h.Node {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	items = append(items, o.Attrs...)
+	items = append(items, o.MotionItems()...)
 	return o.Themed(h.Span(items...), false)
 }
 
@@ -126,6 +127,7 @@ func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
 		}
 	})...)
 	in = append(in, o.Attrs...)
+	in = append(in, o.MotionItems()...)
 	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Input(in...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, o.Error)), true)
 }
 

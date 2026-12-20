@@ -139,6 +139,7 @@ func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
 		parts = append(parts, h.Div(sw...))
 	}
 	parts = append(parts, descNode(ctx, id, o.Common))
+	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Div(parts...), true)
 }
 
@@ -277,7 +278,7 @@ func Progress(ctx context.Context, o ProgressOpts) h.Node {
 	if !status.Zero() {
 		content = append(content, h.Span(ds.Muted, cText.Sheet(), h.Aria("live", "polite"), status.Node(ctx)))
 	}
-	return o.Themed(h.Div(cField.Sheet(), h.Div(content...), descNode(ctx, id, o.Common)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Div(content...), descNode(ctx, id, o.Common)}, o.MotionItems()...)...), true)
 }
 
 // MeterOpts parameterises Meter.
@@ -333,7 +334,7 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	in = append(in, h.BindAttr("aria-valuetext", format))
 	head := h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText.Sheet(), h.Text(format)))
 	state := h.Span(ds.Muted, cText.Sheet(), h.Text(func(t *rx.Track) string { return band(t).Getter(ctx)(t) }))
-	return o.Themed(h.Div(cField.Sheet(), head, h.Meter(in...), state, descNode(ctx, id, o.Common)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), head, h.Meter(in...), state, descNode(ctx, id, o.Common)}, o.MotionItems()...)...), true)
 }
 
 func meterBand(ctx context.Context, o MeterOpts, value, max float64) Text {

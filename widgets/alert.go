@@ -2,9 +2,9 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -95,7 +95,7 @@ func Alert(ctx context.Context, o AlertOpts) h.Node {
 	if variant == "" {
 		variant = "soft"
 	}
-	body := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-base"))), func(ctx context.Context) h.Node {
+	body := anim.If(open.Get, noticeMotion(o.Common), func(ctx context.Context) h.Node {
 		items := box(ctx, o.Common, id, alertStyle.Sheet())
 		items = append(items, o.Tone.attr(), h.Attr("data-variant", variant))
 		if o.Banner {
@@ -146,4 +146,14 @@ func Alert(ctx context.Context, o AlertOpts) h.Node {
 		return h.Div(items...)
 	})
 	return o.Themed(h.Div(body), true)
+}
+
+// The root already plays an explicit preset via MotionItems. Let Presence
+// manage only its exit in that case, so two effects never compete on entry.
+func noticeMotion(c kit.Common) anim.Transition {
+	tr := c.Transition(ds.FadeTrans)
+	if c.Motion.Preset != kit.MotionDefault {
+		tr.Enter = nil
+	}
+	return tr
 }

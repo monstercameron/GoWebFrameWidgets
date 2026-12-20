@@ -4,9 +4,11 @@ import (
 	"context"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
@@ -29,17 +31,17 @@ func mirrored(ctx context.Context, p a11y.Placement) a11y.Placement {
 	return p
 }
 
+var popupPosition = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("position: fixed; top: var(--w-popup-y, 0); left: var(--w-popup-x, 0)"))
+}}
+
 // place returns the attributes that hold a popup beside its anchor. Call it from
 // the builder that mounts the popup, so its listeners go away with it.
-func place(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth bool) []h.Item {
-	return placeOffset(ctx, anchor, at, matchWidth, "--fw-space-2xs")
+func place(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef, at a11y.Placement, matchWidth bool) []h.Item {
+	return placeOffset(ctx, phase, anchor, at, matchWidth, "--fw-space-2xs", anim.Transition{})
 }
 
-func placeOffset(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string) []h.Item {
-	return positionPopup(ctx, anchor, at, matchWidth, offset, false)
-}
-
-func positionPopup(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string, menu bool) []h.Item {
+func placeOffset(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string, entrance anim.Transition) []h.Item {
 	if !validOverlayOffset(offset) {
 		offset = "--fw-space-2xs"
 	}
@@ -48,20 +50,45 @@ func positionPopup(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matc
 		Placement: mirrored(ctx, at), Offset: ds.Pixels(offset), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true,
 	})
 	width := rx.New(0.0)
-	style := pos.Style()
-	if menu {
-		// A transform makes a scrolling menu the containing block for its
-		// fixed submenus and clips them. Keep the viewport as their origin.
-		style = h.Items(css.BindPx("--w-menu-x", pos.X), css.BindPx("--w-menu-y", pos.Y))
+	// The framework's positioning transform competes with scale and slide
+	// keyframes (Werks #118). Insets also keep nested menus viewport-relative.
+	var moving *rx.Signal[bool]
+	if len(entrance.Enter) > 0 {
+		moving = rx.New(true)
 	}
-	items := []h.Item{h.Ref(popup), style, h.OnMount(func(context.Context, *h.ElRef) {
-		if matchWidth {
-			width.Set(anchor.BoundingRect().Width)
-		}
-		pos.Update()
-		// The popup's size is known only once it has been laid out.
-		rx.After(ctx, 0, pos.Update)
-	})}
+	settled := func(t *rx.Track) bool { return phase.Get(t) == anim.PhaseEntered && (moving == nil || !moving.Get(t)) }
+	items := []h.Item{h.Ref(popup), popupPosition.Sheet(),
+		h.BindAttr("data-popup-settled", flag(settled)),
+		css.BindPx("--w-popup-x", pos.X), css.BindPx("--w-popup-y", pos.Y),
+		h.OnMount(func(ctx context.Context, el *h.ElRef) {
+			if matchWidth {
+				width.Set(anchor.BoundingRect().Width)
+			}
+			pos.Update()
+			if moving != nil {
+				reduced := anim.MotionPreference(ctx)
+				if reduced(rx.Untracked()) {
+					moving.Set(false)
+				} else {
+					run := graphics.Animate(el, entrance.Enter, graphics.AnimOptions{Duration: entrance.Duration, Easing: entrance.Easing, Fill: "backwards"})
+					rx.OnCleanup(ctx, run.Cancel)
+					run.OnFinish(func() { moving.Set(false) })
+					rx.WatchSync(ctx, func(t *rx.Track) {
+						if moving.Get(t) && (reduced(t) || phase.Get(t) == anim.PhaseExiting) {
+							run.Cancel()
+							moving.Set(false)
+						}
+					})
+				}
+			}
+			// During entry, a shifted bounding box looks like a displaced
+			// containing block. Measure again once the movement has settled.
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				if settled(t) {
+					pos.Update()
+				}
+			})
+		})}
 	if matchWidth {
 		items = append(items, css.BindPx("--c-pop-w", width.Get))
 	}

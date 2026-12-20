@@ -141,6 +141,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 		children[1] = labelNode
 	}
 	children = append(children, descNode(ctx, id, o.Common))
+	children = append(children, o.MotionItems()...)
 	return o.Themed(h.Div(children...), true)
 }
 

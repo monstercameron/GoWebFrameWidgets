@@ -39,6 +39,37 @@ func TestFeedbackAnnouncementAndSpinnerOptions(t *testing.T) {
 	}
 }
 
+func TestReactiveStatusLabels(t *testing.T) {
+	label := rx.New("Import")
+	alternate := rx.New("Transfers")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		name := kit.Fn(label.Get)
+		return h.Div(
+			Spinner(ctx, SpinnerOpts{Common: kit.Common{ID: "spinner"}, Label: name}),
+			Skeleton(ctx, SkeletonOpts{Common: kit.Common{ID: "skeleton"}, Label: name}),
+			StatusPipeline(ctx, StatusPipelineOpts{Common: kit.Common{ID: "pipeline", AriaLabel: kit.Fn(alternate.Get)}, Label: name}),
+		)
+	})
+	check := func(loading, group string) {
+		t.Helper()
+		for _, id := range []string{"#spinner", "#skeleton"} {
+			if got := dom.QueryAll(id)[0].Text(); got != loading {
+				t.Errorf("%s text = %q, want %q", id, got, loading)
+			}
+		}
+		if got, _ := dom.QueryAll("#pipeline")[0].Attr("aria-label"); got != group {
+			t.Errorf("pipeline name = %q, want %q", got, group)
+		}
+	}
+	check("Import", "Import")
+	label.Set("  ")
+	check("Loading", "Transfers")
+	alternate.Set("")
+	check("Loading", "Stage status")
+	label.Set("Export")
+	check("Export", "Export")
+}
+
 func TestSkeletonShapeSpecificDimensions(t *testing.T) {
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
 		return h.Div(

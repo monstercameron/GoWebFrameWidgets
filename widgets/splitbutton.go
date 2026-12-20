@@ -64,7 +64,7 @@ func SplitButton(ctx context.Context, o SplitButtonOpts) h.Node {
 		OnSelect:     o.OnSelect,
 		OnOpenChange: o.OnOpenChange,
 	})
-	items := []h.Item{splitButtonStyle.Sheet(), h.ID(id), o.SizeAttr()}
+	items := append(o.MotionItems(), splitButtonStyle.Sheet(), h.ID(id), o.SizeAttr())
 	items = append(items, o.Attrs...)
 	items = append(items, action, menu)
 	return o.Themed(h.Div(items...), true)

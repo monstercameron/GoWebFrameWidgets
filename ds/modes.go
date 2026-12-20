@@ -3,6 +3,7 @@ package ds
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -25,6 +26,30 @@ var (
 	ScaleTrans  = anim.Scale(anim.WithDuration(Duration("--fw-duration-moderate")))
 	DrawerTrans = anim.Slide(anim.SlideLeft, anim.WithDistance(int(Pixels("--fw-motion-slide-md"))), anim.WithDuration(Duration("--fw-duration-slow")))
 )
+
+// MotionTransition builds a short, token-based entrance and its reverse.
+// Unknown presets produce an empty transition.
+func MotionTransition(preset string, duration time.Duration) anim.Transition {
+	opts := []anim.PresetOption{anim.WithDuration(duration), anim.WithEasing(Value("--fw-ease-out"))}
+	var dir anim.SlideDirection
+	switch preset {
+	case "fade":
+		return anim.Fade(opts...)
+	case "scale":
+		return anim.Scale(opts...)
+	case "rise":
+		dir = anim.SlideUp
+	case "drop":
+		dir = anim.SlideDown
+	case "left":
+		dir = anim.SlideLeft
+	case "right":
+		dir = anim.SlideRight
+	default:
+		return anim.Transition{}
+	}
+	return anim.Slide(dir, append(opts, anim.WithDistance(int(Pixels("--fw-motion-slide-sm"))))...)
+}
 
 // Shared style primitives. They use design tokens only.
 var (

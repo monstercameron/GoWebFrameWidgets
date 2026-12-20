@@ -161,7 +161,7 @@ func Dialog(ctx context.Context, o DialogOpts) h.Node {
 		if o.Top {
 			top = h.Attr("data-top", "true")
 		}
-		return h.Div(layer.Sheet(), top, anim.If(open, trans, func(ctx context.Context) h.Node { return h.Div(append(panel, body(ctx)...)...) }))
+		return h.Div(layer.Sheet(), top, anim.If(open, o.Transition(trans), func(ctx context.Context) h.Node { return h.Div(append(panel, body(ctx)...)...) }))
 	})
 	return node
 }
@@ -201,7 +201,7 @@ func drawer(ctx context.Context, o DrawerOpts) (h.Node, string) {
 			height = SheetHeightDefault
 		}
 		panel := append([]h.Item{sheetBox.Sheet(), sheetHeight.Sheet(), h.Attr("data-side", string(side)), h.Attr("data-width", string(o.Width)), h.Attr("data-height", string(height))}, attrs...)
-		return anim.If(open, trans, func(ctx context.Context) h.Node { return h.Aside(append(panel, body(ctx)...)...) })
+		return anim.If(open, o.Transition(trans), func(ctx context.Context) h.Node { return h.Aside(append(panel, body(ctx)...)...) })
 	})
 }
 
@@ -242,7 +242,7 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 	})
 
 	trigger := when(!o.TriggerLabel.Zero(), func() h.Node {
-		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger(), h.Ref(triggerRef)}, o.Attrs...)},
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Motion: o.Motion, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger(), h.Ref(triggerRef)}, o.Attrs...)},
 			Label: o.TriggerLabel, Variant: o.TriggerVariant})
 	})
 
@@ -287,7 +287,7 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 			return parts
 		}
 		return h.Div(mode,
-			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
+			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
 			frame(ctx, attrs, body, dlg.IsOpen))
 	})
 	return h.Fragment(trigger, overlay), dlg.ID()
@@ -298,4 +298,12 @@ func surfaceFocusRef(ok bool, ref *h.ElRef) *h.ElRef {
 		return nil
 	}
 	return ref
+}
+
+// The backdrop fades in place even when the panel moves.
+func backdropMotion(c kit.Common) anim.Transition {
+	if c.Motion.Preset != kit.MotionNone {
+		c.Motion.Preset = kit.MotionDefault
+	}
+	return c.Transition(ds.FadeTrans)
 }

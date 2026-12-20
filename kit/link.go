@@ -75,6 +75,7 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	blank := strings.EqualFold(string(target), string(LinkBlank))
 	hint := blank && o.Download == ""
 	items = append(items, o.Attrs...)
+	items = append(items, o.MotionItems()...)
 	// CSS alone leaves the link reachable via Enter and the router's
 	// delegated click handler. Remove the anchor while it has no destination.
 	passive := func(ctx context.Context) h.Node {

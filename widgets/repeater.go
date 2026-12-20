@@ -121,7 +121,7 @@ func Repeater[K comparable, T any](ctx context.Context, o RepeaterOpts[K, T]) h.
 		}
 	}
 	flip := anim.FLIPOpts{Duration: ds.Duration("--fw-duration-moderate"), Easing: ds.Value("--fw-ease"), PopLayout: true}
-	rows := anim.ForFLIP(list, flip, func(rowCtx context.Context, value rx.Read[T], index rx.Read[int]) h.Node {
+	rows := motionRows(o.Common, list, flip, func(rowCtx context.Context, value rx.Read[T], index rx.Read[int]) h.Node {
 		errorID := id + "-error-" + strconv.Itoa(index.Peek())
 		var key K
 		if o.Key != nil {
@@ -175,6 +175,7 @@ func Repeater[K comparable, T any](ctx context.Context, o RepeaterOpts[K, T]) h.
 		return content
 	})
 	items := []h.Item{repeaterRoot.Sheet(), h.ID(id), h.Attr("role", "group"), o.SizeAttr()}
+	items = append(items, o.MotionItems()...)
 	items = append(items, o.Attrs...)
 	items = append(items, h.Div(repeaterRows.Sheet(), rows))
 	if !o.Summary.Zero() {
@@ -209,4 +210,13 @@ func removeLabel[K comparable, T any](o RepeaterOpts[K, T], key K) kit.Text {
 		return o.RemoveLabel(key)
 	}
 	return kit.Msg("wg.repeat.remove")
+}
+
+// ForFLIP interprets zero duration as a request for the standard timing.
+// A static list should skip both the measurement pass and delayed removal.
+func motionRows[K comparable, T any](c kit.Common, list *rx.KeyedList[K, T], opts anim.FLIPOpts, render func(context.Context, rx.Read[T], rx.Read[int]) h.Node) h.Node {
+	if c.Motion.Preset == kit.MotionNone {
+		return h.For(list, render)
+	}
+	return anim.ForFLIP(list, c.ListMotion(opts), render)
 }

@@ -151,6 +151,7 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		})),
 		f.tableNode(ctx, tableKey.Get),
 		hatchDefs(id))
+	items = append(items, sp.c.MotionItems()...)
 	items = append(items, sp.c.Attrs...)
 	return sp.c.Themed(h.Figure(items...), true)
 }

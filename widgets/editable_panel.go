@@ -147,6 +147,7 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 	items := []h.Item{editableRoot.Sheet(), h.ID(id), o.SizeAttr(), h.If(func(t *rx.Track) bool { return !editing.Get(t) || o.Compact == nil || !o.Compact(t) }, func(ctx context.Context) h.Node {
 		return h.H2(editableTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx))
 	})}
+	items = append(items, o.MotionItems()...)
 	items = append(items, o.Attrs...)
 	items = append(items, h.If(func(t *rx.Track) bool { return !editing.Get(t) }, func(ctx context.Context) h.Node {
 		// The trigger must be mounted and visible before browsers can focus it.
@@ -159,7 +160,7 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 		trigger := kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, nil, h.ID(id+"-trigger"), focus), Label: editText, Variant: kit.Secondary, OnClick: openEditor})
 		return h.Fragment(h.Div(editableBody.Sheet(), content(ctx, o.Summary)), trigger)
 	}))
-	items = append(items, anim.If(func(t *rx.Track) bool { return editing.Get(t) && (o.Compact == nil || !o.Compact(t)) }, ds.FadeTrans, editorBody))
+	items = append(items, anim.If(func(t *rx.Track) bool { return editing.Get(t) && (o.Compact == nil || !o.Compact(t)) }, o.Transition(ds.FadeTrans), editorBody))
 	items = append(items, h.If(func(t *rx.Track) bool { return o.Compact != nil && o.Compact(t) }, func(ctx context.Context) h.Node {
 		return Drawer(ctx, DrawerOpts{SurfaceOpts: SurfaceOpts{Common: inner(o.Common), Open: editing, Title: o.Title, Body: editorBody, OnOpenChange: func(open bool) {
 			if open {

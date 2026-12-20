@@ -285,8 +285,9 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 		if o.Mode != nil {
 			items = append(items, h.BindAttr("data-theme", o.Mode))
 		}
+		items = append(items, o.MotionItems()...)
 		items = append(items, o.Attrs...)
-		items = append(items, anim.ForFLIP(t.list, flip, func(ctx context.Context, row rx.Read[*toastEntry], _ rx.Read[int]) h.Node {
+		items = append(items, motionRows(o.Common, t.list, flip, func(ctx context.Context, row rx.Read[*toastEntry], _ rx.Read[int]) h.Node {
 			// Keep the animation key stable but rebuild the card on replacement.
 			return h.Div(h.ForSlice(func(track *rx.Track) []*toastEntry { return []*toastEntry{row.Get(track)} },
 				func(e *toastEntry) uint64 { return e.revision },

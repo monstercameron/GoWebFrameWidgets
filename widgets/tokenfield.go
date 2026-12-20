@@ -126,7 +126,7 @@ func TokenField(ctx context.Context, o TokenFieldOpts) h.Node {
 			o.OnChange(tokenFieldClone(parts))
 		}
 	}
-	items := []h.Item{tokenFieldBox.Sheet(), h.ID(id), o.SizeAttr(), h.Aria("label", fieldLabel.Resolve(ctx))}
+	items := append(o.MotionItems(), tokenFieldBox.Sheet(), h.ID(id), o.SizeAttr(), h.Aria("label", fieldLabel.Resolve(ctx)))
 	if !o.Label.Zero() {
 		items = append(items, h.Label(h.HtmlFor(id+"-input"), o.Label.Node(ctx)))
 	}

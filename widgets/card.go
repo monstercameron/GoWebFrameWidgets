@@ -469,7 +469,7 @@ func Banner(ctx context.Context, o BannerOpts) h.Node {
 			o.OnDismiss()
 		}
 	}
-	body := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-base"))), func(ctx context.Context) h.Node {
+	body := anim.If(open.Get, noticeMotion(o.Common), func(ctx context.Context) h.Node {
 		items := append(box(ctx, o.Common, id, bannerStyle.Sheet()), o.Tone.attr(), h.Role("region"), h.Attr("data-sticky", strconv.FormatBool(o.Sticky)), h.Attr("data-offset", string(o.StickyOffset)), h.Attr("data-wrap-actions", strconv.FormatBool(o.WrapActions)))
 		if o.Align != nil {
 			align := string(*o.Align)

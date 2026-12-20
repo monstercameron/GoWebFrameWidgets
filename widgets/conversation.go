@@ -231,8 +231,8 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 		}),
 	)
 	announcementNode := h.Div(ds.SrOnly, h.Role("status"), h.Aria("live", "polite"), h.Text(announcement.Get))
-	return o.Themed(h.Div(conversationStyles.Sheet(), transcript, latest, announcementNode,
-		h.Form(h.OnSubmit(func(e h.Event) { e.PreventDefault() }), h.Div(composer...))), true)
+	return o.Themed(h.Div(append(o.MotionItems(), conversationStyles.Sheet(), transcript, latest, announcementNode,
+		h.Form(h.OnSubmit(func(e h.Event) { e.PreventDefault() }), h.Div(composer...)))...), true)
 }
 
 func conversationSend(o ConversationOpts) {

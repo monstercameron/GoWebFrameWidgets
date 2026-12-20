@@ -26,29 +26,28 @@ func iconLab() *lab {
 					return widgets.Icon(ctx, widgets.IconOpts{Name: widgets.IconName(l.s("name")), Label: label, Decorative: label.Zero(), MirrorRTL: l.b("mirrorRTL")})
 				}
 			}
+			actions := l.common()
+			actions.Motion = kit.Motion{}
 			return h.Div(
-				kit.Button(ctx, kit.ButtonOpts{Common: withID(l.common(), "demo-icon-save"), Label: kit.Lit("Save changes"), Leading: icon(kit.Lit(""))}),
-				kit.Button(ctx, kit.ButtonOpts{Common: withID(l.common(), "demo-icon-search"), Label: kit.Lit("Open search"), IconOnly: true, Leading: icon(kit.Lit(""))}),
-				widgets.Menu(ctx, widgets.MenuOpts{Common: withID(l.common(), "demo-icon-menu"), Label: kit.Lit("Navigate"), Leading: icon(kit.Lit("")), Items: []widgets.MenuEntry{{ID: "home", Label: kit.Lit("Home")}, {ID: "settings", Label: kit.Lit("Settings")}}}),
-				widgets.Icon(ctx, widgets.IconOpts{Common: demo(l), Name: widgets.IconArrowLeft, Label: l.text("label"), Decorative: l.b("decorative"), MirrorRTL: l.b("mirrorRTL")}),
+				kit.Button(ctx, kit.ButtonOpts{Common: withID(actions, "demo-icon-save"), Label: kit.Lit("Save changes"), Leading: icon(kit.Lit(""))}),
+				kit.Button(ctx, kit.ButtonOpts{Common: withID(actions, "demo-icon-search"), Label: kit.Lit("Open search"), IconOnly: true, Leading: icon(kit.Lit(""))}),
+				widgets.Menu(ctx, widgets.MenuOpts{Common: withID(actions, "demo-icon-menu"), Label: kit.Lit("Navigate"), Leading: icon(kit.Lit("")), Items: []widgets.MenuEntry{{ID: "home", Label: kit.Lit("Home")}, {ID: "settings", Label: kit.Lit("Settings")}}}),
+				widgets.Icon(ctx, widgets.IconOpts{Common: demo(l), Name: widgets.IconName(l.s("name")), Label: l.text("label"), Decorative: l.b("decorative"), MirrorRTL: l.b("mirrorRTL")}),
 			)
 		},
 		func(t *rx.Track, l *lab) string {
 			name := "widgets." + map[string]string{"arrow-left": "ArrowLeftIcon", "arrow-right": "ArrowRightIcon", "check": "CheckIcon", "close": "CloseIcon", "clock": "ClockIcon", "cloud": "CloudIcon", "cloud-off": "CloudOffIcon", "device": "DeviceIcon", "info": "InfoIcon", "menu": "MenuIcon", "refresh": "RefreshIcon", "search": "SearchIcon", "warning": "WarningIcon"}[l.sT(t, "name")]
 			mirror := strconv.FormatBool(l.bT(t, "mirrorRTL"))
-			common := "Common: kit.Common{}, "
-			if attrs := l.attrsCode(t); attrs != "" {
-				common = "Common: kit.Common{Attrs: []h.Item{\n" + attrs + "    }}, "
-			}
+			common := "Common: " + l.commonCode(t) + ", "
 			label := "Label: " + quote(l.sT(t, "label")) + ", "
 			if l.bT(t, "decorative") {
 				label = "Decorative: true, "
 			}
 			return "h.Div(\n" +
-				"    kit.Button(ctx, kit.ButtonOpts{" + common + "Label: kit.Lit(\"Save changes\"), Leading: func(ctx context.Context) h.Node { return " + name + "(ctx, widgets.IconOpts{Decorative: true}) }}),\n" +
+				"    kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(\"Save changes\"), Leading: func(ctx context.Context) h.Node { return " + name + "(ctx, widgets.IconOpts{Decorative: true}) }}),\n" +
 				"    kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(\"Open search\"), IconOnly: true, Leading: func(ctx context.Context) h.Node { return " + name + "(ctx, widgets.IconOpts{Decorative: true}) }}),\n" +
 				"    widgets.Menu(ctx, widgets.MenuOpts{Label: kit.Lit(\"Navigate\"), Leading: func(ctx context.Context) h.Node { return " + name + "(ctx, widgets.IconOpts{Decorative: true}) }, Items: []widgets.MenuEntry{{ID: \"home\", Label: kit.Lit(\"Home\")}}}),\n" +
-				"    widgets.Icon(ctx, widgets.IconOpts{Name: widgets.IconArrowLeft, " + label + "MirrorRTL: " + mirror + "}),\n" +
+				"    widgets.Icon(ctx, widgets.IconOpts{" + common + "Name: widgets.IconName(" + strconv.Quote(l.sT(t, "name")) + "), " + label + "MirrorRTL: " + mirror + "}),\n" +
 				")"
 		})
 }

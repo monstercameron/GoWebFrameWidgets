@@ -276,3 +276,48 @@ disabled middle trigger, ArrowRight can leave every enabled trigger at
 opening a sibling. It updates the framework active index when a trigger
 becomes unavailable. Remove the navigation workaround when the framework
 supports reactive disabled states for individual menus.
+
+## FW-037 Independent entrance and exit timing
+
+[Framework issue #115](https://github.com/monstercameron/GoWebFrameWerks/issues/115)
+
+Werks combines the timings passed to `anim.IfInOut`. A panel cannot have
+a quick ease-in exit and a longer ease-out entrance. Use a shared duration
+for both phases until the framework supports independent timing.
+
+## FW-038 Static keyed lists
+
+[Framework issue #116](https://github.com/monstercameron/GoWebFrameWerks/issues/116)
+
+`anim.ForFLIP` replaces zero duration with 250 ms. For `MotionNone`,
+`motionRows` uses `h.For` to avoid measuring and animating the rows.
+
+## FW-039 Replay on an existing element
+
+[Framework issue #117](https://github.com/monstercameron/GoWebFrameWerks/issues/117)
+
+Presence reacts to visibility. Replaying an effect with a new key would
+rebuild the control. `kit.Common.MotionItems` binds an owner-scoped mount
+hook to the existing element, runs Werks keyframes through `graphics.Animate`
+and cancels on replay, reduced motion or unmount.
+
+## FW-040 Popup placement during scale and slide
+
+[Framework issue #118](https://github.com/monstercameron/GoWebFrameWerks/issues/118)
+
+`PositionedOverlay.Style` places the popup with a transform that Presence
+overwrites and retains after entry. Use the framework's reactive X and Y
+coordinates with fixed insets. Measure again on
+`PhaseEntered`. A retained transform on a scrolling menu can clip a nested
+popup even when the computed transform is none. Menu movement uses a
+backwards-filled entrance and a fade on exit.
+
+## FW-041 Reduced motion during an active transition
+
+[Framework issue #119](https://github.com/monstercameron/GoWebFrameWerks/issues/119)
+
+Werks checks the preference before starting the next presence transition.
+An existing transition may run to completion when reduced motion is turned
+on. The shared replay hook and menu entrance cancel their own handles on
+a live preference change. Applications that require no presence movement
+can configure `kit.MotionNone` before mounting.

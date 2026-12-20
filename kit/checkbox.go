@@ -108,7 +108,7 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 	if o.Name != "" || o.Required {
 		field = h.Fragment(field, toggleInput(o.Common, o.Name, o.Value, o.Form, o.Checked, o.Mixed, o.Required))
 	}
-	return o.Themed(h.Div(cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
 }
 
 // toggleInput participates in native validation and FormData while the

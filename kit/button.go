@@ -296,7 +296,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			return
 		}
 		confirming.Set(false)
-		if !reduced(rx.Untracked()) {
+		if o.Motion.Preset != MotionNone && !reduced(rx.Untracked()) {
 			playClick(o.ClickFX, &ref)
 		}
 		if o.OnClick != nil {
@@ -399,6 +399,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	}
 	items = append(items, trail...)
 	items = append(items, o.Attrs...)
+	items = append(items, o.MotionItems()...)
 
 	var node h.Node
 	switch {

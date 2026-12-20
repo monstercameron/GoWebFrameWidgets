@@ -201,7 +201,7 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 		if o.KeepMounted {
 			panel = append(panel, content(ctx, tab.Body))
 		} else {
-			panel = append(panel, anim.If(active, trans, func(ctx context.Context) h.Node { return content(ctx, tab.Body) }))
+			panel = append(panel, anim.If(active, o.Transition(trans), func(ctx context.Context) h.Node { return content(ctx, tab.Body) }))
 		}
 		panels = append(panels, h.Div(panel...))
 	}

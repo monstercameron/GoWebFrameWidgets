@@ -69,13 +69,13 @@ func (c *copier) label(ctx context.Context, own, done kit.Text) kit.Text {
 }
 
 // status is the line that says whether the copy worked, in a polite live region.
-func (c *copier) status(ctx context.Context, note, failureNote kit.Text) h.Node {
+func (c *copier) status(ctx context.Context, common kit.Common, note, failureNote kit.Text) h.Node {
 	if note.Zero() {
 		note = kit.Msg("wg.copied.note")
 	}
 	// Remove the notice immediately on reset so a failed copy never shows
 	// the success text while fading out.
-	return anim.IfInOut(func(t *rx.Track) bool { return c.state.Get(t) != "" }, ds.FadeTrans, anim.Transition{}, func(context.Context) h.Node {
+	return anim.IfInOut(func(t *rx.Track) bool { return c.state.Get(t) != "" }, common.Transition(ds.FadeTrans), anim.Transition{}, func(context.Context) h.Node {
 		if failureNote.Zero() {
 			failureNote = kit.Msg("wg.copyfail")
 		}
@@ -169,7 +169,7 @@ func CopyField(ctx context.Context, o CopyFieldOpts) h.Node {
 	line = append(line, h.Text(value))
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-button", Size: kit.SizeSm, Disabled: o.Disabled},
 		Label: c.label(ctx, o.CopyLabel, o.CopiedLabel), Variant: kit.Outline, Flat: true, OnClick: func() { c.copy(ctx, value(rx.Untracked())) }})
-	items := append(box(ctx, o.Common, id, installWrap.Sheet()), h.Div(installStyle.Sheet(), o.SizeAttr(), h.Attr("data-width", string(o.Width)), h.Code(line...), button), c.status(ctx, o.Note, o.FailureNote))
+	items := append(box(ctx, o.Common, id, installWrap.Sheet()), h.Div(installStyle.Sheet(), o.SizeAttr(), h.Attr("data-width", string(o.Width)), h.Code(line...), button), c.status(ctx, o.Common, o.Note, o.FailureNote))
 	return o.Themed(h.Div(items...), true)
 }
 
@@ -287,7 +287,7 @@ func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.code")
 	}
-	items := box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, blockStyle.Sheet())
+	items := box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs}, id, blockStyle.Sheet())
 	if o.Language != "" || !o.NoCopy {
 		head := []h.Item{blockHead.Sheet()}
 		if o.Language != "" {
@@ -304,6 +304,6 @@ func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
 		height = CodeHeightCode
 	}
 	items = append(items, h.Pre(blockPre.Sheet(), h.ID(id+"-pre"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label"),
-		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-height", string(height)), h.Code(codeLines(o.Code, max(1, o.StartLine), o.LineNumbers, o.HighlightLines)...)), c.status(ctx, kit.Text{}, kit.Text{}))
+		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-height", string(height)), h.Code(codeLines(o.Code, max(1, o.StartLine), o.LineNumbers, o.HighlightLines)...)), c.status(ctx, o.Common, kit.Text{}, kit.Text{}))
 	return o.Themed(h.Figure(items...), true)
 }

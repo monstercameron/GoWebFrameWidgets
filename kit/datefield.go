@@ -275,5 +275,5 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 			return o.Error.Getter(ctx)(t)
 		})
 	}
-	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, err)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, err)}, o.MotionItems()...)...), true)
 }

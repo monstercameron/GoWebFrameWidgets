@@ -129,6 +129,7 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 		body = h.Div(discBody.Sheet(), slot(ctx, o.Body))
 	}
 	items = append(items, h.Summary(summary...), body)
+	items = append(items, o.MotionItems()...)
 	return o.Themed(h.Details(items...), true)
 }
 

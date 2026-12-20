@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/monstercameron/GoWebFrameWerks/anim"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
@@ -68,5 +70,46 @@ func TestBusyAndPopupMotion(t *testing.T) {
 				t.Errorf("got animation %v, reduced-motion override %v, want both", animated, calm)
 			}
 		})
+	}
+}
+
+func TestMotionPresets(t *testing.T) {
+	for _, tc := range []struct {
+		preset    MotionPreset
+		transform string
+	}{
+		{MotionFade, ""}, {MotionScale, "scale(0.95)"}, {MotionRise, "translateY(14px)"}, {MotionDrop, "translateY(-14px)"}, {MotionLeft, "translateX(14px)"}, {MotionRight, "translateX(-14px)"},
+	} {
+		t.Run(string(tc.preset), func(t *testing.T) {
+			c := Common{Motion: Motion{Preset: tc.preset, Speed: MotionFast}}
+			tr := c.Transition(ds.FadeTrans)
+			if tr.Duration != ds.Duration("--fw-duration-fast") || tr.Easing != ds.Value("--fw-ease-out") || len(tr.Enter) != 2 || len(tr.Exit) != 2 {
+				t.Fatalf("got %+v, want a fast two-frame transition", tr)
+			}
+			if tr.Enter[0]["transform"] != tc.transform || tr.Exit[1]["transform"] != tc.transform || tr.Enter[0]["opacity"] != "0" || tr.Exit[1]["opacity"] != "0" {
+				t.Errorf("got %+v, want fade with %q", tr, tc.transform)
+			}
+			if len(c.MotionItems()) == 0 {
+				t.Error("no mounted effect")
+			}
+		})
+	}
+}
+func TestMotionDefaultsAndListOverrides(t *testing.T) {
+	base := ds.ScaleTrans
+	opts := anim.FLIPOpts{Enter: &base, Exit: &base, Duration: base.Duration, PopLayout: true}
+	var c Common
+	if c.MotionItems() != nil || c.ListMotion(opts) != opts {
+		t.Error("defaults changed built-in motion")
+	}
+	c.Motion.Speed = MotionSlow
+	adjusted := c.ListMotion(opts)
+	slow := ds.Duration("--fw-duration-slow")
+	if adjusted.Duration != slow || adjusted.Enter.Duration != slow || adjusted.Exit.Duration != slow || !adjusted.PopLayout || base.Duration != ds.ScaleTrans.Duration {
+		t.Errorf("got %+v, want independent slow timing", adjusted)
+	}
+	c.Motion.Preset = MotionNone
+	if c.MotionItems() != nil || len(c.Transition(base).Enter) != 0 || len(c.Transition(base).Exit) != 0 {
+		t.Error("off still animates")
 	}
 }

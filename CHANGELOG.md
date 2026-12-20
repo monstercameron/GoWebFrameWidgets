@@ -17,6 +17,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Spinner and Skeleton keep a localized loading message when their label becomes blank. StatusPipeline falls back to the supplied accessible name or a translated group name.
 - Menubar skips disabled triggers, restores a single enabled tab stop and follows the reading direction for horizontal navigation. Toolbar and Menubar now set their container ID only once.
 - ImportWizard edits keyed rows and updates summary counts in blocks. Load a batch with `state.SetRows(rows)` and observe a single row with `state.Row(t, id)`. The lab includes a 10,000-row sample.
 - ReviewQueue now displays the same record it stages after keyboard or touch navigation. Saving preserves unstaged choices. Use `FormatValue` for custom value labels. Confirmation resets if the decisions change.
@@ -68,6 +69,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- All control, widget and chart labs expose six motion presets, speed selection and replay. Use `kit.Common.Motion` to configure the same behavior in Go, including popup transitions and keyed lists.
 - Exact minor-unit `CurrencyField` and `Money`, plus `DurationField`, `MaskedInput`, `SignaturePad` and `TimeZoneSelect`.
 - Forms with custom renderers and cancellable submission.
 - Keyed and windowed tables, column sizing, controlled filtering, `MatrixTable`, `DataGrid`, `FilterBar` and `RecordRow`.

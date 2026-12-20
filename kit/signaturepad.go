@@ -150,6 +150,7 @@ func SignaturePad(ctx context.Context, o SignaturePadOpts) h.Node {
 	root := []h.Item{signaturePadSheet.Sheet(), h.ID(id)}
 	root = append(root, o.Attrs...)
 	root = append(root, fieldLabel(ctx, canvasID, o.Label, false), canvas, h.P(ds.Muted, h.ID(id+"-hint"), Msg("kit.signature.hint").Node(ctx)), descNode(ctx, id, o.Common), h.Div(fieldRow.Sheet(), undo, clear, export), name)
+	root = append(root, o.MotionItems()...)
 	return o.Themed(h.Div(root...), true)
 }
 

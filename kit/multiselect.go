@@ -126,7 +126,7 @@ func (o MultiSelectOpts) static(ctx context.Context, state *multiState) h.Node {
 	common = append(common, o.disabledItems()...)
 	common = append(common, o.Attrs...)
 	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, common, state) })
-	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), true)
 }
 
 func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, state *multiState) h.Node {

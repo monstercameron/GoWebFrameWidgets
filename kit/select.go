@@ -106,7 +106,7 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		})
 		control = h.Div(fieldRow.Sheet(), h.Div(fieldInput.Sheet(), control), clear)
 	}
-	return o.Themed(h.Div(cField.Sheet(), h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), true)
 }
 
 // selectDraft belongs to one mounted Select. Only an open query survives a

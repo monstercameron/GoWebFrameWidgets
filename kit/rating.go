@@ -181,7 +181,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 			h.BindBoolAttr("hidden", func(t *rx.Track) bool { return o.Value.Get(t) == 0 || locked(t) }),
 			h.T("\u00d7")))
 	}
-	return o.Themed(h.Div(cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
 }
 
 var (

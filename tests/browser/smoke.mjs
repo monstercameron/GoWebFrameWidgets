@@ -319,6 +319,45 @@ async function filterRemoval(page) {
   assert.equal(((await log.innerText()).match(/OnCancel\(/g)||[]).length,1)
 }
 
+async function motionPresets(page) {
+  const choose = (key, value) => page.locator("#param-button-" + key).getByRole("button", { name: value, exact: true }).click()
+  const button = page.locator("#lab-button")
+  const replay = page.locator("#replay-button")
+  await choose("motionSpeed", "slow")
+  await choose("motion", "fade")
+  // The suite starts with reduced motion. Replaying should respect it too.
+  await replay.click()
+  const effects = () => button.evaluate(el => el.getAnimations().filter(a => a.constructor.name === "Animation").length)
+  assert.equal(await effects(), 0)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  for (const [preset, transform] of [
+    ["fade", null], ["scale", "scale(0.95)"], ["rise", "translateY(14px)"],
+    ["drop", "translateY(-14px)"], ["left", "translateX(14px)"], ["right", "translateX(-14px)"],
+  ]) {
+    await choose("motion", preset)
+    await page.locator('#lab-button[data-motion="' + preset + '"]').waitFor()
+    const result = await replay.evaluate(async play => {
+      const target = document.querySelector("#lab-button")
+      target.focus({ preventScroll: true })
+      play.click()
+      play.click()
+      await new Promise(requestAnimationFrame)
+      const runs = target.getAnimations().filter(a => a.constructor.name === "Animation")
+      const effect = runs[0]?.effect
+      const first = effect?.getKeyframes()[0]
+      return [runs.length, target === document.activeElement, effect?.getTiming().duration, first?.opacity, first?.transform ?? null]
+    })
+    assert.deepEqual(result, [1, true, 240, "0", transform], preset)
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.waitForFunction(() => !document.querySelector("#lab-button").getAnimations().some(a => a.constructor.name === "Animation"))
+  await choose("motion", "none")
+  assert.equal(await replay.count(), 0)
+  assert.equal(await button.getAttribute("data-motion"), null)
+  await choose("motionSpeed", "Default")
+  await choose("motion", "Default")
+}
+
 async function interactions(page) {
   const $ = selector => page.locator(selector)
   await open(page, "/widgets?q=VirtualList")
@@ -378,6 +417,8 @@ async function interactions(page) {
   await limit.press("Enter")
   assert.equal(await limit.getAttribute("aria-invalid"), "true")
   assert.ok(await limit.evaluate(el => document.activeElement === el))
+  const errorID = await limit.getAttribute("aria-describedby")
+  assert.equal(await page.locator("#" + errorID).textContent(), "Enter a number.")
   await limit.fill("12.75")
   await $("#demo-typed-record-confirmed").uncheck()
   await $("#demo-typed-record-checked").fill("2026-12-21")
@@ -390,6 +431,51 @@ async function interactions(page) {
   assert.equal(await $("#demo-typed-result").textContent(), "")
   await search.fill("")
   await last.waitFor()
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  const popover = $("#demo-popover")
+  const panel = $("#demo-popover-panel")
+  for (const preset of ["scale", "rise", "none"]) {
+    await $("#param-popover-motion").getByRole("button", { name: preset, exact: true }).click()
+    await popover.press("Enter")
+    await panel.waitFor()
+    await panel.evaluate(async el => {
+      await Promise.all(el.getAnimations().map(a => a.finished))
+      // Presence updates the placement in the animation's finish callback.
+      await new Promise(requestAnimationFrame)
+    })
+    const box = await panel.boundingBox()
+    const anchor = await popover.boundingBox()
+    assert.ok(box.x < anchor.x + anchor.width && box.x + box.width > anchor.x, preset + " keeps popup aligned")
+    assert.ok(Math.min(Math.abs(box.y - anchor.y - anchor.height), Math.abs(anchor.y - box.y - box.height)) < 8,
+      preset + " keeps popup beside its trigger")
+    await page.keyboard.press("Escape")
+    await panel.waitFor({ state: "detached" })
+    assert.ok(await popover.evaluate(el => document.activeElement === el))
+  }
+  await $("#param-menu-motion").getByRole("button", { name: "scale", exact: true }).click()
+  await $("#sample-actions").press("Enter")
+  const menus = $("#demo-menu").getByRole("menu")
+  await menus.first().and($('[data-popup-settled="true"]')).waitFor()
+  await menus.first().evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+  assert.equal(await menus.first().evaluate(el => getComputedStyle(el).transform), "none")
+  await $("#demo-menu").getByText("Units", { exact: true }).click()
+  await menus.nth(1).and($('[data-popup-settled="true"]')).waitFor()
+  await menus.nth(1).evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+  const parentBox = await menus.first().boundingBox()
+  const childBox = await menus.nth(1).boundingBox()
+  assert.ok(childBox.x >= parentBox.x + parentBox.width - 2, "Nested menu escapes its scrolling parent")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  await menus.first().waitFor({ state: "detached" })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await $("#param-menu-motion").getByRole("button", { name: "Default", exact: true }).click()
+  await $("#param-spinner-showLabel").click()
+  await $("#param-spinner-still").click()
+  for (const id of ["spinner", "skeleton", "statuspipeline"]) {
+    await $("#param-" + id + "-label").fill("")
+  }
+  assert.equal(await $("#demo-spinner [data-still]").evaluate(el => getComputedStyle(el).animationName), "none")
+  assert.equal(await $("#demo-divider").ariaSnapshot(), "- separator: or")
   const command = "go get example.org/" + "long-path/".repeat(16) + "module@latest"
   await $("#param-copyfield-value").fill(command)
   const copyField = $("#demo-copyfield-button")
@@ -473,9 +559,18 @@ async function interactions(page) {
     const bounds = row.getBoundingClientRect()
     return bounds.bottom > box.top && bounds.top < box.bottom
   }), "Sorting keeps the keyboard anchor in view")
+  const loadingNames = {
+    ES: ["Cargando", "Estado de las etapas"],
+    AR: ["\u062c\u0627\u0631\u064d \u0627\u0644\u062a\u062d\u0645\u064a\u0644", "\u062d\u0627\u0644\u0629 \u0627\u0644\u0645\u0631\u0627\u062d\u0644"],
+    EN: ["Loading", "Stage status"],
+  }
   for (const [lang, label] of [["ES", "Factura"], ["AR", "\u0641\u0627\u062a\u0648\u0631\u0629"], ["EN", "Bill"]]) {
     await page.locator("header").getByText(lang, { exact: true }).click()
     await mounted.filter({ hasText: label + " 10000" }).waitFor()
+    const [loading, group] = loadingNames[lang]
+    assert.equal(await $("#demo-spinner").ariaSnapshot(), "- status: " + loading)
+    assert.equal(await $("#demo-skeleton").ariaSnapshot(), "- text: " + loading)
+    assert.equal(await $("#demo-statuspipeline").getAttribute("aria-label"), group)
   }
   await $("#demo-datatable-search").fill("Bill 9876")
   await grid.locator('table[aria-rowcount="3"]').waitFor()
@@ -530,6 +625,7 @@ async function interactions(page) {
   assert.equal(await $("#demo-tabs-limits").getAttribute("aria-selected"), "true")
 
   await open(page, "/controls")
+  await motionPresets(page)
   // Use a separate form to test the native form attribute across lab panels.
   await page.evaluate(() => {
     const form = document.createElement("form")

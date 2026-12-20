@@ -108,13 +108,13 @@ func crumbHidden(n, limit int) []int {
 	return hidden
 }
 
-func crumbMenuPanel(ctx context.Context, menu *a11y.Menu, indexes []int, crumbs []Crumb, anchor *h.ElRef, mode rx.Getter[string], disabled rx.Getter[bool], triggerID string) h.Node {
-	return anim.If(menu.OpenSignal().Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
+func crumbMenuPanel(ctx context.Context, menu *a11y.Menu, indexes []int, crumbs []Crumb, anchor *h.ElRef, mode rx.Getter[string], disabled rx.Getter[bool], triggerID string, common kit.Common) h.Node {
+	return anim.Presence(menu.OpenSignal().Get, common.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast")))), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
 		attrs := []h.Item{menuStyle.Sheet(), menu.Menu(), h.Attr("data-size", "md"), h.Aria("labelledby", triggerID)}
 		if mode != nil {
 			attrs = append(attrs, h.BindAttr("data-theme", mode))
 		}
-		attrs = append(attrs, place(ctx, anchor, a11y.BottomStart, false)...)
+		attrs = append(attrs, place(ctx, phase, anchor, a11y.BottomStart, false)...)
 		rows := make([]h.Item, 0, len(indexes))
 		for i, index := range indexes {
 			crumb := crumbs[index]
@@ -204,7 +204,7 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 					if o.Disabled != nil {
 						button = append(button, h.DisabledIf(o.Disabled))
 					}
-					return h.Li(append(item, h.Span(h.Ref(anchor), h.Button(button...), crumbMenuPanel(ctx, crumbMenu, hidden, o.Items, anchor, o.Mode, o.Disabled, triggerID)))...)
+					return h.Li(append(item, h.Span(h.Ref(anchor), h.Button(button...), crumbMenuPanel(ctx, crumbMenu, hidden, o.Items, anchor, o.Mode, o.Disabled, triggerID, o.Common)))...)
 				}
 				return h.Li(append(item, h.Button(crumbMore.Sheet(), h.Type("button"), o.SizeAttr(), kit.Msg("wg.more").Attr(ctx, "aria-label"),
 					h.DisabledIf(o.Disabled), h.Click(func() {
@@ -240,7 +240,7 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 				}
 			}), c.Label.Node(ctx)))...)
 		})
-	nav := []h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+	nav := append([]h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}, o.MotionItems()...)
 	nav = append(nav, o.Attrs...)
 	nav = append(nav, h.Ol(crumbList.Sheet(), h.Attr("data-gap", string(o.Gap)), list), hint(ctx, o.Common, id))
 	return o.Themed(h.Nav(nav...), true)

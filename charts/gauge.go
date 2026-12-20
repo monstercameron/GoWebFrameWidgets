@@ -94,7 +94,7 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 		return 0
 	}
 	var needle rx.Getter[float64] = target
-	if !o.Still {
+	if !o.Still && o.Motion.Preset != kit.MotionNone {
 		needle = anim.NewSpringSignal(ctx, needleSpring, target).Get
 	}
 	id := o.ElementID(ctx, "gauge")
@@ -127,6 +127,7 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 		items = append(items, h.P(chTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)))
 	}
 	items = append(items, h.Div(chPlot.Sheet(), plot), gaugeTable(ctx, id, o, reading))
+	items = append(items, o.MotionItems()...)
 	items = append(items, o.Attrs...)
 	return o.Themed(h.Figure(items...), true)
 }

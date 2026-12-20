@@ -80,5 +80,5 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 	if o.Name != "" {
 		field = h.Fragment(field, toggleInput(o.Common, o.Name, o.Value, o.Form, o.On, nil, false))
 	}
-	return o.Themed(h.Div(cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
 }

@@ -96,5 +96,6 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
 	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...), errorRegion(ctx, id, o.Invalid, o.Error))
+	fs = append(fs, o.MotionItems()...)
 	return o.Themed(h.Fieldset(fs...), true)
 }

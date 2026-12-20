@@ -128,6 +128,7 @@ func Chip(ctx context.Context, o ChipOpts) h.Node {
 		parts = append(parts, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx)))
 	}
 	parts = append(parts, o.Attrs...)
+	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Span(parts...), false)
 }
 

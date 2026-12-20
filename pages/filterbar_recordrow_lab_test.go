@@ -35,12 +35,12 @@ func TestFilterBarAndRecordRowLabSnippetsAndReferences(t *testing.T) {
 				}
 			}
 			for _, p := range tc.lab.params {
-				if p.key == "size" || p.key == "mode" || p.key == "disabled" || p.key == "description" || p.key == "ariaLabel" || slices.Contains([]string{"attrFocus", "attrKey", "attrClick", "attrPointer"}, p.key) {
+				if slices.Contains([]string{"attrFocus", "attrKey", "attrClick", "attrPointer"}, p.key) {
 					continue
 				}
 				listedKey := slices.Contains(listed, p.key)
-				for _, row := range tc.rows {
-					listedKey = listedKey || row.Key == p.key
+				for _, row := range slices.Concat(tc.rows, commonRef) {
+					listedKey = listedKey || row.Key == p.key || lowerFirst(row.Name) == p.key
 				}
 				if !slices.Contains(listed, p.label) && !listedKey {
 					t.Errorf("lab parameter %q is not documented", p.key)

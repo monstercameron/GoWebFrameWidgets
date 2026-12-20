@@ -103,6 +103,11 @@ func iconNode(ctx context.Context, o IconOpts, shape ...h.Item) h.Node {
 	} else {
 		items = append(items, h.Role("img"), o.Label.Attr(ctx, "aria-label"))
 	}
+	if o.ID != "" {
+		items = append(items, h.ID(o.ID))
+	}
+	items = append(items, o.MotionItems()...)
+	items = append(items, o.Attrs...)
 	items = append(items, shape...)
 	return o.Themed(h.Elem("svg", items...), false)
 }

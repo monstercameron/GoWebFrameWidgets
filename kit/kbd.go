@@ -78,6 +78,7 @@ func Kbd(ctx context.Context, o KbdOpts) h.Node {
 		shown = append(shown, h.Span(h.Hidden(true), h.ID(descID(id)), o.Description.Node(ctx)))
 	}
 	shown = append(shown, o.Attrs...)
+	shown = append(shown, o.MotionItems()...)
 	return o.Themed(h.Kbd(shown...), false)
 }
 

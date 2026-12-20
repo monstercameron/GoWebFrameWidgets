@@ -221,7 +221,7 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		label = kit.Msg("wg.filterbar.label")
 	}
 	id := o.ElementID(ctx, "filterbar")
-	root := []h.Item{filterBarStyle.Sheet(), h.ID(id), h.Role("group"), label.Attr(ctx, "aria-label")}
+	root := append(o.MotionItems(), filterBarStyle.Sheet(), h.ID(id), h.Role("group"), label.Attr(ctx, "aria-label"))
 	root = append(root, o.Attrs...)
 	if !o.ScopeLabel.Zero() {
 		root = append(root, h.Span(ds.Muted, o.ScopeLabel.Node(ctx)))

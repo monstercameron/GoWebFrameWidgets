@@ -133,5 +133,6 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 		fs = append(fs, h.Span(cHint.Sheet(), h.Aria("live", "polite"), o.CountHint.Node(ctx)))
 	}
 	fs = append(fs, errorRegion(ctx, id, o.Invalid, o.Error))
+	fs = append(fs, o.MotionItems()...)
 	return o.Themed(h.Fieldset(fs...), true)
 }

@@ -211,7 +211,7 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 			}
 		}))
 	field := h.Textarea(fieldItems...)
-	items := []h.Item{expressionPanel.Sheet(), o.SizeAttr(), h.ID(id), o.Label.Attr(ctx, "data-label")}
+	items := append(o.MotionItems(), expressionPanel.Sheet(), o.SizeAttr(), h.ID(id), o.Label.Attr(ctx, "data-label"))
 	if !o.Label.Zero() {
 		items = append(items, h.Label(h.HtmlFor(id+"-draft"), o.Label.Node(ctx)))
 	}

@@ -251,7 +251,7 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	if o.Trailing != nil {
 		inner = append(inner, h.Div(navBarActions.Sheet(), o.Trailing(ctx)))
 	}
-	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, navBarStyle.Sheet()),
+	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs}, id, navBarStyle.Sheet()),
 		h.Attr("data-sticky", strconv.FormatBool(o.Sticky)), h.Div(inner...))
 	return o.Themed(h.Header(items...), true)
 }

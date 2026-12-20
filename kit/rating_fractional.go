@@ -109,5 +109,5 @@ func fractionalRating(ctx context.Context, o RatingOpts) h.Node {
 		group = append(group, h.Button(button...))
 	}
 	label := h.Span(cLabel.Sheet(), h.ID(labelID), o.Label.Node(ctx))
-	return o.Themed(h.Div(cField.Sheet(), label, h.Div(group...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), label, h.Div(group...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
 }

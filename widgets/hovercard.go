@@ -147,13 +147,14 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 		}
 		return ""
 	}
-	trigger := []h.Item{hoverTrigger.Sheet(), o.SizeAttr(), h.ID(id), h.BindAttr("aria-describedby", description), h.BindAttr("aria-expanded", flag(open.Get)),
+	trigger := append([]h.Item{hoverTrigger.Sheet(), o.SizeAttr(), h.ID(id), h.BindAttr("aria-describedby", description), h.BindAttr("aria-expanded", flag(open.Get))}, o.MotionItems()...)
+	trigger = append(trigger,
 		h.On("mouseenter", show), h.On("mouseleave", hide), h.On("focus", func(h.Event) {
 			focused = true
 			if o.TriggerMode != HoverCardTriggerPress {
 				set(true)
 			}
-		}), h.On("blur", func(e h.Event) { focused = false; hide(e) }), o.Label.Node(ctx)}
+		}), h.On("blur", func(e h.Event) { focused = false; hide(e) }), o.Label.Node(ctx))
 	if o.TriggerMode == HoverCardTriggerPress || o.TriggerMode == HoverCardTriggerBoth {
 		trigger = append(trigger, h.OnClick(func(h.Event) {
 			if !o.IsDisabled(rx.Untracked()) {
@@ -190,11 +191,11 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 		}
 		link = h.Button(append(trigger, h.Type("button"))...)
 	}
-	card := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
+	card := anim.Presence(open.Get, o.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast")))), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
 		items := []h.Item{hoverCard.Sheet(), h.ID(id + "-card"), h.Attr("data-hover-width", string(o.Width)), h.Attr("data-hover-pad", string(o.Padding)), h.Role("group"), name.Attr(ctx, "aria-label"), o.SizeAttr(),
 			h.On("mouseenter", keep), h.On("mouseleave", func(e h.Event) { cardHover = false; hide(e) }),
 			h.OnFocusIn(keep), h.OnFocusOut(hide)}
-		items = append(items, place(ctx, anchor, o.Placement, false)...)
+		items = append(items, place(ctx, phase, anchor, o.Placement, false)...)
 		items = append(items, text(ctx, o.Title, "strong", ds.Strong), text(ctx, o.Text, "span", bodyStyle.Sheet()), content(ctx, o.Body), hint(ctx, o.Common, id))
 		return h.Div(items...)
 	})

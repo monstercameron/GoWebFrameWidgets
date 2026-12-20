@@ -20,7 +20,7 @@ import (
 // SpinnerOpts parameterises Spinner.
 type SpinnerOpts struct {
 	kit.Common
-	Label         kit.Text // what is loading; "Loading" when unset
+	Label         kit.Text // what is loading; localized "Loading" when blank
 	ShowLabel     bool     // otherwise only screen readers get it
 	LabelPosition SpinnerLabelPosition
 	Gap           *Gap
@@ -50,6 +50,21 @@ var (
 	}}
 )
 
+// A reactive label can become blank even when its kit.Text is nonzero.
+// Read the fallback only while needed so locale changes track the active name.
+func statusLabel(ctx context.Context, label, fallback kit.Text) kit.Text {
+	if label.Zero() {
+		return fallback
+	}
+	value, alternate := label.Getter(ctx), fallback.Getter(ctx)
+	return kit.Fn(func(t *rx.Track) string {
+		if s := value(t); strings.TrimSpace(s) != "" {
+			return s
+		}
+		return alternate(t)
+	})
+}
+
 // Spinner says something is loading.
 func Spinner(ctx context.Context, o SpinnerOpts) h.Node {
 	if ds.Dev {
@@ -60,10 +75,7 @@ func Spinner(ctx context.Context, o SpinnerOpts) h.Node {
 		warn("Spinner", o.Common, p)
 	}
 	id := o.ElementID(ctx, "spin")
-	label := o.Label
-	if label.Zero() {
-		label = kit.Msg("wg.loading")
-	}
+	label := statusLabel(ctx, o.Label, kit.Msg("wg.loading"))
 	style := ds.SrOnly
 	if o.ShowLabel {
 		style = grow.Sheet()
@@ -74,7 +86,7 @@ func Spinner(ctx context.Context, o SpinnerOpts) h.Node {
 		items = append(items, h.Attr("data-gap", string(*o.Gap)))
 	}
 	ring := []h.Item{spinnerRing.Sheet(), h.Aria("hidden", "true")}
-	if o.Still {
+	if o.Still || o.Motion.Preset == kit.MotionNone {
 		ring = append(ring, h.Attr("data-still", "true"))
 	}
 	items = append(items, h.Span(ring...), h.Span(style, label.Node(ctx)), hint(ctx, o.Common, id))
@@ -173,10 +185,7 @@ func Skeleton(ctx context.Context, o SkeletonOpts) h.Node {
 			n = 3
 		}
 	}
-	label := o.Label
-	if label.Zero() {
-		label = kit.Msg("wg.loading")
-	}
+	label := statusLabel(ctx, o.Label, kit.Msg("wg.loading"))
 	items := box(ctx, o.Common, id, bones.Sheet())
 	items = append(items, h.Aria("busy", "true"), h.Span(ds.SrOnly, label.Node(ctx)))
 	for i := range n {
@@ -197,7 +206,7 @@ func Skeleton(ctx context.Context, o SkeletonOpts) h.Node {
 		if o.Shape == SkeletonCircle {
 			row = append(row, h.Attr("data-diameter", string(o.Diameter)))
 		}
-		if o.Still {
+		if o.Still || o.Motion.Preset == kit.MotionNone {
 			row = append(row, h.Attr("data-still", "true"))
 		}
 		items = append(items, h.Span(row...))
@@ -519,6 +528,7 @@ func Avatar(ctx context.Context, o AvatarOpts) h.Node {
 	if o.Background != ToneNeutral {
 		items = append(items, h.Attr("data-background-tone", string(o.Background)), o.Background.attr())
 	}
+	items = append(items, o.MotionItems()...)
 	items = append(items, o.Attrs...)
 	fallback := o.Fallback
 	if fallback.Zero() {

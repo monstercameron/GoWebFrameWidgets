@@ -121,7 +121,7 @@ func TransferList(ctx context.Context, o TransferListOpts) h.Node {
 				return inRight == right && strings.Contains(strings.ToLower(item.Label.Resolve(ctx)), strings.ToLower(strings.TrimSpace(query.Get(t))))
 			}
 			checked := rx.New(slices.Contains(filter.Peek(), item.ID))
-			common := o.Common
+			common := inner(o.Common)
 			common.ID = id + "-" + item.ID
 			common.Disabled = func(t *rx.Track) bool { return o.IsDisabled(t) || item.Disabled }
 			control := kit.Checkbox(ctx, kit.CheckboxOpts{Common: common, Label: item.Label, Checked: checked, OnChange: func(on bool) {
@@ -136,7 +136,7 @@ func TransferList(ctx context.Context, o TransferListOpts) h.Node {
 			})
 			items = append(items, h.Item(row))
 		}
-		searchCommon := o.Common
+		searchCommon := inner(o.Common)
 		if right {
 			searchCommon.ID = id + "-right-search"
 		} else {
@@ -145,11 +145,13 @@ func TransferList(ctx context.Context, o TransferListOpts) h.Node {
 		return h.Section(transferPane.Sheet(), h.H3(label.Node(ctx)), kit.SearchField(ctx, kit.SearchFieldOpts{Common: searchCommon, Label: label, Value: query}), h.Ul(append([]h.Item{transferItems.Sheet()}, items...)...))
 	}
 	left, right := pane(o.LeftLabel, leftPicked, leftQuery, false), pane(o.RightLabel, rightPicked, rightQuery, true)
-	leftCommon, rightCommon := o.Common, o.Common
+	leftCommon, rightCommon := inner(o.Common), inner(o.Common)
 	leftCommon.ID, rightCommon.ID = id+"-move-right", id+"-move-left"
 	leftCommon.Disabled = func(t *rx.Track) bool { return o.IsDisabled(t) || len(leftPicked.Get(t)) == 0 }
 	rightCommon.Disabled = func(t *rx.Track) bool { return o.IsDisabled(t) || len(rightPicked.Get(t)) == 0 }
 	buttons := h.Div(kit.Button(ctx, kit.ButtonOpts{Common: leftCommon, Label: o.MoveRight, Variant: kit.Secondary, OnClick: func() { move(true) }}),
 		kit.Button(ctx, kit.ButtonOpts{Common: rightCommon, Label: o.MoveLeft, Variant: kit.Secondary, OnClick: func() { move(false) }}))
-	return o.Themed(h.Div(transferListSheet.Sheet(), h.ID(id), h.BindAttr("data-disabled", flag(o.Disabled)), left, buttons, right, h.Span(h.Role("status"), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return status.Get(t) }))), true)
+	items := box(ctx, o.Common, id, transferListSheet.Sheet())
+	items = append(items, left, buttons, right, h.Span(h.Role("status"), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return status.Get(t) })), hint(ctx, o.Common, id))
+	return o.Themed(h.Div(items...), true)
 }

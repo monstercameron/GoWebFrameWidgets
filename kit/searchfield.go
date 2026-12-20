@@ -165,6 +165,7 @@ func SearchField(ctx context.Context, o SearchFieldOpts) h.Node {
 		// The spinner is silent, so the wait is announced politely.
 		parts = append(parts, h.Div(ds.SrOnly, h.Aria("live", "polite"), h.If(loading, func(context.Context) h.Node { return Msg("kit.searching").Node(ctx) })))
 	}
+	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Div(parts...), true)
 }
 

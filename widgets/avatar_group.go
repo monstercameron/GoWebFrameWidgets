@@ -93,6 +93,9 @@ func AvatarGroup(ctx context.Context, o AvatarGroupOpts) h.Node {
 			groupID += "-summary"
 		}
 		items := []h.Item{avatarGroupStyle.Sheet(), o.SizeAttr(), h.ID(groupID), h.Attr("data-gap", string(o.Gap)), h.Role("group")}
+		if !o.MemberPopover {
+			items = append(o.MotionItems(), items...)
+		}
 		name := o.Label
 		if !o.AriaLabel.Zero() {
 			name = o.AriaLabel

@@ -88,6 +88,7 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 		children = append(children, readout)
 	}
 	children = append(children, descNode(ctx, id, o.Common))
+	children = append(children, o.MotionItems()...)
 	return o.Themed(h.Div(children...), true)
 }
 

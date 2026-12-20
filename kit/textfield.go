@@ -215,6 +215,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		}
 	}
 	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error))
+	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Div(parts...), true)
 }
 

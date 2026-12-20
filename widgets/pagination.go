@@ -209,7 +209,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.pagination")
 	}
-	nav := []h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+	nav := append(o.MotionItems(), root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label"))
 	nav = append(nav, o.Attrs...)
 	nav = append(nav, h.Ul(list...), hint(ctx, o.Common, id))
 	return o.Themed(h.Nav(nav...), true)

@@ -228,7 +228,7 @@ func TestStepperActivePanel(t *testing.T) {
 func TestCopyNoticeResetsWithoutSuccess(t *testing.T) {
 	c := newCopier(nil)
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return h.Div(c.status(withWidgetMessages(ctx), kit.Lit("Done"), kit.Text{}))
+		return h.Div(c.status(withWidgetMessages(ctx), kit.Common{}, kit.Lit("Done"), kit.Text{}))
 	})
 	for _, state := range []string{"", "failed", "", "ok", ""} {
 		c.state.Set(state)

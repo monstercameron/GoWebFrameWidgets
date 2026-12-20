@@ -109,6 +109,47 @@ func NewApp() *app.App {
 - Build with `-tags production` to leave the development warnings out.
 - The development branch requires GoWebFrameWerks v1.11.0 or newer.
 
+### Motion
+
+Every control, widget and chart accepts `kit.Common.Motion`. Choose
+`MotionFade`, `MotionScale`, `MotionRise`, `MotionDrop`, `MotionLeft` or
+`MotionRight`. Directions describe physical movement. Try **Motion.Preset**
+and **Motion.Speed** in a lab, then use **Replay animation** to see the
+effect again without rebuilding the preview.
+
+```go
+func saveFeedback(ctx context.Context) h.Node {
+    saved := rx.New(0)
+    return h.Div(
+        widgets.Badge(ctx, widgets.BadgeOpts{
+            Common: kit.Common{Motion: kit.Motion{
+                Preset: kit.MotionRise, Speed: kit.MotionFast, Replay: saved.Get,
+            }},
+            Label: kit.Lit("Saved"),
+        }),
+        kit.Button(ctx, kit.ButtonOpts{
+            Label: kit.Lit("Simulate save"),
+            OnClick: func() { saved.Update(func(n int) int { return n + 1 }) },
+        }),
+    )
+}
+```
+
+An explicit preset plays once on mount and whenever the optional replay
+key changes. It also selects the transition for built-in panels and list
+insertions and removals. A closed popup animates its trigger on replay.
+Opening it plays the panel transition. Changing a lab setting rebuilds the
+preview. Replay preserves live input and focus.
+
+The zero value keeps each component's existing behavior. `MotionNormal`
+uses the base duration for explicit effects. `MotionFast` and `MotionSlow`
+select the corresponding design tokens. `MotionNone` skips these effects,
+presence transitions and animated list reordering. CSS hover and focus
+feedback is independent. Reduced motion suppresses new effects
+and cancels replay. An already running Werks presence transition may
+finish after the preference changes ([Werks #119](https://github.com/monstercameron/GoWebFrameWerks/issues/119)).
+Menus use a fade on exit so nested popups can extend outside a scrolling menu.
+
 ### Widgets
 
 Widgets come from the `widgets` package and are configured the same way. Their
@@ -243,7 +284,10 @@ results are discarded. The application owns evaluation.
 `NodeEditor` supports keyboard connections and an inspector for selecting
 nodes and removing edges. Save the graph with `NodeEditorRef.Snapshot()`
 and reopen it with `Restore`. For independent processing stages, give each
-`StatusPipeline` stage its own state and local retry action.
+`StatusPipeline` stage its own state and local retry action. If the
+group label becomes blank, the pipeline uses `Common.AriaLabel` and then
+the localized "Stage status". `Spinner` and `Skeleton` use the localized
+"Loading" whenever their label is blank, including during reactive updates.
 
 ### Large lists and controlled fields
 

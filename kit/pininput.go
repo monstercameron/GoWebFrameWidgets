@@ -220,7 +220,7 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 	if o.Required {
 		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
-	return o.Themed(h.Div(cField.Sheet(), h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
 }
 
 var (

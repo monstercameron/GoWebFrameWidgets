@@ -76,7 +76,7 @@ func UploadQueue(ctx context.Context, o UploadQueueOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "upload-queue")
 	group := &h.ElRef{}
-	items := []h.Item{uploadQueueStyle.Sheet(), h.ID(id), h.Ref(group), h.TabIndex(-1), o.SizeAttr(), h.Role("group"), o.Label.Attr(ctx, "aria-label")}
+	items := append(o.MotionItems(), uploadQueueStyle.Sheet(), h.ID(id), h.Ref(group), h.TabIndex(-1), o.SizeAttr(), h.Role("group"), o.Label.Attr(ctx, "aria-label"))
 	items = append(items, o.Attrs...)
 	picker := inner(o.Common)
 	picker.ID = id + "-picker"

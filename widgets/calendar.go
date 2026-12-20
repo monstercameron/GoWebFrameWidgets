@@ -359,17 +359,17 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		anchor.Find("button").Focus()
 	}
 	trigger := kit.Button(ctx, kit.ButtonOpts{
-		Common: kit.Common{ID: id + "-open", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{
+		Common: kit.Common{ID: id + "-open", Motion: o.Motion, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{
 			h.Aria("haspopup", "dialog"), h.BindAttr("aria-expanded", flag(open.Get)),
 		}, o.Attrs...)},
 		Variant: kit.Secondary, Icon: "\u25be", IconPos: kit.IconEnd,
 		Label:   kit.Fn(dateLabel),
 		OnClick: func() { open.Set(!open.Peek()) },
 	})
-	panel := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
+	panel := anim.Presence(open.Get, o.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast")))), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
 		attrs := []h.Item{calPop.Sheet(), calStyle.Sheet(), o.SizeAttr(), h.Role("dialog"), h.Aria("labelledby", id+"-month")}
 		placement := o.Placement
-		attrs = append(attrs, place(ctx, anchor, placement, false)...)
+		attrs = append(attrs, place(ctx, phase, anchor, placement, false)...)
 		return h.Div(append(attrs, body(ctx))...)
 	})
 	wrap := []h.Item{fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr()}

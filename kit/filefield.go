@@ -153,8 +153,8 @@ func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 	clearButton := h.If(func(t *rx.Track) bool { return count.Get(t) > 0 }, func(context.Context) h.Node {
 		return Button(ctx, ButtonOpts{Common: Common{Disabled: o.Disabled}, Label: Msg("kit.clear"), OnClick: func() { clear(nil, true) }})
 	})
-	return o.Themed(h.Div(cField.Sheet(), h.Span(h.ID(id+"-label"), cLabel.Sheet(), o.Label.Node(ctx), requiredMark(ctx, o.Required)),
-		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText.Sheet(), h.Aria("live", "polite"), h.Text(summary)), clearButton), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, message)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(h.ID(id+"-label"), cLabel.Sheet(), o.Label.Node(ctx), requiredMark(ctx, o.Required)),
+		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText.Sheet(), h.Aria("live", "polite"), h.Text(summary)), clearButton), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, message)}, o.MotionItems()...)...), true)
 }
 
 // fileSummary is the translated "no file chosen" or "n files chosen" text.

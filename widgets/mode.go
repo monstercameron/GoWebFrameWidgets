@@ -169,7 +169,7 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 		if !o.AriaLabel.Zero() {
 			label = o.AriaLabel
 		}
-		return o.Themed(kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs},
+		return o.Themed(kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs},
 			Label: label, Value: current, Options: opts, OnChange: m.Set}), false)
 	}
 	locale := i18n.Locale(ctx)
@@ -200,7 +200,7 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 		bar := append(barItems, attrs...)
 		return o.Themed(h.Span(modeGroup.Sheet(), h.Button(bar...)), false)
 	}
-	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Attrs: attrs},
+	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Motion: o.Motion, Attrs: attrs},
 		Label: label, Icon: "◐", IconOnly: o.IconOnly, Variant: kit.Secondary, OnClick: m.Next})
 	return o.Themed(h.Span(modeGroup.Sheet(), button), false)
 }

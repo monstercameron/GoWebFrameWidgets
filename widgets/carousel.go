@@ -193,7 +193,7 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 	for i, s := range o.Slides {
 		i, s := i, s
 		shown := func(t *rx.Track) bool { return cur.Get(t) == i }
-		slides = append(slides, anim.If(shown, ds.FadeTrans, func(slideCtx context.Context) h.Node {
+		slides = append(slides, anim.If(shown, o.Transition(ds.FadeTrans), func(slideCtx context.Context) h.Node {
 			attrs := []h.Item{carouselSlide.Sheet(), h.ID(id + "-slide-" + strconv.Itoa(i)), h.Role("group"), kit.Msg("wg.slide").Attr(ctx, "aria-roledescription"), h.TabIndex(0),
 				h.BindAttr("aria-label", func(t *rx.Track) string {
 					if s.Label.Zero() {
