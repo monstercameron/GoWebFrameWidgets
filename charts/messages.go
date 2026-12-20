@@ -115,7 +115,7 @@ var messagesES = map[string]string{
 }
 
 var messagesAR = map[string]string{
-	"ch.hint":         "استخدم مفاتيح الأسهم للتنقل بين القيم، وHome وEnd للقفز.",
+	"ch.hint":         "استخدم مفاتيح الأسهم للتنقل بين القيم، ومفتاحي البداية والنهاية للقفز.",
 	"ch.legend":       "مفتاح الرسم. اضغط على اسم لإخفاء السلسلة أو إظهارها.",
 	"ch.showdata":     "عرض البيانات",
 	"ch.data":         "البيانات",

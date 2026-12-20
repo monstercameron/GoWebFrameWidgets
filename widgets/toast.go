@@ -51,8 +51,14 @@ type ToasterOpts struct {
 	Duration    time.Duration // how long each stays; the toast delay token when 0
 	NoDismiss   bool          // no close button
 	NewestFirst bool          // the newest sits on top
-	Portal      string
-	OnDismiss   func(id string) // the user closed one
+	// Manager is a toast manager the application already shares, for example one
+	// held by its store. The toaster then draws what is pushed to it, from any
+	// code, as well as what Show raises; Max and Duration are the manager's own.
+	Manager *a11y.ToastManager
+	// ItemAttrs are extra attributes of every toast, such as a test id.
+	ItemAttrs []h.Item
+	Portal    string
+	OnDismiss func(id string) // the user closed one
 }
 
 // Toaster shows notifications. Make one with NewToaster, put its Node on the
@@ -85,8 +91,8 @@ var (
 			ds.Attr(`[data-pos$="start"]`, "inset-inline-start: max(var(--fw-space-md), env(safe-area-inset-left))"),
 			ds.Attr(`[data-pos="top"]`, "left: 50%; transform: translateX(-50%)"),
 			ds.Attr(`[data-pos="bottom"]`, "left: 50%; transform: translateX(-50%)"),
-			ds.Attr(`[data-pos^="top"]`, "top: max(var(--fw-space-md), env(safe-area-inset-top))"),
-			ds.Attr(`[data-pos^="bottom"]`, "bottom: max(var(--fw-space-md), env(safe-area-inset-bottom))"))
+			ds.Attr(`[data-pos^="top"]`, "top: calc(max(var(--fw-space-md), env(safe-area-inset-top)) + var(--fw-inset-toast))"),
+			ds.Attr(`[data-pos^="bottom"]`, "bottom: calc(max(var(--fw-space-md), env(safe-area-inset-bottom)) + var(--fw-inset-toast))"))
 	}}
 	toastCard = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)", toneRules()...)
@@ -111,8 +117,11 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 		warn("Toaster", o.Common, unknownValue("Position", o.Position, ToastBottomEnd, ToastBottomStart, ToastBottom, ToastTopEnd, ToastTopStart, ToastTop))
 	}
 	t := &Toaster{o: o, ctx: ctx, toasts: map[string]*toastEntry{}, prefix: o.ElementID(ctx, "toaster"), changed: rx.New(uint64(0)),
-		manager: a11y.NewToastManager(ctx, a11y.WithMaxToasts(o.Max), a11y.WithDefaultDuration(o.Duration)),
+		manager: o.Manager,
 		list:    rx.NewKeyedList(nil, func(it *toastEntry) string { return it.ID })}
+	if t.manager == nil {
+		t.manager = a11y.NewToastManager(ctx, a11y.WithMaxToasts(o.Max), a11y.WithDefaultDuration(o.Duration))
+	}
 	rx.OnCleanup(ctx, func() {
 		t.mu.Lock()
 		t.toasts = nil
@@ -135,10 +144,15 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 			if o.NewestFirst {
 				i = len(items) - 1 - i
 			}
-			if row := t.toasts[items[i].ID]; row != nil {
-				rows = append(rows, row)
-				active[row.ID] = row
+			item := items[i]
+			row := t.toasts[item.ID]
+			// A shared manager can add or replace a toast outside Show.
+			if row == nil || row.item != item {
+				t.revision++
+				row = &toastEntry{Toast: fromItem(item), item: item, revision: t.revision}
 			}
+			rows = append(rows, row)
+			active[row.ID] = row
 		}
 		t.toasts = active
 		t.mu.Unlock()
@@ -248,6 +262,7 @@ func (t *Toaster) card(ctx context.Context, toast *toastEntry) h.Node {
 					}
 				}}))
 			}))}
+	card = append(card, t.o.ItemAttrs...)
 	if !t.o.NoDismiss {
 		card = append(card, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
 			if !t.current(toast) {
@@ -266,4 +281,11 @@ func (t *Toaster) current(entry *toastEntry) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.toasts[entry.ID] == entry
+}
+
+// fromItem is the toast for an item that was pushed straight to a shared
+// manager, which carries its words and level but no Toast.
+func fromItem(it a11y.ToastItem) Toast {
+	tone := map[a11y.ToastLevel]Tone{a11y.ToastSuccess: ToneSuccess, a11y.ToastWarning: ToneWarning, a11y.ToastError: ToneDanger}[it.Level]
+	return Toast{ID: it.ID, Title: kit.Lit(it.Title), Text: kit.Lit(it.Message), Tone: tone}
 }

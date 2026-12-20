@@ -108,6 +108,7 @@ var siteRef = map[string][]refRow{
 		{"Media", bodyFn, "nil", "A picture above the text.", "media"},
 		{"Body", bodyFn, "nil", "More content.", "body"},
 		{"Actions", "[]widgets.Action", "none", "Buttons along the bottom.", "actions"},
+		{"HeaderActions", "[]widgets.Action", "none", "Buttons at the far end of the title row, such as Add.", ""},
 		{"Href", "string", `""`, "The whole card links here.", ""},
 		{"Tone", "widgets.Tone", "ToneNeutral", "A coloured edge.", ""},
 		{"Flat", "bool", "false", "No box, only the content.", ""},
@@ -141,7 +142,7 @@ var siteRef = map[string][]refRow{
 	},
 	"statgrid": {
 		{"Label", "kit.Text", "none", "Names the group.", ""},
-		{"Items", "[]widgets.StatItem", "none", "Label, Value, Unit.", "count"},
+		{"Items", "[]widgets.StatItem", "none", "Label, Value, Unit, Note (a caption under the figure), Attrs (such as a test id), Kind and Lamp (with Lit) for the line above it.", "count"},
 		{"Columns", "int", "4", "2 to 4; phones always use 2.", ""},
 		{"Strip", "bool", "false", "A single instrument strip: one row of cells on hairlines, with a Kind line and an optional lamp on each.", ""},
 	},

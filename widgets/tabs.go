@@ -31,6 +31,7 @@ type Tab struct {
 	Badge    kit.Text
 	Disabled bool
 	Body     func(context.Context) h.Node
+	Attrs    []h.Item // extra attributes of the tab's button, such as a test id
 }
 
 // TabsOpts parameterises Tabs.
@@ -153,6 +154,7 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 		if tab.Icon != "" {
 			button = append(button, glyph(tab.Icon))
 		}
+		button = append(button, tab.Attrs...)
 		button = append(button, h.Span(tab.Label.Node(ctx)), text(ctx, tab.Badge, "span", tabBadge.Sheet()))
 		list = append(list, h.Button(button...))
 

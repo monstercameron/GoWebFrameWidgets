@@ -31,6 +31,13 @@ func menuEntries(l *lab, extras bool) []widgets.MenuEntry {
 		on := rx.New(true)
 		out = append(out, widgets.MenuEntry{ID: "hold", Label: kit.Lit("Hold peak"), Checked: on.Get, OnSelect: func() { on.Set(!on.Peek()) }})
 	}
+	if l.has("radio") && l.b("radio") {
+		unit := rx.New("metric")
+		for _, u := range []string{"metric", "imperial"} {
+			out = append(out, widgets.MenuEntry{ID: u, Label: kit.Lit(strings.ToUpper(u[:1]) + u[1:]), Radio: true,
+				Checked: func(t *rx.Track) bool { return unit.Get(t) == u }, OnSelect: func() { unit.Set(u) }})
+		}
+	}
 	if extras {
 		out = append(out, widgets.MenuEntry{Separator: true})
 	}
@@ -38,7 +45,7 @@ func menuEntries(l *lab, extras bool) []widgets.MenuEntry {
 	return out
 }
 
-func menuEntriesCode(g *source, extras, checkable bool) string {
+func menuEntriesCode(g *source, extras, checkable, radio bool) string {
 	var rows []string
 	if extras {
 		rows = append(rows, `{Heading: true, Label: kit.Lit("Reading")}`)
@@ -46,6 +53,10 @@ func menuEntriesCode(g *source, extras, checkable bool) string {
 	rows = append(rows, `{ID: "zero", Label: kit.Lit("Zero the dial"), Shortcut: "Z", OnSelect: zero}`, `{ID: "record", Label: kit.Lit("Record"), OnSelect: record}`)
 	if checkable {
 		rows = append(rows, `{ID: "hold", Label: kit.Lit("Hold peak"), Checked: hold.Get, OnSelect: toggleHold}`)
+	}
+	if radio {
+		rows = append(rows, `{ID: "metric", Label: kit.Lit("Metric"), Radio: true, Checked: unit.Is("metric"), OnSelect: setUnit}`,
+			`{ID: "imperial", Label: kit.Lit("Imperial"), Radio: true, Checked: unit.Is("imperial"), OnSelect: setUnit}`)
 	}
 	if extras {
 		rows = append(rows, `{Separator: true}`)
@@ -64,6 +75,7 @@ func menuLab() *lab {
 		toggle("matchWidth", "MatchWidth", false),
 		toggle("extras", "Headings and separators", true),
 		toggle("checkable", "Checkable item", true),
+		toggle("radio", "Exclusive choice", false),
 		flagParam("noLoop", "NoLoop", false, true).in("behaviour"),
 	}
 	return widgetLab("navigation", "menu", "Menu", events(params, "OnSelect", "OnOpenChange"),
@@ -88,7 +100,7 @@ func menuLab() *lab {
 			g.yes("noCaret", "NoCaret")
 			g.yes("matchWidth", "MatchWidth")
 			g.yes("noLoop", "NoLoop")
-			g.add("Items", menuEntriesCode(g, g.has("extras"), g.has("checkable")))
+			g.add("Items", menuEntriesCode(g, g.has("extras"), g.has("checkable"), g.has("radio")))
 			g.on("OnSelect", "func(id string) { /* the chosen command */ }")
 			g.on("OnOpenChange", "func(open bool) { /* shown or hidden */ }")
 			return g.call("Menu", "MenuOpts")
@@ -105,6 +117,7 @@ func contextMenuLab() *lab {
 		content("target", "Target", "Right click here, or focus and press Shift+F10"),
 		toggle("extras", "Headings and separators", true),
 		toggle("checkable", "Checkable item", false),
+		toggle("radio", "Exclusive choice", false),
 	}
 	return widgetLab("navigation", "contextmenu", "ContextMenu", events(params, "OnSelect", "OnOpenChange"),
 		func(ctx context.Context, l *lab) h.Node {
@@ -122,7 +135,7 @@ func contextMenuLab() *lab {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.add("Target", "func(ctx context.Context) h.Node { return h.Div(h.T("+strconv.Quote(g.val("target"))+")) }")
-			g.add("Items", menuEntriesCode(g, g.has("extras"), g.has("checkable")))
+			g.add("Items", menuEntriesCode(g, g.has("extras"), g.has("checkable"), g.has("radio")))
 			g.on("OnSelect", "func(id string) { /* the chosen command */ }")
 			g.on("OnOpenChange", "func(open bool) { /* shown or hidden */ }")
 			return g.call("ContextMenu", "ContextMenuOpts")
@@ -159,7 +172,7 @@ func menubarLab() *lab {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.add("Menus", "[]widgets.BarMenu{\n\t\t{ID: \"file\", Label: "+quote(g.val("first"))+", Items: fileItems},\n\t\t{ID: \"reading\", Label: "+quote(g.val("second"))+", Items: "+
-				strings.ReplaceAll(menuEntriesCode(g, true, g.has("checkable")), "\n", "\n\t")+"},\n\t\t{ID: \"view\", Label: "+quote(g.val("third"))+", Items: viewItems},\n\t}")
+				strings.ReplaceAll(menuEntriesCode(g, true, g.has("checkable"), false), "\n", "\n\t")+"},\n\t\t{ID: \"view\", Label: "+quote(g.val("third"))+", Items: viewItems},\n\t}")
 			g.on("OnSelect", "func(menu, item string) { /* what was chosen */ }")
 			g.on("OnOpenChange", "func(menu string, open bool) { /* a menu opened or closed */ }")
 			return g.call("Menubar", "MenubarOpts")

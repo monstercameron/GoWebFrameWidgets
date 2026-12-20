@@ -63,6 +63,7 @@ func ToggleGroup(ctx context.Context, o ToggleGroupOpts) h.Node {
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(pressed(t)) }),
 			h.Span(cText.Sheet(), opt.Label.Node(ctx))}
 		b = append(b, o.disabledItems()...)
+		b = append(b, opt.Attrs...)
 		if opt.Disabled {
 			b = append(b, h.Disabled(true))
 		}

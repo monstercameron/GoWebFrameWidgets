@@ -55,10 +55,14 @@ type Action struct {
 	ID       string // reported to OnAction
 	Label    kit.Text
 	Icon     string
-	Variant  kit.Variant // kit.Primary by default
+	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon
+	Href     string                       // makes it a link, which for a path in the app goes through the router
+	Variant  kit.Variant                  // kit.Primary by default
 	Disabled rx.Getter[bool]
 	Busy     rx.Getter[bool]
-	Keep     bool // leave a dialog, drawer or popover open after it
+	Keep     bool     // leave a dialog, drawer or popover open after it
+	Form     string   // the id of a form this button submits; it is a submit button, and Keep is implied
+	Attrs    []h.Item // extra attributes of the button, such as a test id
 	OnClick  func()
 }
 
@@ -76,13 +80,22 @@ func actions(ctx context.Context, list []Action, c kit.Common, close func(), rep
 		if a.Busy != nil {
 			spinner = kit.SpinnerRing
 		}
+		extra := a.Attrs
+		kind := kit.TypeButton
+		if a.Form != "" {
+			extra = append(append([]h.Item{}, extra...), h.Attr("form", a.Form))
+			kind, a.Keep = kit.TypeSubmit, true
+		}
 		items = append(items, kit.Button(ctx, kit.ButtonOpts{
-			Common:  kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: disabled},
+			Common:  kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: disabled, Attrs: extra},
 			Label:   a.Label,
 			Icon:    a.Icon,
+			Leading: a.Leading,
+			Href:    a.Href,
 			Variant: a.Variant,
 			Busy:    a.Busy,
 			Spinner: spinner,
+			Type:    kind,
 			OnClick: func() {
 				if a.OnClick != nil {
 					a.OnClick()

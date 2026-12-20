@@ -25,6 +25,7 @@ var controlRef = map[string][]refRow{
 		{"Icon", "string", `""`, "Decorative glyph, hidden from assistive tech. Replaced by the spinner while busy.", ""},
 		{"IconPos", "kit.IconPos", "IconStart", "IconStart or IconEnd.", ""},
 		{"IconOnly", "bool", "false", "Square icon button; the label becomes aria-label.", ""},
+		{"Leading", "func(context.Context) h.Node", "nil", "Your own icon, drawn before the label, for a glyph the Icon string cannot spell. Counts as the icon for IconOnly.", ""},
 		{"Badge", "kit.Text", "none", "Small count or tag after the label.", ""},
 		{"Shortcut", "string", `""`, "Hint shown after the label and exposed as aria-keyshortcuts.", ""},
 		{"Variant", "kit.Variant", "Primary", "Primary, Secondary, Ghost, Danger or Outline.", ""},
@@ -102,6 +103,7 @@ var controlRef = map[string][]refRow{
 	"select": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
 		{"Value", "*rx.Signal[string]", "required", "Selected option value.", ""},
+		{"OptionsFn", "rx.Getter[[]kit.Option]", "nil", "The choices when they change while the select is on screen, such as the free tables. Replaces Options; no groups or search.", ""},
 		{"Options", "[]kit.Option", "required", "Value, Label, Disabled and an optional Group heading for each choice; consecutive options with the same Group share an optgroup.", ""},
 		{"Placeholder", "kit.Text", "none", "Shown before a choice is made.", ""},
 		{"Required", "bool", "false", "Adds aria-required and a visible marker.", ""},

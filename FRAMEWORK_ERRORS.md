@@ -232,7 +232,19 @@ that nested `css.AttrSel` rules already match both attributes on one element.
 - **Fixed by:** `Event.Target()` (tag name and editable flag), or an
   `h.Shortcut` option that skips events from editable targets.
 
-## FW-024 — Window changes copy every keyed row
+## FW-024: a menu item has no radio role
+
+- [Framework issue #70](https://github.com/monstercameron/GoWebFrameWerks/issues/70)
+- **Where:** `widgets/menu.go`, `MenuEntry.Radio`
+- **Problem:** `a11y.MenuItem` renders a checkable item with
+  `role="menuitemcheckbox"` only, so an exclusive choice, which WAI-ARIA gives
+  `menuitemradio`, cannot be told apart from independent toggles.
+- **Workaround:** the row gets `h.Role("menuitemradio")` after the item's own
+  attributes when `Radio` is set, which replaces the role; `aria-checked` is the
+  framework's.
+- **Fixed by:** a `Radio` (or `Role`) field on `a11y.MenuItem`.
+
+## FW-025 — Window changes copy every keyed row
 
 [`virtual.List` issue #68](https://github.com/monstercameron/GoWebFrameWerks/issues/68)
 tracks a full `RowsSnapshot` before slicing. In `widgets/virtuallist.go`,
@@ -240,7 +252,7 @@ tracks a full `RowsSnapshot` before slicing. In `widgets/virtuallist.go`,
 visible keys plus overscan. Keep the window benchmark when switching back.
 Allocation per scroll should stay independent of collection length.
 
-## FW-025 — External tests cannot construct pointer events
+## FW-026 — External tests cannot construct pointer events
 
 [`testkit` issue #69](https://github.com/monstercameron/GoWebFrameWerks/issues/69)
 tracks the internal type in `TestEl.DispatchEvent`. Chart tests use generic

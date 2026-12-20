@@ -62,6 +62,7 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 		in := []h.Item{cRadioIn.Sheet(), h.ID(oid), h.Type("radio"), h.Name(name), h.Value(opt.Value), o.SizeAttr(),
 			h.CheckedIf(func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }),
 			h.OnChange(func(h.Event) { set(opt.Value) })}
+		in = append(in, opt.Attrs...)
 		if opt.Disabled {
 			in = append(in, h.Disabled(true))
 		}
