@@ -46,7 +46,7 @@ func TestTableControlledWidthsFooterSortAndBusy(t *testing.T) {
 		return Table(ctx, TableOpts[row]{
 			Title: kit.Lit("Rows"), Rows: rx.NewEqual([]row{{"Alpha"}}, nil), Key: func(r row) string { return r.name },
 			Columns: []Column[row]{{ID: "name", Title: kit.Lit("Name"), Value: func(r row) string { return r.name }, Sortable: true,
-				Width: ColumnWidthStandard, FooterCell: func(context.Context, TotalsScope) h.Node { return h.T("Matched total") }}},
+				Width: ColumnWidthStandard, FooterCell: func(context.Context, TableFooter[row]) h.Node { return h.T("Matched total") }}},
 			Widths: widths, Sort: sort, Busy: busy.Get, TotalsScope: TotalsMatched,
 			OnWidthsChange: func(next map[string]ColumnWidth) { notified = next },
 		})

@@ -102,7 +102,7 @@ func columnSizingItems[T any](c Column[T], widths *rx.Signal[map[string]ColumnWi
 	return items
 }
 
-func tableFooter[T any](ctx context.Context, c Column[T], widths *rx.Signal[map[string]ColumnWidth], scope TotalsScope, stack, ruled string) h.Item {
+func tableFooter[T any](ctx context.Context, c Column[T], widths *rx.Signal[map[string]ColumnWidth], footer TableFooter[T], stack, ruled string) h.Item {
 	items := []h.Item{tableTd.Sheet(), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
 	align := c.Align
 	if c.Numeric && align == AlignStart {
@@ -122,7 +122,7 @@ func tableFooter[T any](ctx context.Context, c Column[T], widths *rx.Signal[map[
 		items = append(items, c.Title.Attr(ctx, "data-label"))
 	}
 	items = append(items, columnSizingItems(c, widths)...)
-	items = append(items, c.FooterCell(ctx, scope))
+	items = append(items, c.FooterCell(ctx, footer))
 	return h.Td(items...)
 }
 

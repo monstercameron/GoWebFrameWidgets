@@ -403,7 +403,7 @@ var widgetRef = map[string][]refRow{
 		{"Sort", "*rx.Signal[widgets.TableSortState]", "nil (SortBy and Descending)", "Controlled reactive sort state.", "controlledSort"},
 		{"Widths", "*rx.Signal[map[string]widgets.ColumnWidth]", "nil (Column.Width)", "Controlled widths keyed by stable column ID.", "columnWidth"},
 		{"OnWidthsChange", "func(map[string]widgets.ColumnWidth)", "nil", "Called after a resize or reset with a detached width map.", ""},
-		{"TotalsScope", "widgets.TotalsScope", "TotalsAll", "Rows included by each Column.Footer: TotalsAll, TotalsMatched or TotalsPage.", "totalsScope"},
+		{"TotalsScope", "widgets.TotalsScope", "TotalsAll", "Column.FooterCell receives TableFooter[T]. Use Rows(t) or SumColumn for all rows, matched rows or the current page.", "totalsScope"},
 		{"Busy", "rx.Getter[bool]", "nil", "Marks the table busy and blocks user actions.", "busy"},
 		{"Stack", "bool", "false", "On phones each row becomes a record with the column titles beside the values.", ""},
 		{"Empty", "kit.Text", `"Nothing to show"`, "Shown with no rows.", ""},

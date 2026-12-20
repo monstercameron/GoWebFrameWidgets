@@ -56,9 +56,16 @@ next:
 	return out
 }
 
+type tableResult[T any] struct {
+	visible       rx.Getter[[]tableRecord[T]]
+	count, offset rx.Getter[int]
+	footer        TableFooter[T]
+	nav           h.Node
+}
+
 // tableView shares one filtered and sorted result between the count, the
 // paginator and the body. Only the current page needs keyed records.
-func tableView[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]], facets []tableFacet[T], size *rx.Signal[string], order *virtual.TableSort) (rx.Getter[[]tableRecord[T]], rx.Getter[int], rx.Getter[int], h.Node) {
+func tableView[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]], facets []tableFacet[T], size *rx.Signal[string], order *virtual.TableSort) tableResult[T] {
 	source := rx.NewMemo(ctx, func(t *rx.Track) *tableSnapshot[T] {
 		return &tableSnapshot[T]{rows: o.Rows.Get(t)}
 	})
@@ -135,7 +142,25 @@ func tableView[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]t
 		from, _ := pager.SliceRange(t)
 		return from
 	}
-	return visible.Get, count.Get, offset, nav
+	footer := TableFooter[T]{Scope: o.TotalsScope}
+	switch footer.Scope {
+	case TotalsPage:
+		footer.records = visible.Get
+	case TotalsMatched:
+		if records != nil {
+			footer.records = keyed
+		} else {
+			footer.values = matching.Get
+		}
+	default:
+		footer.Scope = TotalsAll
+		if records != nil {
+			footer.records = records
+		} else {
+			footer.values = o.Rows.Get
+		}
+	}
+	return tableResult[T]{visible: visible.Get, count: count.Get, offset: offset, nav: nav, footer: footer}
 }
 
 // Reconcile only keys that disappeared from the source. An application can

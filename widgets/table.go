@@ -44,7 +44,7 @@ type Column[T any] struct {
 	Width      ColumnWidth
 	MinWidth   ColumnWidth
 	MaxWidth   ColumnWidth
-	FooterCell func(ctx context.Context, scope TotalsScope) h.Node
+	FooterCell func(ctx context.Context, footer TableFooter[T]) h.Node // reactive rows in the requested totals scope
 }
 
 // ColumnWidth selects a stock, token-backed table column measure.
@@ -354,7 +354,8 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 		}
 	}
 	order := newTableSort(ctx, o)
-	visible, count, offset, nav := tableView(ctx, o, records, facets, size, order)
+	result := tableView(ctx, o, records, facets, size, order)
+	visible, count, offset := result.visible, result.count, result.offset
 	window := newTableWindow(ctx, o, visible, offset)
 	if o.Selection != SelectNone {
 		reconcileTableSelection(ctx, o, records)
@@ -656,22 +657,24 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 		name = o.AriaLabel
 		table = append(table, name.Attr(ctx, "aria-label"))
 	}
+	hasFooter := slices.ContainsFunc(o.Columns, func(c Column[T]) bool { return c.FooterCell != nil })
+	footerIndex := func(t *rx.Track) string { return strconv.Itoa(count(t) + 2) }
 	if o.WindowRows > 0 {
-		table = append(table, h.BindAttr("aria-rowcount", func(t *rx.Track) string { return strconv.Itoa(count(t) + 1) }))
-		table = append(table, h.Attr("data-windowed", "true"))
+		table = append(table, h.BindAttr("aria-rowcount", func(t *rx.Track) string {
+			if hasFooter {
+				return footerIndex(t)
+			}
+			return strconv.Itoa(count(t) + 1)
+		}), h.Attr("data-windowed", "true"))
 	}
 	var footer []h.Item
-	if slices.ContainsFunc(o.Columns, func(c Column[T]) bool { return c.FooterCell != nil }) {
-		scope := o.TotalsScope
-		if scope == "" {
-			scope = TotalsAll
-		}
+	if hasFooter {
 		if o.Selection != SelectNone {
 			footer = append(footer, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)))
 		}
 		for _, c := range o.Columns {
 			if c.FooterCell != nil {
-				footer = append(footer, tableFooter(ctx, c, o.Widths, scope, stack, ruled))
+				footer = append(footer, tableFooter(ctx, c, o.Widths, result.footer, stack, ruled))
 				continue
 			}
 			cell := []h.Item{tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
@@ -689,12 +692,15 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 		}, func(ctx context.Context) h.Node { return windowSpacer(true) }), body, h.If(func(t *rx.Track) bool { return o.WindowRows > 0 && window.span.Get(t).End < len(visible(t)) }, func(ctx context.Context) h.Node {
 			return windowSpacer(false)
 		})), h.If(func(*rx.Track) bool { return len(footer) > 0 }, func(context.Context) h.Node {
-			return h.Tfoot(h.Tr(append([]h.Item{tableHeadRow.Sheet(), as("row")}, footer...)...))
+			attrs := []h.Item{tableHeadRow.Sheet(), as("row")}
+			if o.WindowRows > 0 {
+				attrs = append(attrs, h.BindAttr("aria-rowindex", footerIndex))
+			}
+			return h.Tfoot(h.Tr(append(attrs, footer...)...))
 		}))
 	wrap := []h.Item{tableWrap.Sheet(), h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky), h.Attr("data-sticky-height", string(o.StickyHeight)), h.Attr("data-ruled", ruled)}
 	if o.WindowRows > 0 {
 		wrap = append(wrap, window.controls(ctx, o, visible, offset)...)
-
 	}
 	if !name.Zero() {
 		wrap = append(wrap, name.Attr(ctx, "aria-label"))
@@ -706,6 +712,6 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 			Value: o.Query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true}))
 	}
 	items = append(items, h.Div(append(wrap, h.Table(table...))...))
-	items = append(items, nav)
+	items = append(items, result.nav)
 	return o.Themed(h.Div(items...), true), count
 }

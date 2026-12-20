@@ -5,6 +5,7 @@ package pages
 import (
 	"context"
 	"maps"
+	"math"
 	"strconv"
 	"strings"
 
@@ -42,9 +43,6 @@ func billHistory(ctx context.Context, columns []widgets.Column[reading], empty b
 	columns[0].Title = kit.Msg("lab.bills.id")
 	columns[1].Title = kit.Msg("lab.bills.amount")
 	columns[2].Title = kit.Msg("lab.bills.state")
-	columns[1].FooterCell = func(ctx context.Context, scope widgets.TotalsScope) h.Node {
-		return h.Span(kit.Msg("lab.bills.totals").Node(ctx), h.T(" ("+string(scope)+")"))
-	}
 	key := func(r reading) string { return r.ID }
 	// A language switch only repaints mounted labels. The stable numeric
 	// part also gives sorting the same order in every language.
@@ -84,17 +82,29 @@ func tableNameValue(g *source) string {
 	return "func(r Reading) string { return r.Gauge }"
 }
 
-func tableLabLabels(g *source) (id, amount, state, value, totals string) {
+func readingTotal(ctx context.Context, footer widgets.TableFooter[reading]) h.Node {
+	const centsPerUnit = 100
+	total := widgets.SumColumn(ctx, footer, func(r reading) int64 { return int64(math.Round(r.Value * centsPerUnit)) })
+	return h.Span(kit.Msg("lab.bills.totals").Node(ctx), h.T(" "), h.Text(func(t *rx.Track) string { return millimetres(float64(total(t)) / centsPerUnit) }))
+}
+
+const readingTotalCode = `func(ctx context.Context, footer widgets.TableFooter[Reading]) h.Node {
+ const centsPerUnit = 100
+ total := widgets.SumColumn(ctx, footer, func(r Reading) int64 { return int64(math.Round(r.Value * centsPerUnit)) })
+ return h.Span(h.T("Total "), h.Text(func(t *rx.Track) string { return strconv.FormatFloat(float64(total(t))/centsPerUnit, 'f', 2, 64) }))
+}`
+
+func tableLabLabels(g *source) (id, amount, state, value string) {
 	if g.val("source") != "keyed" {
 		g.str("title", "Title")
-		return quote("Gauge"), quote("mm"), quote("State"), "millimetres", `h.T("Reading totals: " + string(scope))`
+		return quote("Gauge"), quote("mm"), quote("State"), "millimetres"
 	}
 	if g.val("title") == "Readings" {
 		g.add("Title", quote("Bill history"))
 	} else {
 		g.str("title", "Title")
 	}
-	return quote("Bill"), quote("Amount"), quote("Status"), `func(r Reading) string { return strconv.FormatFloat(r.Value, 'f', 2, 64) }`, `h.T("Totals (" + string(scope) + ")")`
+	return quote("Bill"), quote("Amount"), quote("Status"), `func(r Reading) string { return strconv.FormatFloat(r.Value, 'f', 2, 64) }`
 }
 
 func tableLab() *lab {
@@ -154,9 +164,7 @@ func tableLab() *lab {
 								return 1
 							}
 							return 0
-						}, FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node {
-							return h.Span(h.T("Reading totals: " + string(scope)))
-						}},
+						}, FooterCell: readingTotal},
 					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter, Width: widgets.ColumnWidthStandard,
 						Cell: func(ctx context.Context, r reading) h.Node {
 							tone := map[string]widgets.Tone{"OK": widgets.ToneSuccess, "High": widgets.ToneWarning, "Stop": widgets.ToneDanger}[r.State]
@@ -201,7 +209,7 @@ func tableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			idTitle, amountTitle, stateTitle, formatValue, totals := tableLabLabels(g)
+			idTitle, amountTitle, stateTitle, formatValue := tableLabLabels(g)
 			widthCode := map[string]string{"auto": "widgets.ColumnWidthAuto", "compact": "widgets.ColumnWidthCompact", "standard": "widgets.ColumnWidthStandard", "wide": "widgets.ColumnWidthWide"}[g.val("columnWidth")]
 			sorts := ""
 			if g.has("sortable") {
@@ -215,7 +223,7 @@ func tableLab() *lab {
 				rowHeader = ", RowHeader: true"
 			}
 			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: "+idTitle+", Value: "+tableNameValue(g)+", Width: "+widthCode+noWrap+rowHeader+sorts+
-				"},\n\t\t{ID: \"value\", Title: "+amountTitle+", Value: "+formatValue+", Less: byValue, Numeric: true, Width: widgets.ColumnWidthCompact"+sorts+", FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span("+totals+") }},\n\t\t{ID: \"state\", Title: "+stateTitle+", Value: func(r Reading) string { return r.State }, Cell: stateBadge, Align: widgets.AlignCenter, Width: widgets.ColumnWidthStandard},\n\t}")
+				"},\n\t\t{ID: \"value\", Title: "+amountTitle+", Value: "+formatValue+", Less: byValue, Numeric: true, Width: widgets.ColumnWidthCompact"+sorts+", FooterCell: "+readingTotalCode+"},\n\t\t{ID: \"state\", Title: "+stateTitle+", Value: func(r Reading) string { return r.State }, Cell: stateBadge, Align: widgets.AlignCenter, Width: widgets.ColumnWidthStandard},\n\t}")
 			if g.val("source") != "keyed" {
 				g.add("Rows", "rows // *rx.Signal[[]Reading]")
 			}
