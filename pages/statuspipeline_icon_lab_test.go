@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
@@ -58,7 +59,9 @@ func TestStatusPipelineAndIconLabPreviews(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l := tc.make()
-			dom := testkit.Mount(t, func(ctx context.Context) h.Node { return l.preview(ctx, l) })
+			bundle := i18n.NewBundle("en")
+			bundle.AddMessages("en", Catalog("en"))
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node { return l.preview(i18n.WithBundle(ctx, bundle), l) })
 			for _, text := range tc.want {
 				if !strings.Contains(dom.Text(), text) {
 					t.Errorf("preview text %q missing from %q", text, dom.Text())

@@ -21,22 +21,21 @@ func statusPipelineLab() *lab {
 	}
 	return widgetLab("feedback", "statuspipeline", "StatusPipeline", events(params, "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
-			remote := rx.New(widgets.StatusStageUnknown)
+			transport := rx.New(widgets.StatusStageOffline)
+			offline := kit.Msg("lab.pipeline.offline").Getter(ctx)
+			ready := kit.Msg("lab.pipeline.ready").Getter(ctx)
 			stages := []widgets.StatusStage{
-				{ID: "local", Icon: widgets.IconDevice, Title: kit.Lit("This device"), Value: kit.Lit("Ready"), Detail: kit.Lit("Changes are saved on this device."), State: func(*rx.Track) widgets.StatusStageState { return widgets.StatusStageReady }, Tone: widgets.ToneSuccess},
-				{ID: "transport", Icon: widgets.IconCloudOff, Title: kit.Lit("Transport"), Value: kit.Lit("Offline"), Detail: kit.Lit("The network connection is unavailable."), State: func(*rx.Track) widgets.StatusStageState { return widgets.StatusStageOffline }, Tone: widgets.ToneWarning,
-					Action: func() *widgets.StatusPipelineAction {
-						if l.b("retry") {
-							return &widgets.StatusPipelineAction{ID: "retry", Label: kit.Lit("Retry connection")}
-						}
-						return nil
-					}()},
-				{ID: "remote", Icon: widgets.IconCloud, Title: kit.Lit("Remote service"), Value: kit.Fn(func(t *rx.Track) string {
-					if remote.Get(t) == widgets.StatusStageReady {
-						return "Connected"
+				{ID: "local", Icon: widgets.IconDevice, Title: kit.Msg("lab.pipeline.local"), Value: kit.Msg("lab.pipeline.ready"), State: rx.Const(widgets.StatusStageReady), Tone: widgets.ToneSuccess},
+				{ID: "transport", Icon: widgets.IconRefresh, Title: kit.Msg("lab.pipeline.transport"), Value: kit.Fn(func(t *rx.Track) string {
+					if transport.Get(t) == widgets.StatusStageReady {
+						return ready(t)
 					}
-					return "Unknown"
-				}), Detail: kit.Lit("The service has not confirmed its latest state."), State: remote.Get, Tone: widgets.ToneNeutral},
+					return offline(t)
+				}), State: transport.Get},
+				{ID: "remote", Icon: widgets.IconCloud, Title: kit.Msg("lab.pipeline.remote"), Value: kit.Msg("lab.pipeline.unknown"), State: rx.Const(widgets.StatusStageUnknown)},
+			}
+			if l.b("retry") {
+				stages[1].Action = &widgets.StatusPipelineAction{ID: "retry", Label: kit.Msg("lab.pipeline.retry")}
 			}
 			if l.s("stages") == "2" {
 				stages = stages[:2]
@@ -46,8 +45,13 @@ func statusPipelineLab() *lab {
 				layout = widgets.StatusPipelineStacked
 			}
 			o := widgets.StatusPipelineOpts{Common: demo(l), Label: l.text("label"), Summary: l.text("summary"), Stages: stages, Layout: layout}
-			if l.b("onAction") {
-				o.OnAction = func(stageID, actionID string) { l.logf("OnAction(" + stageID + ", " + actionID + ")") }
+			o.OnAction = func(stageID, actionID string) {
+				if stageID == "transport" && actionID == "retry" {
+					transport.Set(widgets.StatusStageReady)
+				}
+				if l.b("onAction") {
+					l.logf("OnAction(" + stageID + ", " + actionID + ")")
+				}
 			}
 			return widgets.StatusPipeline(ctx, o)
 		},
@@ -56,27 +60,30 @@ func statusPipelineLab() *lab {
 			g.str("label", "Label")
 			g.str("summary", "Summary")
 			stages := `[]widgets.StatusStage{
-				{ID: "local", Icon: widgets.IconDevice, Title: kit.Lit("This device"), Value: kit.Lit("Ready"), State: func(*rx.Track) widgets.StatusStageState { return widgets.StatusStageReady }, Tone: widgets.ToneSuccess},
-				{ID: "transport", Icon: widgets.IconCloudOff, Title: kit.Lit("Transport"), Value: kit.Lit("Offline"), State: func(*rx.Track) widgets.StatusStageState { return widgets.StatusStageOffline }, Tone: widgets.ToneWarning, `
-			if l.bT(t, "retry") {
-				stages += `Action: &widgets.StatusPipelineAction{ID: "retry", Label: kit.Lit("Retry connection")}, `
+    {ID: "local", Icon: widgets.IconDevice, Title: kit.Lit("This device"), Value: kit.Lit("Ready"), State: rx.Const(widgets.StatusStageReady), Tone: widgets.ToneSuccess},
+    {ID: "transport", Icon: widgets.IconRefresh, Title: kit.Lit("Transport"), State: transport.Get,
+     Value: kit.Fn(func(t *rx.Track) string {
+      if transport.Get(t) == widgets.StatusStageReady { return "Ready" }
+      return "Offline"
+     }),`
+			if g.has("retry") {
+				stages += `Action: &widgets.StatusPipelineAction{ID: "retry", Label: kit.Lit("Retry connection")},`
+				g.add("OnAction", `func(stageID, actionID string) {
+     if stageID == "transport" && actionID == "retry" {
+      transport.Set(widgets.StatusStageReady)
+     }
+    }`)
 			}
-			stages += `},`
-			if l.sT(t, "stages") == "3" {
+			stages += "},"
+			if g.val("stages") == "3" {
 				stages += `
-				{ID: "remote", Icon: widgets.IconCloud, Title: kit.Lit("Remote service"), Value: kit.Lit("Unknown"), State: func(*rx.Track) widgets.StatusStageState { return widgets.StatusStageUnknown }},
-				`
+    {ID: "remote", Icon: widgets.IconCloud, Title: kit.Lit("Remote service"), Value: kit.Lit("Unknown"), State: rx.Const(widgets.StatusStageUnknown)},`
 			}
-			stages += `
-			}`
-			g.add("Stages", stages)
-			if l.sT(t, "layout") == "stacked" {
+			g.add("Stages", stages+"\n}")
+			if g.val("layout") == "stacked" {
 				g.add("Layout", "widgets.StatusPipelineStacked")
 			}
-			if l.bT(t, "onAction") && l.bT(t, "retry") {
-				g.on("OnAction", "func(stageID, actionID string) { /* retry this stage without navigating */ }")
-			}
-			return g.call("StatusPipeline", "StatusPipelineOpts")
+			return "transport := rx.New(widgets.StatusStageOffline)\n" + g.call("StatusPipeline", "StatusPipelineOpts")
 		})
 }
 

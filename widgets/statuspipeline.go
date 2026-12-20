@@ -164,7 +164,7 @@ func StatusPipeline(ctx context.Context, o StatusPipelineOpts) h.Node {
 			icon = IconInfo
 		}
 		row = append(row, h.Span(statusPipelineMark.Sheet(), Icon(ctx, IconOpts{Common: kit.Common{Size: kit.SizeSm}, Name: icon, Decorative: true})))
-		main := []h.Item{statusPipelineMain.Sheet(), h.Div(statusPipelineHeading.Sheet(), stage.Title.Node(ctx), h.Span(statusPipelineValue.Sheet(), h.Role("status"), h.Aria("live", "polite"), h.Aria("atomic", "true"), stage.Value.Node(ctx)))}
+		main := []h.Item{statusPipelineMain.Sheet(), h.Div(statusPipelineHeading.Sheet(), stage.Title.Node(ctx), h.Span(statusPipelineValue.Sheet(), h.Role("status"), stage.Title.Attr(ctx, "aria-label"), h.Aria("live", "polite"), h.Aria("atomic", "true"), stage.Value.Node(ctx)))}
 		if !stage.Detail.Zero() {
 			main = append(main, h.P(statusPipelineDetail.Sheet(), stage.Detail.Node(ctx)))
 		}
