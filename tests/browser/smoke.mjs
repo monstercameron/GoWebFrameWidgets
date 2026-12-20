@@ -1,4 +1,4 @@
-import { inlineControls } from "./inline.mjs"
+import { inlineControls, suggestionControls } from "./inline.mjs"
 import { nodes } from "./nodes.mjs"
 import { board } from "./board.mjs"
 import { editors } from "./editors.mjs"
@@ -499,6 +499,7 @@ async function interactions(page) {
   await select.press("Enter")
   assert.equal(await select.inputValue(), "Caliper")
   await inlineControls(page)
+  await suggestionControls(page)
 }
 
 async function layoutRecipes(page) {

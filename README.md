@@ -157,6 +157,14 @@ text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
 `Progress`, `Meter`, `Kbd`, `MaskedInput`, `DurationField`, `CurrencyField`,
 `Money`, `SignaturePad` and `TimeZoneSelect`.
 
+For remote suggestions in `Combobox` and `MultiSelect`, publish current results
+through `OptionsFn` and discard responses to older queries. Set `Filter: true`
+when the server already filters. Loading or failed results cannot be selected.
+`AllowCustom` still accepts typed text on Enter or blur. Escape restores the
+committed choice. In `MultiSelect`, the query stays visible when you tab to
+**Select visible**. That action adds enabled matches in order up to `Max` and
+calls `OnChange` once if the selection changes.
+
 For a multi-step shortcut, use `Steps: []kit.KbdStep{kit.Chord("Ctrl++", zoomLabel), kit.Chord("P", printLabel)}`.
 Each label can follow the locale. `AriaLabel` or `Label` on the whole shortcut
 overrides the individual step names. Use `LinkBlank` for a new tab and

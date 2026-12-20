@@ -78,12 +78,72 @@ func syncSelection(ctx context.Context, cb *a11y.Combobox, value *rx.Signal[stri
 	}
 }
 
+// comboSnapshots replaces the immutable headless model when results change.
+// Keep the field ID, draft and form state outside the replaceable subtree.
+func comboSnapshots(ctx context.Context, options *rx.Memo[[]Option], build func(context.Context, []Option, *rx.Signal[selectDraft]) h.Node) h.Node {
+	version := rx.New(0)
+	draft := rx.New(selectDraft{})
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		options.Get(t)
+		version.Set(version.Peek() + 1)
+	})
+	return h.ForSlice(func(t *rx.Track) []int { return []int{version.Get(t)} },
+		func(i int) int { return i }, func(a, b int) bool { return a == b },
+		func(ctx context.Context, _ rx.Read[int], _ rx.Read[int]) h.Node {
+			return build(ctx, options.Peek(), draft)
+		})
+}
+
+// preserveDraft follows the actual popup state, including Escape, Tab and a
+// completed selection. Late results must never reopen a dismissed popup.
+func (l *comboList) preserveDraft(ctx context.Context, draft *rx.Signal[selectDraft], disabled rx.Getter[bool], items []h.Item) []h.Item {
+	if draft == nil {
+		return items
+	}
+	cb := l.cb
+	prev := draft.Peek()
+	if !orFalse(disabled, rx.Untracked()) {
+		if prev.open || l.multi {
+			cb.QuerySignal().Set(prev.query)
+		}
+		if prev.open {
+			cb.Show()
+			if idx := slices.IndexFunc(l.options, func(op Option) bool { return op.Value == prev.active }); prev.active != "" && idx >= 0 && !l.options[idx].Disabled && slices.Contains(cb.Filtered(rx.Untracked()), idx) {
+				cb.ActiveIndexSignal().Set(idx)
+			}
+		}
+		if prev.focused {
+			items = append(items, h.OnMount(func(_ context.Context, ref *h.ElRef) { ref.Focus() }))
+		}
+	}
+	focus := func(v bool) {
+		d := draft.Peek()
+		d.focused = v
+		draft.Set(d)
+	}
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		d := selectDraft{query: cb.Query(t), open: cb.OpenSignal().Get(t), focused: draft.Peek().focused && !orFalse(disabled, t)}
+		if idx := cb.ActiveIndex(t); idx >= 0 && idx < len(l.options) {
+			d.active = l.options[idx].Value
+		}
+		draft.Set(d)
+	})
+	return append(items, h.OnFocus(func(h.Event) { focus(true) }), h.OnBlur(func(h.Event) { focus(false) }),
+		h.OnInput(func(h.Event) { focus(true) }))
+}
+
+func (l *comboList) unavailable(t *rx.Track) bool {
+	return orFalse(l.loading, t) || orFalse(l.loadError, t)
+}
+
 // panel is the popup list and the status text that announces an empty result.
 func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.Node {
 	cb := l.cb
 	width := rx.New(0.0)
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		if l.loading != nil && l.loading(t) || l.loadError != nil && l.loadError(t) {
+		// Input and arrow keys can highlight an option even after a request
+		// started. Only mounted options may be active descendants.
+		if l.unavailable(t) && cb.ActiveIndex(t) >= 0 {
 			cb.ActiveIndexSignal().Set(-1)
 		}
 	})
@@ -101,10 +161,10 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 		}
 	})
 	empty := func(t *rx.Track) bool {
-		return cb.OpenSignal().Get(t) && len(cb.Filtered(t)) == 0 && (l.loading == nil || !l.loading(t)) && (l.loadError == nil || !l.loadError(t))
+		return cb.OpenSignal().Get(t) && len(cb.Filtered(t)) == 0 && !l.unavailable(t)
 	}
 	filtered := func(t *rx.Track) []int {
-		if l.loading != nil && l.loading(t) || l.loadError != nil && l.loadError(t) {
+		if l.unavailable(t) {
 			return nil
 		}
 		return cb.Filtered(t)
@@ -159,7 +219,7 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 		}
 		items = append(items, h.If(func(t *rx.Track) bool { return l.loading != nil && l.loading(t) }, func(context.Context) h.Node {
 			return h.Li(cOptNone.Sheet(), h.Role("presentation"), Msg("kit.searching").Node(ctx))
-		}), h.If(func(t *rx.Track) bool { return l.loadError != nil && l.loadError(t) }, func(context.Context) h.Node {
+		}), h.If(func(t *rx.Track) bool { return !orFalse(l.loading, t) && orFalse(l.loadError, t) }, func(context.Context) h.Node {
 			return h.Li(cOptNone.Sheet(), h.Role("presentation"), l.loadErrorText.Node(ctx), Button(ctx, ButtonOpts{Common: Common{Size: SizeSm}, Label: Msg("kit.retry"), Variant: Ghost, OnClick: l.retry}))
 		}))
 		items = append(items, h.ForSlice(filtered, func(i int) int { return i }, func(a, b int) bool { return a == b }, row),

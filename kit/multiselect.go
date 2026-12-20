@@ -3,7 +3,6 @@ package kit
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -37,9 +36,6 @@ type MultiSelectOpts struct {
 	Filter bool
 	// ChipLimit bounds visible chips; zero shows every selected value.
 	ChipLimit   int
-	liveQuery   string
-	liveOpen    bool
-	liveOptions bool
 	Placeholder Text
 	Max         int // 0 means no limit
 	Required    bool
@@ -54,15 +50,64 @@ type MultiSelectOpts struct {
 // leaves the list open, Backspace in an empty field removes the last chip, and
 // each change is announced politely. Select visible adds matching enabled options
 // in source order, up to Max, and reports the batch with one OnChange call.
+// The filter stays in the field when focus moves to the batch actions.
 func MultiSelect(ctx context.Context, o MultiSelectOpts) h.Node {
 	o.Values = listSignal(o.Values)
-	if o.OptionsFn != nil {
-		return o.dynamic(ctx)
+	state := multiState{expanded: rx.New(false), status: rx.New("")}
+	if o.OptionsFn == nil {
+		return o.static(ctx, &state)
 	}
+	o.ID = o.ElementID(ctx, "ms")
+	source := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
+	if o.DropMissing {
+		// Observe both signals outside the replaceable view. A response can
+		// publish its rows and clear Loading in the same reactive batch.
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if orFalse(o.Loading, t) || orFalse(o.LoadError, t) {
+				return
+			}
+			rows := source.Get(t)
+			current := o.Values.Peek()
+			if len(current) == 0 {
+				return
+			}
+			available := make(map[string]bool, len(rows))
+			for _, op := range rows {
+				available[op.Value] = true
+			}
+			keep := make([]string, 0, len(current))
+			for _, v := range current {
+				if available[v] {
+					keep = append(keep, v)
+				}
+			}
+			if len(keep) != len(current) {
+				o.Values.Set(keep)
+				emit(o.OnChange, keep)
+			}
+		})
+	}
+	return comboSnapshots(ctx, source, func(ctx context.Context, rows []Option, draft *rx.Signal[selectDraft]) h.Node {
+		copy := o
+		copy.Options = rows
+		state.draft = draft
+		return copy.static(ctx, &state)
+	})
+}
+
+// Only labels for selected values survive result replacement. A retained chip
+// must still have a human-readable name when the server omits its row.
+type multiState struct {
+	expanded *rx.Signal[bool]
+	status   *rx.Signal[string]
+	draft    *rx.Signal[selectDraft]
+	labels   map[string]Text
+}
+
+func (o MultiSelectOpts) static(ctx context.Context, state *multiState) h.Node {
 	if ds.Dev {
 		warn("MultiSelect", o.Common, o.Label, o.problems())
 	}
-	o.Values = listSignal(o.Values)
 	if o.NoResults.Zero() {
 		o.NoResults = Msg("kit.nomatches")
 	}
@@ -80,117 +125,55 @@ func MultiSelect(ctx context.Context, o MultiSelectOpts) h.Node {
 	common = append(common, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
 	common = append(common, o.disabledItems()...)
 	common = append(common, o.Attrs...)
-	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, id, common) })
+	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, common, state) })
 	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
 }
 
-func (o MultiSelectOpts) dynamic(ctx context.Context) h.Node {
-	options := rx.NewMemoEqual(ctx, func([]Option, []Option) bool { return false }, o.OptionsFn)
-	version := rx.New(0)
-	focused := rx.New(false)
-	refreshing := rx.New(false)
-	query := rx.New("")
-	open := rx.New(false)
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		options.Get(t)
-		refreshing.Set(true)
-		version.Set(version.Peek() + 1)
-		rx.After(ctx, 0, func() { refreshing.Set(false) })
-	})
-	return h.ForSlice(func(t *rx.Track) []int { return []int{version.Get(t)} }, func(i int) int { return i }, func(a, b int) bool { return a == b },
-		func(ctx context.Context, _ rx.Read[int], _ rx.Read[int]) h.Node {
-			copy := o
-			copy.Options, copy.OptionsFn = options.Peek(), nil
-			copy.liveOptions = true
-			copy.OnInput = func(q string) { query.Set(q); open.Set(true); focused.Set(true); emit(o.OnInput, q) }
-			copy.liveQuery = query.Peek()
-			copy.liveOpen = open.Peek()
-			if copy.DropMissing {
-				current := copy.Values.Peek()
-				keep := make([]string, 0, len(current))
-				for _, v := range current {
-					if hasValue(copy.Options, v) {
-						keep = append(keep, v)
-					}
-				}
-				if !slices.Equal(current, keep) {
-					copy.Values.Set(keep)
-					emit(copy.OnChange, keep)
-				}
-			}
-			copy.Attrs = append(slices.Clone(copy.Attrs), h.OnFocus(func(h.Event) { focused.Set(true) }), h.OnBlur(func(h.Event) {
-				if !refreshing.Peek() {
-					focused.Set(false)
-				}
-			}),
-				h.OnMount(func(_ context.Context, ref *h.ElRef) {
-					if focused.Peek() {
-						ref.Focus()
-					}
-				}))
-			return copy.static(ctx)
-		})
-}
-
-func (o MultiSelectOpts) static(ctx context.Context) h.Node {
-	if ds.Dev {
-		problems := o.problems()
-		if o.liveOptions && !o.DropMissing {
-			filtered := problems[:0]
-			for _, problem := range problems {
-				if !strings.Contains(problem, "which matches no option") {
-					filtered = append(filtered, problem)
-				}
-			}
-			problems = filtered
-		}
-		warn("MultiSelect", o.Common, o.Label, problems)
-	}
-	o.Values = listSignal(o.Values)
-	if o.NoResults.Zero() {
-		o.NoResults = Msg("kit.nomatches")
-	}
-	id := o.ElementID(ctx, "ms")
-	common := []h.Item{h.ID(id), o.SizeAttr(), h.AutoComplete("off")}
-	if !o.AriaLabel.Zero() {
-		common = append(common, o.AriaLabel.Attr(ctx, "aria-label"))
-	}
-	if o.Required {
-		common = append(common, h.Aria("required", "true"))
-	}
-	if o.Invalid != nil {
-		common = append(common, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
-	}
-	common = append(common, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
-	common = append(common, o.disabledItems()...)
-	common = append(common, o.Attrs...)
-	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, id, common) })
-	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
-}
-
-func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) h.Node {
+func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, state *multiState) h.Node {
 	options := o.Options
-	if o.OptionsFn != nil {
-		options = o.OptionsFn(rx.Untracked())
-	}
 	opts := newComboOptions(ctx, options)
-	status := rx.New("")
+	status := state.status
 	announce := func(key, label string) { status.Set(Msg(key, i18n.Str("label", label)).Resolve(ctx)) }
-	labelFor := func(v string) string {
-		if i := indexOf(opts, v); i >= 0 {
-			return opts[i].Label
+	labels := make(map[string]Text, len(options))
+	for _, op := range options {
+		labels[op.Value] = op.Label
+	}
+	if o.OptionsFn != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			values := o.Values.Get(t)
+			retained := make(map[string]Text, len(values))
+			for _, v := range values {
+				if label, ok := labels[v]; ok {
+					retained[v] = label
+				} else if label, ok := state.labels[v]; ok {
+					retained[v] = label
+				}
+			}
+			state.labels = retained
+		})
+	}
+	labelFor := func(v string) Text {
+		if label, ok := labels[v]; ok {
+			return label
 		}
-		return v
+		if label, ok := state.labels[v]; ok {
+			return label
+		}
+		return Lit(v)
 	}
 	set := func(next []string) {
 		o.Values.Set(next)
 		emit(o.OnChange, next)
 	}
 	toggle := func(v string) {
+		if o.IsDisabled(rx.Untracked()) {
+			return
+		}
 		cur := o.Values.Peek()
+		label := labelFor(v).Resolve(ctx)
 		if slices.Contains(cur, v) {
 			set(with(cur, v, false))
-			announce("kit.removed", labelFor(v))
+			announce("kit.removed", label)
 			return
 		}
 		if o.Max > 0 && len(cur) >= o.Max {
@@ -198,7 +181,7 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 			return
 		}
 		set(with(cur, v, true))
-		announce("kit.added", labelFor(v))
+		announce("kit.added", label)
 	}
 
 	var cb *a11y.Combobox
@@ -214,19 +197,29 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 		cb.Show()
 		cb.ActiveIndexSignal().Set(indexOf(opts, opt.Value))
 	}})
+	selected := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) map[string]bool {
+		values := o.Values.Get(t)
+		set := make(map[string]bool, len(values))
+		for _, v := range values {
+			set[v] = true
+		}
+		return set
+	})
 	list := &comboList{cb: cb, multi: true, noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options,
 		retry:  func() { emit(o.OnInput, cb.QuerySignal().Peek()) },
-		chosen: func(t *rx.Track, v string) bool { return slices.Contains(o.Values.Get(t), v) }}
+		chosen: func(t *rx.Track, v string) bool { return selected.Get(t)[v] }}
 	query := cb.QuerySignal()
-	if o.liveQuery != "" {
-		query.Set(o.liveQuery)
+	locked := o.IsDisabled
+	expanded := state.expanded
+	if o.Disabled != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if locked(t) {
+				cb.Close()
+				cb.ActiveIndexSignal().Set(-1)
+				query.Set("")
+			}
+		})
 	}
-	if o.liveOpen {
-		cb.Show()
-	}
-
-	locked := func(t *rx.Track) bool { return orFalse(o.Disabled, t) }
-	expanded := rx.New(false)
 	visibleValues := func(t *rx.Track) []string {
 		values := o.Values.Get(t)
 		if o.ChipLimit > 0 && !expanded.Get(t) && len(values) > o.ChipLimit {
@@ -237,10 +230,7 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 	chips := h.ForSlice(visibleValues, func(v string) string { return v }, func(a, b string) bool { return a == b },
 		func(ctx context.Context, item rx.Read[string], _ rx.Read[int]) h.Node {
 			v := item.Peek()
-			var label Text = Lit(labelFor(v))
-			if i := slices.IndexFunc(options, func(op Option) bool { return op.Value == v }); i >= 0 {
-				label = options[i].Label
-			}
+			label := labelFor(v)
 			return Chip(ctx, ChipOpts{Common: Common{Size: SizeSm, Disabled: locked},
 				Label: label, Removable: true, OnRemove: func() {
 					toggle(v)
@@ -251,16 +241,18 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 	in := append([]h.Item{cMultiIn.Sheet(), h.Type("text"), h.Ref(&list.field),
 		h.OnKeyDown(func(e h.Event) {
 			cur := o.Values.Peek()
-			if e.Key() == "Backspace" && query.Peek() == "" && len(cur) > 0 && !locked(rx.Untracked()) {
+			if e.Key() == "Backspace" && !e.IsComposing() && query.Peek() == "" && len(cur) > 0 && !locked(rx.Untracked()) {
 				toggle(cur[len(cur)-1])
 			}
 		}),
 		cb.Input(), h.OnInput(func(e h.Event) { emit(o.OnInput, e.Value()) }),
+		// Tab and pointer activation blur the field before Select visible
+		// runs. Close the popup but preserve the displayed filter.
 		h.OnBlur(func(h.Event) {
 			cb.Close()
 			cb.ActiveIndexSignal().Set(-1)
-			query.Set("")
 		})}, common...)
+	in = list.preserveDraft(ctx, state.draft, o.Disabled, in)
 	if !o.Placeholder.Zero() {
 		in = append(in, h.BindAttr("placeholder", func(t *rx.Track) string {
 			if len(o.Values.Get(t)) > 0 {
@@ -269,20 +261,37 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 			return o.Placeholder.Getter(ctx)(t)
 		}))
 	}
-	// Presentational: the click only moves focus to the input, which has the keyboard.
+	batchDisabled := func(t *rx.Track) bool { return locked(t) || list.unavailable(t) }
 	batch := func() {
+		if batchDisabled(rx.Untracked()) {
+			return
+		}
 		cur := o.Values.Peek()
-		next := slices.Clone(cur)
-		for _, idx := range cb.Filtered(rx.Untracked()) {
-			if idx < 0 || idx >= len(opts) || opts[idx].Disabled || slices.Contains(next, opts[idx].Value) {
+		visible := cb.Filtered(rx.Untracked())
+		if len(visible) == 0 || o.Max > 0 && len(cur) >= o.Max {
+			return
+		}
+		limit := len(cur) + len(visible)
+		if o.Max > 0 {
+			limit = min(limit, o.Max)
+		}
+		seen := make(map[string]bool, limit)
+		for _, v := range cur {
+			seen[v] = true
+		}
+		next := make([]string, len(cur), limit)
+		copy(next, cur)
+		for _, idx := range visible {
+			if idx < 0 || idx >= len(opts) || opts[idx].Disabled || seen[opts[idx].Value] {
 				continue
 			}
 			if o.Max > 0 && len(next) >= o.Max {
 				break
 			}
+			seen[opts[idx].Value] = true
 			next = append(next, opts[idx].Value)
 		}
-		if !slices.Equal(cur, next) {
+		if len(cur) != len(next) {
 			set(next)
 			status.Set(Msg("kit.addedcount", i18n.Int("count", len(next)-len(cur))).Resolve(ctx))
 		}
@@ -295,9 +304,9 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 				}
 				return Msg("kit.moreselected", i18n.Int("count", len(o.Values.Get(t))-o.ChipLimit)).Resolve(ctx)
 			})
-			return Button(ctx, ButtonOpts{Common: Common{Size: SizeSm}, Label: label, Variant: Ghost, OnClick: func() { expanded.Set(!expanded.Peek()) }})
+			return Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: locked, Attrs: []h.Item{h.BindAttr("aria-expanded", boolStr(expanded.Get))}}, Label: label, Variant: Ghost, OnClick: func() { expanded.Set(!expanded.Peek()) }})
 		}), h.Input(in...))
-	actions := h.Div(ds.RowWrap, Button(ctx, ButtonOpts{Common: Common{Size: SizeSm}, Label: Msg("kit.selectvisible"), Variant: Ghost, OnClick: batch}),
+	actions := h.Div(ds.RowWrap, Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: batchDisabled}, Label: Msg("kit.selectvisible"), Variant: Ghost, OnClick: batch}),
 		Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: func(t *rx.Track) bool { return len(o.Values.Get(t)) == 0 || locked(t) }}, Label: Msg("kit.clearall"), Variant: Ghost, OnClick: func() {
 			if len(o.Values.Peek()) > 0 {
 				set([]string{})

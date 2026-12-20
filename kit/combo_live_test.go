@@ -5,6 +5,7 @@ package kit
 import (
 	"context"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -153,9 +154,140 @@ func TestComboboxLoadErrorRetryAndEscapeDoNotCommit(t *testing.T) {
 	if !dom.ByText("Network failed").Exists() {
 		t.Fatal("load error is missing")
 	}
+	before := retries
 	dom.ByRole("button", "Retry").Click()
-	if retries == 0 {
+	if retries != before+1 {
 		t.Fatal("retry did not reissue OnInput")
 	}
 	failed.Set(false)
+}
+
+func TestComboboxHiddenOptionsCannotCommit(t *testing.T) {
+	for _, custom := range []bool{false, true} {
+		for _, failed := range []bool{false, true} {
+			value := rx.New("")
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+				return Combobox(ctx, ComboboxOpts{Label: Lit("City"), Value: value, AllowCustom: custom,
+					Options: []Option{{Value: "ber", Label: Lit("Berlin")}},
+					Loading: func(*rx.Track) bool { return !failed }, LoadError: func(*rx.Track) bool { return failed }, LoadErrorText: Lit("Network error")})
+			})
+			in := dom.ByRole("combobox")
+			in.Input("Berlin")
+			in.KeyDown("ArrowDown")
+			if active, _ := in.Attr("aria-activedescendant"); active != "" || len(dom.QueryAll("[role=option]")) != 0 {
+				t.Fatalf("hidden option remained active %q", active)
+			}
+			in.KeyDown("Enter")
+			want := ""
+			if custom {
+				want = "Berlin"
+			}
+			if got := value.Peek(); got != want {
+				t.Fatalf("custom %v, failed %v got %q, want %q", custom, failed, got, want)
+			}
+		}
+	}
+}
+
+func TestComboboxLateResultsRespectEscape(t *testing.T) {
+	rows := rx.NewEqual([]Option{{Value: "ber", Label: Lit("Berlin")}}, nil)
+	value := rx.New("ber")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Combobox(ctx, ComboboxOpts{Label: Lit("City"), Value: value, OptionsFn: rows.Get, AllowCustom: true})
+	})
+	in := dom.ByRole("combobox")
+	id := attrOf(t, in, "id")
+	in.Input("Ca")
+	rows.Set([]Option{{Value: "cai", Label: Lit("Cairo")}})
+	dom.Flush()
+	dom.ByRole("combobox").KeyDown("Escape")
+	rows.Set(nil)
+	dom.Flush()
+	in = dom.ByRole("combobox")
+	if got := in.Value(); got != "Berlin" || value.Peek() != "ber" || attrOf(t, in, "id") != id || attrOf(t, in, "aria-expanded") != "false" {
+		t.Fatalf("late results after Escape got %q (%q), want closed Berlin field with stable id %q", got, value.Peek(), id)
+	}
+}
+
+func TestMultiSelectPendingAndDisabledBatch(t *testing.T) {
+	values := NewList("a")
+	rows := rx.NewEqual([]Option{{Value: "a", Label: Lit("Alpha")}, {Value: "b", Label: Lit("Beta")}}, nil)
+	disabled, loading, failed := rx.New(true), rx.New(false), rx.New(false)
+	calls := 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return MultiSelect(ctx, MultiSelectOpts{Common: Common{Disabled: disabled.Get}, Label: Lit("Tags"), Values: values,
+			OptionsFn: rows.Get, DropMissing: true, Loading: loading.Get, LoadError: failed.Get, OnChange: func([]string) { calls++ }})
+	})
+	blocked := func() {
+		t.Helper()
+		dom.Flush()
+		dom.ByRole("button", "Select visible").Click()
+		if got := values.Peek(); calls != 0 || !slices.Equal(got, []string{"a"}) {
+			t.Fatalf("got %v with %d changes, want only a and no changes", got, calls)
+		}
+	}
+	blocked()
+	disabled.Set(false)
+	loading.Set(true)
+	rows.Set([]Option{{Value: "b", Label: Lit("Beta")}})
+	blocked()
+	failed.Set(true)
+	loading.Set(false)
+	blocked()
+	failed.Set(false)
+	dom.Flush()
+	if got := values.Peek(); calls != 1 || len(got) != 0 {
+		t.Fatalf("got %v and %d changes, want one drop on success", got, calls)
+	}
+}
+
+func TestMultiSelectAtomicResponse(t *testing.T) {
+	values := NewList("a")
+	loading := rx.New(true)
+	rows := rx.NewEqual([]Option{}, nil)
+	calls := 0
+	var finish func()
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		finish = func() {
+			rx.Batch(ctx, func() {
+				loading.Set(false)
+				rows.Set([]Option{{Value: "a", Label: Lit("Alpha")}})
+			})
+		}
+		return MultiSelect(ctx, MultiSelectOpts{Label: Lit("Tags"), Values: values, OptionsFn: rows.Get,
+			DropMissing: true, Loading: loading.Get, OnChange: func([]string) { calls++ }})
+	})
+	finish()
+	dom.Flush()
+	if calls != 0 || !slices.Equal(values.Peek(), []string{"a"}) {
+		t.Fatalf("got %v with %d changes, want a retained", values.Peek(), calls)
+	}
+}
+
+// BenchmarkSelectVisible measures one batch and reset on an already mounted
+// field. Keep the chip limit fixed to separate selection cost from rendering.
+func BenchmarkSelectVisible(b *testing.B) {
+	for _, n := range []int{50, 1000, 10000} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			rows := make([]Option, n)
+			for i := range rows {
+				v := strconv.Itoa(i)
+				rows[i] = Option{Value: v, Label: Lit("Name " + v)}
+			}
+			selected := NewList()
+			dom := testkit.Mount(b, func(ctx context.Context) h.Node {
+				return MultiSelect(ctx, MultiSelectOpts{Label: Lit("Directory"), Values: selected, Options: rows, ChipLimit: 2})
+			})
+			button := dom.ByRole("button", "Select visible")
+			b.ReportAllocs()
+			for b.Loop() {
+				button.Click()
+				if len(selected.Peek()) != n {
+					b.Fatal("wrong selection size")
+				}
+				selected.Set(nil)
+				dom.Flush()
+			}
+		})
+	}
 }

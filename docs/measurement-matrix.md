@@ -53,6 +53,15 @@ available. The second counts the price cells read without a facet. Compare
 the reads, bytes and allocations per edit on the same machine. Mounting is
 outside the measured loop. Chromium checks scrolling and focus separately.
 
+## MultiSelect batch selection
+
+Run `go test -tags production -run '^$' -bench '^BenchmarkSelectVisible$' -benchmem -count=3 ./kit`.
+Each iteration selects all enabled results in an already mounted control,
+checks the selection count and clears the selection. The popup stays closed
+and only two chips render. Compare time and allocated bytes at 50, 1,000 and
+10,000 options. This measures the native batch operation, excluding initial
+mount and the cost of painting an expanded list in a browser.
+
 ## Component interaction matrix
 
 This matrix separates native Go coverage from behavior that needs a browser.
@@ -72,6 +81,7 @@ when changing a contract.
 | ExpressionEditor | `TestExpressionPreviewLifetime`, `TestExpressionDiagnosticRefresh` | Complete a partial identifier, paste several lines, select a diagnostic after an emoji and restore the caret with undo and redo. |
 | NodeEditor | `TestNodeEditorRestoresLiveInspector`, `TestNodeEditorConnectMoveUndoAndRestore` | Reject incompatible ports, connect by keyboard, move and undo, inspect the output and tap to remove an edge. |
 | StatusPipeline | `TestStatusPipelineKeepsStagesIndependentAndActionsLocal` | Retry a stage and observe one changed live region with no navigation. |
+| Combobox and MultiSelect | `TestComboboxHiddenOptionsCannotCommit`, `TestComboboxLateResultsRespectEscape`, `TestMultiSelectPendingAndDisabledBatch`, `TestMultiSelectAtomicResponse` | Tab to Select visible after filtering. Check hidden options, disabled actions and cancellation. Expand a 50-choice directory, replace its results and remove a retained selection by keyboard. |
 | RadioGroup and Select refresh | `TestDynamicOptionsRefreshSameKey`, `TestDynamicSearchableSelectRefreshAndMissingPolicy` | Remove the selected plan, check validity and form data, then restore the option without changing a new selection. |
 | RangeSlider gap and step constraints | `TestRangeSliderBoundaries` | Drag a decimal interval and count commits. Move both thumbs to their limits by keyboard in Arabic and check focus. |
 | FileDrop rejection | `TestValidateFilesRejectsWholeBatchByMetadata` | Drop and pick the same invalid batch, then check position, reason and native validity. |

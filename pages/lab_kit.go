@@ -276,9 +276,8 @@ func comboboxLab() *lab {
 	}, func(ctx context.Context, l *lab) h.Node {
 		v := rx.New("")
 		rows := rx.NewEqual(cityOptions(), nil)
-		loading, loadError := rx.New(l.b("loading")), rx.New(l.b("loadError"))
 		o := kit.ComboboxOpts{Common: l.common(), Label: l.text("label"), Value: v, Options: cityOptions(), Placeholder: l.text("placeholder"),
-			AllowCustom: l.b("allowCustom"), Required: l.b("required"), Invalid: l.bFn("invalid"), Error: l.text("error"), Filter: l.b("filter"), Loading: loading.Get, LoadError: loadError.Get}
+			AllowCustom: l.b("allowCustom"), Required: l.b("required"), Invalid: l.bFn("invalid"), Error: l.text("error"), Filter: l.b("filter"), Loading: l.bFn("loading"), LoadError: l.bFn("loadError")}
 		if l.b("live") {
 			o.OptionsFn = rows.Get
 		}
@@ -292,12 +291,13 @@ func comboboxLab() *lab {
 		if s := l.s("noResults"); s != "" {
 			o.NoResults = kit.Lit(s)
 		}
-		if l.b("onInput") {
+		if l.b("live") || l.b("onInput") {
 			o.OnInput = func(query string) {
-				l.logValue("OnInput")(query)
+				if l.b("onInput") {
+					l.logValue("OnInput")(query)
+				}
 				if l.b("live") {
 					rows.Set(filterCities(query))
-					loading.Set(false)
 				}
 			}
 		}
@@ -373,10 +373,9 @@ func multiselectLab() *lab {
 	}, func(ctx context.Context, l *lab) h.Node {
 		v := kit.NewList("ber")
 		rows := rx.NewEqual(cityOptions(), nil)
-		loading, loadError := rx.New(l.b("loading")), rx.New(l.b("loadError"))
 		o := kit.MultiSelectOpts{Common: l.common(), Label: l.text("label"), Values: v, Options: cityOptions(), Placeholder: l.text("placeholder"),
-			Max: int(floatOf(l.s("max"))), Required: l.b("required"), Invalid: l.bFn("invalid"), Error: l.text("error"), Loading: loading.Get,
-			ChipLimit: int(floatOf(l.s("chipLimit"))), Filter: l.b("filter"), DropMissing: l.b("dropMissing"), LoadError: loadError.Get}
+			Max: int(floatOf(l.s("max"))), Required: l.b("required"), Invalid: l.bFn("invalid"), Error: l.text("error"), Loading: l.bFn("loading"),
+			ChipLimit: int(floatOf(l.s("chipLimit"))), Filter: l.b("filter"), DropMissing: l.b("dropMissing"), LoadError: l.bFn("loadError")}
 		if s := l.s("loadErrorText"); s != "" {
 			o.LoadErrorText = kit.Lit(s)
 		}
@@ -395,7 +394,6 @@ func multiselectLab() *lab {
 					l.logValue("OnInput")(query)
 				}
 				rows.Set(filterCities(query))
-				loading.Set(false)
 			}
 		} else if l.b("onInput") {
 			o.OnInput = l.logValue("OnInput")

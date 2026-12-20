@@ -64,3 +64,52 @@ export async function inlineControls(page, rtl = false) {
   assert.equal(await link.getAttribute("href"), null)
   assert.equal(await link.getAttribute("aria-disabled"), "true")
 }
+
+export async function suggestionControls(page) {
+  const $ = selector => page.locator(selector)
+  const multi = $("#lab-multiselect")
+  const select = page.getByRole("button", {name: "Select visible", exact: true})
+  await multi.fill("cai")
+  await multi.press("Tab")
+  assert.ok(await select.evaluate(el => document.activeElement === el))
+  await select.press("Enter")
+  const box = multi.locator("../..")
+  assert.equal(await box.getByRole("button", {name: /^Remove /}).count(), 2)
+  assert.equal(await box.getByText("1 added", {exact: true}).count(), 1)
+  await $("#param-multiselect-disabled").press("Space")
+  assert.ok(await select.isDisabled())
+  await $("#param-multiselect-disabled").press("Space")
+  for (const kind of ["combobox", "multiselect"]) {
+    const field = $("#lab-" + kind)
+    const toggle = flag => $("#param-" + kind + "-" + flag).press("Space")
+    for (const flag of ["loading", "loadError"]) {
+      await toggle(flag)
+      await field.fill("Cairo")
+      await field.press("ArrowDown")
+      assert.ok(!await field.getAttribute("aria-activedescendant"))
+      if (kind === "multiselect") assert.ok(await select.isDisabled())
+      await field.press("Enter")
+      assert.equal(await field.inputValue(), "Cairo")
+      assert.equal(await field.getAttribute("aria-expanded"), "true")
+      await field.press("Escape")
+      await toggle(flag)
+    }
+    await toggle("live")
+    await field.fill("cai")
+    assert.ok(await field.evaluate(el => document.activeElement === el))
+    await field.press("Home")
+    assert.ok(await field.evaluate(el => document.getElementById(el.getAttribute("aria-activedescendant"))?.textContent.includes("Cairo")))
+    await field.press("Enter")
+    if (kind === "combobox") {
+      assert.equal(await field.inputValue(), "Cairo")
+      await field.fill("osl")
+      await field.press("Escape")
+      await field.press("Tab")
+      assert.equal(await field.inputValue(), "Cairo")
+    } else {
+      assert.equal(await box.getByRole("button", { name: "Remove Berlin" }).count(), 1)
+      await field.press("Backspace")
+      assert.equal(await box.getByText("Cairo removed", {exact: true}).count(), 1)
+    }
+  }
+}

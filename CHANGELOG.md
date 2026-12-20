@@ -17,6 +17,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- MultiSelect keeps its filter when tabbing to Select visible. Disabled controls and pending or failed searches cannot add a batch. Selections keep their labels across filtered results.
+- Combobox and MultiSelect keep dismissed results closed after a refresh. Hidden suggestions cannot become active or commit during loading or failure. Both labs now respond to loading and error changes.
 - Link preserves hash routes in new tabs, retains safe relationships and exposes the localized new-tab hint once. Downloads keep their file URL.
 - Kbd exposes one reactive name for a shortcut. Use `kit.Chord` to parse literal plus keys in a sequence and apply platform modifier styles to every step.
 - Correcting an incomplete numeric draft now clears its parse error without marking an untouched field as touched.

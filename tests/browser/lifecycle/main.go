@@ -63,7 +63,7 @@ func main() {
 			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "leave"}, Href: "/away", Label: kit.Lit("Leave")}),
 			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "new-tab"}, Href: "/away", Target: kit.LinkBlank, Label: kit.Lit("Preview")}),
 			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "download"}, Href: "/file.csv", Download: "report.csv", Label: kit.Lit("Download")}),
-			thread(ctx))
+			thread(ctx), directory(ctx))
 	})
 	mux.Handle("/away", func(context.Context, *router.Context) h.Node { return h.P(h.ID("away"), h.Text(status.Get)) })
 	b := i18n.NewBundle("en")
@@ -73,6 +73,25 @@ func main() {
 	if err := app.New(mux, app.WithGlobalCSS(ds.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en"}, Bundle: b})).Mount("#app"); err != nil {
 		println(err.Error())
 	}
+}
+
+// directory lets Chromium deliver a response after focus changes without
+// depending on request timing. Values and spoken labels deliberately differ.
+func directory(ctx context.Context) h.Node {
+	options := make([]kit.Option, 50)
+	for i := range options {
+		options[i] = kit.Option{Value: strconv.Itoa(i), Label: kit.Lit("Destination " + strconv.Itoa(i)), Disabled: i == 4}
+	}
+	rows := rx.NewEqual(options, nil)
+	values := kit.NewList("0")
+	changes := rx.New(0)
+	return h.Div(h.ID("directory"),
+		kit.MultiSelect(ctx, kit.MultiSelectOpts{
+			Common: kit.Common{ID: "lookup"}, Label: kit.Lit("Destinations"), Values: values, OptionsFn: rows.Get, ChipLimit: 2,
+			OnChange: func([]string) { changes.Set(changes.Peek() + 1) },
+		}),
+		h.Button(h.ID("refresh"), h.Click(func() { rows.Set(options[:3]) }), h.T("Refresh")),
+		h.P(h.ID("count"), h.Text(func(t *rx.Track) string { return strconv.Itoa(changes.Get(t)) })))
 }
 
 func persist(ctx context.Context, v record) error {

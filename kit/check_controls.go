@@ -451,13 +451,13 @@ func (o ComboboxOpts) problems() []string {
 	if o.Value == nil {
 		p = append(p, nilSignal("Value", `rx.New("")`))
 	}
-	if len(o.Options) == 0 && !o.AllowCustom {
+	if len(o.Options) == 0 && !o.AllowCustom && o.OptionsFn == nil {
 		p = append(p, "Options is empty and AllowCustom is off, so there is nothing to choose")
 	}
 	if len(o.Options) > 0 {
 		p = append(p, optionProblems(o.Options)...)
 	}
-	if !o.AllowCustom {
+	if !o.AllowCustom && o.OptionsFn == nil {
 		p = append(p, strayValue(o.Value, o.Options)...)
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
@@ -465,11 +465,17 @@ func (o ComboboxOpts) problems() []string {
 
 func (o MultiSelectOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
-	p = append(p, optionProblems(o.Options)...)
+	if o.OptionsFn == nil || len(o.Options) > 0 {
+		p = append(p, optionProblems(o.Options)...)
+	}
 	if o.Values == nil {
 		p = append(p, nilSignal("Values", "kit.NewList()"))
 	} else {
-		p = append(p, strayValues(o.Values.Peek(), o.Options)...)
+		rows := o.Options
+		if o.OptionsFn != nil {
+			rows = nil
+		}
+		p = append(p, strayValues(o.Values.Peek(), rows)...)
 		if o.Max > 0 && len(o.Values.Peek()) > o.Max {
 			p = append(p, "Values holds "+strconv.Itoa(len(o.Values.Peek()))+" values, more than Max "+strconv.Itoa(o.Max))
 		}
