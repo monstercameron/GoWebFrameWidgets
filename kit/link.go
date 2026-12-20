@@ -41,27 +41,37 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
-	if o.OnClick != nil {
-		items = append(items, h.OnClick(func(h.Event) { o.OnClick() }))
-	}
 	items = append(items, describedBy(id, o.Common, false))
-	if o.Disabled != nil {
-		items = append(items, h.BindAttr("aria-disabled", boolStr(o.Disabled)), h.BindAttr("data-disabled", boolStr(o.Disabled)))
-	}
 	items = append(items, o.Attrs...)
+	// CSS alone leaves the link reachable via Enter and the router's
+	// delegated click handler. Remove the anchor while it has no destination.
+	passive := func(ctx context.Context) h.Node {
+		attrs := append(items[:len(items):len(items)], h.Role("link"), h.Aria("disabled", "true"), h.Data("disabled", "true"))
+		return h.Span(append(attrs, h.Span(cText.Sheet(), o.Label.Node(ctx)))...)
+	}
+	live := items[:len(items):len(items)]
+	if o.OnClick != nil {
+		live = append(live, h.OnClick(func(h.Event) { o.OnClick() }))
+	}
 	body := []h.Item{h.Span(cText.Sheet(), o.Label.Node(ctx))}
 	if o.External {
-		items = append(items, h.Target("_blank"), h.Rel("noopener noreferrer"))
+		live = append(live, h.Target("_blank"), h.Rel("noopener noreferrer"))
 		if !o.NoMark {
 			body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")))
 		}
 		body = append(body, h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
 	}
-	if o.Href == "" {
-		// Without a destination an anchor is not a link, so it is a plain span.
-		return o.Themed(h.Span(append(append([]h.Item{cLink.Sheet(), h.ID(id), o.SizeAttr(), h.Attr("data-disabled", "true")}, o.Attrs...), body...)...), false)
+	var node h.Node
+	switch {
+	case o.Href == "":
+		node = passive(ctx)
+	case o.Disabled == nil:
+		node = router.Link(o.Href, append(live, body...)...)
+	default:
+		node = h.IfElse(o.Disabled, passive, func(context.Context) h.Node {
+			return router.Link(o.Href, append(live, body...)...)
+		})
 	}
-	node := router.Link(o.Href, append(items, body...)...)
 	if !o.Description.Zero() {
 		return o.Themed(h.Fragment(node, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx))), false)
 	}

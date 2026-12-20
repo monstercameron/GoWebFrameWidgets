@@ -106,6 +106,7 @@ var controlRef = map[string][]refRow{
 		{"Placeholder", "kit.Text", "none", "Shown before a choice is made.", ""},
 		{"Required", "bool", "false", "Adds aria-required and a visible marker.", ""},
 		{"Searchable", "bool", "false", "Renders an a11y.Combobox with type-ahead filtering.", ""},
+		{"Clearable", "bool", "false", "Adds a button to clear the selection and report an empty value.", ""},
 		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
 		{"Error", "kit.Text", "none", "Message announced while Invalid.", ""},
 		{"OnChange", "func(string)", "nil", "Called after the value changes.", ""},
@@ -161,7 +162,9 @@ var controlRef = map[string][]refRow{
 	},
 	"number": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
-		{"Value", "*rx.Signal[float64]", "required", "Parsed value. Typing never rewrites the field under the cursor; it is clamped on blur.", ""},
+		{"Value", "*rx.Signal[float64]", "unless RawValue", "Parsed number, clamped on commit. Clearing keeps the last finite number.", ""},
+		{"RawValue", "*rx.Signal[string]", "nil", "Preserves blank and out-of-range edits for validation. Overrides Value.", ""},
+		{"OnInput", "func(string)", "nil", "Reports the current text after user edits, clearing or stepping.", ""},
 		{"Min", "*float64", "nil", "Lower bound. Use kit.F(0).", ""},
 		{"Max", "*float64", "nil", "Upper bound. Use kit.F(100).", ""},
 		{"Step", "float64", "1", "Increment for the arrow keys and the steppers.", ""},

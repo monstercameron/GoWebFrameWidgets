@@ -9,6 +9,11 @@ import (
 
 // ---- styles ----------------------------------------------------------------
 
+var (
+	fieldRow   = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs)") }}
+	fieldInput = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0") }}
+)
+
 const sizeBase = "--c-pad: var(--fw-pad-control-md); --c-py: var(--fw-control-py-md); --c-px: var(--fw-control-px-md); --c-text: var(--fw-text-base); --c-check: var(--fw-check-size); --c-sw-w: var(--fw-switch-w); --c-sw-h: var(--fw-switch-h); --c-icon: var(--fw-control-icon); "
 
 func sizeRules() []css.Rule {

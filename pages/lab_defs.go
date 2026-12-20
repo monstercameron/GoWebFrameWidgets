@@ -149,6 +149,7 @@ func selectLab() *lab {
 	return newLab("select", "Select", []*param{
 		textParam("label", "Label", "Instrument", false),
 		flagParam("searchable", "Searchable", false, true),
+		flagParam("clearable", "Clearable", false, true),
 		flagParam("groups", "Option groups", false, true),
 		flagParam("placeholder", "Placeholder", true, true),
 		flagParam("required", "Required", false, true),
@@ -157,7 +158,7 @@ func selectLab() *lab {
 		callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.SelectOpts{Common: l.common(), Label: l.text("label"), Value: rx.New(""), Searchable: l.b("searchable"), Required: l.b("required"),
+		o := kit.SelectOpts{Common: l.common(), Label: l.text("label"), Value: rx.New(""), Searchable: l.b("searchable"), Clearable: l.b("clearable"), Required: l.b("required"),
 			Invalid: l.bFn("invalid"), Error: l.text("error"),
 			Options: []kit.Option{{Value: "di", Label: kit.Lit("Dial indicator")}, {Value: "mc", Label: kit.Lit("Micrometer")},
 				{Value: "gb", Label: kit.Lit("Gauge blocks")}, {Value: "cp", Label: kit.Lit("Caliper"), Disabled: true}}}
@@ -178,12 +179,16 @@ func selectLab() *lab {
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
 		g.add("Value", "value // *rx.Signal[string]")
-		g.add("Options", `[]kit.Option{{Value: "di", Label: kit.Lit("Dial indicator")}, /* and the rest */}`)
 		if l.bT(t, "placeholder") {
 			g.add("Placeholder", quote("Choose one"))
 		}
 		if l.bT(t, "groups") {
 			g.add("Options", `[]kit.Option{{Value: "di", Label: kit.Lit("Dial indicator"), Group: kit.Lit("Measuring")}, /* and the rest */}`)
+		} else {
+			g.add("Options", `[]kit.Option{{Value: "di", Label: kit.Lit("Dial indicator")}, /* and the rest */}`)
+		}
+		if l.bT(t, "clearable") {
+			g.add("Clearable", "true")
 		}
 		if l.bT(t, "searchable") {
 			g.add("Searchable", "true")

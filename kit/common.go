@@ -104,8 +104,9 @@ func errorRegion(ctx context.Context, id string, invalid rx.Getter[bool], msg Te
 	if invalid == nil || msg.Zero() {
 		return h.Fragment()
 	}
-	return h.Div(h.Aria("live", "polite"), h.If(invalid, func(context.Context) h.Node {
-		return h.P(cError.Sheet(), h.ID(errID(id)), msg.Node(ctx))
+	// Keep the describedby target mounted before the first validation error.
+	return h.Div(h.ID(errID(id)), h.Aria("live", "polite"), h.If(invalid, func(context.Context) h.Node {
+		return h.P(cError.Sheet(), msg.Node(ctx))
 	}))
 }
 

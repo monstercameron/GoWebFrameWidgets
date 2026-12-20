@@ -7,6 +7,8 @@
 //   - Enable and disable: Disabled is a reactive getter; nil means enabled.
 //     Feature flags (Clearable, Searchable, Mixed, ReadOnly, Required, ...)
 //     switch behaviour on per control.
+//   - Select supports Clearable in native and searchable modes. NumberField
+//     accepts RawValue for optional numbers and OnInput to report each edit.
 //   - Accessibility: every control is labelled (visible Label, or AriaLabel),
 //     can carry a Description wired through aria-describedby, reports Invalid
 //     and Required state, and announces errors in a polite live region.
