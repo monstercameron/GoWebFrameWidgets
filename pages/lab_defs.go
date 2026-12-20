@@ -396,7 +396,9 @@ func textFieldLab() *lab {
 		if l.bT(t, "customCounter") {
 			g.add("Counter", `func(count, max int) kit.Text { return kit.Lit("Character count") }`)
 		}
-		if k := l.sT(t, "kind"); k != "text" {
+		if k := l.sT(t, "kind"); k == "url" {
+			g.add("Kind", "kit.KindURL")
+		} else if k != "text" {
 			g.add("Kind", "kit.Kind"+title(k))
 		}
 		if p := l.sT(t, "placeholder"); p != "" {

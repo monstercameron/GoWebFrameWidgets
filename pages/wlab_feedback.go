@@ -193,7 +193,7 @@ func spinnerLab() *lab {
 			g.yes("showLabel", "ShowLabel")
 			g.from("labelPosition", "LabelPosition", map[string]string{"below": "widgets.SpinnerLabelBelow"})
 			if v := map[string]string{"none": "widgets.GapNone", "xs": "widgets.GapXS", "md": "widgets.GapMD", "lg": "widgets.GapLG"}[g.val("gap")]; v != "" {
-				g.add("Gap", "&"+v)
+				g.add("Gap", "func() *widgets.Gap { v := "+v+"; return &v }()")
 			}
 			g.yes("still", "Still")
 			return g.call("Spinner", "SpinnerOpts")

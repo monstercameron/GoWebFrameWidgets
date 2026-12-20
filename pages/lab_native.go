@@ -455,7 +455,7 @@ func progressLab() *lab {
 			g.add("Max", m)
 		}
 		if l.sT(t, "format") == "amount" {
-			g.add("Format", "func(value, max float64) string { return format(value) + \" / \" + format(max) }")
+			g.add("Format", "func(value, max float64) string { return strconv.FormatFloat(value, 'f', 0, 64) + \" / \" + strconv.FormatFloat(max, 'f', 0, 64) }")
 		}
 		if l.bT(t, "indeterminate") {
 			g.add("Indeterminate", "true")
@@ -545,7 +545,11 @@ func meterLab() *lab {
 		}
 		g.add("Max", l.sT(t, "max"))
 		if u := l.sT(t, "format"); u != "percent" {
-			g.add("Format", "func(value float64) string { return format(value, "+quote(u)+") }")
+			precision := "1"
+			if u == "mm" {
+				precision = "2"
+			}
+			g.add("Format", "func(value float64) string { return strconv.FormatFloat(value, 'f', "+precision+", 64) + "+strconv.Quote(" "+u)+" }")
 		}
 		for _, f := range [][2]string{{"low", "Low"}, {"high", "High"}, {"optimum", "Optimum"}} {
 			if s := l.sT(t, f[0]); s != "none" {
@@ -554,7 +558,7 @@ func meterLab() *lab {
 		}
 		for _, f := range [][2]string{{"lowLabel", "LowLabel"}, {"midLabel", "MidLabel"}, {"highLabel", "HighLabel"}} {
 			if s := l.sT(t, f[0]); s != "" {
-				g.add(f[1], "kit.Lit("+quote(s)+")")
+				g.add(f[1], quote(s))
 			}
 		}
 		return l.watchCode(t) + g.render("kit.Meter(ctx, kit.MeterOpts")

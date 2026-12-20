@@ -278,10 +278,10 @@ func descriptionsLab() *lab {
 			g.add("Items", "[]widgets.Description{\n\t\t{Term: "+quote(g.val("term"))+", Value: "+quote(g.val("value"))+"},\n\t\t{Term: kit.Lit(\"Range\"), Value: kit.Lit(\"0 to 25 mm\")},\n\t\t{Term: kit.Lit(\"Resolution\"), Content: func(context.Context) h.Node { return widgets.Badge(ctx, widgets.BadgeOpts{Label: kit.Lit(\"Calibrated\"), Tone: widgets.ToneSuccess}) }},\n\t\t{Term: kit.Lit(\"Last checked\"), Value: kit.Lit(\"18 Dec 2026\"), Span: -1},\n\t}")
 			g.number("columns", "Columns", "1")
 			if g.val("rowGap") != "sm" {
-				g.add("RowGap", "func() *widgets.Gap { v := widgets.Gap("+quote(g.val("rowGap"))+"); return &v }()")
+				g.add("RowGap", "func() *widgets.Gap { v := widgets.Gap("+strconv.Quote(g.val("rowGap"))+"); return &v }()")
 			}
 			if g.val("columnGap") != "lg" {
-				g.add("ColumnGap", "func() *widgets.Gap { v := widgets.Gap("+quote(g.val("columnGap"))+"); return &v }()")
+				g.add("ColumnGap", "func() *widgets.Gap { v := widgets.Gap("+strconv.Quote(g.val("columnGap"))+"); return &v }()")
 			}
 			g.yes("inline", "Inline")
 			g.yes("bordered", "Bordered")

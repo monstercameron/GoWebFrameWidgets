@@ -536,7 +536,9 @@ func dataTableLab() *lab {
 			g.yes("dense", "Dense")
 			g.yes("striped", "Striped")
 			g.yes("sticky", "Sticky")
-			g.yes("busy", "Busy")
+			if g.has("busy") {
+				g.add("Busy", "rx.New(true).Get")
+			}
 			g.yes("noStack", "NoStack")
 			if g.has("facetValues") {
 				g.add("FacetValues", `map[string]*rx.Signal[string]{"gauge": gaugeFilter, "state": stateFilter}`)

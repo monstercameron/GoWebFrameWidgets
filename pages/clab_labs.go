@@ -2,10 +2,11 @@ package pages
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
+	"math"
 	"strconv"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -254,7 +255,7 @@ func lineLab() *lab {
 		}, func(t *rx.Track, l *lab) string {
 			g := chartSource(t, l)
 			g.str("title", "Title")
-			g.add("Series", "rx.Const(series) // []charts.Series; any getter works: signal.Get")
+			g.add("Series", xySeriesCode(seriesGetter(l, seriesPreset)(t)))
 			xyCode(g, true)
 			g.from("curve", "Curve", curveCode)
 			if l.sT(t, "gaps") == "break" {
@@ -324,7 +325,7 @@ func areaLab() *lab {
 		}, func(t *rx.Track, l *lab) string {
 			g := chartSource(t, l)
 			g.str("title", "Title")
-			g.add("Series", "rx.Const(series) // []charts.Series")
+			g.add("Series", xySeriesCode(seriesGetter(l, seriesPreset)(t)))
 			xyCode(g, true)
 			if l.sT(t, "curve") != "smooth" {
 				g.add("Curve", map[string]string{"linear": "charts.CurveLinear", "step": "charts.CurveStep"}[l.sT(t, "curve")])
@@ -381,7 +382,7 @@ func scatterLab() *lab {
 		}, func(t *rx.Track, l *lab) string {
 			g := chartSource(t, l)
 			g.str("title", "Title")
-			g.add("Series", "rx.Const(series) // []charts.Series")
+			g.add("Series", xySeriesCode(seriesGetter(l, scatterPreset)(t)))
 			if l.bT(t, "weights") {
 				g.add("Weights", "rx.Const([][]float64{{1, 2, 3, 4}, {2, 4, 6, 8}})")
 				g.str("weightTitle", "WeightTitle")
@@ -849,7 +850,7 @@ func histLab() *lab {
 		if l.sT(t, "samples") == "boundaries" {
 			g.add("Samples", "rx.Const([]float64{0, 10, 30})")
 		} else {
-			g.add("Samples", "rx.Const(samples) // []float64")
+			g.add("Samples", "rx.Const("+floatListCode(samplePreset(l.sT(t, "samples")))+")")
 		}
 		g.str("valueTitle", "ValueTitle")
 		g.number("bins", "Bins", "0")
@@ -986,6 +987,26 @@ func quotedList(values []string) string {
 		parts[i] = strconv.Quote(value)
 	}
 	return strings.Join(parts, ", ")
+}
+
+// xySeriesCode embeds the same sample points the preview uses, including
+// time coordinates and missing readings. Consumers need no private lab data.
+func xySeriesCode(series []charts.Series) string {
+	var b strings.Builder
+	b.WriteString("rx.Const([]charts.Series{")
+	for _, item := range series {
+		b.WriteString("\n\t\t{Name: " + quote(item.Name.Resolve(context.Background())) + ", Points: []charts.Point{")
+		for _, p := range item.Points {
+			y := strconv.FormatFloat(p.Y, 'f', -1, 64)
+			if math.IsNaN(p.Y) {
+				y = "math.NaN()"
+			}
+			b.WriteString("{X: " + strconv.FormatFloat(p.X, 'f', -1, 64) + ", Y: " + y + "}, ")
+		}
+		b.WriteString("}},")
+	}
+	b.WriteString("\n\t})")
+	return b.String()
 }
 
 func floatListCode(values []float64) string {

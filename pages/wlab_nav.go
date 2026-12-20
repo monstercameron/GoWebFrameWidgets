@@ -59,13 +59,13 @@ func menuEntriesCode(g *source, extras, checkable, radio bool) string {
 		rows = append(rows, `{ID: "hold", Label: kit.Lit("Hold peak"), Checked: hold.Get, OnSelect: toggleHold}`)
 	}
 	if radio {
-		rows = append(rows, `{ID: "metric", Label: kit.Lit("Metric"), Radio: true, Checked: unit.Is("metric"), OnSelect: setMetric}`,
-			`{ID: "imperial", Label: kit.Lit("Imperial"), Radio: true, Checked: unit.Is("imperial"), OnSelect: setImperial}`)
+		rows = append(rows, `{ID: "metric", Label: kit.Lit("Metric"), Radio: true, Checked: func(t *rx.Track) bool { return unit.Get(t) == "metric" }, OnSelect: setMetric}`,
+			`{ID: "imperial", Label: kit.Lit("Imperial"), Radio: true, Checked: func(t *rx.Track) bool { return unit.Get(t) == "imperial" }, OnSelect: setImperial}`)
 	}
 	if extras {
 		rows = append(rows, `{ID: "units", Label: kit.Lit("Units"), Children: []widgets.MenuEntry{
-			{ID: "metric", Label: kit.Lit("Metric"), Radio: true, Checked: unit.Is("metric"), OnSelect: setMetric},
-			{ID: "imperial", Label: kit.Lit("Imperial"), Radio: true, Checked: unit.Is("imperial"), OnSelect: setImperial},
+			{ID: "metric", Label: kit.Lit("Metric"), Radio: true, Checked: func(t *rx.Track) bool { return unit.Get(t) == "metric" }, OnSelect: setMetric},
+			{ID: "imperial", Label: kit.Lit("Imperial"), Radio: true, Checked: func(t *rx.Track) bool { return unit.Get(t) == "imperial" }, OnSelect: setImperial},
 		}}`, `{Separator: true}`)
 	}
 	rows = append(rows, `{ID: "delete", Label: kit.Lit("Delete log"), Tone: widgets.ToneDanger, OnSelect: remove}`)
@@ -109,7 +109,7 @@ func menuLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.str("triggerID", "TriggerID")
+			g.plain("triggerID", "TriggerID")
 			g.add("Icon", `"≡"`)
 			g.from("variant", "Variant", variantCode)
 			g.from("placement", "Placement", placementCode)
@@ -158,7 +158,7 @@ func contextMenuLab() *lab {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.add("Target", "func(ctx context.Context) h.Node { return h.Div(h.T("+strconv.Quote(g.val("target"))+")) }")
-			g.str("triggerID", "TriggerID")
+			g.plain("triggerID", "TriggerID")
 			if style := g.val("targetStyle"); style != "plain" {
 				g.add("TargetStyle", "widgets.ContextTarget"+strings.ToUpper(style[:1])+style[1:])
 			}
@@ -409,7 +409,7 @@ func paginationLab() *lab {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.add("Page", "page // *rx.Signal[int], starting at 1")
-			g.add("PagesFn", "pagesTotal.Get // rx.Getter[int], changes with the result count")
+			g.add("PagesFn", "pagesTotal // rx.Getter[int], changes with the result count")
 			g.number("siblings", "Siblings", "1")
 			g.number("boundaries", "Boundaries", "1")
 			g.yes("firstLast", "FirstLast")

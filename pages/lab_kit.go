@@ -472,7 +472,7 @@ func pinLab() *lab {
 		}
 		if l.sT(t, "groupSize") != "0" {
 			g.add("GroupSize", l.sT(t, "groupSize"))
-			g.add("Separator", quote(l.sT(t, "separator")))
+			g.add("Separator", strconv.Quote(l.sT(t, "separator")))
 		}
 		if n := l.sT(t, "length"); n != "6" {
 			g.add("Length", n)
@@ -861,7 +861,7 @@ func kbdLab() *lab {
 			g.add("Platform", "kit.KbdPlatform"+title(p))
 		}
 		if seq := l.sT(t, "sequence"); seq != "" {
-			g.add("Steps", "[]kit.KbdStep{{Keys: "+shortcutKeys(l.sT(t, "keys"))+", Label: kit.Lit("+quote(l.sT(t, "label"))+")}, {Keys: "+shortcutKeys(seq)+", Label: kit.Lit("+quote(seq)+")}}")
+			g.add("Steps", "[]kit.KbdStep{{Keys: "+shortcutKeys(l.sT(t, "keys"))+", Label: "+quote(l.sT(t, "label"))+"}, {Keys: "+shortcutKeys(seq)+", Label: "+quote(seq)+"}}")
 		}
 		return g.render("kit.Kbd(ctx, kit.KbdOpts")
 	})

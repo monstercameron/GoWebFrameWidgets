@@ -199,7 +199,7 @@ func (l *lab) commonCode(t *rx.Track) string {
 		parts = append(parts, "Size: kit.SizeLg")
 	}
 	if l.bT(t, "disabled") {
-		parts = append(parts, "Disabled: disabled /* rx.Getter[bool] */")
+		parts = append(parts, "Disabled: rx.New(true).Get")
 	}
 	if m := l.sT(t, "mode"); m != "inherit" {
 		parts = append(parts, "Mode: func(*rx.Track) string { return "+strconv.Quote(m)+" }")

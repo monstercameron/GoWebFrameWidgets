@@ -12,6 +12,10 @@ breaking change is a minor bump and is listed under **Breaking**.
 - Removed `ds.SX`, `ds.Decl`, `ds.Attr` and `ds.Hover`. Pass `css.Decls` to `css.Style`, `css.AttrSel` or `css.Hover`. Put base sheets before overriding declarations. See the [migration guide](docs/migrations/unreleased.md).
 - Use keyed option literals. Additional render callbacks on `widgets.ListItem` and `widgets.Description` require comparing IDs or application data instead of entire values.
 
+### Fixed
+
+- Lab snippets now compile as consumer Go across 2,870 configurations, with typed menu callbacks, correct field values and self-contained chart data.
+
 ### Added
 
 - Exact minor-unit `CurrencyField` and `Money`, plus `DurationField`, `MaskedInput`, `SignaturePad` and `TimeZoneSelect`.

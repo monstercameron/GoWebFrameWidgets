@@ -94,10 +94,10 @@ func formLab() *lab {
 			g.str("text", "Text")
 			g.add("Fields", "[]widgets.Field{\n\t\t{Name: \"name\", Label: kit.Lit(\"Name\"), Required: true, MinLength: 3, MaxLength: 80},\n\t\t{Name: \"email\", Kind: widgets.FieldEmail, Label: kit.Lit(\"Keeper's email\"), Required: true, Autocomplete: \"email\"},\n\t\t{Name: \"kind\", Kind: widgets.FieldSelect, Label: kit.Lit(\"Kind\"), Required: true, Options: kinds},\n\t\t{Name: \"other\", Label: kit.Lit(\"Which kind?\"), Required: true, Hidden: func(_ *rx.Track, values func(string) string) bool { return values(\"kind\") != \"other\" }, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node { value := rx.New(b.Value.Peek()); rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t)) }); return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Description: b.Help, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: b.Label, Value: value, Required: true, OnInput: b.Set}) }},\n\t\t{Name: \"range\", Kind: widgets.FieldNumber, Label: kit.Lit(\"Range (mm)\"), Min: kit.F(1), Max: kit.F(300), Default: \"25\"},\n\t\t{Name: \"checked\", Kind: widgets.FieldDate, Label: kit.Lit(\"Last checked\")},\n\t\t{Name: \"agree\", Kind: widgets.FieldCheckbox, Label: kit.Lit(\"It has been zeroed\"), Required: true},\n\t\t{Name: \"notes\", Kind: widgets.FieldTextarea, Label: kit.Lit(\"Notes\"), MaxLength: 200, Span: -1},\n\t}")
 			if v := g.val("rowGap"); v != "md" && v != "" {
-				g.add("RowGap", "widgets.Gap("+quote(v)+")")
+				g.add("RowGap", "widgets.Gap("+strconv.Quote(v)+")")
 			}
 			if v := g.val("columnGap"); v != "md" && v != "" {
-				g.add("ColumnGap", "widgets.Gap("+quote(v)+")")
+				g.add("ColumnGap", "widgets.Gap("+strconv.Quote(v)+")")
 			}
 			g.number("columns", "Columns", "1")
 			g.yes("live", "Live")
