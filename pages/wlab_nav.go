@@ -82,7 +82,7 @@ func menuPlacementCode(value string) string {
 func menuLab() *lab {
 	params := []*param{
 		content("label", "Label", "Actions"),
-		content("triggerID", "TriggerID", ""),
+		content("triggerID", "TriggerID", "sample-actions"),
 		variantParam("secondary"),
 		placementParam("bottom-start"),
 		toggle("iconOnly", "IconOnly", false),

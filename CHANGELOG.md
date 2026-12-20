@@ -14,6 +14,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Typed forms submit the bound record directly, clear stale number errors after correction, and preserve field-specific server messages.
 - Lab snippets now compile as consumer Go across 2,870 configurations, with typed menu callbacks, correct field values and self-contained chart data.
 
 ### Added

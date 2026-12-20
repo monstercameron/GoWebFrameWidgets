@@ -4,6 +4,7 @@ package widgets
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"testing/synctest"
 
@@ -69,7 +70,13 @@ func TestTypedFormBindingPreservesModelDuringIncompleteEdit(t *testing.T) {
 	if got := model.Peek().Price; got != 12.5 {
 		t.Fatalf("got model price %v, want 12.5 while edit is incomplete", got)
 	}
+	if got := binding.Error(rx.Untracked()); got == "" {
+		t.Fatal("incomplete edit did not set a parse error")
+	}
 	binding.Set("13.75")
+	if got := binding.Error(rx.Untracked()); got != "" {
+		t.Fatalf("got error %q after correcting the number, want none", got)
+	}
 	if got := model.Peek().Price; got != 13.75 {
 		t.Fatalf("got model price %v, want 13.75 after valid edit", got)
 	}
@@ -86,7 +93,17 @@ func TestTypedFormAsyncSubmitUsesAcceptedSnapshot(t *testing.T) {
 			return TypedForm(ctx, TypedFormOpts[typedFormIssueRecord]{Model: model, OnSubmit: func(_ context.Context, snapshot typedFormIssueRecord) error {
 				started <- snapshot.Price
 				return <-release
-			}, Form: FormOpts{Common: kit.Common{ID: "typed-save"}, Fields: []Field{{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}}, ResetLabel: kit.Lit("Reset")}, Fields: []TypedFormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: BindTypedField(validate.FloatFieldAdapter(price))}}})
+			}, Form: FormOpts{
+				Common: kit.Common{ID: "typed-save"}, ResetLabel: kit.Lit("Reset"),
+				OnSubmit: func(map[string]string) map[string]kit.Text {
+					t.Error("typed submit also invoked a metadata callback")
+					return nil
+				},
+				OnSubmitAsync: func(context.Context, map[string]string) error {
+					t.Error("typed submit dispatched two saves")
+					return nil
+				},
+			}, Fields: []TypedFormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: BindTypedField(validate.FloatFieldAdapter(price))}}})
 		})
 		form := dom.QueryAll("form")[0]
 		form.Submit()
@@ -128,7 +145,17 @@ func TestTypedFormAsyncErrorsApplyOnlyToCurrentTask(t *testing.T) {
 					return TypedForm(ctx, TypedFormOpts[typedFormIssueRecord]{Model: model, OnSubmit: func(context.Context, typedFormIssueRecord) error {
 						close(started)
 						return <-release
-					}, Form: FormOpts{Common: kit.Common{ID: "typed-save"}, Fields: []Field{{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}}, ResetLabel: kit.Lit("Reset")}, Fields: []TypedFormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: binding}}})
+					}, Form: FormOpts{
+						Common: kit.Common{ID: "typed-save"}, ResetLabel: kit.Lit("Reset"),
+						OnSubmit: func(map[string]string) map[string]kit.Text {
+							t.Error("typed submit also invoked a metadata callback")
+							return nil
+						},
+						OnSubmitAsync: func(context.Context, map[string]string) error {
+							t.Error("typed submit dispatched two saves")
+							return nil
+						},
+					}, Fields: []TypedFormField[typedFormIssueRecord]{{Field: Field{Name: "price", Kind: FieldNumber, Label: kit.Lit("Price")}, Binding: binding}}})
 				})
 				dom.QueryAll("form")[0].Submit()
 				<-started
@@ -142,6 +169,9 @@ func TestTypedFormAsyncErrorsApplyOnlyToCurrentTask(t *testing.T) {
 				synctest.Wait()
 				if got := price.Error(rx.Untracked()); got != tc.wantError {
 					t.Fatalf("got field error %q, want %q", got, tc.wantError)
+				}
+				if tc.wantError != "" && !strings.Contains(dom.HTML(), tc.wantError) {
+					t.Errorf("numeric field did not display the server error %q", tc.wantError)
 				}
 				if tc.reset && model.Peek().Price != 12.5 {
 					t.Fatalf("got reset value %v, want 12.5", model.Peek().Price)

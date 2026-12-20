@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -111,7 +112,6 @@ type FormOpts struct {
 	// OnSubmitAsync saves a validated snapshot outside the DOM event handler.
 	// A returned error may implement FieldErrors() map[string]string.
 	OnSubmitAsync func(context.Context, map[string]string) error
-	prepareAsync  func(map[string]string) (func(context.Context, map[string]string) error, func() bool, func(error))
 }
 
 // check is what is wrong with one value.
@@ -226,6 +226,18 @@ func fieldDisabledDuringSubmit(o FormOpts, f Field, state *FormState, async bool
 // Form builds a whole form from a list of fields, checks it, and hands you the
 // values.
 func Form(ctx context.Context, o FormOpts) h.Node {
+	return renderForm(ctx, o, nil)
+}
+
+// formSubmission captures state before dispatch leaves the event handler.
+// Only metadata-driven submissions require a map of string values.
+type formSubmission struct {
+	save     func(context.Context) error
+	current  func() bool
+	complete func(error)
+}
+
+func renderForm(ctx context.Context, o FormOpts, prepare func() formSubmission) h.Node {
 	if ds.Dev {
 		warn("Form", o.Common, o.problems())
 	}
@@ -234,7 +246,12 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 	if state == nil {
 		state = NewFormState(nil)
 	}
-	asyncEnabled := o.OnSubmitAsync != nil || o.prepareAsync != nil
+	asyncEnabled := o.OnSubmitAsync != nil || prepare != nil
+	if asyncEnabled {
+		if owner, ok := rx.OwnerFromContext(ctx); ok && owner != nil {
+			owner.OnCleanup(state.cancelTask)
+		}
+	}
 	state.prepare(o.Fields)
 	controls := make(map[string]*formControl, len(o.Fields))
 	focusField := func(name string) {
@@ -250,7 +267,10 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 			return
 		}
 		var wrong []string
-		values := make(map[string]string, len(o.Fields))
+		var values map[string]string
+		if o.OnSubmit != nil || o.OnSubmitAsync != nil {
+			values = make(map[string]string, len(o.Fields))
+		}
 		for _, f := range o.Fields {
 			if !f.named() {
 				continue
@@ -260,7 +280,9 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 				continue
 			}
 			v := state.Get(f.Name)
-			values[f.Name] = v
+			if values != nil {
+				values[f.Name] = v
+			}
 			why := controls[f.Name].check(f, v, state.Get)
 			state.SetError(f.Name, why)
 			if !why.Zero() {
@@ -284,23 +306,20 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 			focusField(first)
 			return
 		}
-		asyncSubmit := o.OnSubmitAsync
-		isCurrent := func() bool { return true }
-		complete := func(error) {}
-		if o.prepareAsync != nil {
-			asyncSubmit, isCurrent, complete = o.prepareAsync(values)
-		}
-		if asyncSubmit != nil {
+		if asyncEnabled {
+			submission := formSubmission{}
+			if prepare != nil {
+				submission = prepare()
+			} else {
+				snapshot := maps.Clone(values)
+				submission.save = func(ctx context.Context) error { return o.OnSubmitAsync(ctx, snapshot) }
+			}
 			taskID, taskCtx, started := state.startTask(ctx)
 			if !started {
 				return
 			}
-			snapshot := make(map[string]string, len(values))
-			for name, value := range values {
-				snapshot[name] = value
-			}
 			app.Go(taskCtx, func(taskCtx context.Context) {
-				err := asyncSubmit(taskCtx, snapshot)
+				err := submission.save(taskCtx)
 				var fieldErrors map[string]kit.Text
 				formError := kit.Text{}
 				if err != nil {
@@ -320,14 +339,16 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 						formError = kit.Lit(err.Error())
 					}
 				}
-				if !isCurrent() {
+				if submission.current != nil && !submission.current() {
 					state.finishTask(taskID, kit.Text{}, nil)
 					return
 				}
 				if !state.finishTask(taskID, formError, fieldErrors) {
 					return
 				}
-				complete(err)
+				if submission.complete != nil {
+					submission.complete(err)
+				}
 				if len(fieldErrors) > 0 {
 					names := make([]string, 0, len(fieldErrors))
 					for _, field := range o.Fields {
@@ -451,7 +472,7 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 // control and the form's text value the same.
 func (o FormOpts) field(ctx context.Context, f Field, state *FormState, id string, control *formControl) h.Node {
 	value := state.Value(f.Name)
-	c := kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: fieldDisabledDuringSubmit(o, f, state, o.OnSubmitAsync != nil || o.prepareAsync != nil), Description: f.Help, Attrs: []h.Item{h.Ref(&control.ref)}}
+	c := kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: fieldDisabledDuringSubmit(o, f, state, o.OnSubmitAsync != nil), Description: f.Help, Attrs: []h.Item{h.Ref(&control.ref)}}
 	invalid := func(t *rx.Track) bool { return !c.IsDisabled(t) && !state.Error(t, f.Name).Zero() }
 	why := kit.Fn(func(t *rx.Track) string {
 		e := state.Error(t, f.Name)

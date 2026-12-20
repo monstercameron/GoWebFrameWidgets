@@ -24,7 +24,18 @@ type TypedBinding[T any] struct {
 // the construction site. Passing an adapter for the wrong field type fails to
 // compile where its TypedField is registered.
 func BindTypedField[T any, V any](adapter *validate.StringFieldAdapter[T, V]) TypedBinding[T] {
-	return TypedBinding[T]{Value: adapter, Set: adapter.Set, Error: adapter.Error, MarkTouched: adapter.MarkTouched}
+	return TypedBinding[T]{
+		Value: adapter, Error: adapter.Error, MarkTouched: adapter.MarkTouched,
+		Set: func(raw string) {
+			// An untouched adapter can retain a previous parse error after a
+			// successful edit. Revalidate on correction without marking clean
+			// first edits as touched.
+			if adapter.Error(rx.Untracked()) != "" && !adapter.IsTouched(rx.Untracked()) {
+				adapter.MarkTouched()
+			}
+			adapter.Set(raw)
+		},
+	}
 }
 
 // TypedFormField describes one typed value and its presentation. Render uses
@@ -36,6 +47,8 @@ type TypedFormField[T any] struct {
 }
 
 // TypedFormOpts configures a Form backed by validate.TypedForm[T].
+// Model is required. Form supplies layout and field lifecycle options.
+// Fields and OnSubmit replace their counterparts in Form, including OnSubmitAsync.
 type TypedFormOpts[T any] struct {
 	Form     FormOpts
 	Model    *validate.TypedForm[T]
@@ -48,7 +61,7 @@ type TypedFormOpts[T any] struct {
 // parsing succeeds, so an incomplete edit cannot modify the typed record.
 func TypedForm[T any](ctx context.Context, o TypedFormOpts[T]) h.Node {
 	if o.Model == nil {
-		return Form(ctx, o.Form)
+		return h.Fragment()
 	}
 	fields := make([]Field, 0, len(o.Fields))
 	for _, typed := range o.Fields {
@@ -114,39 +127,38 @@ func TypedForm[T any](ctx context.Context, o TypedFormOpts[T]) h.Node {
 			priorReset()
 		}
 	}
-	if o.OnSubmit != nil {
-		priorSubmit := o.Form.OnSubmit
-		o.Form.OnSubmit = func(values map[string]string) map[string]kit.Text {
-			if priorSubmit != nil {
-				return priorSubmit(values)
-			}
-			return nil
-		}
-		o.Form.prepareAsync = func(map[string]string) (func(context.Context, map[string]string) error, func() bool, func(error)) {
-			snapshot := o.Model.Peek()
-			fieldSnapshot := make(map[string]string, len(o.Fields))
-			for _, field := range o.Fields {
-				if field.Binding.Value != nil {
-					fieldSnapshot[field.Field.Name] = field.Binding.Value.Peek()
-				}
-			}
-			return func(ctx context.Context, _ map[string]string) error {
-					return o.OnSubmit(ctx, snapshot)
-				}, func() bool {
-					for _, field := range o.Fields {
-						if expected, ok := fieldSnapshot[field.Field.Name]; ok && field.Binding.Value.Peek() != expected {
-							return false
-						}
-					}
-					return true
-				}, func(err error) {
-					if err != nil {
-						o.Model.ApplyRPCError(err)
-					}
-				}
-		}
+	// The typed callback is the sole submission path. The nested options
+	// configure the shared presentation and field lifecycle only.
+	o.Form.OnSubmit = nil
+	o.Form.OnSubmitAsync = nil
+	if o.OnSubmit == nil {
+		return renderForm(ctx, o.Form, nil)
 	}
-	return Form(ctx, o.Form)
+	return renderForm(ctx, o.Form, func() formSubmission {
+		snapshot := o.Model.Peek()
+		raw := make([]string, len(o.Fields))
+		for i, field := range o.Fields {
+			if value := field.Binding.Value; value != nil {
+				raw[i] = value.Peek()
+			}
+		}
+		return formSubmission{
+			save: func(ctx context.Context) error { return o.OnSubmit(ctx, snapshot) },
+			current: func() bool {
+				for i, field := range o.Fields {
+					if value := field.Binding.Value; value != nil && value.Peek() != raw[i] {
+						return false
+					}
+				}
+				return true
+			},
+			complete: func(err error) {
+				if err != nil {
+					o.Model.ApplyRPCError(err)
+				}
+			},
+		}
+	})
 }
 
 func typedDefaultField(ctx context.Context, f Field, b FieldBinding) h.Node {
@@ -185,7 +197,7 @@ func typedDefaultField(ctx context.Context, f Field, b FieldBinding) h.Node {
 }
 
 func typedAdapterError(kind FieldKind, message string) kit.Text {
-	if kind == FieldNumber || kind == FieldSlider {
+	if (kind == FieldNumber || kind == FieldSlider) && (message == "must be a valid number" || message == "must be a whole number") {
 		return kit.Msg("wg.err.number")
 	}
 	return kit.Lit(message)

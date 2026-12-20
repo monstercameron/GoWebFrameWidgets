@@ -158,6 +158,12 @@ Start with `Container` and `Stack`. Add a dismissible `Banner`, a `Hero` with
 an action and a visual, then a `FeatureGrid` of cards. The landing example
 on `/layouts` shows the composition at multiple widths using stock tokens.
 
+Use `MenuOpts.TriggerID` for a menu button and `Common.ID` for its wrapper.
+Keep those IDs unique. Use `ContextMenuOpts.TriggerID` for a context target
+and `BarMenu.TriggerID` for each menubar command. The widget owns the
+trigger ID, `aria-controls`, `aria-expanded` and panel `aria-labelledby`
+relationship. Leave those attributes out of `Common.Attrs`.
+
 Use `Form` for metadata-driven fields. Its `OnSubmit` receives a
 `map[string]string`. For a typed record, connect
 `validate.TypedForm` adapters through `widgets.BindTypedField` to

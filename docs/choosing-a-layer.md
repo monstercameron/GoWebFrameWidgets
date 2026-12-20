@@ -14,7 +14,7 @@ Install the [design tokens and catalogues](../README.md#use-it-in-your-app) once
 ## Forms
 
 - **A filter dialog or a form defined by metadata** fits `widgets.Form`. Each active named field contributes a string. Keep names stable, validate at the application boundary and return field errors under the same names. Hidden and disabled fields are omitted.
-- **A bill, invoice or customer record** benefits from `validate.NewTypedForm` and typed lenses. Bind each string adapter with `widgets.BindTypedField` and render it with `widgets.TypedForm` for the standard layout. Parsing, dirty state and reset belong to the typed model. Incomplete numeric edits stay in the adapter until parsing succeeds.
+- **A bill, invoice or customer record** benefits from `validate.NewTypedForm` and typed lenses. Bind each string adapter with `widgets.BindTypedField` and render it with `widgets.TypedForm` for the standard layout. Parsing, dirty state and reset belong to the typed model. Only the record callback runs when you use `TypedForm`. A `TypedBinding[Invoice]` cannot be assigned to a `TypedFormField[Customer]`. The compiler rejects the mismatched record types. Incomplete numeric edits stay in the adapter until parsing succeeds.
 - **Saving data** can use `FormOpts.OnSubmitAsync` for a validated snapshot and cancellable context. Use `OnSubmit` for immediate field errors. Avoid blocking DOM event handlers on IndexedDB or RPC. See the framework discussions on [typed submission](https://github.com/monstercameron/GoWebFrameWerks/issues/76) and [development checks](https://github.com/monstercameron/GoWebFrameWerks/issues/75).
 
 ## Collections

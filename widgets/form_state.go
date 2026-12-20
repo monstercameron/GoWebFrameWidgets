@@ -112,9 +112,6 @@ func (s *FormState) Reset() {
 }
 
 func (s *FormState) startTask(ctx context.Context) (uint64, context.Context, bool) {
-	if owner, ok := rx.OwnerFromContext(ctx); ok && owner != nil {
-		owner.OnCleanup(s.cancelTask)
-	}
 	s.taskMu.Lock()
 	defer s.taskMu.Unlock()
 	if s.taskCancel != nil {

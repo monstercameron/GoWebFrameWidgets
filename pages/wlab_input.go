@@ -147,33 +147,32 @@ func typedFormDemo(ctx context.Context) h.Node {
 		return ""
 	}))
 	dateBinding := widgets.BindTypedField(checked.StringAdapter(func(s string) (string, error) { return s, nil }, func(s string) string { return s }))
-	text := func(ctx context.Context, b widgets.FieldBinding, label kit.Text, kind kit.TextKind) h.Node {
-		value := rx.New(b.Value.Peek())
-		rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t)) })
-		return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: label, Value: value, Kind: kind, OnInput: b.Set})
-	}
 	fields := []widgets.TypedFormField[typedFormLabRecord]{
-		{Field: widgets.Field{Name: "limit", Kind: widgets.FieldNumber, Label: kit.Lit("Limit")}, Binding: limitBinding, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node {
-			return text(ctx, b, kit.Lit("Limit"), kit.KindNumber)
-		}},
-		{Field: widgets.Field{Name: "confirmed", Kind: widgets.FieldCheckbox, Label: kit.Lit("Confirmed")}, Binding: confirmedBinding, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node {
-			value := rx.New(b.Value.Peek() == "true")
-			rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t) == "true") })
-			return kit.Checkbox(ctx, kit.CheckboxOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: b.Label, Checked: value, OnChange: func(v bool) {
-				if v {
-					b.Set("true")
-				} else {
-					b.Set("")
-				}
-			}})
-		}},
-		{Field: widgets.Field{Name: "checked", Kind: widgets.FieldDate, Label: kit.Lit("Checked on")}, Binding: dateBinding, Render: func(ctx context.Context, b widgets.FieldBinding) h.Node {
-			value := rx.New(b.Value.Peek())
-			rx.WatchSync(ctx, func(t *rx.Track) { value.Set(b.Value.Get(t)) })
-			return kit.DateField(ctx, kit.DateFieldOpts{Common: kit.Common{ID: b.ID, Disabled: b.Disabled, Attrs: []h.Item{h.Ref(b.Ref)}}, Label: b.Label, Value: value, OnChange: b.Set})
-		}},
+		{Field: widgets.Field{Name: "limit", Kind: widgets.FieldNumber, Label: kit.Msg("lab.record.limit"), Required: true}, Binding: limitBinding},
+		{Field: widgets.Field{Name: "confirmed", Kind: widgets.FieldCheckbox, Label: kit.Msg("lab.record.confirmed")}, Binding: confirmedBinding},
+		{Field: widgets.Field{Name: "checked", Kind: widgets.FieldDate, Label: kit.Msg("lab.record.date")}, Binding: dateBinding},
 	}
-	return widgets.TypedForm(ctx, widgets.TypedFormOpts[typedFormLabRecord]{Model: model, Fields: fields, Form: widgets.FormOpts{Title: kit.Lit("Typed record form"), Text: kit.Lit("Number edits stay in the adapter until they parse."), Columns: 3, ErrorSummary: true, ResetLabel: kit.Lit("Reset")}})
+	saved := rx.New("")
+	return h.Div(widgets.TypedForm(ctx, widgets.TypedFormOpts[typedFormLabRecord]{
+		Model: model, Fields: fields,
+		Form: widgets.FormOpts{
+			Common: kit.Common{ID: "demo-typed-record"}, Title: kit.Msg("lab.record.title"),
+			Text: kit.Msg("lab.record.hint"), Columns: 3, ErrorSummary: true,
+			ResetLabel: kit.Msg("lab.record.reset"),
+			OnReset:    func() { saved.Set("") },
+			OnChange:   func(string, string) { saved.Set("") },
+		},
+		OnSubmit: func(ctx context.Context, record typedFormLabRecord) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			saved.Set(strconv.FormatFloat(record.Limit, 'f', -1, 64))
+			return nil
+		},
+	}), h.Div(ds.Muted, h.ID("demo-typed-result"), h.Role("status"),
+		h.If(func(t *rx.Track) bool { return saved.Get(t) != "" }, func(ctx context.Context) h.Node {
+			return h.Span(kit.Msg("lab.record.saved").Node(ctx), h.T(" "), h.Text(saved.Get))
+		})))
 }
 
 func calendarLab() *lab {

@@ -252,3 +252,14 @@ restore the caret after inserting a variable. Browser offsets count UTF-16
 code units, so the editor translates them to Go byte offsets before editing.
 [Framework issue #79](https://github.com/monstercameron/GoWebFrameWerks/issues/79)
 tracks a typed replacement and testkit support.
+
+## FW-031 — Corrected numeric input keeps an earlier parse error
+
+[Framework issue #82](https://github.com/monstercameron/GoWebFrameWerks/issues/82)
+
+An untouched `validate.FloatFieldAdapter` accepts a valid correction after
+an incomplete number but retains the previous error on v1.7.0 and v1.9.0.
+`widgets.BindTypedField` marks the field touched before the next edit when
+an error is present, so the adapter refreshes validation. The browser suite
+covers entering a minus sign, correcting it, saving the typed record and
+resetting all three controls.

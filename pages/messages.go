@@ -21,7 +21,14 @@ func Catalog(locale string) map[string]string {
 }
 
 var messagesEN = map[string]string{
-	"w.title": "Widgets", "w.lead": "Whole pieces of an interface: dialogs, menus, forms, tables. Pick one, adjust it, and copy the Go code.",
+	"lab.record.limit":     "Limit",
+	"lab.record.confirmed": "Confirmed",
+	"lab.record.date":      "Last checked",
+	"lab.record.title":     "Typed record form",
+	"lab.record.hint":      "Incomplete numbers stay in the field until they can be parsed.",
+	"lab.record.reset":     "Reset",
+	"lab.record.saved":     "Saved limit",
+	"w.title":              "Widgets", "w.lead": "Whole pieces of an interface: dialogs, menus, forms, tables. Pick one, adjust it, and copy the Go code.",
 	"w.lab": "Widget lab", "w.pick": "Widget", "w.copied": "Code copied", "w.copyfail": "Could not copy. Select the code and copy it by hand.",
 
 	"ctl.title": "Controls",
@@ -68,7 +75,14 @@ var messagesEN = map[string]string{
 }
 
 var messagesES = map[string]string{
-	"w.title": "Widgets", "w.lead": "Piezas completas de una interfaz: diálogos, menús, formularios, tablas. Elige una, ajústala y copia el código Go.",
+	"lab.record.limit":     "Límite",
+	"lab.record.confirmed": "Confirmado",
+	"lab.record.date":      "Última revisión",
+	"lab.record.title":     "Formulario de registro tipado",
+	"lab.record.hint":      "Los números incompletos permanecen en el campo hasta que sean válidos.",
+	"lab.record.reset":     "Restablecer",
+	"lab.record.saved":     "Límite guardado",
+	"w.title":              "Widgets", "w.lead": "Piezas completas de una interfaz: diálogos, menús, formularios, tablas. Elige una, ajústala y copia el código Go.",
 	"w.lab": "Laboratorio de widgets", "w.pick": "Widget", "w.copied": "Código copiado", "w.copyfail": "No se pudo copiar. Selecciona el código y cópialo a mano.",
 
 	"ctl.title": "Controles",
@@ -115,7 +129,14 @@ var messagesES = map[string]string{
 }
 
 var messagesAR = map[string]string{
-	"w.title": "الأدوات", "w.lead": "أجزاء كاملة من الواجهة: مربعات حوار وقوائم ونماذج وجداول. اختر واحدة واضبطها وانسخ شيفرة Go.",
+	"lab.record.limit":     "الحد",
+	"lab.record.confirmed": "مؤكد",
+	"lab.record.date":      "آخر فحص",
+	"lab.record.title":     "نموذج سجل محدد النوع",
+	"lab.record.hint":      "تبقى الأرقام غير المكتملة في الحقل حتى تصبح صالحة.",
+	"lab.record.reset":     "إعادة تعيين",
+	"lab.record.saved":     "الحد المحفوظ",
+	"w.title":              "الأدوات", "w.lead": "أجزاء كاملة من الواجهة: مربعات حوار وقوائم ونماذج وجداول. اختر واحدة واضبطها وانسخ شيفرة Go.",
 	"w.lab": "مختبر الأدوات", "w.pick": "الأداة", "w.copied": "تم نسخ الشيفرة", "w.copyfail": "تعذر النسخ. حدد الشيفرة وانسخها يدويًا.",
 
 	"ctl.title": "عناصر التحكم",
