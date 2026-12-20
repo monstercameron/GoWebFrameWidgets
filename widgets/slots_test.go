@@ -140,3 +140,37 @@ func TestStatGridUsesTwoColumnsOnPhonesWhateverTheColumnCount(t *testing.T) {
 		t.Errorf("got only attribute-scoped phone rules %q, want one for the grid without Columns set", phone)
 	}
 }
+
+func TestMenuRadioEntriesAreRadioItems(t *testing.T) {
+	choice := rx.New("night")
+	entry := func(id string, radio bool) MenuEntry {
+		return MenuEntry{ID: id, Label: kit.Lit(id), Radio: radio, Checked: func(t *rx.Track) bool { return choice.Get(t) == id },
+			OnSelect: func() { choice.Set(id) }}
+	}
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Menu(ctx, MenuOpts{Label: kit.Lit("Theme"), Common: kit.Common{Attrs: []h.Item{h.TestID("trigger")}}, Items: []MenuEntry{
+			entry("day", true), entry("night", true), {ID: "hold", Label: kit.Lit("Hold"), Checked: rx.Const(true)}, entry("plain", false)}})
+	})
+	dom.ByTestID("trigger").Click()
+	dom.Flush()
+	roles := map[string]string{}
+	checked := map[string]string{}
+	for _, item := range dom.QueryAll("li") {
+		role, _ := item.Attr("role")
+		state, _ := item.Attr("aria-checked")
+		name := strings.TrimSpace(item.Text())
+		name = strings.TrimLeft(name, "\u2713\u25cf ")
+		roles[name], checked[name] = role, state
+	}
+	for name, want := range map[string]string{"day": "menuitemradio", "night": "menuitemradio", "Hold": "menuitemcheckbox", "plain": "menuitemcheckbox"} {
+		if roles[name] != want {
+			t.Errorf("got role %q for %s in %v, want %q", roles[name], name, roles, want)
+		}
+	}
+	if checked["night"] != "true" || checked["day"] != "false" {
+		t.Errorf("got aria-checked %v, want only night checked", checked)
+	}
+	if html := dom.HTML(); strings.Contains(html, `role="menuitemcheckbox" role=`) || strings.Contains(html, `role="menuitemradio" role=`) {
+		t.Errorf("got a repeated role attribute in %s", html)
+	}
+}

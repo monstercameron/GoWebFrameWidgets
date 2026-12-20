@@ -81,7 +81,7 @@ var widgetRef = map[string][]refRow{
 		{"Leading", "func(context.Context) h.Node", "nil", "Your own icon on the button; the caret is hidden.", ""},
 		{"Variant", "kit.Variant", "Primary", "How the button looks.", ""},
 		{"NoCaret", "bool", "false", "Hide the arrow.", ""},
-		{"Items", "[]widgets.MenuEntry", "required", "ID, Label, Icon, Shortcut, Disabled, Checked, Tone, Separator, Heading, OnSelect.", "checkable"},
+		{"Items", "[]widgets.MenuEntry", "required", "ID, Label, Icon, Shortcut, Disabled, Checked, Radio (the item is one choice of an exclusive group, so it is a radio item, not a checkbox), Tone, Separator, Heading, OnSelect.", "checkable"},
 		{"Placement", "a11y.Placement", "a11y.BottomStart", "Preferred side.", ""},
 		{"MatchWidth", "bool", "false", "At least as wide as the button.", ""},
 		{"NoLoop", "bool", "false", "Arrow keys stop at the first and last item.", ""},

@@ -14,6 +14,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 - `widgets.StatItem.Note` (a caption under the figure) and `Attrs` (extra attributes of the cell, such as a test id). `StatGrid` now has two columns on phones whatever `Columns` is, and long figures wrap, so a figure such as $1.3M no longer clips at 375 px. The StatGrid lab has Strip, Kind and lamp, and Note switches.
 
+- `widgets.MenuEntry.Radio`: one choice of an exclusive group, such as the language or the theme, is a `menuitemradio` with `aria-checked` and a dot as its mark, where a checkable entry is a `menuitemcheckbox` with a tick. Set it on every entry of the group; the Menu and ContextMenu labs have an Exclusive choice switch (FRAMEWORK_ERRORS FW-024).
+
 ### Changed
 - The Widgets page count line is now the plural "N of M widgets shown" (`wb.shown`); `wb.count` is gone.
 

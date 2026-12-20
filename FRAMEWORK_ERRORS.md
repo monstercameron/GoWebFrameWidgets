@@ -235,3 +235,14 @@ v1.6.27) are gone with their workarounds.
   selector, so the handler only runs while no field has the focus.
 - **Fixed by:** `Event.Target()` (tag name and editable flag), or an
   `h.Shortcut` option that skips events from editable targets.
+
+## FW-024: a menu item has no radio role
+
+- **Where:** `widgets/menu.go`, `MenuEntry.Radio`
+- **Problem:** `a11y.MenuItem` renders a checkable item with
+  `role="menuitemcheckbox"` only, so an exclusive choice, which WAI-ARIA gives
+  `menuitemradio`, cannot be told apart from independent toggles.
+- **Workaround:** the row gets `h.Role("menuitemradio")` after the item's own
+  attributes when `Radio` is set, which replaces the role; `aria-checked` is the
+  framework's.
+- **Fixed by:** a `Radio` (or `Role`) field on `a11y.MenuItem`.

@@ -14,7 +14,11 @@ import (
 )
 
 // MenuEntry is one row of a menu: a command, a checkable command, a heading or
-// a separator.
+// a separator. A checkable command with Radio set is one choice of an
+// exclusive group, such as the language: put the choices next to each other,
+// give each a Checked that is true only while it is the one in force, and set
+// Radio on every one of them. Screen readers then say "radio button" and not
+// "checkbox", which is what WAI-ARIA asks of an exclusive choice.
 type MenuEntry struct {
 	ID        string
 	Label     kit.Text
@@ -22,6 +26,7 @@ type MenuEntry struct {
 	Shortcut  string // shown as a hint; bind the key yourself
 	Disabled  rx.Getter[bool]
 	Checked   rx.Getter[bool] // non-nil makes it a checkable item
+	Radio     bool            // with Checked: one choice of an exclusive group
 	Tone      Tone            // ToneDanger for destructive commands
 	Separator bool            // a rule before the next command
 	Heading   bool            // Label titles the commands after it
@@ -112,14 +117,23 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 			}
 		}
 		row := []h.Item{menuRow.Sheet(), item(i), h.Attr("data-size", "md")}
+		if e.Radio && e.Checked != nil {
+			// The framework's menu only knows the checkbox role (FW-024); this role comes
+			// after its attributes, so it is the one that stays.
+			row = append(row, h.Role("menuitemradio"))
+		}
 		if e.Tone != ToneNeutral {
 			row = append(row, e.Tone.attr())
 		}
 		switch {
 		case e.Checked != nil:
+			mark := "\u2713" // a dot, not a tick, marks the one choice of a radio group
+			if e.Radio {
+				mark = "\u25cf"
+			}
 			row = append(row, h.Span(menuLead.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				if e.Checked(t) {
-					return "\u2713"
+					return mark
 				}
 				return e.Icon
 			})))
