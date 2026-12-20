@@ -75,10 +75,11 @@ func TestUploadQueueSSRMarkup(t *testing.T) {
 }
 
 func TestImportWizardDraftControlsAndOneShotCommit(t *testing.T) {
-	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "date"}, nil), Rows: rx.NewEqual([]ImportRow{
+	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "date"}, nil)}
+	state.SetRows([]ImportRow{
 		{ID: "one", Values: map[string]string{"date": "bad"}, Errors: map[string]kit.Text{"date": kit.Lit("Fix the date")}},
 		{ID: "duplicate", Values: map[string]string{"date": "2026-01-04"}, Duplicate: true, Included: true},
-	}, nil)}
+	})
 	commits, cancels := 0, 0
 	mux := router.New()
 	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
@@ -113,7 +114,7 @@ func TestImportWizardDraftControlsAndOneShotCommit(t *testing.T) {
 		t.Fatalf("step %d, want review step 1", state.Step.Peek())
 	}
 	clickIssueButton(t, dom, "Back")
-	if state.Step.Peek() != 0 || state.Rows.Peek()[0].Values["date"] != "2026-01-04" || state.Mappings.Peek()["source"] != "date" {
+	if state.Step.Peek() != 0 || state.Rows(rx.Untracked())[0].Values["date"] != "2026-01-04" || state.Mappings.Peek()["source"] != "date" {
 		t.Fatal("back navigation lost mapping or corrected row")
 	}
 	clickIssueButton(t, dom, "Continue")
@@ -129,7 +130,7 @@ func TestImportWizardDraftControlsAndOneShotCommit(t *testing.T) {
 	clickIssueButton(t, dom, "Resume review")
 	clickIssueButton(t, dom, "Finish")
 	clickIssueButton(t, dom, "Finish")
-	if got := state.Rows.Peek()[0]; got.Values["date"] != "2026-01-04" || len(got.Errors) != 0 {
+	if got := state.Rows(rx.Untracked())[0]; got.Values["date"] != "2026-01-04" || len(got.Errors) != 0 {
 		t.Fatalf("commit handler mutated draft %#v", got)
 	}
 	if state.Retry() || state.Correct("one", "date", "ignored") {
@@ -176,7 +177,8 @@ func TestImportWizardAndUploadQueueHydration(t *testing.T) {
 		t.Fatalf("hydrated upload rows %d, want 1", got)
 	}
 
-	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "date"}, nil), Rows: rx.NewEqual([]ImportRow{{ID: "row-1", Values: map[string]string{"date": "2026-01-04"}}}, nil)}
+	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "date"}, nil)}
+	state.SetRows([]ImportRow{{ID: "row-1", Values: map[string]string{"date": "2026-01-04"}}})
 	mux = router.New()
 	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 		return ImportWizard(ctx, ImportWizardOpts{Common: kit.Common{Attrs: []h.Item{h.Attr("data-owner", "wizard-test")}}, Label: kit.Lit("Import"), State: state, Columns: []ImportColumn{{ID: "source", Title: kit.Lit("Date"), Destinations: []ImportDestination{{ID: "date", Label: kit.Lit("Date"), Required: true}}}}})

@@ -109,6 +109,16 @@ It checks a delayed IndexedDB write and read, duplicate submission, navigation
 during a pending save and transcript scrolling. Native tests cover cancellation
 on reset and errors returned after the model has changed.
 
+## Import review
+
+Run `go test -tags production ./widgets -run '^$' -bench '^BenchmarkImportEdit$' -benchmem -benchtime=300ms -count=3`.
+The headless benchmark edits one visible field with 20 rows mounted in a
+100-row or 10,000-row draft. It excludes parsing, loading the batch, first
+render and the final commit snapshot. `TestImportRowsTrackOnlyTheEditedKey`
+verifies off-page corrections, totals, removal and reinsertion. Chromium
+checks the 10,000-row lab with two visible rows, a rejected leap day,
+correction, duplicate exclusion and the size of the final commit.
+
 ## Upload progress
 
 Run `go test -tags production ./widgets -run '^$' -bench '^BenchmarkMountedUploadProgress$' -benchmem -benchtime=200ms -count=3`.

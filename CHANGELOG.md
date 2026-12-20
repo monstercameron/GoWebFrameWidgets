@@ -17,6 +17,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- ImportWizard edits keyed rows and updates summary counts in blocks. Load a batch with `state.SetRows(rows)` and observe a single row with `state.Row(t, id)`. The lab includes a 10,000-row sample.
 - ReviewQueue now displays the same record it stages after keyboard or touch navigation. Saving preserves unstaged choices. Use `FormatValue` for custom value labels. Confirmation resets if the decisions change.
 - Field error text uses the high-contrast rose token so it remains legible on alternate panel backgrounds in light and dark themes.
 - ImportWizard validates edited cells through `ValidateCell`, separates excluded duplicates from invalid rows and locks canceled or committed drafts. Finish sends one independent snapshot. `StepperOpts.AdvanceDisabled` blocks Continue or Finish while keeping Back available.

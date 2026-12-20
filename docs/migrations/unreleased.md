@@ -6,6 +6,15 @@ Use GoWebFrameWerks and the fw CLI at v1.11.0 or newer. A corrected
 numeric draft no longer marks the field as touched before blur. Use
 `FormOpts.Live` for validation on every edit.
 
+## Staged imports
+
+Applications using the development version of `ImportWizardState` should
+replace the whole-slice `Rows` signal with `state.SetRows(rows)`. It copies
+the input and returns false for a locked draft or invalid IDs. Invalid IDs
+clear an editable batch so previously staged rows cannot be submitted in
+its place. Read a row with `state.Row(t, id)`, take a draft snapshot with
+`state.Rows(t)` or obtain only eligible rows with `state.Accepted()`.
+
 ## Custom styles
 
 The component options and tokens cover the stock designs. Applications that

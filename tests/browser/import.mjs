@@ -43,6 +43,23 @@ export async function importReview(page) {
   assert.ok(await button("Finish").isDisabled())
   assert.equal(await button("Resume review").count(), 0)
   assert.deepEqual((await log.innerText()).match(/OnCommit\(.+?\)/g), ["OnCommit(2 rows)"])
+
+  await page.locator("#param-importwizard-large").click()
+  await button("Continue").press("Enter")
+  assert.equal(await wizard.locator("tbody tr").count(), 2)
+  assert.match(await wizard.getByRole("status").innerText(), /Accepted rows: 9999 .*Needs review: 1/)
+  await date.fill("2026-02-29")
+  assert.equal(await date.getAttribute("aria-invalid"), "true")
+  await date.fill("2026-02-28")
+  assert.ok(await date.evaluate(el => el === document.activeElement))
+  assert.match(await wizard.getByRole("status").innerText(), /Accepted rows: 10000 .*Needs review: 0/)
+  await button("Next rows").press("Enter")
+  await button("Exclude duplicate row-3").press("Enter")
+  assert.equal(await wizard.locator("tbody tr").count(), 2)
+  assert.match(await wizard.getByRole("status").innerText(), /Accepted rows: 9999 .*Excluded rows: 1/)
+  await button("Finish").press("Enter")
+  assert.match(await log.innerText(), /OnCommit\(9999 rows\)/)
+  await page.locator("#param-importwizard-large").click()
 }
 
 export async function touchImport(page) {

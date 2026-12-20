@@ -40,8 +40,8 @@ func TestImportMappingRequiredDestination(t *testing.T) {
 func TestImportReviewControlledRows(t *testing.T) {
 	row := func(id, value string) ImportRow { return ImportRow{ID: id, Values: map[string]string{"date": value}} }
 	state := &ImportWizardState{Step: rx.New(1), Page: rx.New(1),
-		Mappings: rx.NewEqual(map[string]string{"posted": "date"}, nil),
-		Rows:     rx.NewEqual([]ImportRow{row("one", "A"), row("two", "B"), row("three", "C")}, nil)}
+		Mappings: rx.NewEqual(map[string]string{"posted": "date"}, nil)}
+	state.SetRows([]ImportRow{row("one", "A"), row("two", "B"), row("three", "C")})
 	mux := router.New()
 	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 		return ImportWizard(ctx, ImportWizardOpts{
@@ -77,33 +77,33 @@ func TestImportReviewControlledRows(t *testing.T) {
 	if got := len(state.Accepted()); got != 2 {
 		t.Fatalf("got %d eligible rows, want 2", got)
 	}
-	state.Rows.Set([]ImportRow{state.Rows.Peek()[2], row("one", "D")})
+	state.SetRows([]ImportRow{state.Rows(rx.Untracked())[2], row("one", "D")})
 	check("invalid", "D")
 	if state.Page.Peek() != 0 {
 		t.Fatal("page did not clamp after shrinking rows")
 	}
-	state.Rows.Set([]ImportRow{row("one", "E"), row("three", "F")})
+	state.SetRows([]ImportRow{row("one", "E"), row("three", "F")})
 	check("E", "F")
 	dom.QueryAll("tbody input")[1].Input("valid")
 	check("E", "valid")
 	for _, message := range []string{"First failure", "Replacement failure"} {
 		r := row("three", "valid")
 		r.Errors = map[string]kit.Text{"date": kit.Lit(message)}
-		state.Rows.Set([]ImportRow{r})
+		state.SetRows([]ImportRow{r})
 		if got := dom.QueryAll("tbody")[0].Text(); !strings.Contains(got, message) {
 			t.Errorf("got %q, want message %q", got, message)
 		}
 		clickIssueButton(t, dom, "Finish")
 	}
 	for _, rows := range [][]ImportRow{nil, {row("", "A")}, {row("same", "A"), row("same", "B")}} {
-		state.Rows.Set(rows)
+		state.SetRows(rows)
 		check()
 		if len(state.Accepted()) != 0 {
 			t.Fatal("ambiguous or empty batch accepted")
 		}
 		clickIssueButton(t, dom, "Finish")
 	}
-	state.Rows.Set([]ImportRow{row("three", "updated")})
+	state.SetRows([]ImportRow{row("three", "updated")})
 	check("updated")
 	state.SetMapping("posted", "")
 	check()
@@ -140,7 +140,8 @@ func BenchmarkImportEdit(b *testing.B) {
 			for i := range rows {
 				rows[i].ID = strconv.Itoa(i)
 			}
-			state := &ImportWizardState{Step: rx.New(1), Rows: rx.NewEqual(rows, nil), Mappings: rx.NewEqual(map[string]string{"source": "value"}, nil)}
+			state := &ImportWizardState{Step: rx.New(1), Mappings: rx.NewEqual(map[string]string{"source": "value"}, nil)}
+			state.SetRows(rows)
 			mux := router.New()
 			mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 				return ImportWizard(ctx, ImportWizardOpts{State: state, Label: kit.Lit("Import"), Columns: []ImportColumn{{ID: "source", Title: kit.Lit("Value"), Destinations: []ImportDestination{{ID: "value", Label: kit.Lit("Value")}}}}})
@@ -157,4 +158,113 @@ func BenchmarkImportEdit(b *testing.B) {
 			}
 		})
 	}
+}
+
+func TestImportRowsIsolatedAndLocked(t *testing.T) {
+	var state ImportWizardState
+	input := []ImportRow{{ID: "one", Values: map[string]string{"date": "initial"}, Errors: map[string]kit.Text{"date": kit.Lit("bad date")}}}
+	if !state.SetRows(input) {
+		t.Fatal("valid draft refused")
+	}
+	input[0].Values["date"] = "mutated"
+	delete(input[0].Errors, "date")
+	row, ok := state.Row(rx.Untracked(), "one")
+	if !ok || row.Values["date"] != "initial" || len(row.Errors) != 1 {
+		t.Fatalf("load retained external maps: %#v", row)
+	}
+	row.Values["date"] = "changed by reader"
+	delete(row.Errors, "date")
+	rows := state.Rows(rx.Untracked())
+	if rows[0].Values["date"] != "initial" || len(rows[0].Errors) != 1 {
+		t.Fatalf("Row exposed internal data: %#v", rows)
+	}
+	rows[0].Values["date"] = "another change"
+	delete(rows[0].Errors, "date")
+	if len(state.Accepted()) != 0 {
+		t.Fatal("snapshot mutation cleared the error")
+	}
+	if !state.Correct("one", "date", "valid") {
+		t.Fatal("correction rejected")
+	}
+	if got := state.Accepted(); len(got) != 1 || got[0].Values["date"] != "valid" {
+		t.Fatalf("got accepted %#v", got)
+	}
+	state.Cancel()
+	if state.SetRows(nil) || len(state.Accepted()) != 1 {
+		t.Fatal("canceled draft was replaced")
+	}
+	state.Retry()
+	if state.SetRows([]ImportRow{{ID: "a"}, {ID: "a"}}) || len(state.Rows(rx.Untracked())) != 0 {
+		t.Fatal("accepted duplicate keys or retained stale data")
+	}
+	if state.SetRows([]ImportRow{{ID: ""}}) || !state.badIDs.Peek() {
+		t.Fatal("accepted blank key")
+	}
+	if !state.SetRows(nil) || state.badIDs.Peek() {
+		t.Fatal("empty replacement left invalid ID state")
+	}
+}
+
+func TestImportRowsTrackOnlyTheEditedKey(t *testing.T) {
+	state := &ImportWizardState{Step: rx.New(1), Mappings: rx.NewEqual(map[string]string{"posted": "date"}, nil)}
+	rows := make([]ImportRow, 10000)
+	for i := range rows {
+		rows[i].ID = strconv.Itoa(i)
+	}
+	rows[9999].Errors = map[string]kit.Text{"date": kit.Lit("invalid")}
+	rows[9998].Duplicate = true
+	rows[9998].Included = true
+	state.SetRows(rows)
+	reads := 0
+	mux := router.New()
+	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
+		return h.Div(h.Span(h.ID("observed"), h.Text(func(t *rx.Track) string {
+			reads++
+			r, ok := state.Row(t, "0")
+			if !ok {
+				return "missing"
+			}
+			return r.Values["date"]
+		})), ImportWizard(ctx, ImportWizardOpts{State: state, Label: kit.Lit("Import"), PageSize: 2,
+			Columns: []ImportColumn{{ID: "posted", Title: kit.Lit("Posted"), Destinations: []ImportDestination{{ID: "date", Label: kit.Lit("Date")}}}},
+		}))
+	})
+	dom := testkit.RoundTripHydrate(t, widgetTestApp(mux), "/")
+	check := func(text string) {
+		t.Helper()
+		if got := dom.QueryAll("[role=status]")[0].Text(); !strings.Contains(got, text) {
+			t.Fatalf("got summary %q, want %q", got, text)
+		}
+		if n := len(dom.QueryAll("tbody input")); n != 2 {
+			t.Fatalf("got %d cells, want 2", n)
+		}
+	}
+	check("Accepted rows: 9999")
+	initial := reads
+	if !state.Correct("9999", "date", "corrected") {
+		t.Fatal("off-page correction rejected")
+	}
+	check("Accepted rows: 10000")
+	state.ExcludeDuplicate("9998")
+	check("Excluded rows: 1")
+	if reads != initial {
+		t.Fatalf("read unrelated row %d times", reads-initial)
+	}
+	state.Page.Set(4999)
+	if got := dom.QueryAll("tbody input")[1].Value(); got != "corrected" {
+		t.Fatalf("got last value %q, want corrected", got)
+	}
+	state.Correct("0", "date", "first")
+	if got := dom.QueryAll("#observed")[0].Text(); got != "first" {
+		t.Fatalf("got observed %q, want first", got)
+	}
+	state.SetRows([]ImportRow{{ID: "new"}})
+	if got := dom.QueryAll("#observed")[0].Text(); got != "missing" {
+		t.Fatalf("removed row still visible: %q", got)
+	}
+	state.SetRows([]ImportRow{{ID: "0", Values: map[string]string{"date": "restored"}}, {ID: "new"}})
+	if got := dom.QueryAll("#observed")[0].Text(); got != "restored" {
+		t.Fatalf("reinserted row missing: %q", got)
+	}
+	check("Accepted rows: 2")
 }

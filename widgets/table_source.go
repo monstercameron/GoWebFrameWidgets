@@ -116,7 +116,7 @@ func tableRecords[T any](ctx context.Context, source TableRowSource[T]) rx.Gette
 // tableBlocks bounds the number of row subscriptions per computation. A
 // single edit rechecks one block, and an unchanged projection stops there.
 // Structural changes dispose the previous blocks and their subscriptions.
-func tableBlocks[T, V any](ctx context.Context, records rx.Getter[[]tableRecord[T]], equal func(V, V) bool, project func(*rx.Track, []tableRecord[T]) V) rx.Getter[[]*rx.Memo[V]] {
+func tableBlocks[T, V any](ctx context.Context, records rx.Getter[[]T], equal func(V, V) bool, project func(*rx.Track, []T) V) rx.Getter[[]*rx.Memo[V]] {
 	const blockSize = 64
 	return rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []*rx.Memo[V] {
 		rows := records(t)

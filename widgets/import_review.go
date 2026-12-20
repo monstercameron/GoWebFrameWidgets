@@ -13,20 +13,23 @@ import (
 
 func importReviewPanel(ctx context.Context, o ImportWizardOpts, summary rx.Getter[importSummary]) h.Node {
 	s := o.State
-	last := func(t *rx.Track) int { return max(0, len(s.Rows.Get(t))-1) / o.PageSize }
+	last := func(t *rx.Track) int { return max(0, s.rows.Len(t)-1) / o.PageSize }
 	page := func(t *rx.Track) int { return min(max(s.Page.Get(t), 0), last(t)) }
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		if n := page(t); n != s.Page.Peek() {
 			s.Page.Set(n)
 		}
 	})
-	visible := func(t *rx.Track) []ImportRow {
-		if summary(t).badIDs {
+	// Only page and structural changes reconcile the table. Each cell reads
+	// its own row signal, including a replacement handle for a reused key.
+	type handle = rx.KeyedRow[string, ImportRow]
+	visible := func(t *rx.Track) []handle {
+		if s.badIDs.Get(t) {
 			return nil
 		}
-		rows := s.Rows.Get(t)
 		start := page(t) * o.PageSize
-		return rows[start : start+min(o.PageSize, len(rows)-start)]
+		end := start + min(o.PageSize, s.rows.Len(t)-start)
+		return s.rows.RowsRangeSnapshot(t, start, end)
 	}
 	accepted := kit.Msg("wg.import.accepted").Getter(ctx)
 	invalid := kit.Msg("wg.import.needs-review").Getter(ctx)
@@ -43,8 +46,9 @@ func importReviewPanel(ctx context.Context, o ImportWizardOpts, summary rx.Gette
 		headers = append(headers, h.Th(h.Attr("scope", "col"), column.Title.Node(ctx)))
 	}
 	headers = append(headers, h.Th(h.Attr("scope", "col"), kit.Msg("wg.import.duplicates").Node(ctx)))
-	body := h.ForSlice(visible, func(row ImportRow) string { return row.ID }, importRowEqual, func(ctx context.Context, row rx.Read[ImportRow], _ rx.Read[int]) h.Node {
-		id := row.Peek().ID
+	body := h.ForSlice(visible, func(r handle) string { return r.Key }, nil, func(ctx context.Context, ref rx.Read[handle], _ rx.Read[int]) h.Node {
+		id := ref.Peek().Key
+		row := func(t *rx.Track) ImportRow { return ref.Get(t).Item.Get(t) }
 		cells := []h.Item{h.Th(h.Attr("scope", "row"), h.T(id))}
 		for _, col := range o.Columns {
 			cells = append(cells, h.Td(importCellStyle.Sheet(), h.Key(func(t *rx.Track) string {
@@ -56,18 +60,18 @@ func importReviewPanel(ctx context.Context, o ImportWizardOpts, summary rx.Gette
 				return importCell(ctx, o, row, col, field)
 			})))
 		}
-		duplicate := h.If(func(t *rx.Track) bool { return row.Get(t).Duplicate }, func(ctx context.Context) h.Node {
+		duplicate := h.If(func(t *rx.Track) bool { return row(t).Duplicate }, func(ctx context.Context) h.Node {
 			include := kit.Msg("wg.import.include").Getter(ctx)
 			exclude := kit.Msg("wg.import.exclude").Getter(ctx)
 			action := func(t *rx.Track) string {
-				if row.Get(t).Included {
+				if row(t).Included {
 					return exclude(t)
 				}
 				return include(t)
 			}
 			common := inner(o.Common)
 			common.AriaLabel = kit.Fn(func(t *rx.Track) string { return action(t) + " " + id })
-			return kit.Button(ctx, kit.ButtonOpts{Common: common, Label: kit.Fn(action), OnClick: func() { s.includeDuplicate(id, !row.Peek().Included) }})
+			return kit.Button(ctx, kit.ButtonOpts{Common: common, Label: kit.Fn(action), OnClick: func() { s.includeDuplicate(id, !row(rx.Untracked()).Included) }})
 		})
 		return h.Tr(append(cells, h.Td(duplicate))...)
 	})
@@ -82,17 +86,17 @@ func importReviewPanel(ctx context.Context, o ImportWizardOpts, summary rx.Gette
 			kit.Button(ctx, kit.ButtonOpts{Common: next, Label: kit.Msg("wg.import.next-batch"), OnClick: func() { s.Page.Set(min(last(rx.Untracked()), page(rx.Untracked())+1)) }})))
 }
 
-func importCell(ctx context.Context, o ImportWizardOpts, row rx.Read[ImportRow], column ImportColumn, field string) h.Node {
-	id := row.Peek().ID
-	value := rx.New(row.Peek().Values[field])
-	rx.WatchSync(ctx, func(t *rx.Track) { value.Set(row.Get(t).Values[field]) })
+func importCell(ctx context.Context, o ImportWizardOpts, row rx.Getter[ImportRow], column ImportColumn, field string) h.Node {
+	id := row(rx.Untracked()).ID
+	value := rx.New(row(rx.Untracked()).Values[field])
+	rx.WatchSync(ctx, func(t *rx.Track) { value.Set(row(t).Values[field]) })
 	common := inner(o.Common)
 	label := column.Title.Getter(ctx)
 	common.AriaLabel = kit.Fn(func(t *rx.Track) string { return label(t) + " " + id })
 	return kit.TextField(ctx, kit.TextFieldOpts{
 		Common: common, Label: column.Title, Value: value,
-		Invalid: func(t *rx.Track) bool { return !row.Get(t).Errors[field].Zero() },
-		Error:   kit.Fn(func(t *rx.Track) string { return row.Get(t).Errors[field].Getter(ctx)(t) }),
+		Invalid: func(t *rx.Track) bool { return !row(t).Errors[field].Zero() },
+		Error:   kit.Fn(func(t *rx.Track) string { return row(t).Errors[field].Getter(ctx)(t) }),
 		OnInput: func(next string) {
 			if o.IsDisabled(rx.Untracked()) {
 				return

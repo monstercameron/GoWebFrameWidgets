@@ -3,7 +3,6 @@ package widgets
 import (
 	"context"
 	"maps"
-	"slices"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -39,14 +38,17 @@ type ImportRow struct {
 }
 
 // ImportWizardState holds mapping and staged rows across navigation. Its zero
-// value is usable, and Back never discards corrections or duplicate decisions.
+// value is usable. Load a draft with SetRows and use one state per batch.
+// Back preserves corrections and duplicate decisions.
 type ImportWizardState struct {
 	Step      *rx.Signal[int]
 	Page      *rx.Signal[int]
 	Mappings  *rx.Signal[map[string]string]
-	Rows      *rx.Signal[[]ImportRow]
 	Canceled  *rx.Signal[bool]
 	Committed *rx.Signal[bool]
+
+	rows   *rx.KeyedList[string, ImportRow]
+	badIDs *rx.Signal[bool]
 }
 
 func (s *ImportWizardState) init() {
@@ -59,8 +61,9 @@ func (s *ImportWizardState) init() {
 	if s.Mappings == nil {
 		s.Mappings = rx.NewEqual(map[string]string{}, nil)
 	}
-	if s.Rows == nil {
-		s.Rows = rx.NewEqual([]ImportRow(nil), nil)
+	if s.rows == nil {
+		s.rows = rx.NewKeyedListEqual(nil, func(row ImportRow) string { return row.ID }, importRowEqual)
+		s.badIDs = rx.New(false)
 	}
 	if s.Canceled == nil {
 		s.Canceled = rx.New(false)
@@ -109,24 +112,18 @@ func (s *ImportWizardState) edit(rowID, fieldID, value string, problem kit.Text)
 	if s.locked() {
 		return false
 	}
-	rows := s.Rows.Peek()
-	for i := range rows {
-		if rows[i].ID != rowID {
-			continue
+	return s.rows.UpdateKey(rowID, func(row *ImportRow) {
+		row.Values = cloneStringMap(row.Values)
+		row.Values[fieldID] = value
+		if !problem.Zero() || len(row.Errors) > 0 {
+			row.Errors = cloneTextMap(row.Errors)
+			if problem.Zero() {
+				delete(row.Errors, fieldID)
+			} else {
+				row.Errors[fieldID] = problem
+			}
 		}
-		rows = slices.Clone(rows)
-		rows[i].Values = cloneStringMap(rows[i].Values)
-		rows[i].Errors = cloneTextMap(rows[i].Errors)
-		rows[i].Values[fieldID] = value
-		if problem.Zero() {
-			delete(rows[i].Errors, fieldID)
-		} else {
-			rows[i].Errors[fieldID] = problem
-		}
-		s.Rows.Set(rows)
-		return true
-	}
-	return false
+	})
 }
 
 func cloneTextMap(src map[string]kit.Text) map[string]kit.Text {
@@ -147,16 +144,11 @@ func (s *ImportWizardState) includeDuplicate(rowID string, include bool) bool {
 	if s.locked() {
 		return false
 	}
-	rows := s.Rows.Peek()
-	for i := range rows {
-		if rows[i].ID == rowID && rows[i].Duplicate {
-			rows = slices.Clone(rows)
-			rows[i].Included = include
-			s.Rows.Set(rows)
-			return true
-		}
+	row, ok := s.rows.Peek(rowID)
+	if !ok || !row.Duplicate {
+		return false
 	}
-	return false
+	return s.rows.UpdateKey(rowID, func(row *ImportRow) { row.Included = include })
 }
 
 // MappingErrors reports missing required destinations and duplicate mappings.
@@ -246,69 +238,6 @@ func (s *ImportWizardState) Retry() bool {
 	return true
 }
 
-type importSummary struct {
-	accepted, invalid, excluded int
-	badIDs                      bool
-}
-
-// Retain only the validated IDs, so editing one cell does not rebuild a
-// uniqueness map or keep a previous batch of values and errors alive.
-func validImportIDs(rows []ImportRow, ids *[]string) bool {
-	if ids != nil && slices.EqualFunc(*ids, rows, func(id string, row ImportRow) bool { return id == row.ID }) {
-		return true
-	}
-	seen := make(map[string]struct{}, len(rows))
-	for _, row := range rows {
-		if _, exists := seen[row.ID]; exists || row.ID == "" {
-			return false
-		}
-		seen[row.ID] = struct{}{}
-	}
-	if ids == nil {
-		return true
-	}
-	*ids = make([]string, len(rows))
-	for i := range rows {
-		(*ids)[i] = rows[i].ID
-	}
-	return true
-}
-
-func summarizeImport(rows []ImportRow, ids *[]string) importSummary {
-	summary := importSummary{badIDs: !validImportIDs(rows, ids)}
-	for _, row := range rows {
-		switch {
-		case row.Duplicate && !row.Included:
-			summary.excluded++
-		case len(row.Errors) > 0:
-			summary.invalid++
-		default:
-			summary.accepted++
-		}
-	}
-	return summary
-}
-
-// Accepted returns an independent snapshot of included, error-free rows in
-// source order. Ambiguous or empty row IDs block the entire batch.
-func (s *ImportWizardState) Accepted() []ImportRow {
-	s.init()
-	rows := s.Rows.Peek()
-	summary := summarizeImport(rows, nil)
-	if summary.badIDs {
-		return nil
-	}
-	out := make([]ImportRow, 0, summary.accepted)
-	for _, row := range rows {
-		if (!row.Duplicate || row.Included) && len(row.Errors) == 0 {
-			row.Values = maps.Clone(row.Values)
-			row.Errors = maps.Clone(row.Errors)
-			out = append(out, row)
-		}
-	}
-	return out
-}
-
 // ImportWizardOpts parameterises ImportWizard.
 type ImportWizardOpts struct {
 	kit.Common
@@ -352,8 +281,7 @@ func ImportWizard(ctx context.Context, o ImportWizardOpts) h.Node {
 	o.Disabled = func(t *rx.Track) bool {
 		return base.IsDisabled(t) || o.State.Canceled.Get(t) || o.State.Committed.Get(t)
 	}
-	var ids []string
-	summary := rx.NewMemo(ctx, func(t *rx.Track) importSummary { return summarizeImport(o.State.Rows.Get(t), &ids) })
+	summary := o.State.summary(ctx)
 	problems := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) map[string]kit.Text {
 		o.State.Mappings.Get(t)
 		return o.State.MappingErrors(o.Columns)
@@ -365,7 +293,7 @@ func ImportWizard(ctx context.Context, o ImportWizardOpts) h.Node {
 		if o.State.Step.Get(t) == 0 {
 			return false
 		}
-		current := summary.Get(t)
+		current := summary(t)
 		return o.OnCommit == nil || current.badIDs || current.accepted == 0
 	}
 	steps := []Step{
@@ -373,7 +301,7 @@ func ImportWizard(ctx context.Context, o ImportWizardOpts) h.Node {
 			return len(o.State.MappingErrors(o.Columns)) == 0
 		}, Body: func(ctx context.Context) h.Node { return importMappingPanel(ctx, o, problems.Get) }},
 		{Title: kit.Msg("wg.import.review"), Body: func(ctx context.Context) h.Node {
-			return importReviewPanel(ctx, o, summary.Get)
+			return importReviewPanel(ctx, o, summary)
 		}},
 	}
 	items := []h.Item{importWizardStyle.Sheet(), h.ID(id), h.Role("group"), o.SizeAttr(), o.Label.Attr(ctx, "aria-label")}

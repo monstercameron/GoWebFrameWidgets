@@ -402,8 +402,10 @@ data before passing records to the client if users must never see it.
 
 Use `widgets.ImportWizard` with a separate `ImportWizardState` for each
 batch. Parse the file in your application, assign each row a unique,
-nonempty ID and key its values and errors by destination ID. Use
-`OnMapping` to update staged rows when the source mapping changes.
+nonempty ID and key its values and errors by destination ID. Pass the batch
+to `state.SetRows(rows)`. Use `OnMapping` to replace staged rows when the
+source mapping changes. Use `state.Row(t, id)` to observe one record and
+`state.Rows(t)` when you need a copy of the entire draft.
 The review shows 20 rows per page by default. Counts cover the full batch.
 
 Supply `ValidateCell` to recheck edits. Return a translated `kit.Text`
