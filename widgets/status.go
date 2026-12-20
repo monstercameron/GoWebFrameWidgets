@@ -43,7 +43,7 @@ var (
 			ds.Calm())
 	}}
 	spinnerRow = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: inline-flex; align-items: center; gap: var(--fw-space-sm); width: fit-content; max-width: 100%; min-width: 0; font-size: var(--c-text); color: var(--fw-fg)",
+		return kit.SizedSheet(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-sm); width: fit-content; max-width: 100%; min-width: 0; font-size: var(--c-text); color: var(--fw-fg)"),
 			css.AttrSel(`[data-label-position="below"]`, css.Decls("flex-direction: column; align-items: center; text-align: center")),
 			css.AttrSel(`[data-gap="none"]`, css.Decls("gap: 0")), css.AttrSel(`[data-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")),
 			css.AttrSel(`[data-gap="md"]`, css.Decls("gap: var(--fw-space-md)")), css.AttrSel(`[data-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")))
@@ -151,7 +151,7 @@ var (
 			ds.Calm())
 	}}
 	bones = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; font-size: var(--c-text)")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; font-size: var(--c-text)"))
 	}}
 )
 
@@ -248,7 +248,7 @@ const (
 
 var (
 	emptyStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xl) var(--fw-space-md); text-align: center; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xl) var(--fw-space-md); text-align: center; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)"),
 			css.AttrSel(`[data-compact="true"]`, css.Decls("padding: var(--fw-space-md); gap: var(--fw-space-xs)")),
 			css.AttrSel(`[data-bordered="true"]`, css.Decls("border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)")),
 			css.AttrSel(`[data-align="start"]`, css.Decls("align-items: flex-start; text-align: start")),
@@ -355,7 +355,7 @@ const (
 
 var (
 	badgeStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--c-text); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-normal); overflow-wrap: break-word; color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-full)",
+		return kit.SizedSheet(css.Decls("display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--c-text); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-normal); overflow-wrap: break-word; color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-full)"),
 			append(toneRules(),
 				css.AttrSel(`[data-variant="soft"]`, css.Decls("background: var(--w-tint)")),
 				css.AttrSel(`[data-variant="solid"]`, css.Decls("background: var(--w-solid, var(--fw-fg)); color: var(--fw-bg)")),
@@ -367,7 +367,7 @@ var (
 		return css.Style(css.Decls("flex: none; width: var(--fw-size-dot); height: var(--fw-size-dot); border-radius: var(--fw-radius-full); background: var(--w-tone)"))
 	}}
 	badgeRemove = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none)", pointerHover("background: var(--fw-subtle-hover)"), ds.TouchChip())
+		return plainButton(css.Decls("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none)"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.TouchChip())
 	}}
 	badgeAnchor = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: relative; display: inline-flex; max-width: 100%; min-width: 0; vertical-align: middle"))
@@ -464,7 +464,7 @@ type AvatarOpts struct {
 
 var (
 	avatarStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: relative; display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--c-text); background: var(--fw-surface-alt); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-full)",
+		return kit.SizedSheet(css.Decls("position: relative; display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--c-text); background: var(--fw-surface-alt); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-full)"),
 			append(toneRules(), css.AttrSel(`[data-background-tone]`, css.Decls("background: var(--w-tint); color: var(--w-tone)")), css.AttrSel(`[data-square="true"]`, css.Decls("border-radius: var(--fw-radius-md)")))...)
 	}}
 	avatarImage = ds.Lazy{Build: func() css.Sheet {

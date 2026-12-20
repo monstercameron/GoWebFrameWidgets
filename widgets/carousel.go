@@ -50,7 +50,7 @@ type CarouselOpts struct {
 
 var (
 	carouselStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)"))
 	}}
 	carouselView = ds.Lazy{Build: func() css.Sheet {
 		// Presence retains the outgoing slide during the fade. Stack both in
@@ -68,9 +68,9 @@ var (
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs)"))
 	}}
 	carouselDot = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: grid; place-items: center; flex: none; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; border-radius: var(--fw-radius-full)",
+		return plainButton(css.Decls("display: grid; place-items: center; flex: none; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; border-radius: var(--fw-radius-full)"),
 			css.AttrSel(`[aria-current="true"]`, css.Decls("--w-dot-fill: var(--fw-fg); --w-dot-scale: 1")),
-			pointerHover("background: var(--fw-subtle-hover)"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
 			css.Disabled(css.Background("none")))
 	}}
 	carouselMark = ds.Lazy{Build: func() css.Sheet {

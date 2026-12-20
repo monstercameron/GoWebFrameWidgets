@@ -70,7 +70,7 @@ const (
 var (
 	// The outer element carries the gutter and centres the column, so no margin is needed.
 	containerStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; justify-content: var(--w-column-align, center); width: 100%; min-width: 0; padding-inline: var(--w-gutter, var(--fw-gutter-site)); box-sizing: border-box; color: var(--fw-fg)",
+		return kit.SizedSheet(css.Decls("display: flex; justify-content: var(--w-column-align, center); width: 100%; min-width: 0; padding-inline: var(--w-gutter, var(--fw-gutter-site)); box-sizing: border-box; color: var(--fw-fg)"),
 			css.AttrSel(`[data-gutter="none"]`, css.Decls("--w-gutter: 0")), css.AttrSel(`[data-gutter="compact"]`, css.Decls("--w-gutter: var(--fw-space-sm)")), css.AttrSel(`[data-gutter="roomy"]`, css.Decls("--w-gutter: var(--fw-space-lg)")),
 			css.AttrSel(`[data-column-align="start"]`, css.Decls("--w-column-align: flex-start")), css.AttrSel(`[data-column-align="end"]`, css.Decls("--w-column-align: flex-end")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-gutter-narrow="none"]`, css.Decls("--w-gutter: 0")), css.AttrSel(`[data-gutter-narrow="compact"]`, css.Decls("--w-gutter: var(--fw-space-sm)")), css.AttrSel(`[data-gutter-narrow="roomy"]`, css.Decls("--w-gutter: var(--fw-space-lg)"))),
@@ -186,7 +186,7 @@ const (
 )
 
 var stackStyle = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: flex; flex-direction: column; --w-gap: var(--fw-space-md); --w-row-gap: var(--w-gap); --w-column-gap: var(--w-gap); row-gap: var(--w-row-gap); column-gap: var(--w-column-gap); min-width: 0; max-width: 100%; font-size: var(--fw-text-flow, var(--c-text)); color: var(--fw-fg)",
+	return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; --w-gap: var(--fw-space-md); --w-row-gap: var(--w-gap); --w-column-gap: var(--w-gap); row-gap: var(--w-row-gap); column-gap: var(--w-column-gap); min-width: 0; max-width: 100%; font-size: var(--fw-text-flow, var(--c-text)); color: var(--fw-fg)"),
 		css.AttrSel(`[data-gap="none"]`, css.Decls("--w-gap: 0")), css.AttrSel(`[data-gap="xs"]`, css.Decls("--w-gap: var(--fw-space-xs)")), css.AttrSel(`[data-gap="sm"]`, css.Decls("--w-gap: var(--fw-space-sm)")),
 		css.AttrSel(`[data-gap="lg"]`, css.Decls("--w-gap: var(--fw-space-lg)")), css.AttrSel(`[data-gap="xl"]`, css.Decls("--w-gap: var(--fw-space-xl)")), css.AttrSel(`[data-gap="links"]`, css.Decls("--w-gap: var(--fw-space-links)")),
 		css.AttrSel(`[data-row="true"]`, css.Decls("flex-direction: row; align-items: center")),
@@ -292,7 +292,7 @@ const (
 
 var (
 	dividerStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-muted); font-size: var(--fw-text-sm)",
+		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-muted); font-size: var(--fw-text-sm)"),
 			css.AttrSel(`[data-label-align="start"]`, css.Decls("justify-content: flex-start")), css.AttrSel(`[data-label-align="center"]`, css.Decls("justify-content: center")), css.AttrSel(`[data-label-align="end"]`, css.Decls("justify-content: flex-end")),
 			css.AttrSel(`[data-label-gap="none"]`, css.Decls("gap: 0")), css.AttrSel(`[data-label-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")), css.AttrSel(`[data-label-gap="md"]`, css.Decls("gap: var(--fw-space-md)")), css.AttrSel(`[data-label-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")), css.AttrSel(`[data-label-gap="xl"]`, css.Decls("gap: var(--fw-space-xl)")),
 			css.AttrSel(`[data-vertical="true"]`, css.Decls("flex-direction: column; align-self: stretch; min-height: var(--fw-control-icon)")))
@@ -391,7 +391,7 @@ const (
 
 var (
 	specStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; grid-template-columns: var(--fw-cols-spec); gap: var(--fw-space-md) var(--fw-space-column); min-width: 0; padding-top: var(--fw-space-rule); border-top: var(--fw-line-rule); color: var(--fw-fg); font-size: var(--fw-text-flow, var(--c-text))",
+		return kit.SizedSheet(css.Decls("display: grid; grid-template-columns: var(--fw-cols-spec); gap: var(--fw-space-md) var(--fw-space-column); min-width: 0; padding-top: var(--fw-space-rule); border-top: var(--fw-line-rule); color: var(--fw-fg); font-size: var(--fw-text-flow, var(--c-text))"),
 			css.AttrSel(`[data-heading-width="equal"]`, css.Decls("grid-template-columns: var(--fw-cols-two)")), css.AttrSel(`[data-heading-width="compact"]`, css.Decls("grid-template-columns: var(--fw-cols-bench)")),
 			css.AttrSel(`[data-full="true"]`, css.Decls("grid-template-columns: var(--fw-cols-one)")),
 			css.AttrSel(`[data-rule-style="none"]`, css.Decls("border-top: none")), css.AttrSel(`[data-rule-style="subtle"]`, css.Decls("border-top: var(--fw-line-subtle)")), css.AttrSel(`[data-rule-style="strong"]`, css.Decls("border-top: var(--fw-line-rule)")), css.AttrSel(`[data-rule-style="heavy"]`, css.Decls("border-top: var(--fw-line-heavy)")),
@@ -590,7 +590,7 @@ var (
 	heroStyle = ds.Lazy{Build: func() css.Sheet {
 		// Use a single selector per layout. A missing slot must not leave a
 		// named grid area behind, since it would still contribute a row gap.
-		return sized("display: grid; grid-template-columns: var(--fw-cols-one); gap: var(--fw-space-lg) var(--fw-space-hero); min-width: 0; padding-bottom: var(--fw-space-md); font-size: var(--fw-text-flow, var(--c-text)); color: var(--fw-fg)",
+		return kit.SizedSheet(css.Decls("display: grid; grid-template-columns: var(--fw-cols-one); gap: var(--fw-space-lg) var(--fw-space-hero); min-width: 0; padding-bottom: var(--fw-space-md); font-size: var(--fw-text-flow, var(--c-text)); color: var(--fw-fg)"),
 			css.GridTemplateAreas(`"copy"`),
 			css.AttrSel(`[data-tracks="controls"]`, css.Decls("grid-template-areas: 'copy' 'controls'")),
 			css.AttrSel(`[data-tracks="visual"]`, css.Decls("grid-template-columns: var(--fw-cols-hero); grid-template-areas: 'copy visual'")),

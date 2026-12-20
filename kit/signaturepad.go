@@ -43,11 +43,11 @@ type SignaturePadOpts struct {
 }
 
 var signaturePadSheet = ds.Lazy{Build: func() css.Sheet {
-	return csx("display: grid; width: 100%; min-width: 0; gap: var(--fw-space-sm); color: var(--fw-fg)")
+	return SizedSheet(css.Decls("display: grid; width: 100%; min-width: 0; gap: var(--fw-space-sm); color: var(--fw-fg)"))
 }}
 
 var signaturePadCanvas = ds.Lazy{Build: func() css.Sheet {
-	return csx("display: block; width: 100%; aspect-ratio: var(--fw-ratio-well); min-height: var(--fw-touch-target); overflow: hidden; border: var(--fw-line-default); border-radius: var(--fw-radius-sm); background: var(--fw-surface); color: var(--fw-fg); touch-action: none; cursor: crosshair",
+	return SizedSheet(css.Decls("display: block; width: 100%; aspect-ratio: var(--fw-ratio-well); min-height: var(--fw-touch-target); overflow: hidden; border: var(--fw-line-default); border-radius: var(--fw-radius-sm); background: var(--fw-surface); color: var(--fw-fg); touch-action: none; cursor: crosshair"),
 		css.Disabled(css.Decls("opacity: var(--fw-opacity-disabled); cursor: not-allowed")))
 }}
 

@@ -119,7 +119,7 @@ const (
 
 var (
 	installStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); box-sizing: border-box; min-width: 0; width: 100%; max-width: var(--w-copy-width, var(--fw-size-install)); padding: var(--fw-space-install); padding-inline-start: var(--fw-space-install-start); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm); font-size: var(--c-text); "+codeScope, css.AttrSel(`[data-width="full"]`, css.Decls("--w-copy-width: 100%")))
+		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); box-sizing: border-box; min-width: 0; width: 100%; max-width: var(--w-copy-width, var(--fw-size-install)); padding: var(--fw-space-install); padding-inline-start: var(--fw-space-install-start); background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-sm); font-size: var(--c-text); "+codeScope), css.AttrSel(`[data-width="full"]`, css.Decls("--w-copy-width: 100%")))
 	}}
 	installCode = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-family: var(--fw-font-code); font-size: var(--fw-text-sm)"), css.AttrSel(`[data-wrap="true"]`, css.Decls("white-space: pre-wrap; overflow-wrap: anywhere")), ds.FocusRing)
@@ -206,7 +206,7 @@ const (
 
 var (
 	blockStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("margin: 0; display: flex; flex-direction: column; min-width: 0; max-width: 100%; background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); font-size: var(--c-text); " + codeScope)
+		return kit.SizedSheet(css.Decls("margin: 0; display: flex; flex-direction: column; min-width: 0; max-width: 100%; background: var(--fw-code-bg); color: var(--fw-code-fg); border-radius: var(--fw-radius-md); font-size: var(--c-text); " + codeScope))
 	}}
 	blockHead = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-pad-code); border-bottom: var(--fw-line-subtle)"))

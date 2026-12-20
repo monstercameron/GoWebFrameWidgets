@@ -44,6 +44,9 @@ styled components, typed forms, keyed data and large lists.
 The development branch removes the `ds.SX`, `ds.Decl`, `ds.Attr` and
 `ds.Hover` helpers. Component users can keep using the built-in tokens
 and options. For custom sheets, use `css.Style(css.Decls("display: grid"))`.
+For controls that follow the kit size tokens, pass a framework rule to
+`kit.SizedSheet`, for example `kit.SizedSheet(css.DisplayFlex())`.
+
 Forms now accept a `validate.TypedForm[T]` and submit a record. Remove
 `FormState` and initialize the record with your defaults. See the
 [invoice example](#widgets) and [migration guide](docs/migrations/unreleased.md) for variant rules,

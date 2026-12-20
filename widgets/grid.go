@@ -28,7 +28,7 @@ type GridOpts struct {
 
 var (
 	gridContainer = ds.Lazy{Build: func() css.Sheet {
-		return sized("container-type: inline-size; min-width: 0; width: 100%; overflow-wrap: anywhere")
+		return kit.SizedSheet(css.Decls("container-type: inline-size; min-width: 0; width: 100%; overflow-wrap: anywhere"))
 	}}
 	gridTracks = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; grid-template-columns: var(--fw-cols-one); gap: var(--fw-space-md)"),

@@ -63,7 +63,7 @@ type ImageGalleryOpts struct {
 
 var (
 	imageGalleryRoot = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w-gallery-thumb)), 1fr)); gap: var(--w-gallery-gap); min-width: 0; color: var(--fw-fg); --w-gallery-thumb: var(--fw-size-slide); --w-gallery-gap: var(--fw-space-sm)",
+		return kit.SizedSheet(css.Decls("display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w-gallery-thumb)), 1fr)); gap: var(--w-gallery-gap); min-width: 0; color: var(--fw-fg); --w-gallery-thumb: var(--fw-size-slide); --w-gallery-gap: var(--fw-space-sm)"),
 			css.AttrSel(`[data-columns="compact"]`, css.Decls("--w-gallery-thumb: var(--fw-size-slide)")),
 			css.AttrSel(`[data-columns="roomy"]`, css.Decls("--w-gallery-thumb: var(--fw-size-panel)")),
 			css.AttrSel(`[data-gap="none"]`, css.Decls("--w-gallery-gap: 0")),
@@ -77,7 +77,7 @@ var (
 	imageGalleryTile = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; grid-template-rows: auto 1fr; width: 100%; min-width: 0; padding: 0; overflow: hidden; text-align: start; color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-default); border-radius: var(--fw-radius-md); font: inherit; cursor: pointer;"),
 			ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: var(--fw-focus-offset)")),
-			pointerHover("border-color: var(--fw-focus); background: var(--fw-subtle-hover)"),
+			pointerHover(css.Decls("border-color: var(--fw-focus); background: var(--fw-subtle-hover)")),
 			css.Active(css.Decls("transform: scale(var(--fw-scale-press))")), motion(css.Transition("var(--fw-transition-control)")))
 	}}
 	imageGalleryMedia = ds.Lazy{Build: func() css.Sheet {

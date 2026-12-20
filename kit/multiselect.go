@@ -309,13 +309,13 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 
 var (
 	cMultiBox = ds.Lazy{Build: func() css.Sheet {
-		return csx("flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text",
+		return SizedSheet(css.Decls("flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text"),
 			motion(css.Transition("var(--fw-transition-focus)")),
 			css.FocusWithin(css.Decls("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")))
 	}}
 	// The field inside the box has no frame of its own: the box is the frame.
 	cMultiIn = ds.Lazy{Build: func() css.Sheet {
-		return csx("flex: 1; min-width: var(--fw-size-chip-input); padding: var(--fw-space-2xs); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; outline: none",
+		return SizedSheet(css.Decls("flex: 1; min-width: var(--fw-size-chip-input); padding: var(--fw-space-2xs); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; outline: none"),
 			css.Media(ds.Coarse, css.Decls("font-size: var(--fw-text-lg)")))
 	}}
 )

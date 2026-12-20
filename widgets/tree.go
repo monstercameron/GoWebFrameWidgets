@@ -74,9 +74,9 @@ var (
 			css.AttrSel(`[data-indent="4"]`, css.Decls("padding-inline-start: var(--fw-space-xl)")))
 	}}
 	treeRow = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-xs); min-height: var(--c-icon); min-width: 0; padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: break-word",
+		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); min-height: var(--c-icon); min-width: 0; padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: break-word"),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")),
 			css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg)")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.Touch())
 	}}

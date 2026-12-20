@@ -22,7 +22,7 @@ import (
 // transitions, and attribute selectors can outrank a reduced-motion rule.
 func TestMotionPreferences(t *testing.T) {
 	for name, sheet := range map[string]css.Sheet{
-		"button": plainButton(""), "accordion": accMark.Sheet(), "tree": treeMark.Sheet(),
+		"button": plainButton(css.Decls("padding: 0")), "accordion": accMark.Sheet(), "tree": treeMark.Sheet(),
 		"carousel": carouselMark.Sheet(), "sort": sortMark.Sheet(), "drop": dropIcon.Sheet(),
 		"mode": modeBar.Sheet(), "navigation": navBarLink.Sheet(), "palette": paletteIn.Sheet(),
 		"step": stepDot.Sheet(), "lamp": statsLamp.Sheet(), "spinner": spinnerRing.Sheet(), "skeleton": bone.Sheet(),

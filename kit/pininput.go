@@ -228,9 +228,9 @@ var (
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); min-width: 0"))
 	}}
 	cPin = ds.Lazy{Build: func() css.Sheet {
-		return tcsx("flex: 0 1 var(--fw-size-pin); min-width: var(--c-icon); width: var(--fw-size-pin); max-width: 100%; min-height: var(--c-icon); padding: var(--fw-space-xs) 0; text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none",
+		return touchSheet(css.Decls("flex: 0 1 var(--fw-size-pin); min-width: var(--c-icon); width: var(--fw-size-pin); max-width: 100%; min-height: var(--c-icon); padding: var(--fw-space-xs) 0; text-align: center; font-family: var(--fw-font-code); font-size: var(--fw-text-xl); font-weight: var(--fw-weight-semibold); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none"),
 			motion(css.Transition("var(--fw-transition-focus)")),
-			pointerHover("border-color: var(--fw-fg)"),
+			pointerHover(css.Decls("border-color: var(--fw-fg)")),
 			css.Focus(css.Decls("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")),
 			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red)")),
 			css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")))

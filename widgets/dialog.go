@@ -107,7 +107,7 @@ var (
 			css.AttrSel(`[data-top="true"]`, css.Decls("align-items: start; padding-top: var(--fw-size-dialog-top)")))
 	}}
 	surface = ds.Lazy{Build: func() css.Sheet {
-		return sized("pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-pad-inset-lg); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); overflow-wrap: break-word")
+		return kit.SizedSheet(css.Decls("pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-pad-inset-lg); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); overflow-wrap: break-word"))
 	}}
 	modalBox = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(surface.Sheet(), css.Decls("width: 100%; max-width: var(--fw-size-dialog); max-height: 100%; border-radius: var(--fw-radius-lg)"),

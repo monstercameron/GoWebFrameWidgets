@@ -65,8 +65,8 @@ var (
 			css.AttrSel(`[data-list-height="tall"]`, css.Decls("max-height: var(--fw-size-table-tall)")))
 	}}
 	paletteRow = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer",
-			pointerHover("background: var(--fw-subtle-hover)"),
+		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[data-active="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg); --w-hint: var(--fw-bg)")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)))
 	}}

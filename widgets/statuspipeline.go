@@ -67,7 +67,7 @@ type StatusPipelineOpts struct {
 
 var (
 	statusPipelineStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-fg); font-size: var(--c-text)")
+		return kit.SizedSheet(css.Decls("display: grid; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-fg); font-size: var(--c-text)"))
 	}}
 	statusPipelineStages = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--fw-space-sm); min-width: 0"),

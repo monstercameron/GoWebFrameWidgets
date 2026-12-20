@@ -38,7 +38,7 @@ type AvatarGroupOpts struct {
 
 var (
 	avatarGroupStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: inline-flex; align-items: center; max-width: 100%; min-width: 0; gap: var(--c-avatar-gap, var(--fw-space-md))",
+		return kit.SizedSheet(css.Decls("display: inline-flex; align-items: center; max-width: 100%; min-width: 0; gap: var(--c-avatar-gap, var(--fw-space-md))"),
 			css.AttrSel(`[data-gap="xs"]`, css.Decls("--c-avatar-gap: var(--fw-space-xs)")),
 			css.AttrSel(`[data-gap="sm"]`, css.Decls("--c-avatar-gap: var(--fw-space-sm)")),
 			css.AttrSel(`[data-gap="md"]`, css.Decls("--c-avatar-gap: var(--fw-space-md)")),

@@ -5,15 +5,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
-
-func mediaNarrow(decls string) css.Rule { return css.Media(ds.BelowMD, css.Decls(decls)) }
 
 func title(s string) string {
 	if s == "" {

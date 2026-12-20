@@ -43,7 +43,7 @@ type IconOpts struct {
 }
 
 var iconStyle = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: inline-block; flex: none; width: var(--c-icon); height: var(--c-icon); color: currentColor; vertical-align: middle",
+	return kit.SizedSheet(css.Decls("display: inline-block; flex: none; width: var(--c-icon); height: var(--c-icon); color: currentColor; vertical-align: middle"),
 		css.AttrSel(`[data-mirror-rtl="true"]`, css.Decls("transform: scaleX(-1)")))
 }}
 

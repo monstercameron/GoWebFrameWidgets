@@ -60,7 +60,7 @@ const (
 
 var (
 	cardStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow-wrap: break-word",
+		return kit.SizedSheet(css.Decls("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow-wrap: break-word"),
 			append(toneRules(),
 				motion(css.Transition("var(--fw-transition-fill)")),
 				css.AttrSel(`[data-flat="true"]`, css.Decls("padding: 0; background: transparent; border: none")),
@@ -71,7 +71,7 @@ var (
 				css.AttrSel(`[data-ruled="true"]`, css.Decls("border: none; border-radius: 0; background: transparent")),
 				css.AttrSel(`[data-edge="true"]`, css.Decls("border-inline-start: var(--fw-border-width-accent) solid var(--w-tone)")),
 				css.AttrSel(`[data-link="true"]`, css.Decls("cursor: pointer")),
-				css.AttrSel(`[data-link="true"]`, pointerHover("border-color: var(--fw-border-strong)")),
+				css.AttrSel(`[data-link="true"]`, pointerHover(css.Decls("border-color: var(--fw-border-strong)"))),
 				css.AttrSel(`[data-horizontal="true"]`, css.Decls("flex-direction: row; align-items: flex-start; flex-wrap: wrap")),
 				css.FocusWithin(css.Decls("border-color: var(--fw-focus)")))...)
 	}}
@@ -220,7 +220,7 @@ var (
 			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, css.Decls("grid-template-columns: var(--fw-cols-one)"))),
 		}
 		rules = append(rules, featureGridResponsiveRules()...)
-		return sized("display: grid; grid-template-columns: var(--fw-cols-cards); gap: var(--fw-space-md); min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg)", rules...)
+		return kit.SizedSheet(css.Decls("display: grid; grid-template-columns: var(--fw-cols-cards); gap: var(--fw-space-md); min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg)"), rules...)
 	}}
 	featureGridCell = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; min-width: 0"), css.AttrSel(`[data-ruled="true"]`, css.Decls("background: var(--fw-bg)")))
@@ -335,7 +335,7 @@ const (
 
 var (
 	calloutStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-sm) var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-sm); overflow-wrap: break-word",
+		return kit.SizedSheet(css.Decls("display: flex; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-sm) var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-sm); overflow-wrap: break-word"),
 			append(toneRules(), css.AttrSel(`[data-variant="tint"]`, css.Decls("background: var(--w-tint)")), css.AttrSel(`[data-variant="quiet"]`, css.Decls("padding-inline: 0; background: transparent; border-color: transparent; border-inline-start: none")),
 				css.AttrSel(`[data-pad="none"]`, css.Decls("padding: 0")), css.AttrSel(`[data-pad="sm"]`, css.Decls("padding: var(--fw-space-sm)")),
 				css.AttrSel(`[data-pad="md"]`, css.Decls("padding: var(--fw-space-md)")), css.AttrSel(`[data-pad="lg"]`, css.Decls("padding: var(--fw-space-lg)")))...)
@@ -419,7 +419,7 @@ const (
 )
 
 var bannerStyle = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: flex; align-items: center; justify-content: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-gutter-site); font-size: var(--c-text); color: var(--fw-fg); background: var(--w-tint); border-bottom: var(--fw-border-width) solid var(--w-tone); text-align: center; overflow-wrap: break-word",
+	return kit.SizedSheet(css.Decls("display: flex; align-items: center; justify-content: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-gutter-site); font-size: var(--c-text); color: var(--fw-fg); background: var(--w-tint); border-bottom: var(--fw-border-width) solid var(--w-tone); text-align: center; overflow-wrap: break-word"),
 		append(toneRules(),
 			css.AttrSel(`[data-sticky="true"]`, css.Decls("position: sticky; top: 0; z-index: var(--fw-z-sticky)")),
 			css.AttrSel(`[data-offset="bar"]`, css.Decls("top: var(--fw-size-bar)")),
@@ -545,7 +545,7 @@ const (
 
 var (
 	statsStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; grid-template-columns: var(--fw-cols-stats); gap: var(--fw-border-width); margin: 0; padding: 0; min-width: 0; background: var(--fw-border); border: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)",
+		return kit.SizedSheet(css.Decls("display: grid; grid-template-columns: var(--fw-cols-stats); gap: var(--fw-border-width); margin: 0; padding: 0; min-width: 0; background: var(--fw-border); border: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)"),
 			css.AttrSel(`[data-columns="2"]`, css.Decls("grid-template-columns: var(--fw-cols-two)")),
 			css.AttrSel(`[data-columns="3"]`, css.Decls("grid-template-columns: var(--fw-cols-three)")),
 			css.AttrSel(`[data-strip="true"]`, css.Decls("grid-template-columns: var(--fw-cols-strip)")),

@@ -124,7 +124,7 @@ var modeBar = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-icon); height: var(--fw-size-bar-button); padding: var(--fw-pad-bar-button); font-family: var(--fw-font-body); font-size: var(--fw-text-md); font-weight: var(--fw-weight-medium); line-height: inherit; background: transparent; color: var(--fw-fg-soft); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); cursor: pointer"),
 		motion(css.Transition("var(--fw-transition-control)"), css.Active(css.Transform("scale(var(--fw-scale-press))"))),
 		css.Disabled(css.Decls(disabledLook+"; transform: none")),
-		pointerHover("border-color: var(--fw-border-strong); color: var(--fw-fg)"), ds.FocusRing)
+		pointerHover(css.Decls("border-color: var(--fw-border-strong); color: var(--fw-fg)")), ds.FocusRing)
 }}
 
 // modeIcon is the half-filled disc of the bar button.
@@ -136,7 +136,7 @@ func modeIcon() h.Node {
 }
 
 var modeGroup = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
+	return kit.SizedSheet(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)"))
 }}
 
 // Node renders the switch.

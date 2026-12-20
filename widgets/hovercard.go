@@ -55,7 +55,7 @@ const (
 
 var (
 	hoverTrigger = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: inline; padding: 0; color: var(--fw-fg); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--fw-border-strong); text-underline-offset: var(--fw-size-underline-offset)", pointerHover("color: var(--fw-blue)"))
+		return plainButton(css.Decls("display: inline; padding: 0; color: var(--fw-fg); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--fw-border-strong); text-underline-offset: var(--fw-size-underline-offset)"), pointerHover(css.Decls("color: var(--fw-blue)")))
 	}}
 	hoverCard = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(floating.Sheet(), css.Decls("width: var(--c-hover-w, var(--fw-size-hovercard)); max-width: calc(100vw - var(--fw-space-md) * 2); padding: var(--c-hover-pad, var(--fw-space-md)); display: flex; flex-direction: column; gap: var(--fw-space-xs)"),

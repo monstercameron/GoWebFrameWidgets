@@ -60,8 +60,8 @@ var (
 			css.AttrSel(`[data-vertical="true"]`, css.Decls("flex-direction: column")))
 	}}
 	stepButton = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)",
-			pointerHover("background: var(--fw-subtle-hover)"),
+		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls("cursor: default; color: var(--fw-muted)")))
 	}}
 	stepDot = ds.Lazy{Build: func() css.Sheet {

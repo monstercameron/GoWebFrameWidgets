@@ -6,16 +6,18 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
-// bsx builds a button sheet: the control sheet plus the shape, hover and press
-// variants every button variant shares.
-func bsx(decls string, extra ...css.Rule) css.Sheet {
-	return csx(decls, append(append([]css.Rule{}, extra...), btnFX()...)...)
+// buttonSheet adds the shared shape and interaction rules after each variant.
+func buttonSheet(base css.Rule, extra ...css.Rule) css.Sheet {
+	effects := btnFX()
+	rules := make([]css.Rule, 0, len(extra)+len(effects))
+	rules = append(rules, extra...)
+	return SizedSheet(base, append(rules, effects...)...)
 }
 
 func btnFX() []css.Rule {
-	lift := pointerHover("transform: translateY(var(--fw-motion-lift)); box-shadow: var(--fw-shadow-md)")
-	grow := pointerHover("transform: scale(var(--fw-scale-hover))")
-	glow := pointerHover("box-shadow: var(--fw-shadow-glow)")
+	lift := pointerHover(css.Decls("transform: translateY(var(--fw-motion-lift)); box-shadow: var(--fw-shadow-md)"))
+	grow := pointerHover(css.Decls("transform: scale(var(--fw-scale-hover))"))
+	glow := pointerHover(css.Decls("box-shadow: var(--fw-shadow-glow)"))
 	squash := css.Active(css.Decls("transform: scale(var(--fw-scale-squash-x), var(--fw-scale-squash-y)); box-shadow: var(--fw-shadow-inset)"))
 	return []css.Rule{
 		ds.Touch(),
@@ -34,7 +36,7 @@ func btnFX() []css.Rule {
 			css.AttrSel(`[data-press="squash"]`, squash)),
 		// Anchors styled as buttons do not match :disabled.
 		css.AttrSel(`[aria-disabled="true"]`, css.Decls(ctlDisabled),
-			pointerHover("transform: none; filter: none; box-shadow: none"),
+			pointerHover(css.Decls("transform: none; filter: none; box-shadow: none")),
 			css.Active(css.Decls("transform: none; filter: none; box-shadow: none"))),
 		css.Disabled(css.Decls("box-shadow: none")),
 	}

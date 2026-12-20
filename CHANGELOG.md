@@ -9,6 +9,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Breaking
 
+- Pass a framework `css.Rule` to `kit.SizedSheet`. Use `css.Decls` for a declaration list. The kit and widgets now use the same rule API for sizing, hover and narrow layouts.
 - The minimum framework and CLI version is v1.11.0. Menus use native radio roles and trigger IDs. Text selection now uses the portable framework API.
 - `widgets.Form[T]` requires a `validate.TypedForm[T]` model. Bind controls with `FormField[T]`. The public `FormState` map and its constructor have been removed. `OnSubmit` now receives a cancellable context and the whole record, including hidden and disabled values.
 - Removed `ds.SX`, `ds.Decl`, `ds.Attr` and `ds.Hover`. Pass `css.Decls` to `css.Style`, `css.AttrSel` or `css.Hover`. Put base sheets before overriding declarations. See the [migration guide](docs/migrations/unreleased.md).

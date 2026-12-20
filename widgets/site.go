@@ -65,7 +65,7 @@ type NavBarOpts struct {
 
 var (
 	navBarStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; justify-content: center; position: relative; z-index: var(--fw-z-sticky); background: var(--fw-bg); border-bottom: var(--fw-line-subtle); color: var(--fw-fg); font-size: var(--c-text)",
+		return kit.SizedSheet(css.Decls("display: flex; justify-content: center; position: relative; z-index: var(--fw-z-sticky); background: var(--fw-bg); border-bottom: var(--fw-line-subtle); color: var(--fw-fg); font-size: var(--c-text)"),
 			css.AttrSel(`[data-sticky="true"]`, css.Decls("position: sticky; top: 0")))
 	}}
 	navBarInner = ds.Lazy{Build: func() css.Sheet {
@@ -98,11 +98,11 @@ var (
 		return css.Style(css.Decls("padding: var(--fw-pad-nav-link); color: var(--fw-fg-soft); text-decoration: none; font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); border-radius: var(--fw-radius-sm); white-space: nowrap"),
 			css.Media(below("--fw-bp-narrow"), css.Decls("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
-			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)")), ds.FocusRing, ds.Touch())
 	}}
 	navBarCommand = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(navBarLink.Sheet(), css.Decls("appearance: none; border: 0; background: transparent; font: inherit; cursor: pointer"), pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch())
+		return css.Style(navBarLink.Sheet(), css.Decls("appearance: none; border: 0; background: transparent; font: inherit; cursor: pointer"), pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, ds.Touch())
 	}}
 	navBarMenu = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none; align-items: center; gap: var(--fw-space-xs); border: 0; padding: var(--fw-pad-control-sm); color: var(--fw-fg); background: transparent; font: inherit; cursor: pointer"), ds.FocusRing, ds.Touch(),
@@ -308,7 +308,7 @@ type FooterOpts struct {
 
 var (
 	footStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; padding-block: var(--fw-space-block); color: var(--fw-fg); font-size: var(--c-text)")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; padding-block: var(--fw-space-block); color: var(--fw-fg); font-size: var(--c-text)"))
 	}}
 	footBlock = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; grid-template-columns: var(--fw-cols-cells); gap: var(--fw-border-width); background: var(--fw-border); border: var(--fw-line-rule)"), css.AttrSel(`[data-variant="plain"]`, css.Decls("gap: var(--w-column-gap, var(--fw-space-md)); background: transparent; border: 0; grid-template-columns: var(--fw-cols-cards)")), css.AttrSel(`[data-column-gap="none"]`, css.Decls("--w-column-gap: 0")), css.AttrSel(`[data-column-gap="xs"]`, css.Decls("--w-column-gap: var(--fw-space-xs)")), css.AttrSel(`[data-column-gap="sm"]`, css.Decls("--w-column-gap: var(--fw-space-sm)")), css.AttrSel(`[data-column-gap="lg"]`, css.Decls("--w-column-gap: var(--fw-space-lg)")), css.AttrSel(`[data-column-gap="xl"]`, css.Decls("--w-column-gap: var(--fw-space-xl)")))
@@ -424,7 +424,7 @@ const (
 
 var (
 	shellStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)"),
 			css.AttrSel(`[data-embedded="true"]`, css.Decls("position: relative; min-height: 0")))
 	}}
 	shellBody = ds.Lazy{Build: func() css.Sheet {

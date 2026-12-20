@@ -79,7 +79,7 @@ type TabsOpts struct {
 
 var (
 	tabsRoot = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)"),
 			css.AttrSel(`[data-vertical="true"]`, css.Decls("flex-direction: row; align-items: flex-start; flex-wrap: wrap")))
 	}}
 	tabList = ds.Lazy{Build: func() css.Sheet {
@@ -91,9 +91,9 @@ var (
 			css.AttrSel(`[aria-orientation="vertical"]`, css.Decls("flex-direction: column; overflow-x: visible; flex: none; border-bottom: none")))
 	}}
 	tabButton = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); white-space: nowrap; font-weight: var(--fw-weight-medium); border-bottom: var(--fw-border-width-accent) solid transparent; color: var(--fw-muted)",
+		return plainButton(css.Decls("flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); white-space: nowrap; font-weight: var(--fw-weight-medium); border-bottom: var(--fw-border-width-accent) solid transparent; color: var(--fw-muted)"),
 			css.AttrSel(`[data-overflow="wrap"]`, css.Decls("flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere")),
-			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[data-block="true"]`, css.Decls("flex: 1")),
 			css.AttrSel(`[data-variant="line"]`, css.Decls("--w-on-line: var(--fw-fg)")),
 			css.AttrSel(`[data-variant="pill"]`, css.Decls("border-radius: var(--fw-radius-sm); border-bottom: none; --w-on-fg: var(--fw-bg); --w-on-bg: var(--fw-fg)")),

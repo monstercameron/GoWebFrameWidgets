@@ -47,7 +47,7 @@ type RecordRowOpts struct {
 }
 
 var recordRowStyle = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; padding: var(--fw-space-sm) var(--fw-space-md); color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-md); overflow-wrap: anywhere",
+	return kit.SizedSheet(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; padding: var(--fw-space-sm) var(--fw-space-md); color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-md); overflow-wrap: anywhere"),
 		append(toneRules(),
 			css.AttrSel(`[data-variant="compact"]`, css.Decls("padding-block: var(--fw-space-xs)")),
 			css.AttrSel(`[data-variant="divided"]`, css.Decls("border-block-end: var(--fw-line-subtle); border-radius: 0")),

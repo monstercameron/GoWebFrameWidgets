@@ -43,7 +43,7 @@ const (
 
 var (
 	statStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"),
 			append(toneRules(),
 				css.AttrSel(`[data-plain="true"]`, css.Decls("padding: 0; background: transparent; border: none")),
 				css.AttrSel(`[data-edge="true"]`, css.Decls("border-inline-start: var(--fw-border-width-accent) solid var(--w-tone)")))...)
@@ -144,7 +144,7 @@ type DescriptionsOpts struct {
 
 var (
 	descStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); row-gap: var(--w-row-gap, var(--fw-space-sm)); column-gap: var(--w-column-gap, var(--fw-space-lg)); min-width: 0; margin: 0; font-size: var(--c-text); color: var(--fw-fg); overflow-wrap: break-word",
+		return kit.SizedSheet(css.Decls("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); row-gap: var(--w-row-gap, var(--fw-space-sm)); column-gap: var(--w-column-gap, var(--fw-space-lg)); min-width: 0; margin: 0; font-size: var(--c-text); color: var(--fw-fg); overflow-wrap: break-word"),
 			css.AttrSel(`[data-columns="2"]`, css.Decls("--w-columns: 2")), css.AttrSel(`[data-columns="3"]`, css.Decls("--w-columns: 3")),
 			css.AttrSel(`[data-row-gap="none"]`, css.Decls("--w-row-gap: 0")), css.AttrSel(`[data-row-gap="xs"]`, css.Decls("--w-row-gap: var(--fw-space-xs)")), css.AttrSel(`[data-row-gap="sm"]`, css.Decls("--w-row-gap: var(--fw-space-sm)")),
 			css.AttrSel(`[data-row-gap="md"]`, css.Decls("--w-row-gap: var(--fw-space-md)")), css.AttrSel(`[data-row-gap="lg"]`, css.Decls("--w-row-gap: var(--fw-space-lg)")), css.AttrSel(`[data-row-gap="xl"]`, css.Decls("--w-row-gap: var(--fw-space-xl)")),
@@ -251,7 +251,7 @@ const (
 
 var (
 	lineStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg); overflow-wrap: break-word")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg); overflow-wrap: break-word"))
 	}}
 	lineItem = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(append([]css.Rule{css.Decls("display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--fw-space-sm)")}, toneRules()...)...)

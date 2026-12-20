@@ -134,7 +134,7 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 
 var (
 	discBox = ds.Lazy{Build: func() css.Sheet {
-		return csx("min-width: 0; overflow-wrap: break-word; background: var(--fw-surface-elev); color: var(--fw-fg); font-size: var(--c-text); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)",
+		return SizedSheet(css.Decls("min-width: 0; overflow-wrap: break-word; background: var(--fw-surface-elev); color: var(--fw-fg); font-size: var(--c-text); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			css.AttrSel(`[open]`, css.Decls("border-color: var(--fw-fg); --c-summary-fill: var(--fw-surface)")),
 			css.AttrSel(`[data-disabled="true"]`, css.Decls("transition: none; --c-summary-fill: transparent; --c-summary-hover: transparent")))
@@ -143,7 +143,7 @@ var (
 		return css.Style(css.Decls("padding: var(--c-pad); font-weight: var(--fw-weight-semibold); cursor: pointer; background: var(--c-summary-fill, transparent)"),
 			css.AttrSel(`[data-indicator="end"]`, css.Decls("list-style-position: inside; text-align: end")),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			pointerHover("background: var(--c-summary-hover, var(--fw-surface-hover))"), ds.FocusRing, ds.Touch(), css.AttrSel(`[aria-disabled="true"]`, css.Decls("cursor: not-allowed; transition: none")))
+			pointerHover(css.Decls("background: var(--c-summary-hover, var(--fw-surface-hover))")), ds.FocusRing, ds.Touch(), css.AttrSel(`[aria-disabled="true"]`, css.Decls("cursor: not-allowed; transition: none")))
 	}}
 	discBody = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--c-pad); border-top: var(--fw-line-subtle); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"))

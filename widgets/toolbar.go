@@ -39,7 +39,7 @@ type ToolbarOpts struct {
 
 var (
 	toolStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; padding: var(--fw-space-2xs); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+		return kit.SizedSheet(css.Decls("display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); width: fit-content; max-width: 100%; padding: var(--fw-space-2xs); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"),
 			css.AttrSel(`[aria-orientation="vertical"]`, css.Decls("flex-direction: column; align-items: stretch")))
 	}}
 	toolSep = ds.Lazy{Build: func() css.Sheet {

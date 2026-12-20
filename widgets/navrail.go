@@ -86,7 +86,7 @@ type NavRailOpts struct {
 
 var (
 	railStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-md); box-sizing: border-box; flex: none; width: var(--fw-size-nav-rail); min-width: 0; padding: var(--fw-space-md) var(--fw-space-sm); font-size: var(--c-text); color: var(--fw-fg); border-inline-end: var(--fw-line-subtle); position: sticky; top: var(--fw-size-bar); align-self: flex-start; max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar)); overflow-y: auto",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-md); box-sizing: border-box; flex: none; width: var(--fw-size-nav-rail); min-width: 0; padding: var(--fw-space-md) var(--fw-space-sm); font-size: var(--c-text); color: var(--fw-fg); border-inline-end: var(--fw-line-subtle); position: sticky; top: var(--fw-size-bar); align-self: flex-start; max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar)); overflow-y: auto"),
 			css.AttrSel(`[data-position="static"]`, css.Decls("position: static; top: auto; max-height: none")),
 			css.AttrSel(`[data-sticky-offset="zero"]`, css.Decls("top: 0; max-height: var(--fw-size-viewport)")),
 			css.AttrSel(`[data-sticky-offset="wrapped"]`, css.Decls("top: var(--fw-size-bar-wrapped); max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar-wrapped))")),
@@ -103,7 +103,7 @@ var (
 	railItem = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word"),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			pointerHover("background: var(--fw-subtle-hover); color: var(--fw-fg)"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover); color: var(--fw-fg)")),
 			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-red); background: var(--fw-surface)")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.FocusRing, ds.Touch())
 	}}

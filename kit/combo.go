@@ -191,7 +191,7 @@ var (
 	cChevron = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-md); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
 			motion(css.Transition("var(--fw-transition-control)")),
-			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[aria-expanded="true"]`, css.Decls("color: var(--fw-fg); transform: rotate(calc(360deg / 2))")),
 			ds.FocusRing, ds.TouchChip(), css.Disabled(css.Decls(ctlDisabled+"; background: none; color: var(--fw-muted)")))
 	}}

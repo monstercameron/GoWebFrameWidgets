@@ -45,7 +45,7 @@ type ListOpts struct {
 
 var (
 	listStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-xs)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-xs)"),
 			css.AttrSel(`[data-dense="true"]`, css.Decls("--w-cell: var(--fw-space-2xs)")),
 			css.AttrSel(`[data-bordered="true"]`, css.Decls("border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)")))
 	}}
@@ -59,7 +59,7 @@ var (
 	}}
 	// listPick is added to the items of a list that can be chosen from.
 	listPick = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("cursor: pointer"), pointerHover("background: var(--fw-subtle-hover)"), css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-accent-tint)")))
+		return css.Style(css.Decls("cursor: pointer"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")), css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-accent-tint)")))
 	}}
 	listMain = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex: 1; flex-direction: column; min-width: 0"))

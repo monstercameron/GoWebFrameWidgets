@@ -569,8 +569,8 @@ var (
 		return css.Style(css.Decls("grid-area: 1 / 1; width: 100%; height: var(--fw-space-md); accent-color: var(--fw-fg-soft)"))
 	}}
 	colorInput = ds.Lazy{Build: func() css.Sheet {
-		return csx("width: calc(var(--c-icon) * var(--fw-ratio-well)); height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: pointer",
-			pressFeedback(), pointerHover("border-color: var(--fw-fg)"), ds.FocusRing, css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")))
+		return SizedSheet(css.Decls("width: calc(var(--c-icon) * var(--fw-ratio-well)); height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: pointer"),
+			pressFeedback(), pointerHover(css.Decls("border-color: var(--fw-fg)")), ds.FocusRing, css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")))
 	}}
 	colorRow = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)"))
@@ -580,20 +580,20 @@ var (
 		return css.Style(css.Decls("font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg-soft)"))
 	}}
 	colorSwatch = ds.Lazy{Build: func() css.Sheet {
-		return csx("width: var(--c-icon); height: var(--c-icon); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full); cursor: pointer",
+		return SizedSheet(css.Decls("width: var(--c-icon); height: var(--c-icon); padding: 0; border: var(--fw-line-default); border-radius: var(--fw-radius-full); cursor: pointer"),
 			motion(css.Transition("var(--fw-transition-spring), var(--fw-transition-shadow)"),
-				pointerHover("transform: scale(var(--fw-scale-hover))"),
+				pointerHover(css.Decls("transform: scale(var(--fw-scale-hover))")),
 				css.Active(css.Transform("scale(var(--fw-scale-press))"))),
 			ds.FocusRing, css.Disabled(css.Decls(ctlDisabled)),
 			css.AttrSel(`[aria-pressed="true"]`, css.Decls("box-shadow: 0 0 0 var(--fw-focus-width) var(--fw-bg), 0 0 0 calc(var(--fw-focus-width) * 2) var(--fw-fg)")))
 	}}
 	fileButton = ds.Lazy{Build: func() css.Sheet {
-		return csx(ctlBase+"background: var(--fw-surface-elev); color: var(--fw-fg); border: var(--fw-line-default); box-shadow: var(--fw-shadow-sm)",
-			css.AttrSel(`[data-disabled="false"]`, pointerHover("background: var(--fw-surface-hover)"),
+		return SizedSheet(css.Decls(ctlBase+"background: var(--fw-surface-elev); color: var(--fw-fg); border: var(--fw-line-default); box-shadow: var(--fw-shadow-sm)"),
+			css.AttrSel(`[data-disabled="false"]`, pointerHover(css.Decls("background: var(--fw-surface-hover)")),
 				motion(css.Transition("var(--fw-transition-control)"), css.Active(css.Transform("scale(var(--fw-scale-press))")))),
 			css.FocusWithin(css.Decls("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")), css.AttrSel(`[data-disabled="true"]`, css.Decls(ctlDisabled)))
 	}}
 	progressBar = ds.Lazy{Build: func() css.Sheet {
-		return csx("grid-area: 1 / 1; width: 100%; height: var(--fw-space-md); accent-color: var(--fw-red)")
+		return SizedSheet(css.Decls("grid-area: 1 / 1; width: 100%; height: var(--fw-space-md); accent-color: var(--fw-red)"))
 	}}
 )

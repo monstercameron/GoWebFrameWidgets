@@ -24,6 +24,9 @@ Rechecked on v1.7.0. Retired FW-003 (equivalent numeric edits), FW-007
 FW-018 (semantic HTML builders). NumberField still keeps editable text so
 forms can distinguish blank and incomplete input from zero.
 
+FW-008 was retired after verifying that v1.11.0 accepts both `field-sizing`
+and `-webkit-touch-callout` in `css.Decls`.
+
 FW-019 was retired after finding `device.BindFiles`. Both file controls use a
 native file input. Its change binding exposes the actual selection, including
 files dropped on that input. [#61](https://github.com/monstercameron/GoWebFrameWerks/issues/61)
@@ -75,16 +78,6 @@ still applies to arbitrary drop targets.
 - **Workaround:** `rx.After` started on pointer down and cancelled on pointer up,
   leave or cancel.
 - **Fixed by:** a long-press event helper.
-
-## FW-008: two properties are missing from the declaration parser
-
-- [Framework issue #71](https://github.com/monstercameron/GoWebFrameWerks/issues/71)
-- **Where** — `ds/globals.go`
-- **Problem** — GoWebFrameWerks v1.7.0 rejects `field-sizing` for growing
-  text areas and `-webkit-touch-callout` for context menus.
-- **Workaround** — Only these properties use `css.RawDecl`. All other
-  declarations use `css.Decls`. The exceptions are local to `kit/styles.go`
-  and `widgets/menu.go`.
 
 ## FW-009: a popup cannot leave a transformed ancestor or stacking context
 

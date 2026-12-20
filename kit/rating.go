@@ -190,7 +190,7 @@ var (
 	}}
 	cStars = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: inline-flex; flex-wrap: wrap; min-width: 0")) }}
 	cStar  = ds.Lazy{Build: func() css.Sheet {
-		return tcsx(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
+		return touchSheet(css.Decls(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			css.AttrSel(`[data-on="true"]`, css.Decls("color: var(--fw-fg); --c-star-scale: var(--fw-scale-pop)")),
 			css.AttrSel(`[data-size="lg"]`, css.Decls("font-size: var(--fw-text-2xl)")),
@@ -202,7 +202,7 @@ var (
 		return css.Style(css.Decls("min-width: 0"), motion(css.Transition("var(--fw-transition-spring)"), css.Transform("scale(var(--c-star-scale, 1))")))
 	}}
 	cStarClear = ds.Lazy{Build: func() css.Sheet {
-		return tcsx(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
-			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, pressFeedback())
+		return touchSheet(css.Decls(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
+			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, pressFeedback())
 	}}
 )

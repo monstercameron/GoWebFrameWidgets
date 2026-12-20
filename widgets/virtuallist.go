@@ -113,7 +113,7 @@ const (
 
 var (
 	virtualBox = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: relative; overflow-y: auto; overflow-x: hidden; overflow-anchor: none; box-sizing: content-box; min-width: 0; height: var(--w-height); border: var(--fw-line-default); border-radius: var(--fw-radius-md); color: var(--fw-fg); background: var(--fw-surface); font-size: var(--c-text); font-variant-numeric: tabular-nums",
+		return kit.SizedSheet(css.Decls("position: relative; overflow-y: auto; overflow-x: hidden; overflow-anchor: none; box-sizing: content-box; min-width: 0; height: var(--w-height); border: var(--fw-line-default); border-radius: var(--fw-radius-md); color: var(--fw-fg); background: var(--fw-surface); font-size: var(--c-text); font-variant-numeric: tabular-nums"),
 			ds.FocusRing)
 	}}
 	virtualSpace = ds.Lazy{Build: func() css.Sheet {
@@ -126,7 +126,7 @@ var (
 		return css.Style(css.Decls("box-sizing: border-box; display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline: var(--fw-space-sm); border-block-end: var(--fw-line-subtle); white-space: nowrap; overflow: hidden; cursor: pointer"),
 			css.AttrSel(`[data-row-layout="two-line"]`, css.Decls("align-items: center; white-space: normal")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
-			pointerHover("background: var(--fw-subtle-hover)"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
 			css.Active(css.Decls("box-shadow: var(--fw-shadow-inset)")),
 			css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-accent-tint); font-weight: var(--fw-weight-semibold)")),
 			css.AttrSel(`[data-active="true"]`, css.Decls("outline: var(--fw-line-focus); outline-offset: calc(-1 * var(--fw-focus-width))")),

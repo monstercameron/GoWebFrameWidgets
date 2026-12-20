@@ -125,7 +125,7 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 				return "ascending"
 			}
 			return "none"
-		}), h.Attr("data-period-key", p.ID), h.BindAttr("data-mobile-hidden", func(t *rx.Track) string { return strconv.FormatBool(o.ActivePeriod.Get(t) != p.ID) }), h.Button(plainButton("padding: 0; text-align: start"), h.Ref(periodRef), h.Type("button"), h.BindAttr("aria-label", func(t *rx.Track) string {
+		}), h.Attr("data-period-key", p.ID), h.BindAttr("data-mobile-hidden", func(t *rx.Track) string { return strconv.FormatBool(o.ActivePeriod.Get(t) != p.ID) }), h.Button(plainButton(css.Decls("padding: 0; text-align: start")), h.Ref(periodRef), h.Type("button"), h.BindAttr("aria-label", func(t *rx.Track) string {
 			label := p.Label.Getter(ctx)(t)
 			if p.Band != "" {
 				return p.Band + " " + label

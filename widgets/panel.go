@@ -79,7 +79,7 @@ type PanelOpts struct {
 
 var (
 	panelStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); --w-pad: var(--fw-space-md)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); --w-pad: var(--fw-space-md)"),
 			append(toneRules(),
 				css.AttrSel(`[data-variant="raised"]`, css.Decls("background: var(--fw-surface-elev); box-shadow: var(--fw-shadow-md)")),
 				css.AttrSel(`[data-variant="filled"]`, css.Decls("background: var(--fw-surface-alt); border-color: transparent")),
@@ -97,7 +97,7 @@ var (
 		return css.Style(css.Decls("display: block; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)"))
 	}}
 	panelToggle = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: flex; align-items: center; gap: var(--fw-space-xs); width: 100%; min-height: var(--c-icon); padding: 0; border-radius: var(--fw-radius-sm)")
+		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); width: 100%; min-height: var(--c-icon); padding: 0; border-radius: var(--fw-radius-sm)"))
 	}}
 	panelBody = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-pad)"),
@@ -269,9 +269,9 @@ var (
 			css.AttrSel(`[data-pane="end"]`, css.Decls("padding: var(--w-end-pad, var(--fw-space-md))")))
 	}}
 	splitHandle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; place-items: center; width: var(--fw-size-handle); background: var(--fw-surface-alt); border: none; cursor: col-resize; touch-action: none",
+		return kit.SizedSheet(css.Decls("display: grid; place-items: center; width: var(--fw-size-handle); background: var(--fw-surface-alt); border: none; cursor: col-resize; touch-action: none"),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			pointerHover("background: var(--fw-border-strong)"), ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")),
+			pointerHover(css.Decls("background: var(--fw-border-strong)")), ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")),
 			css.AttrSel(`[aria-orientation="horizontal"]`, css.Decls("width: auto; height: var(--fw-size-handle); cursor: row-resize")),
 			css.Media(ds.Coarse, css.Decls("width: var(--fw-space-lg)")),
 			css.Media(ds.Coarse, css.AttrSel(`[aria-orientation="horizontal"]`, css.Decls("width: auto; height: var(--fw-space-lg)"))))

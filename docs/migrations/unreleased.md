@@ -20,6 +20,11 @@ The four string helpers have been removed.
 | `ds.Attr(selector, d)` | `css.AttrSel(selector, css.Decls(d))` |
 | `ds.Hover(d)` | `css.Hover(css.Decls(d))` |
 
+`kit.SizedSheet` now accepts a framework rule as its first argument. Change
+`kit.SizedSheet("display: flex", extra)` to
+`kit.SizedSheet(css.Decls("display: flex"), extra)`. A single property such
+as `css.DisplayFlex()` also works.
+
 Keep base sheets first. For an empty declaration list, omit the argument.
 For example, `css.Style(css.Hover(css.Decls("color: var(--fw-accent)")))`
 creates a hover rule without base declarations. The named presets in `ds`
@@ -56,6 +61,10 @@ table sources. Existing slice-based tables can leave `WindowRows` at zero.
 
 The comparison includes changes to struct declarations and sheet initializers.
 The following entries identify the affected surface for the compatibility job.
+
+### Control sizing
+
+- api:kit.SizedSheet
 
 ### Removed helpers
 

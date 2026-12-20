@@ -166,7 +166,7 @@ var (
 		return css.Style(css.Decls("height: var(--w-spacer); padding: 0; border: 0; line-height: 0; font-size: 0"))
 	}}
 	tableStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("width: 100%; border-collapse: collapse; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-sm)",
+		return kit.SizedSheet(css.Decls("width: 100%; border-collapse: collapse; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-sm)"),
 			css.AttrSel(`[data-windowed="true"]`, css.Decls("table-layout: fixed")),
 			css.AttrSel(`[data-dense="true"]`, css.Decls("--w-cell: var(--fw-space-2xs)")),
 			css.AttrSel(`[data-ruled="true"]`, css.Decls("font-size: var(--fw-text-md); font-variant-numeric: tabular-nums")),
@@ -218,12 +218,12 @@ var (
 			css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, css.Decls("display: block; padding-block: var(--fw-pad-record); border-bottom: var(--fw-line-subtle)"))),
 			css.AttrSel(`[data-clickable="true"]`, css.Decls("cursor: pointer")),
 			css.AttrSel(`[data-stripe="true"]`, css.Decls("background: var(--fw-surface)")),
-			pointerHover("background: var(--fw-subtle-hover)"),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-accent-tint)")),
 			ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")))
 	}}
 	sortButton = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); padding: 0; font-weight: var(--fw-weight-semibold); border-radius: var(--fw-radius-sm)", pointerHover("color: var(--fw-blue)"))
+		return plainButton(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); padding: 0; font-weight: var(--fw-weight-semibold); border-radius: var(--fw-radius-sm)"), pointerHover(css.Decls("color: var(--fw-blue)")))
 	}}
 	sortMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-text-base); text-align: center; transform: var(--w-sort-turn, none)"),

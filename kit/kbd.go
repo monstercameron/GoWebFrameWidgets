@@ -141,7 +141,7 @@ func keycap(key string, platform KbdPlatform) string {
 
 var (
 	cKbdGroup = ds.Lazy{Build: func() css.Sheet {
-		return csx(ownSize+"display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--fw-space-2xs); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg)",
+		return SizedSheet(css.Decls(ownSize+"display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--fw-space-2xs); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg)"),
 			css.AttrSel(`[data-size="sm"]`, css.Decls("font-size: var(--fw-text-xs)")), css.AttrSel(`[data-size="lg"]`, css.Decls("font-size: var(--fw-text-base)")))
 	}}
 	cChord = ds.Lazy{Build: func() css.Sheet {

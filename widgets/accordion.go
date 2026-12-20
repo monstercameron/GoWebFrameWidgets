@@ -64,7 +64,7 @@ type AccordionOpts struct {
 
 var (
 	accRoot = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"),
 			css.AttrSel(`[data-flush="true"]`, css.Decls("border: none; border-radius: 0")))
 	}}
 	accItem = ds.Lazy{Build: func() css.Sheet {
@@ -72,7 +72,7 @@ var (
 	}}
 	accHead   = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("margin: 0; font: inherit")) }}
 	accButton = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-weight: var(--fw-weight-semibold)", pointerHover("background: var(--fw-subtle-hover)"))
+		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-weight: var(--fw-weight-semibold)"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")))
 	}}
 	accMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-text-lg); text-align: center; color: var(--fw-muted)"),

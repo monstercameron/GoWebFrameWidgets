@@ -189,7 +189,7 @@ func (c *formControl) check(f Field, value string, values func(string) string) k
 
 var (
 	formStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; font-size: var(--c-text); color: var(--fw-fg)")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; font-size: var(--c-text); color: var(--fw-fg)"))
 	}}
 	formGrid = ds.Lazy{Build: func() css.Sheet {
 		rules := append(formGapAttrs("row-gap", "--w-row-gap"), formGapAttrs("column-gap", "--w-column-gap")...)
@@ -208,7 +208,7 @@ var (
 		return css.Style(colTight.Sheet(), css.Decls("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)"))
 	}}
 	summaryLink = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("padding: 0; text-decoration: underline; border-radius: var(--fw-radius-sm)")
+		return plainButton(css.Decls("padding: 0; text-decoration: underline; border-radius: var(--fw-radius-sm)"))
 	}}
 )
 

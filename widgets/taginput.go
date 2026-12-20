@@ -55,7 +55,7 @@ type tagOccurrence struct {
 
 var (
 	tagBox = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)",
+		return kit.SizedSheet(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"),
 			css.AttrSel(`[data-gap="1"]`, css.Decls("gap: var(--fw-space-sm)")), css.AttrSel(`[data-gap="2"]`, css.Decls("gap: var(--fw-space-md)")), css.AttrSel(`[data-gap="3"]`, css.Decls("gap: var(--fw-space-lg)")),
 			motion(css.Transition("var(--fw-transition-focus)")),
 			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red)")))

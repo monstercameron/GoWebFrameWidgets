@@ -67,14 +67,14 @@ type IndexListOpts struct {
 
 var (
 	indexStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; border-top: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; border-top: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)"))
 	}}
 	indexRow = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; font-size: var(--fw-text-body); grid-template-columns: var(--fw-cols-index); gap: var(--fw-space-index); min-width: 0; padding: var(--fw-pad-index); color: var(--fw-fg); text-decoration: none; border-bottom: var(--fw-line-subtle)"),
 			css.AttrSel(`[data-numbered="false"]`, css.Decls("grid-template-columns: minmax(0, 1fr)")),
 			css.AttrSel(`[data-padding="compact"]`, css.Decls("padding-block: var(--fw-space-xs)")),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch(),
+			pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.FocusRing, ds.Touch(),
 			css.Media(below("--fw-bp-index"), css.Decls("grid-template-columns: var(--fw-cols-index-narrow)")),
 			css.Media(below("--fw-bp-index"), css.AttrSel(`[data-numbered="false"]`, css.Decls("grid-template-columns: minmax(0, 1fr)"))))
 	}}

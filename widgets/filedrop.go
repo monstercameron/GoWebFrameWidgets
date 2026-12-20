@@ -38,13 +38,13 @@ type FileDropOpts struct {
 
 var (
 	dropStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)",
+		return kit.SizedSheet(css.Decls("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)"),
 			css.AttrSel(`[data-compact="true"]`, css.Decls("min-height: calc(var(--fw-size-dropzone) / 2); padding: var(--fw-space-sm)")),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			css.AttrSel(`[data-over="true"]`, css.Decls("background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid; --w-drop-lift: translateY(var(--fw-motion-lift))")),
 			css.AttrSel(`[data-disabled="true"]`, css.Decls(disabledLook)),
 			css.FocusWithin(css.Decls("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")),
-			pointerHover("border-color: var(--fw-blue)"))
+			pointerHover(css.Decls("border-color: var(--fw-blue)")))
 	}}
 	dropIcon = ds.Lazy{Build: func() css.Sheet {
 		// The input must keep receiving drag events while the icon moves.

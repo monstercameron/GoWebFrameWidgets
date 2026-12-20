@@ -122,7 +122,7 @@ type toastEntry struct {
 
 var (
 	toastRegion = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none",
+		return kit.SizedSheet(css.Decls("position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none"),
 			css.AttrSel(`[data-toast-width="menu"]`, css.Decls("width: var(--fw-size-menu)")),
 			css.AttrSel(`[data-toast-width="panel"]`, css.Decls("width: var(--fw-size-panel)")),
 			css.AttrSel(`[data-toast-gap="none"]`, css.Decls("gap: 0")),

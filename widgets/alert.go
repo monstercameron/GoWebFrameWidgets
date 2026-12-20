@@ -63,7 +63,7 @@ type AlertOpts struct {
 }
 
 var alertStyle = ds.Lazy{Build: func() css.Sheet {
-	return sized("display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-md)",
+	return kit.SizedSheet(css.Decls("display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-md)"),
 
 		append(toneRules(), css.AttrSel(`[data-actions="trailing"]`, css.Decls("flex-wrap: wrap")),
 			css.AttrSel(`[data-variant="soft"]`, css.Decls("background: var(--w-tint)")),

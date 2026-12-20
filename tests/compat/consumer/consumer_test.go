@@ -3,6 +3,8 @@ package consumer
 import (
 	"testing"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
+
 	"github.com/monstercameron/GoWebFrameWidgets/charts"
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -15,6 +17,10 @@ func TestPublicSurfaceCompile(t *testing.T) {
 	button := kit.ButtonOpts{Label: kit.Lit("Save"), Common: kit.Common{ID: "save"}}
 	if button.ID != "save" {
 		t.Fatalf("got %q, want save", button.ID)
+	}
+	sheet := kit.SizedSheet(css.DisplayFlex(), css.Decls("font-size: var(--c-text)"))
+	if sheet.ClassName() == "" {
+		t.Fatal("sized control sheet returned an empty class name")
 	}
 	config := ds.Config{Density: ds.DensityCompact}
 	if len(config.Globals()) == 0 {

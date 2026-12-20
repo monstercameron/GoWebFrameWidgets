@@ -7,9 +7,6 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-// sized is a sheet that follows the widget's size.
-func sized(decls string, extra ...css.Rule) css.Sheet { return kit.SizedSheet(decls, extra...) }
-
 // motion keeps state changes immediate when the user prefers reduced motion.
 // The global reset alone has lower precedence than a component's own rules.
 func motion(rules ...css.Rule) css.Rule {
@@ -17,8 +14,8 @@ func motion(rules ...css.Rule) css.Rule {
 }
 
 // pointerHover avoids leaving a hover highlight behind after a tap.
-func pointerHover(decls string) css.Rule {
-	return css.Media("(hover: hover)", css.Hover(css.Decls(decls)))
+func pointerHover(rule css.Rule) css.Rule {
+	return css.Media("(hover: hover)", css.Hover(rule))
 }
 
 // toneRules point --w-tone and --w-tint at the colours of the data-tone.
@@ -41,11 +38,11 @@ var (
 
 	// root is a widget that fills its container.
 	root = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)")
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)"))
 	}}
 	// fit is a widget that keeps its own size.
 	fit = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: inline-flex; width: fit-content; height: fit-content; max-width: 100%; min-width: 0; font-size: var(--c-text); color: var(--fw-fg)")
+		return kit.SizedSheet(css.Decls("display: inline-flex; width: fit-content; height: fit-content; max-width: 100%; min-width: 0; font-size: var(--c-text); color: var(--fw-fg)"))
 	}}
 
 	rowWrap = ds.Lazy{Build: func() css.Sheet {
@@ -73,14 +70,14 @@ var (
 	// floating is a popup placed by a11y.PositionOverlay, fixed to the viewport
 	// so a scrolling or clipping parent cannot cut it off.
 	floating = ds.Lazy{Build: func() css.Sheet {
-		return sized("z-index: var(--fw-z-overlay); box-sizing: border-box; max-width: var(--fw-size-drawer); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); text-align: start")
+		return kit.SizedSheet(css.Decls("z-index: var(--fw-z-overlay); box-sizing: border-box; max-width: var(--fw-size-drawer); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); text-align: start"))
 	}}
 
 	disabledLook = "opacity: var(--fw-opacity-disabled); cursor: not-allowed; transition: none"
 )
 
 // plainButton is a button that looks like its text, for triggers inside rows.
-func plainButton(decls string, extra ...css.Rule) css.Sheet {
-	return sized("font: inherit; font-size: var(--c-text); color: inherit; background: none; border: none; cursor: pointer; text-align: start; "+decls,
-		append([]css.Rule{motion(css.Transition("var(--fw-transition-fill)")), ds.FocusRing, css.Disabled(css.Decls(disabledLook)), css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.Touch()}, extra...)...)
+func plainButton(base css.Rule, extra ...css.Rule) css.Sheet {
+	return kit.SizedSheet(css.Decls("font: inherit; font-size: var(--c-text); color: inherit; background: none; border: none; cursor: pointer; text-align: start"),
+		append([]css.Rule{base, motion(css.Transition("var(--fw-transition-fill)")), ds.FocusRing, css.Disabled(css.Decls(disabledLook)), css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.Touch()}, extra...)...)
 }
