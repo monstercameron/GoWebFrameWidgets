@@ -66,6 +66,8 @@ when changing a contract.
 
 | Component and contract | Native regression | Chromium check |
 | --- | --- | --- |
+| Link navigation | `TestLinkNewTabPolicy`, `TestLinkHydratedDestinations` | Inspect computed names and descriptions, then verify hash navigation, modifier clicks, opener isolation and downloaded file bytes. |
+| Shortcut names | `TestKbdSingleSpokenLabelAndStepFallback` | Inspect the accessibility tree for a single name, a literal plus and an explicit description. Check Windows and macOS key order in RTL. |
 | Board moves | `TestApplyBoardMove`, `TestBoardControlledRegroupRetainsActiveCardAndFocus`, `TestBoardRefreshesSameKeyAndRespectsDisabled` | Cancel, drag and move the last card by keyboard and menu. Check the announcement, blocked destination, undo and focus after regrouping. |
 | ExpressionEditor | `TestExpressionPreviewLifetime`, `TestExpressionDiagnosticRefresh` | Complete a partial identifier, paste several lines, select a diagnostic after an emoji and restore the caret with undo and redo. |
 | NodeEditor | `TestNodeEditorRestoresLiveInspector`, `TestNodeEditorConnectMoveUndoAndRestore` | Reject incompatible ports, connect by keyboard, move and undo, inspect the output and tap to remove an edge. |

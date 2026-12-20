@@ -16,6 +16,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Link preserves hash routes in new tabs, retains safe relationships and exposes the localized new-tab hint once. Downloads keep their file URL.
+- Kbd exposes one reactive name for a shortcut. Use `kit.Chord` to parse literal plus keys in a sequence and apply platform modifier styles to every step.
 - Correcting an incomplete numeric draft now clears its parse error without marking an untouched field as touched.
 - The labs use valid menu placements, translated group headings and the same option defaults as their generated examples. Table resize callbacks require controlled widths.
 - Board now supports controlled regrouping with focus retention, pointer capture, a destination menu and immutable moves for undo.

@@ -2,10 +2,11 @@ package kit
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
@@ -34,9 +35,15 @@ const (
 	KbdPlatformWindows KbdPlatform = "windows"
 )
 
-// Kbd renders a key or a key combination in the shape of a keycap, using the
-// kbd element with one nested element for each key. Key names are shown as
-// written; give Label to have them spoken in the active language.
+// Chord parses one shortcut step. A literal plus is written as "+" or
+// "Ctrl++". An empty label uses the unmodified key names for speech.
+func Chord(keys string, label Text) KbdStep {
+	return KbdStep{Keys: splitKeys(keys), Label: label}
+}
+
+// Kbd renders a shortcut as one or more chords. Steps takes precedence over
+// Keys. AriaLabel names the whole sequence, followed in precedence by Label,
+// then each step's label or key names. Keycaps and separators are decorative.
 func Kbd(ctx context.Context, o KbdOpts) h.Node {
 	if ds.Dev {
 		warn("Kbd", o.Common, o.Label, o.problems())
@@ -44,70 +51,92 @@ func Kbd(ctx context.Context, o KbdOpts) h.Node {
 	id := o.ElementID(ctx, "kb")
 	steps := o.Steps
 	if len(steps) == 0 {
-		keys := splitKeys(o.Keys)
-		step := KbdStep{}
-		for _, key := range keys {
-			if key == "Plus" {
-				key = "+"
-			}
-			if o.Platform == KbdPlatformMac {
-				switch key {
-				case "Ctrl", "Control":
-					key = "⌃"
-				case "Alt":
-					key = "⌥"
-				case "Shift":
-					key = "⇧"
-				case "Meta", "Cmd", "Command":
-					key = "⌘"
-				}
-			}
-			step.Keys = append(step.Keys, key)
-		}
-		step.Label = o.Label
-		steps = []KbdStep{step}
+		steps = []KbdStep{Chord(o.Keys, Text{})}
 	}
-	shown := make([]h.Item, 0, len(o.Keys)*2+len(steps)*2+4)
-	shown = append(shown, cKbdGroup.Sheet(), h.ID(id), o.SizeAttr())
-	spoken := !o.Label.Zero() || !o.AriaLabel.Zero()
-	for _, step := range steps {
-		spoken = spoken || !step.Label.Zero()
-	}
-	var names []string
-	for si, step := range steps {
-		if si > 0 {
-			shown = append(shown, h.Span(cKbdJoin.Sheet(), h.Aria("hidden", "true"), h.T("→")))
+	shown := []h.Item{cKbdGroup.Sheet(), h.ID(id), o.SizeAttr(), h.Attr("dir", "ltr")}
+	for i, step := range steps {
+		chord := []h.Item{cChord.Sheet(), h.Aria("hidden", "true")}
+		if i > 0 {
+			chord = append(chord, h.Span(cKbdJoin.Sheet(), h.T("\u2192")))
 		}
-		if !step.Label.Zero() {
-			names = append(names, step.Label.Resolve(ctx))
-		}
-		for ki, key := range step.Keys {
-			if ki > 0 {
-				shown = append(shown, h.Span(cKbdJoin.Sheet(), h.Aria("hidden", "true"), h.T("+")))
+		for j, key := range step.Keys {
+			if j > 0 {
+				chord = append(chord, h.Span(cKbdJoin.Sheet(), h.T("+")))
 			}
-			cap := []h.Item{cKbd.Sheet(), h.T(key)}
-			if spoken {
-				cap = append(cap, h.Aria("hidden", "true"))
-			}
-			shown = append(shown, h.Kbd(cap...))
+			chord = append(chord, h.Kbd(cKbd.Sheet(), h.T(keycap(key, o.Platform))))
 		}
+		shown = append(shown, h.Span(chord...))
 	}
-	if !o.AriaLabel.Zero() {
-		shown = append(shown, h.Aria("label", o.AriaLabel.Resolve(ctx)))
+	name := shortcutName(ctx, o, steps)
+	if !o.Description.Zero() || !o.AriaLabel.Zero() {
+		// A plain kbd has a generic role and cannot carry an accessible name.
+		shown = append(shown, h.Role("group"), name.Attr(ctx, "aria-label"), describedBy(id, o.Common, false))
 	} else {
-		if !o.Label.Zero() {
-			names = append([]string{o.Label.Resolve(ctx)}, names...)
-		}
-		if len(names) > 0 {
-			shown = append(shown, h.Span(ds.SrOnly, h.T(strings.Join(names, ", "))))
-		}
+		shown = append(shown, h.Span(ds.SrOnly, h.Attr("dir", "auto"), name.Node(ctx)))
 	}
-	shown = append(shown, describedBy(id, o.Common, false))
 	if !o.Description.Zero() {
-		shown = append(shown, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx)))
+		shown = append(shown, h.Span(h.Hidden(true), h.ID(descID(id)), o.Description.Node(ctx)))
 	}
 	shown = append(shown, o.Attrs...)
 	return o.Themed(h.Kbd(shown...), false)
+}
+
+func shortcutName(ctx context.Context, o KbdOpts, steps []KbdStep) Text {
+	if !o.AriaLabel.Zero() {
+		return o.AriaLabel
+	}
+	if !o.Label.Zero() {
+		return o.Label
+	}
+	labels := make([]rx.Getter[string], len(steps))
+	for i, step := range steps {
+		label := step.Label
+		if label.Zero() {
+			label = Lit(strings.Join(step.Keys, " + "))
+		}
+		labels[i] = label.Getter(ctx)
+	}
+	return Fn(func(t *rx.Track) string {
+		var b strings.Builder
+		for _, get := range labels {
+			if label := get(t); label != "" {
+				if b.Len() > 0 {
+					b.WriteString(", ")
+				}
+				b.WriteString(label)
+			}
+		}
+		return b.String()
+	})
+}
+
+func keycap(key string, platform KbdPlatform) string {
+	if key == "Plus" {
+		return "+"
+	}
+	switch platform {
+	case KbdPlatformMac:
+		switch key {
+		case "Ctrl", "Control":
+			return "\u2303"
+		case "Alt", "Option":
+			return "\u2325"
+		case "Shift":
+			return "\u21e7"
+		case "Meta", "Cmd", "Command":
+			return "\u2318"
+		}
+	case KbdPlatformWindows:
+		switch key {
+		case "Meta", "Cmd", "Command":
+			return "Win"
+		case "Control":
+			return "Ctrl"
+		case "Option":
+			return "Alt"
+		}
+	}
+	return key
 }
 
 var (
@@ -115,8 +144,11 @@ var (
 		return csx(ownSize+"display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--fw-space-2xs); font-family: var(--fw-font-code); font-size: var(--fw-text-sm); color: var(--fw-fg)",
 			css.AttrSel(`[data-size="sm"]`, css.Decls("font-size: var(--fw-text-xs)")), css.AttrSel(`[data-size="lg"]`, css.Decls("font-size: var(--fw-text-base)")))
 	}}
+	cChord = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: inline-flex; flex-wrap: wrap; align-items: center; max-width: 100%; gap: var(--fw-space-2xs)"))
+	}}
 	cKbd = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: inline-block; min-width: var(--fw-size-keycap); padding: 0 var(--fw-space-xs); font: inherit; line-height: var(--fw-leading-normal); text-align: center; color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-default); border-bottom-width: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm)"))
+		return css.Style(css.Decls("display: inline-block; min-width: var(--fw-size-keycap); max-width: 100%; overflow-wrap: anywhere; padding: 0 var(--fw-space-xs); font: inherit; line-height: var(--fw-leading-normal); text-align: center; color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-default); border-bottom-width: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm)"))
 	}}
 	cKbdJoin = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("color: var(--fw-muted)")) }}
 )

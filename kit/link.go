@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -67,12 +68,17 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
-	items = append(items, describedBy(id, o.Common, false))
+	target := o.Target
+	if o.External && target == "" {
+		target = LinkBlank
+	}
+	blank := strings.EqualFold(string(target), string(LinkBlank))
+	hint := blank && o.Download == ""
 	items = append(items, o.Attrs...)
 	// CSS alone leaves the link reachable via Enter and the router's
 	// delegated click handler. Remove the anchor while it has no destination.
 	passive := func(ctx context.Context) h.Node {
-		attrs := append(items[:len(items):len(items)], h.Role("link"), h.Aria("disabled", "true"), h.Data("disabled", "true"))
+		attrs := append(items[:len(items):len(items)], h.Role("link"), h.Aria("disabled", "true"), h.Data("disabled", "true"), describedBy(id, o.Common, false))
 		return h.Span(append(attrs, h.Span(cText.Sheet(), o.Label.Node(ctx)))...)
 	}
 	live := items[:len(items):len(items)]
@@ -80,56 +86,65 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 		live = append(live, h.OnClick(func(h.Event) { o.OnClick() }))
 	}
 	body := []h.Item{h.Span(cText.Sheet(), o.Label.Node(ctx))}
-	if o.External {
-		target := o.Target
-		if target == "" {
-			target = LinkBlank
-		}
+	if target != "" {
 		live = append(live, h.Target(string(target)))
-		if target == LinkBlank {
-			live = append(live, h.Rel("noopener noreferrer"))
+	}
+	if rel := linkRelationship(o.Rel, blank); rel != "" {
+		live = append(live, h.Rel(rel))
+	}
+	if o.External && !o.NoMark {
+		body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")))
+	}
+	// aria-label replaces the accessible text of an anchor. In that case,
+	// expose the hint through the description only while navigation is live.
+	if hint && !o.AriaLabel.Zero() {
+		live = append(live, describedBy(id, o.Common, false, id+"-newtab"))
+		body = append(body, h.Span(h.ID(id+"-newtab"), h.Hidden(true), Msg("kit.newtab").Node(ctx)))
+	} else {
+		live = append(live, describedBy(id, o.Common, false))
+		if hint {
+			body = append(body, h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
 		}
-		if !o.NoMark {
-			body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")))
+	}
+	anchor := func(context.Context) h.Node {
+		// The router rewrites internal paths for hash mode and lets the browser
+		// handle non-self targets. A download always refers to the actual file.
+		if o.Download == "" {
+			return router.Link(o.Href, append(live, body...)...)
 		}
-		body = append(body, h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
-	}
-	if o.Target != "" && !o.External {
-		live = append(live, h.Target(string(o.Target)))
-	}
-	if o.Rel != "" {
-		live = append(live, h.Rel(string(o.Rel)))
-	}
-	var node h.Node
-	native := o.Download != "" || o.Target != "" && o.Target != LinkSelf
-	if o.External {
-		native = true
-	}
-	anchor := func() h.Node {
 		attrs := append(live[:len(live):len(live)], h.Href(o.Href))
 		return h.A(append(attrs, body...)...)
 	}
+	var node h.Node
 	switch {
 	case o.Href == "":
 		node = passive(ctx)
 	case o.Disabled == nil:
-		if native {
-			node = anchor()
-		} else {
-			node = router.Link(o.Href, append(live, body...)...)
-		}
+		node = anchor(ctx)
 	default:
-		node = h.IfElse(o.Disabled, passive, func(context.Context) h.Node {
-			if native {
-				return anchor()
-			}
-			return router.Link(o.Href, append(live, body...)...)
-		})
+		node = h.IfElse(o.Disabled, passive, anchor)
 	}
 	if !o.Description.Zero() {
 		return o.Themed(h.Fragment(node, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx))), false)
 	}
 	return o.Themed(node, false)
+}
+
+// Emit one rel attribute so a caller's policy cannot replace the protections
+// for a new browsing context during hydration.
+func linkRelationship(rel LinkRel, blank bool) string {
+	if !blank {
+		return string(rel)
+	}
+	tokens := []string{"noopener", "noreferrer"}
+	for _, token := range strings.Fields(string(rel)) {
+		switch strings.ToLower(token) {
+		case "opener", "noopener", "noreferrer":
+			continue
+		}
+		tokens = append(tokens, token)
+	}
+	return strings.Join(tokens, " ")
 }
 
 var (

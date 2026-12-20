@@ -740,13 +740,17 @@ func linkLab() *lab {
 		flagParam("quiet", "Quiet", false, true).in("appearance"),
 		flagParam("inherit", "Inherit", false, true).in("appearance"),
 		flagParam("noMark", "NoMark", false, true).in("appearance"),
-		choiceParam("target", "Target", "default", true, "default", "blank", "parent", "top").in("behaviour"),
+		choiceParam("target", "Target", "default", true, "default", "self", "blank", "parent", "top").in("behaviour"),
+		choiceParam("rel", "Rel", "default", true, "default", "noopener", "noreferrer", "external", "nofollow").in("behaviour"),
 		textParam("download", "Download", "", true).in("behaviour"),
 		callback("onClick", "OnClick"),
 		browser(onFocus, true), browser(onKey, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.LinkOpts{Common: l.common(), Label: l.text("label"), Href: hrefOf(l.s("href")), External: l.b("external"), Quiet: l.b("quiet"), Inherit: l.b("inherit"), NoMark: l.b("noMark"), Download: l.s("download")}
+		o.Rel = kit.LinkRel(l.enum("rel", "default"))
 		switch l.s("target") {
+		case "self":
+			o.Target = kit.LinkSelf
 		case "blank":
 			o.Target = kit.LinkBlank
 		case "parent":
@@ -779,6 +783,9 @@ func linkLab() *lab {
 		}
 		if target := l.sT(t, "target"); target != "default" {
 			g.add("Target", "kit.Link"+title(target))
+		}
+		if rel := map[string]string{"noopener": "kit.LinkNoOpener", "noreferrer": "kit.LinkNoReferrer", "external": "kit.LinkExternalRel", "nofollow": "kit.LinkNoFollow"}[l.sT(t, "rel")]; rel != "" {
+			g.add("Rel", rel)
 		}
 		if download := l.sT(t, "download"); download != "" {
 			g.add("Download", strconv.Quote(download))
@@ -863,45 +870,36 @@ func fieldsetLab() *lab {
 
 func kbdLab() *lab {
 	return newLab("kbd", "Kbd", []*param{
-		textParam("keys", "Keys", "Ctrl+K", false).in("content"),
-		textParam("label", "Label", "Control K", false).in("content"),
+		textParam("keys", "Keys", "Ctrl+K", true).in("content"),
+		textParam("label", "Label", "Control K", true).in("content"),
 		choiceParam("platform", "Platform", "default", true, "default", "mac", "windows").in("appearance"),
 		textParam("sequence", "Steps", "", true).in("content"),
 		browser(onFocus, false), browser(onKey, false), browser(onClick, true), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.KbdOpts{Common: l.common(), Keys: l.s("keys"), Platform: kit.KbdPlatform(l.s("platform"))}
+		o := kit.KbdOpts{Common: l.common(), Keys: l.s("keys"), Platform: kit.KbdPlatform(l.enum("platform", "default"))}
 		if s := l.s("label"); s != "" {
 			o.Label = kit.Lit(s)
 		}
 		if second := l.s("sequence"); second != "" {
-			o.Steps = []kit.KbdStep{{Keys: strings.Split(l.s("keys"), "+"), Label: o.Label}, {Keys: strings.Split(second, "+"), Label: kit.Lit(second)}}
+			o.Steps = []kit.KbdStep{kit.Chord(o.Keys, o.Label), kit.Chord(second, kit.Lit(second))}
+			o.Keys, o.Label = "", kit.Text{}
 		}
 		return kit.Kbd(ctx, o)
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
-		g.add("Keys", strconv.Quote(l.sT(t, "keys")))
-		if s := l.sT(t, "label"); s != "" {
-			g.add("Label", quote(s))
+		keys, label := l.sT(t, "keys"), l.sT(t, "label")
+		if seq := l.sT(t, "sequence"); seq != "" {
+			g.add("Steps", "[]kit.KbdStep{kit.Chord("+strconv.Quote(keys)+", "+quote(label)+"), kit.Chord("+strconv.Quote(seq)+", "+quote(seq)+")}")
+		} else {
+			g.add("Keys", strconv.Quote(keys))
+			if label != "" {
+				g.add("Label", quote(label))
+			}
 		}
 		if p := l.sT(t, "platform"); p != "default" {
 			g.add("Platform", "kit.KbdPlatform"+title(p))
 		}
-		if seq := l.sT(t, "sequence"); seq != "" {
-			g.add("Steps", "[]kit.KbdStep{{Keys: "+shortcutKeys(l.sT(t, "keys"))+", Label: "+quote(l.sT(t, "label"))+"}, {Keys: "+shortcutKeys(seq)+", Label: "+quote(seq)+"}}")
-		}
 		return g.render("kit.Kbd(ctx, kit.KbdOpts")
 	})
-}
-
-func shortcutKeys(keys string) string {
-	parts := strings.Split(keys, "+")
-	quoted := make([]string, len(parts))
-	for i, part := range parts {
-		if part == "" {
-			part = "+"
-		}
-		quoted[i] = strconv.Quote(part)
-	}
-	return "[]string{" + strings.Join(quoted, ", ") + "}"
 }

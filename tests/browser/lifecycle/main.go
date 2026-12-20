@@ -26,9 +26,9 @@ import (
 type record struct{ Qty int }
 
 func main() {
-	mux := router.New()
+	mux := router.New(router.WithHashMode())
 	status := rx.New("idle")
-	mux.HandleIndex(func(ctx context.Context, rc *router.Context) h.Node {
+	mux.HandleIndex(func(ctx context.Context, _ *router.Context) h.Node {
 		model := validate.NewTypedForm(ctx, record{})
 		qty := validate.RegisterField(model, "qty", rx.NewLens(func(v record) int { return v.Qty }, func(v *record, n int) { v.Qty = n }))
 		resume := make(chan struct{}, 1)
@@ -60,7 +60,10 @@ func main() {
 				default:
 				}
 			}), h.T("Resume")),
-			h.Button(h.ID("leave"), h.Click(func() { rc.Navigate("/away") }), h.T("Leave")), thread(ctx))
+			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "leave"}, Href: "/away", Label: kit.Lit("Leave")}),
+			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "new-tab"}, Href: "/away", Target: kit.LinkBlank, Label: kit.Lit("Preview")}),
+			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "download"}, Href: "/file.csv", Download: "report.csv", Label: kit.Lit("Download")}),
+			thread(ctx))
 	})
 	mux.Handle("/away", func(context.Context, *router.Context) h.Node { return h.P(h.ID("away"), h.Text(status.Get)) })
 	b := i18n.NewBundle("en")

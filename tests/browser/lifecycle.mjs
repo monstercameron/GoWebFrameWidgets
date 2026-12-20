@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdtemp, rm } from "node:fs/promises"
+import { once } from "node:events"
+import { createServer } from "node:http"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { chromium } from "playwright"
@@ -8,7 +10,21 @@ import { chromium } from "playwright"
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 const dir = await mkdtemp(join(tmpdir(), "widget-lifecycle-"))
 const goRoot = execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim()
+// Chromium can issue a second request outside the routing interceptor for
+// a download. Use a loopback origin so the browser reads the real response.
+const server = createServer((req, res) => {
+  if (req.url === "/file.csv") {
+    res.writeHead(200, { "Content-Type": "text/csv" })
+    res.end("total\n17")
+    return
+  }
+  res.writeHead(200, { "Content-Type": "text/html" })
+  res.end('<!doctype html><div id="app"></div>')
+})
 try {
+  server.listen(0, "127.0.0.1")
+  await once(server, "listening")
+  const origin = "http://127.0.0.1:" + server.address().port
   for (const tag of ["fwdev", "production"]) {
     const wasm = join(dir, tag + ".wasm")
     execFileSync("go", ["build", "-tags", tag, "-o", wasm, "./lifecycle"], {
@@ -21,12 +37,8 @@ try {
     page.on("console", msg => {
       if (msg.type() === "error" || /panic:|fatal error:|FW-CONC/.test(msg.text())) errors.push(msg.text())
     })
-    // A fresh, secure loopback origin provides real IndexedDB without a second server.
-    await page.route("http://127.0.0.1/**", route => {
-      if (route.request().url().endsWith("/app.wasm")) return route.fulfill({ path: wasm, contentType: "application/wasm" })
-      return route.fulfill({ contentType: "text/html", body: '<!doctype html><div id="app"></div>' })
-    })
-    await page.goto("http://127.0.0.1/")
+    await page.route(origin + "/app.wasm", route => route.fulfill({ path: wasm, contentType: "application/wasm" }))
+    await page.goto(origin)
     await page.addScriptTag({ path: join(goRoot, "lib", "wasm", "wasm_exec.js") })
     await page.evaluate(async () => {
       const go = new Go()
@@ -35,6 +47,20 @@ try {
     })
     await page.waitForFunction(() => window.__FW_WASM_READY__)
     const $ = selector => page.locator(selector)
+    assert.equal(await $("#leave").getAttribute("href"), "#/away")
+    assert.equal(await $("#new-tab").getAttribute("href"), "#/away")
+    assert.equal(await $("#download").getAttribute("href"), "/file.csv")
+    const [file] = await Promise.all([page.waitForEvent("download"), $("#download").click()])
+    assert.equal(file.suggestedFilename(), "report.csv")
+    assert.equal(await file.failure(), null)
+    assert.equal(await readFile(await file.path(), "utf8"), "total\n17")
+    for (const [link, modifiers] of [["#leave", ["ControlOrMeta"]], ["#new-tab", []]]) {
+      const [tab] = await Promise.all([page.context().waitForEvent("page"), $(link).click({ modifiers })])
+      await tab.waitForURL("**/#/away")
+      if (link === "#new-tab") assert.ok(await tab.evaluate(() => window.opener === null))
+      await tab.close()
+      assert.ok(await $("#order").isVisible(), "browser navigation leaves source form mounted")
+    }
     const qty = $("#order-qty")
     const submit = $("#order button[type=submit]")
     await qty.fill("")
@@ -70,11 +96,13 @@ try {
     assert.equal(await $("#calls").innerText(), "2")
     await $("#leave").click()
     await $("#away").getByText("cancelled").waitFor()
+    assert.equal(new URL(page.url()).hash, "#/away")
     assert.deepEqual(errors, [], tag + " browser errors")
     await page.close()
     console.log(tag, "typed saves, IndexedDB, scrollback and navigation passed")
   }
 } finally {
+  server.close()
   await browser.close()
   await rm(dir, { recursive: true, force: true })
 }

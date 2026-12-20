@@ -154,6 +154,12 @@ text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
 `Progress`, `Meter`, `Kbd`, `MaskedInput`, `DurationField`, `CurrencyField`,
 `Money`, `SignaturePad` and `TimeZoneSelect`.
 
+For a multi-step shortcut, use `Steps: []kit.KbdStep{kit.Chord("Ctrl++", zoomLabel), kit.Chord("P", printLabel)}`.
+Each label can follow the locale. `AriaLabel` or `Label` on the whole shortcut
+overrides the individual step names. Use `LinkBlank` for a new tab and
+`Download` for a file. In hash mode, internal destinations keep their route
+prefix and downloads keep their file URL.
+
 ### Building a page
 
 Start with `Container` and `Stack`. Add a dismissible `Banner`, a `Hero` with
@@ -426,6 +432,7 @@ Chromium binary. The suite builds a separate fixture in `fwdev` and
 navigation and transcript scrolling. It also tests showcase interactions,
 keyboard focus, console errors and layout at 320, 375, 768, 1280 and 1920 px in all three themes
 and languages. A separate mobile axe scan checks WCAG 2.1 A/AA rules.
+The Chromium checks inspect computed shortcut names and link descriptions.
 Manual assistive technology testing remains necessary.
 
 The showcase downloads one binary for all routes. Filtered URLs defer

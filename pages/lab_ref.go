@@ -462,14 +462,14 @@ var controlRef = map[string][]refRow{
 	"link": {
 		{"Label", "kit.Text", "none", "Link text.", ""},
 		{"Href", "string", `""`, "A path in this app (through the router, with aria-current) or a full URL. Empty renders plain text.", ""},
-		{"External", "bool", "false", "Opens in a new tab with rel noopener, a drawn arrow and a spoken hint.", ""},
+		{"External", "bool", "false", "Defaults to a new tab and draws an external arrow. An explicit Target takes precedence.", ""},
 		{"Quiet", "bool", "false", "Underlined only on hover and focus, for links inside a menu or a list.", ""},
 		{"Inherit", "bool", "false", "Takes the type size of the text around it, for a link inside a paragraph, a table or a row of links.", ""},
 		{"NoMark", "bool", "false", "An external link without the drawn arrow; the spoken hint stays.", ""},
 		{"OnClick", "func()", "nil", "Called before the link is followed.", ""},
-		{"Target", "kit.LinkTarget", "default", "Typed browser destination; blank uses noopener noreferrer.", ""},
+		{"Target", "kit.LinkTarget", "default", "LinkBlank adds noopener, noreferrer and a localized hint. Downloads omit the hint.", ""},
 		{"Download", "string", `""`, "Download filename; browser handles the download.", ""},
-		{"Rel", "kit.LinkRel", "none", "Typed relationship policy.", ""},
+		{"Rel", "kit.LinkRel", "none", "LinkNoFollow, LinkExternalRel, LinkNoOpener or LinkNoReferrer. Blank targets retain their protections.", ""},
 	},
 	"fieldset": {
 		{"Legend", "kit.Text", "none", "Group heading; the fieldset's accessible name.", ""},
@@ -483,9 +483,9 @@ var controlRef = map[string][]refRow{
 	},
 	"kbd": {
 		{"Keys", "string", `""`, "The key, or a combination with + between keys: Ctrl+K. Key names are shown as written.", ""},
-		{"Label", "kit.Text", "none", "What a screen reader says instead of the keys, for example Control K.", ""},
-		{"Steps", "[]kit.KbdStep", "nil", "Ordered sequence of chords; each step has Keys and an optional translated Label.", ""},
-		{"Platform", "kit.KbdPlatform", "default", "Displays platform-specific modifier symbols for macOS.", ""},
+		{"Label", "kit.Text", "none", "Spoken shortcut name. AriaLabel overrides Label, then each step uses its Label or keys.", ""},
+		{"Steps", "[]kit.KbdStep", "nil", "Ordered chords override Keys. Use kit.Chord with Ctrl++ for the literal plus key and a translated step label.", ""},
+		{"Platform", "kit.KbdPlatform", "default", "Displays macOS symbols or Windows modifier names for both Keys and Steps.", ""},
 	},
 	"disclosure": {
 		{"Summary", "kit.Text", "none", "Always-visible line that toggles the body; the browser handles keyboard and screen readers.", ""},

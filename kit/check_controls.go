@@ -611,9 +611,9 @@ func (o LinkOpts) problems() []string {
 	switch {
 	case o.Href == "":
 		p = append(p, "Href is empty, so this is plain text and not a link")
-	case !o.External && strings.Contains(o.Href, "://"):
+	case !o.External && o.Target == "" && o.Download == "" && strings.Contains(o.Href, "://"):
 		p = append(p, "Href is a full URL but External is off, so it opens in this tab with no hint")
-	case o.External && !strings.Contains(o.Href, "://"):
+	case o.External && (o.Target == "" || o.Target == LinkBlank) && o.Download == "" && !strings.Contains(o.Href, "://"):
 		p = append(p, "External is set but Href is a path in this app, which opens in a new tab and loses its state")
 	}
 	return p

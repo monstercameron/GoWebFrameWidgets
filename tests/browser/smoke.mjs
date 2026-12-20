@@ -1,3 +1,4 @@
+import { inlineControls } from "./inline.mjs"
 import { nodes } from "./nodes.mjs"
 import { board } from "./board.mjs"
 import { editors } from "./editors.mjs"
@@ -497,9 +498,7 @@ async function interactions(page) {
   await select.press("ArrowDown")
   await select.press("Enter")
   assert.equal(await select.inputValue(), "Caliper")
-  await $("#param-link-disabled").click()
-  assert.equal(await $("#lab-link").getAttribute("href"), null)
-  assert.equal(await $("#lab-link").getAttribute("aria-disabled"), "true")
+  await inlineControls(page)
 }
 
 async function layoutRecipes(page) {
@@ -611,6 +610,7 @@ async function touchExamples() {
     }
     assert.equal(await $("[data-shell]").getAttribute("data-theme"), "contrast")
     if (path === "/controls") {
+      await inlineControls(page, true)
       const masked = $("#lab-maskedinput")
       await masked.fill("12345678")
       assert.equal(await masked.inputValue(), "1234-5678")
