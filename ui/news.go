@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.15.1.date": "20 dic 2026", "news.0.15.1.title": "Una guía para empezar",
+			"news.0.15.1.body": "El nuevo README muestra cómo actualizar un saldo con Money y Button. La guía de componentes incluye ejemplos de formularios, tablas y gráficos.",
 			"news.0.15.0.date": "20 dic 2026", "news.0.15.0.title": "Formularios tipados y animaciones al interactuar",
 			"news.0.15.0.body": "Form entrega un registro tipado. Los controles y gráficos responden a los cambios de selección. Disclosure anima la apertura y el cierre. Money muestra importes en tiempo real con ValueFn. Esta versión requiere GoWebFrameWerks v1.11.0 o posterior.",
 			"news.0.14.0.date": "20 dic 2026", "news.0.14.0.title": "Listas virtuales y acceso a los archivos seleccionados",
@@ -62,6 +64,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.15.1.date": "20 ديسمبر 2026", "news.0.15.1.title": "دليل البدء",
+			"news.0.15.1.body": "يوضح ملف README كيفية تحديث الرصيد باستخدام Money وButton. يتضمن دليل المكونات أمثلة على النماذج والجداول والرسوم البيانية.",
 			"news.0.15.0.date": "20 ديسمبر 2026", "news.0.15.0.title": "نماذج ذات أنواع محددة وحركات تفاعلية",
 			"news.0.15.0.body": "يمرر Form سجلًا محدد النوع. تستجيب عناصر التحكم والرسوم البيانية لتغيّر التحديد. يفتح Disclosure ويغلق بحركة سلسة، ويعرض Money المبالغ المتغيرة عبر ValueFn. يتطلب هذا الإصدار GoWebFrameWerks v1.11.0 أو أحدث.",
 			"news.0.14.0.date": "20 ديسمبر 2026", "news.0.14.0.title": "قوائم افتراضية وإمكانية الوصول إلى الملفات المختارة",
@@ -81,6 +85,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.15.1.date": "20 Dec 2026", "news.0.15.1.title": "A new getting started guide",
+		"news.0.15.1.body": "The README shows how to update a balance with Money and Button. The component guide includes examples for forms, tables and charts.",
 		"news.0.15.0.date": "20 Dec 2026", "news.0.15.0.title": "Typed forms and interaction animations",
 		"news.0.15.0.body": "Form submits a typed record. Controls and charts respond to selection changes. Disclosure animates opening and closing. Money displays live amounts through ValueFn. This release requires GoWebFrameWerks v1.11.0 or newer.",
 		"news.0.14.0.date": "20 Dec 2026", "news.0.14.0.title": "Virtual lists and access to selected files",

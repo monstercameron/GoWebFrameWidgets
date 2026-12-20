@@ -9,7 +9,7 @@ Start with the data your application owns. Pick a view separately. A typed recor
 | Assemble a dialog, navigation, form or data view | `widgets` | Pass options and content builders. Use `Stack` for a row or column and `Grid` for responsive cells and full rows. |
 | Plot data | `charts` | Supply typed values, units and an accessible title. |
 
-Install the [design tokens and catalogues](../README.md#use-it-in-your-app) once. Use `ds.Config` for application-wide choices and component options for local changes. The examples on [Layouts](https://monstercameron.github.io/GoWebFrameWidgets/#/layouts) require no application CSS.
+Install the [design tokens and catalogues](../README.md#app-setup) once. Use `ds.Config` for application-wide choices and component options for local changes. The examples on [Layouts](https://monstercameron.github.io/GoWebFrameWidgets/#/layouts) require no application CSS.
 
 ## Forms
 

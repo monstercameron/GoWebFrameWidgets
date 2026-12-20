@@ -7,6 +7,13 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-20
+
+### Changed
+
+- The [README](README.md) now starts with the live labs and a working balance example. Find detailed recipes in the [component guide](docs/components.md) and build instructions in [Contributing](CONTRIBUTING.md).
+- This release packages the merged v0.15.0 components and interaction animations. The component APIs are unchanged.
+
 ## [0.15.0] - 2026-12-20
 
 ### Breaking
