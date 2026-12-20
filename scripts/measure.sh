@@ -22,19 +22,29 @@ if [ -f "$out/coverage.out" ]; then
 fi
 printf 'go test exit status: %s\n' "$coverage_status" >> "$out/coverage-packages.txt"
 
-fixtures=(shell button datatable families showcase)
+fixtures=(shell button datatable families catalogue showcase)
+# Generate each catalogue from its own release. Copying current constructors
+# to the previous release would require APIs that did not yet exist.
+go run ./scripts/catalogue . > "$out/catalogue.go"
+if [ -n "$baseline" ]; then
+  go run ./scripts/catalogue "$baseline" > "$out/baseline-catalogue.go"
+fi
 : > "$out/wasm-sizes.csv"
 for fixture in "${fixtures[@]}"; do
+  rm -f "$out/$fixture-deps.txt"
   package=./tests/measure/fixtures/$fixture
   if [ "$fixture" = showcase ]; then package=./cmd/client; fi
+  if [ "$fixture" = catalogue ]; then package="$out/catalogue.go"; fi
   wasm="$out/$fixture.wasm"
   gzip_file="$wasm.gz"
-  if GOOS=js GOARCH=wasm go build -tags production -trimpath -ldflags='-s -w' -o "$wasm" "$package" > "$out/$fixture-build.log" 2>&1; then
+  if GOOS=js GOARCH=wasm go build -tags production -trimpath -ldflags='-s -w -dumpdep' -o "$wasm" "$package" > "$out/$fixture-build.log" 2>&1; then
     gzip -n -9 -c "$wasm" > "$gzip_file"
     raw=$(wc -c < "$wasm" | tr -d ' ')
     compressed=$(wc -c < "$gzip_file" | tr -d ' ')
     printf '%s,%s,%s\n' "$fixture" "$raw" "$compressed" >> "$out/wasm-sizes.csv"
-    GOOS=js GOARCH=wasm go list -tags production -deps "$package" > "$out/$fixture-deps.txt" 2>&1 || true
+    # Only count symbols reached by the linker, not package imports or type strings.
+    awk '$2 == "->" && $3 ~ /^github[.]com\/monstercameron\/GoWebFrameWerks\// {print $3}' "$out/$fixture-build.log" | sort -u > "$out/$fixture-deps.txt"
+    gzip -f -9 "$out/$fixture-build.log"
   else
     printf '%s,build failed,\n' "$fixture" >> "$out/wasm-sizes.csv"
   fi
@@ -50,8 +60,10 @@ if [ -n "$baseline" ]; then
   for fixture in "${fixtures[@]}"; do
     package=./tests/measure/fixtures/$fixture
     if [ "$fixture" = showcase ]; then package=./cmd/client; fi
+    if [ "$fixture" = catalogue ]; then package="$out/baseline-catalogue.go"; fi
     wasm="$out/baseline-$fixture.wasm"
-    if (cd "$baseline" && GOOS=js GOARCH=wasm go build -tags production -trimpath -ldflags='-s -w' -o "$wasm" "$package") > "$out/baseline-$fixture-build.log" 2>&1; then
+    if (cd "$baseline" && GOOS=js GOARCH=wasm go build -tags production -trimpath -ldflags='-s -w -dumpdep' -o "$wasm" "$package") > "$out/baseline-$fixture-build.log" 2>&1; then
+      gzip -f -9 "$out/baseline-$fixture-build.log"
       gzip -n -9 -c "$wasm" > "$wasm.gz"
       raw=$(wc -c < "$wasm" | tr -d ' ')
       compressed=$(wc -c < "$wasm.gz" | tr -d ' ')
@@ -129,14 +141,19 @@ fi
   fi
   echo
   echo '## Optional package linkage'
+  echo 'Reachable framework symbols from the Go linker (-dumpdep). Inlined code may have no separate symbol.'
+  echo
   echo '| Fixture | parallel | anim | web |'
   echo '| --- | --- | --- | --- |'
   for fixture in "${fixtures[@]}"; do
     deps="$out/$fixture-deps.txt"
     linked() {
-      pattern="/$1$"
-      if [ "$1" = web ]; then pattern='/web(/|$)'; fi
-      if [ -f "$deps" ] && grep -Eq "$pattern" "$deps"; then echo yes; else echo no; fi
+      pattern="/$1[.]"
+      if [ "$1" = web ]; then pattern='/web(/|[.])'; fi
+      if [ ! -s "$deps" ]; then echo unavailable
+      elif grep -Eq "$pattern" "$deps"; then echo yes
+      else echo no
+      fi
     }
     printf '| %s | %s | %s | %s |\n' "$fixture" "$(linked parallel)" "$(linked anim)" "$(linked web)"
   done

@@ -11,10 +11,28 @@ import (
 
 func TestWasmFixturesBuild(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
-	for _, name := range []string{"shell", "button", "icon", "datatable", "families"} {
+	for _, name := range []string{"shell", "button", "icon", "datatable", "families", "catalogue"} {
 		t.Run(name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), name+".wasm")
-			cmd := exec.Command("go", "build", "-tags", "production", "-trimpath", "-o", out, "./tests/measure/fixtures/"+name)
+			src := "./tests/measure/fixtures/" + name
+			if name == "catalogue" {
+				gen := exec.Command("go", "run", "./scripts/catalogue", ".")
+				gen.Dir = root
+				data, err := gen.Output()
+				if err != nil {
+					t.Fatalf("generate catalogue: %v", err)
+				}
+				for _, call := range []string{"kit.Button(", "widgets.DataTable(", "widgets.NewToaster(", "widgets.Form(", "widgets.Repeater(", "charts.Line("} {
+					if !bytes.Contains(data, []byte(call)) {
+						t.Errorf("catalogue missing %s", call)
+					}
+				}
+				src = filepath.Join(t.TempDir(), "catalogue.go")
+				if err := os.WriteFile(src, data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command("go", "build", "-tags", "production", "-trimpath", "-o", out, src)
 			cmd.Dir = root
 			cmd.Env = wasmEnvironment()
 			if data, err := cmd.CombinedOutput(); err != nil {
