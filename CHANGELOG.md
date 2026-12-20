@@ -7,6 +7,13 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-20
+
+### Fixed
+
+- Rating now shares keyboard navigation, clearing, live symbols and accessible state between integer and fractional values. Decimal steps match external values such as 0.3. A fractional signal works on its own.
+- The Rating lab shows the callback for the selected mode. The README installs the kit package so a fresh module also gets the framework checksums.
+
 ## [0.15.2] - 2026-12-20
 
 ### Fixed

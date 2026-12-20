@@ -396,14 +396,17 @@ func (o RatingOpts) problems() []string {
 	if o.Max > maxStars {
 		p = append(p, "Max "+strconv.Itoa(o.Max)+" is more stars than fit a row to choose from; "+strconv.Itoa(maxStars)+" is the most that is easy to use")
 	}
-	if o.Value == nil {
-		return append(p, nilSignal("Value", "rx.New(0)"))
-	}
 	n := o.Max
 	if n <= 0 {
 		n = 5
 	}
-	if v := o.Value.Peek(); v < 0 || v > n {
+	if o.Fractional != nil {
+		if v := o.Fractional.Peek(); !(v >= 0 && v <= float64(n)) {
+			p = append(p, "Fractional "+formatNum(v)+" is outside 0 to "+strconv.Itoa(n)+", so no star shows as chosen")
+		}
+	} else if o.Value == nil {
+		p = append(p, nilSignal("Value", "rx.New(0)"))
+	} else if v := o.Value.Peek(); v < 0 || v > n {
 		p = append(p, "Value "+strconv.Itoa(v)+" is outside 0 to "+strconv.Itoa(n)+", so no star shows as chosen")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)

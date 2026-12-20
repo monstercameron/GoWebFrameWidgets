@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"math"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -53,37 +54,38 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 	if ds.Dev {
 		warn("Rating", o.Common, o.Label, o.problems())
 	}
-	if o.Value == nil {
-		o.Value = rx.New(0)
+	maxValue := o.Max
+	if maxValue <= 0 {
+		maxValue = 5
 	}
-	if o.Fractional != nil {
-		return fractionalRating(ctx, o)
-	}
-	n := o.Max
-	if n <= 0 {
-		n = 5
-	}
+	n, selected, amount := o.ratingScale(maxValue)
 	id := o.ElementID(ctx, "rt")
 	labelID := id + "-label"
 	locked := func(t *rx.Track) bool { return orFalse(o.Disabled, t) || orFalse(o.ReadOnly, t) }
 	hover := rx.New(0)
 	refs := make([]h.ElRef, n)
-	rightward := !rtl(ctx)
 
-	set := func(v int) {
-		if v < 0 || v > n || o.Value.Peek() == v {
+	set := func(i int) {
+		if i < 0 || i > n || locked(rx.Untracked()) || selected(rx.Untracked()) == i {
 			return
 		}
-		o.Value.Set(v)
-		emit(o.OnInput, float64(v))
-		emit(o.OnChange, v)
+		v := amount(i)
+		if o.Fractional != nil {
+			o.Fractional.Set(v)
+			emit(o.OnInput, v)
+			emit(o.OnFractionalChange, v)
+			return
+		}
+		o.Value.Set(i)
+		emit(o.OnInput, v)
+		emit(o.OnChange, i)
 	}
 	// Choosing the star that is already chosen clears it, when that is allowed.
 	choose := func(v int) {
 		if locked(rx.Untracked()) {
 			return
 		}
-		if v == o.Value.Peek() && o.Clearable {
+		if v == selected(rx.Untracked()) && o.Clearable {
 			v = 0
 		}
 		set(v)
@@ -95,7 +97,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 		set(to)
 		refs[to-1].Focus()
 	}
-	max := strconv.Itoa(n)
+	max := strconv.Itoa(maxValue)
 
 	stars := []h.Item{cStars.Sheet(), h.ID(id), h.Role("radiogroup"), o.groupName(ctx, labelID, o.Label), h.BindAttr("aria-readonly", boolStr(func(t *rx.Track) bool { return orFalse(o.ReadOnly, t) })),
 		h.OnPointerLeave(func(h.Event) { hover.Set(0) })}
@@ -113,14 +115,19 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 			if v := hover.Get(t); v > 0 && !locked(t) {
 				return i <= v
 			}
-			return i <= o.Value.Get(t)
+			return i <= selected(t)
 		}
-		name := Msg("kit.rating.value", i18n.Int("value", i), i18n.Str("max", max))
+		var name Text
+		if o.ValueLabel != nil {
+			name = o.ValueLabel(ctx, amount(i), maxValue)
+		} else {
+			name = Msg("kit.rating.value", i18n.Str("value", formatNum(amount(i))), i18n.Str("max", max))
+		}
 		star := []h.Item{cStar.Sheet(), h.ID(id + "-" + strconv.Itoa(i)), h.Type("button"), h.Role("radio"), o.SizeAttr(), h.Ref(&refs[i-1]), name.Attr(ctx, "aria-label"),
-			h.BindAttr("aria-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == i) }),
+			h.BindAttr("aria-checked", func(t *rx.Track) string { return cbState(selected(t) == i) }),
 			// Only one star is in the tab order: the chosen one, or the first.
 			h.BindAttr("tabindex", func(t *rx.Track) string {
-				if v := o.Value.Get(t); v == i || (v == 0 && i == 1) {
+				if v := selected(t); v == i || (v == 0 && i == 1) {
 					return "0"
 				}
 				return "-1"
@@ -133,7 +140,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 					return
 				}
 				next, prev := i+1, i-1
-				if !rightward {
+				if rtl(ctx) {
 					// Along the row the arrows follow the reading direction.
 					next, prev = prev, next
 				}
@@ -161,14 +168,9 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 				e.PreventDefault()
 			}),
 		}
-		glyphItems := []h.Item{cStarGlyph.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
-			if lit(t) {
-				return "\u2605"
-			}
-			return "\u2606"
-		})}
+		glyphItems := []h.Item{cStarGlyph.Sheet(), h.Aria("hidden", "true"), o.ratingGlyph(i, lit)}
 		if n <= 12 {
-			glyphItems = append(glyphItems, feedback.Change(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) >= i }, "scale"))
+			glyphItems = append(glyphItems, feedback.Change(o.Common, func(t *rx.Track) bool { return selected(t) >= i }, "scale"))
 		}
 		star = append(star, h.Span(glyphItems...))
 		star = append(star, o.disabledItems()...)
@@ -182,10 +184,60 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 	if o.Clearable {
 		row = append(row, h.Button(cStarClear.Sheet(), h.Type("button"), h.ID(id+"-clear"), o.SizeAttr(), Msg("kit.rating.clear").Attr(ctx, "aria-label"),
 			h.Click(func() { set(0) }),
-			h.BindBoolAttr("hidden", func(t *rx.Track) bool { return o.Value.Get(t) == 0 || locked(t) }),
+			h.BindBoolAttr("hidden", func(t *rx.Track) bool { return selected(t) == 0 || locked(t) }),
 			h.T("\u00d7")))
 	}
 	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), false)
+}
+
+// ratingScale keeps focus, keyboard movement and selection on integer
+// indices, including for decimal steps such as 0.1 where 3*step != 0.3.
+func (o *RatingOpts) ratingScale(maxValue int) (int, rx.Getter[int], func(int) float64) {
+	if o.Fractional == nil {
+		if o.Value == nil {
+			o.Value = rx.New(0)
+		}
+		return maxValue, o.Value.Get, func(i int) float64 { return float64(i) }
+	}
+	step := o.Step
+	if !(step > 0 && step <= 1) || float64(maxValue)/step > 10000 {
+		step = 0.5
+	}
+	count := int(float64(maxValue)/step + 1e-9)
+	// Compute once so display, callbacks and writes use the same decimal.
+	values := make([]float64, count+1)
+	for i := 1; i <= count; i++ {
+		values[i] = addStep(values[i-1], step)
+	}
+	selected := func(t *rx.Track) int {
+		v := o.Fractional.Get(t) / step
+		i := math.Round(v)
+		if !(i > 0 && i <= float64(count) && math.Abs(v-i) < 1e-9) {
+			return 0
+		}
+		return int(i)
+	}
+	return count, selected, func(i int) float64 { return values[i] }
+}
+
+func (o RatingOpts) ratingGlyph(i int, lit rx.Getter[bool]) h.Item {
+	if o.RenderSymbol != nil {
+		return h.IfElse(lit, func(context.Context) h.Node { return o.RenderSymbol(i, true) },
+			func(context.Context) h.Node { return o.RenderSymbol(i, false) })
+	}
+	empty, full := "\u2606", "\u2605"
+	switch o.Symbol {
+	case RatingHearts:
+		empty, full = "\u2661", "\u2665"
+	case RatingCircles:
+		empty, full = "\u25cb", "\u25cf"
+	}
+	return h.Text(func(t *rx.Track) string {
+		if lit(t) {
+			return full
+		}
+		return empty
+	})
 }
 
 var (

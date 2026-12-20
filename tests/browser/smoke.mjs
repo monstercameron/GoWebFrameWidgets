@@ -395,6 +395,23 @@ async function motionPresets(page) {
   await choose("motion", "Default")
 }
 
+async function fractionalRating(page) {
+  const toggle = page.locator("#param-rating-fractional")
+  await toggle.click()
+  const score = page.locator("#lab-rating")
+  const start = score.getByRole("radio", { name: "3.5 of 5", exact: true })
+  await start.press("ArrowLeft")
+  const previous = score.getByRole("radio", { name: "3 of 5", exact: true })
+  assert.equal(await previous.getAttribute("aria-checked"), "true")
+  assert.equal(await previous.evaluate(el => el === document.activeElement), true)
+  assert.equal(await start.textContent(), "\u2661")
+  await previous.press("ArrowRight")
+  assert.equal(await start.textContent(), "\u2665")
+  await start.press("Delete")
+  assert.equal(await score.locator('[aria-checked="true"]').count(), 0)
+  await toggle.click()
+}
+
 async function interactions(page) {
   const $ = selector => page.locator(selector)
   await open(page, "/widgets?q=VirtualList")
@@ -766,6 +783,7 @@ async function interactions(page) {
   await number.press("Backspace")
   await number.press("7")
   assert.equal(await number.inputValue(), "1.07")
+  await fractionalRating(page)
   await $("#param-range-step").getByText("0.1", { exact: true }).click()
   await $("#param-range-locked").click()
   const lower = $("#lab-range-low")

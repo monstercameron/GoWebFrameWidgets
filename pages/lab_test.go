@@ -64,7 +64,7 @@ func TestLabsDemonstrateEvents(t *testing.T) {
 			if len(l.byKey) != len(l.params) {
 				t.Fatal("two parameters share a key")
 			}
-			checkCode(t, l, "defaults")
+			defaults := checkCode(t, l, "defaults")
 
 			events := 0
 			for _, p := range l.params {
@@ -85,6 +85,15 @@ func TestLabsDemonstrateEvents(t *testing.T) {
 					continue
 				}
 				want := p.label + ":"
+				if l.id == "rating" && p.key == "onChange" {
+					if !strings.Contains(defaults, "OnChange: func(stars int)") || strings.Contains(defaults, "OnFractionalChange:") {
+						t.Errorf("integer rating needs only the integer change handler:\n%s", defaults)
+					}
+					if strings.Contains(code, "OnChange:") || strings.Contains(code, "Value: stars") {
+						t.Errorf("fractional rating includes integer state or callback:\n%s", code)
+					}
+					want = "OnFractionalChange: func(score float64)"
+				}
 				if p.key == "onValue" {
 					want = "rx.WatchSync"
 				}
