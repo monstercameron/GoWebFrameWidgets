@@ -23,8 +23,7 @@ func currencyLab() *lab {
 	}, func(ctx context.Context, l *lab) h.Node {
 		scale, _ := strconv.ParseUint(l.s("scale"), 10, 8)
 		minor := rx.New(int64(123456))
-		draft := rx.New("1234.56")
-		o := kit.CurrencyFieldOpts{Common: l.common(), Label: l.text("label"), Value: minor, Draft: draft, Currency: l.s("currency"), Scale: uint8(scale), Locale: l.s("locale"), Invalid: l.bFn("invalid"), Error: kit.Lit("Enter a valid amount.")}
+		o := kit.CurrencyFieldOpts{Common: l.common(), Label: l.text("label"), Value: minor, Currency: l.s("currency"), Scale: uint8(scale), Locale: l.s("locale"), Invalid: l.bFn("invalid"), Error: kit.Msg("kit.currency.invalid")}
 		if l.b("onInput") {
 			o.OnInput = l.logValue("OnInput")
 		}
@@ -34,7 +33,9 @@ func currencyLab() *lab {
 		return h.Div(ds.ColStack,
 			kit.CurrencyField(ctx, o),
 			readout(ctx, func(t *rx.Track) string { return strconv.FormatInt(minor.Get(t), 10) }),
-			kit.Money(ctx, kit.MoneyOpts{Common: l.common(), Value: kit.Amount{Minor: minor.Get(rx.Untracked()), Currency: l.s("currency"), Scale: uint8(scale)}, Locale: l.s("locale")}))
+			h.Key(minor.Get, func(ctx context.Context, value int64) h.Node {
+				return kit.Money(ctx, kit.MoneyOpts{Value: kit.Amount{Minor: value, Currency: l.s("currency"), Scale: uint8(scale)}, Locale: l.s("locale")})
+			}))
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
@@ -93,11 +94,11 @@ func currencyReferenceRows() map[string][]refRow {
 			{"Required", "bool", "false", "Requires a nonempty amount.", ""},
 			{"ReadOnly", "rx.Getter[bool]", "nil", "Prevents edits while allowing focus.", ""},
 			{"Invalid", "rx.Getter[bool]", "nil", "Reports validation state.", "invalid"},
-			{"Error", "kit.Text", "none", "Feedback while invalid.", ""},
+			{"Error", "kit.Text", "localized amount error", "Feedback while invalid or when a draft cannot be represented exactly.", ""},
 			{"Value", "*rx.Signal[int64]", "zero signal", "Exact minor units; no float conversion.", ""},
 			{"Draft", "*rx.Signal[string]", "internal", "Preserves incomplete and invalid localized text.", ""},
 			{"Currency", "string", `""`, "ISO 4217 code for metadata and Money display.", ""},
-			{"Scale", "uint8", "2", "Decimal places in one major unit; supported range 0 through 9.", ""},
+			{"Scale", "uint8", "0", "Decimal places in one major unit; supported range 0 through 9.", ""},
 			{"Locale", "string", `"en-US"`, "Controls decimal and grouping separators during input.", ""},
 			{"OnInput", "func(string)", "nil", "Every user edit, including partial drafts.", ""},
 			{"OnChange", "func(int64)", "nil", "Valid exact minor units only.", ""},

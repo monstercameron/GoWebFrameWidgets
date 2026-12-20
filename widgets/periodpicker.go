@@ -180,10 +180,10 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 		}
 		startText, endText := p.Start, p.End
 		if o.FormatDate != nil {
-			startText = o.FormatDate(ctx, start).Resolve(ctx)
-			endText = o.FormatDate(ctx, end).Resolve(ctx)
+			startText = o.FormatDate(ctx, start).Getter(ctx)(t)
+			endText = o.FormatDate(ctx, end).Getter(ctx)(t)
 		}
-		return kit.Msg("wg.period.range", i18n.Str("start", startText), i18n.Str("end", endText)).Resolve(ctx)
+		return kit.Msg("wg.period.range", i18n.Str("start", startText), i18n.Str("end", endText)).Getter(ctx)(t)
 	}
 	parts := append(box(ctx, o.Common, id, periodPickerStyle.Sheet()), h.Role("group"))
 	if !o.Label.Zero() {

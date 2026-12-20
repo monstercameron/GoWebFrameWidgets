@@ -85,16 +85,27 @@ func editablePanelLab() *lab {
 	return widgetLab("input", "editablepanel", "EditablePanel", []*param{
 		toggle("dirty", "Unsaved changes", true), toggle("compact", "Compact drawer", false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		value := rx.New("A synthetic transaction memo")
+		committed := "A synthetic transaction memo"
+		value := rx.New(committed)
 		dirty := rx.New(false)
 		saved := rx.New(false)
 		return wide(widgets.EditablePanel(ctx, widgets.EditablePanelOpts{
 			Common: demo(l), Title: kit.Lit("Memo"), Dirty: func(t *rx.Track) bool { return dirty.Get(t) || l.bT(t, "dirty") && !saved.Get(t) }, Compact: func(t *rx.Track) bool { return l.bT(t, "compact") }, ConfirmDiscard: true,
-			Summary: func(ctx context.Context) h.Node { return h.P(h.T(value.Peek())) },
+			Summary: func(ctx context.Context) h.Node { return h.P(h.T(committed)) },
 			Editor: func(ctx context.Context) h.Node {
 				return kit.TextField(ctx, kit.TextFieldOpts{Common: l.common(), Label: kit.Lit("Transaction memo"), Value: value, OnInput: func(string) { saved.Set(false); dirty.Set(true) }})
 			},
-			OnSave: func() bool { dirty.Set(false); saved.Set(true); return true }, OnCancel: func() { dirty.Set(false); saved.Set(true) },
+			OnSave: func() bool {
+				committed = value.Peek()
+				dirty.Set(false)
+				saved.Set(true)
+				return true
+			},
+			OnCancel: func() {
+				value.Set(committed)
+				dirty.Set(false)
+				saved.Set(true)
+			},
 		}))
 	}, func(t *rx.Track, l *lab) string {
 		g := sourceFor(t, l)
@@ -109,6 +120,7 @@ func editablePanelLab() *lab {
 		}
 		g.add("ConfirmDiscard", "true")
 		g.add("OnSave", "func() bool { return saveDraft() == nil }")
+		g.add("OnCancel", "restoreDraft")
 		return g.call("EditablePanel", "EditablePanelOpts")
 	})
 }

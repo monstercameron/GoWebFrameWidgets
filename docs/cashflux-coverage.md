@@ -1,21 +1,21 @@
 # CashFlux component coverage
 
-[CashFlux](https://monstercameron.github.io/CashFlux/) needs additional components before a full port. Its public [build manifest](https://monstercameron.github.io/CashFlux/build.json) identified commit [7eadd6e](https://github.com/monstercameron/CashFlux/blob/7eadd6e81a71557865d3af0719f044e19a812554/internal/screens/screens.go) during this review. The registry contains 47 paths and 45 view functions. Three paths open the same Assistant. The table also covers [custom pages](https://github.com/monstercameron/CashFlux/blob/7eadd6e81a71557865d3af0719f044e19a812554/internal/screens/custompage.go) and the shared application shell.
+[CashFlux](https://monstercameron.github.io/CashFlux/) is the reference application for these workflows. Its public [build manifest](https://monstercameron.github.io/CashFlux/build.json) identified commit [7eadd6e](https://github.com/monstercameron/CashFlux/blob/7eadd6e81a71557865d3af0719f044e19a812554/internal/screens/screens.go) during this review. The registry contains 47 paths and 45 view functions. Three paths open the same Assistant. The table also covers [custom pages](https://github.com/monstercameron/CashFlux/blob/7eadd6e81a71557865d3af0719f044e19a812554/internal/screens/custompage.go) and the shared application shell.
 
 CashFlux uses GoWebComponents v8. Its existing components return different node types. A port would rebuild views in GoWebFrameWerks, connect them to CashFlux data and validate equivalent interactions. This map compares source capabilities. It does not certify a working port or test private accounts.
 
 ## Start with the ledger
 
-1. **Preserve amounts.** Store and submit minor units, including negative values and currencies with different decimal scales. `NumberField` alone cannot guarantee lossless entry. Start with [#109](https://github.com/monstercameron/GoWebFrameWidgets/issues/109).
-2. **Keep editing safe.** Combine keyed repeatable fields, scoped filters and explicit asynchronous saves. Check duplicate submissions, rejected edits, keyboard focus and undo. See [#113](https://github.com/monstercameron/GoWebFrameWidgets/issues/113), [#112](https://github.com/monstercameron/GoWebFrameWidgets/issues/112) and [#101](https://github.com/monstercameron/GoWebFrameWidgets/issues/101).
-3. **Scale the history.** `DataTable` supports paging and `VirtualList` supports a windowed list. A windowed table with resizable columns needs [#111](https://github.com/monstercameron/GoWebFrameWidgets/issues/111), [#102](https://github.com/monstercameron/GoWebFrameWidgets/issues/102) and [#103](https://github.com/monstercameron/GoWebFrameWidgets/issues/103). Use synthetic records with stable IDs.
-4. **Separate layout from editing.** The new `Grid` supports responsive columns, spans and full rows. Persisted placement, drag, resize and keyboard moves need [#110](https://github.com/monstercameron/GoWebFrameWidgets/issues/110).
+1. **Preserve amounts.** Use `kit.CurrencyField` with an integer signal for minor units. Keep the scale and currency with the record. Use `kit.Money` for display.
+2. **Keep editing safe.** Use `widgets.TypedForm` for a Go record, `Repeater` for keyed splits and `FilterBar` for scoped queries. Put delayed saves in the asynchronous submit handler and test cancellation when navigating away.
+3. **Scale the history.** Use `DataTable` with keyed rows and a fixed-height virtual window for long ledgers. Filtering and sorting still process the supplied records. Use server-side queries for a history too large to keep in memory.
+4. **Separate layout from editing.** Use `Grid` for responsive spans and `DashboardGrid` for user-configured placement. The host application owns persistence.
 
 ## Route map
 
-The third column lists building blocks, including Grid from this branch. The final column links requirements for the complete workflow. A dash means the reviewed view can be composed from the existing primitives. Every row still needs application bindings and integration tests.
+The third column records the starting primitives from the original audit. The final column links the feature requirements and their current GitHub status. Every route still needs application bindings and integration tests.
 
-| Route | Workflow | Available building blocks | Remaining work |
+| Route | Workflow | Starting components | Feature issues |
 | --- | --- | --- | --- |
 | `/` | Dashboard tiles and trends | Grid, Card, StatGrid, Sparkline | [#110](https://github.com/monstercameron/GoWebFrameWidgets/issues/110) [#109](https://github.com/monstercameron/GoWebFrameWidgets/issues/109) |
 | `/transactions` | Ledger, bulk actions, split rows | DataTable, Toolbar, Dialog, MultiSelect | [#111](https://github.com/monstercameron/GoWebFrameWidgets/issues/111) [#112](https://github.com/monstercameron/GoWebFrameWidgets/issues/112) [#113](https://github.com/monstercameron/GoWebFrameWidgets/issues/113) [#109](https://github.com/monstercameron/GoWebFrameWidgets/issues/109) [#102](https://github.com/monstercameron/GoWebFrameWidgets/issues/102) [#103](https://github.com/monstercameron/GoWebFrameWidgets/issues/103) |

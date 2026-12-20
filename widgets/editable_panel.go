@@ -74,7 +74,8 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 		editing = rx.New(false)
 	}
 	confirm := rx.New(false)
-	trigger, editor := &h.ElRef{}, &h.ElRef{}
+	editor := &h.ElRef{}
+	restoreFocus := false
 	editText, saveText, cancelText := o.EditLabel, o.SaveLabel, o.CancelLabel
 	if editText.Zero() {
 		editText = kit.Msg("wg.editable.edit")
@@ -92,8 +93,8 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 		if o.OnCancel != nil {
 			o.OnCancel()
 		}
+		restoreFocus = true
 		editing.Set(false)
-		trigger.Focus()
 	}
 	cancel := func() {
 		if o.ConfirmDiscard && isDirty(rx.Untracked()) {
@@ -108,14 +109,14 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 		}
 		if o.OnSave() {
 			confirm.Set(false)
+			restoreFocus = true
 			editing.Set(false)
-			trigger.Focus()
 		}
 	}
 	openEditor := func() { confirm.Set(false); editing.Set(true) }
 	editorBody := func(ctx context.Context) h.Node {
 		items := []h.Item{editableBody.Sheet(), h.ID(id + "-editor"), h.Ref(editor), h.TabIndex(-1), h.OnMount(func(context.Context, *h.ElRef) { editor.Focus() })}
-		if o.Error.Zero() == false {
+		if !o.Error.Zero() {
 			items = append(items, h.P(editableError.Sheet(), h.Attr("role", "alert"), o.Error.Node(ctx)))
 		}
 		items = append(items, content(ctx, o.Editor))
@@ -148,9 +149,16 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 	})}
 	items = append(items, o.Attrs...)
 	items = append(items, h.If(func(t *rx.Track) bool { return !editing.Get(t) }, func(ctx context.Context) h.Node {
-		return h.Div(editableBody.Sheet(), content(ctx, o.Summary))
+		// The trigger must be mounted and visible before browsers can focus it.
+		focus := h.OnMount(func(_ context.Context, el *h.ElRef) {
+			if restoreFocus {
+				restoreFocus = false
+				el.Focus()
+			}
+		})
+		trigger := kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, nil, h.ID(id+"-trigger"), focus), Label: editText, Variant: kit.Secondary, OnClick: openEditor})
+		return h.Fragment(h.Div(editableBody.Sheet(), content(ctx, o.Summary)), trigger)
 	}))
-	items = append(items, kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, nil, h.ID(id+"-trigger"), h.Ref(trigger), h.BindBoolAttr("hidden", editing.Get)), Label: editText, Variant: kit.Secondary, OnClick: openEditor}))
 	items = append(items, anim.If(func(t *rx.Track) bool { return editing.Get(t) && (o.Compact == nil || !o.Compact(t)) }, ds.FadeTrans, editorBody))
 	items = append(items, h.If(func(t *rx.Track) bool { return o.Compact != nil && o.Compact(t) }, func(ctx context.Context) h.Node {
 		return Drawer(ctx, DrawerOpts{SurfaceOpts: SurfaceOpts{Common: inner(o.Common), Open: editing, Title: o.Title, Body: editorBody, OnOpenChange: func(open bool) {

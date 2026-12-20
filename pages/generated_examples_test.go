@@ -142,7 +142,7 @@ var exampleArgs = map[string]string{
 	"widget_contextmenu":      menuArgs,
 	"widget_datatable":        tableArgs + ", query, gaugeFilter, stateFilter text",
 	"widget_daterange":        ", start, end text",
-	"widget_editablepanel":    ", summary, editor body, dirty, compact toggle, saveDraft func() error",
+	"widget_editablepanel":    ", summary, editor body, dirty, compact toggle, saveDraft func() error, restoreDraft func()",
 	"widget_expressioneditor": ", draft text, diagnostics rx.Getter[[]widgets.ExpressionDiagnostic], preview rx.Getter[widgets.ExpressionPreview]",
 	"widget_form":             ", kinds []kit.Option, busy flag",
 	"widget_hero":             ", buttons, picture body",

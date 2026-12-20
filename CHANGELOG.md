@@ -14,9 +14,11 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Currency fields scale fractional digits correctly, reject misplaced grouping and accept Arabic decimal and grouping marks. The preview follows the exact minor-unit value.
+- The reporting period follows live language changes. Discarding a memo restores the last saved text in the editor lab.
 - Named checkboxes and switches participate in native form submission and reset. Switch labels can appear on either side of the track.
 - Typed forms submit the bound record directly, clear stale number errors after correction, and preserve field-specific server messages.
-- Lab snippets now compile as consumer Go across 2,870 configurations, with typed menu callbacks, correct field values and self-contained chart data.
+- Lab snippets now compile as consumer Go across more than 2,800 configurations, with typed menu callbacks, correct field values and self-contained chart data.
 
 ### Added
 

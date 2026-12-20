@@ -22,7 +22,8 @@ func Catalog(locale string) map[string]string {
 // merges it instead of Catalog links no other locale's table.
 func CatalogEN() map[string]string {
 	base := map[string]string{
-		"kit.required": "required", "kit.clear": "Clear", "kit.increase": "Increase", "kit.decrease": "Decrease",
+		"kit.currency.invalid": "Enter a valid amount.",
+		"kit.required":         "required", "kit.clear": "Clear", "kit.increase": "Increase", "kit.decrease": "Decrease",
 		"kit.show": "Show", "kit.hide": "Hide", "kit.choosefile": "Choose file", "kit.nofile": "No file chosen",
 		"kit.presets": "Preset colours", "kit.count": "{count} / {max}",
 		"kit.file.too_many": "Choose fewer files.", "kit.file.too_large": "This file exceeds the size limit.", "kit.file.batch_large": "The selected files exceed the combined size limit.",
@@ -48,7 +49,8 @@ func CatalogEN() map[string]string {
 
 func catalogES() map[string]string {
 	base := map[string]string{
-		"kit.required": "obligatorio", "kit.clear": "Borrar", "kit.increase": "Aumentar", "kit.decrease": "Disminuir",
+		"kit.currency.invalid": "Escribe un importe válido.",
+		"kit.required":         "obligatorio", "kit.clear": "Borrar", "kit.increase": "Aumentar", "kit.decrease": "Disminuir",
 		"kit.show": "Mostrar", "kit.hide": "Ocultar", "kit.choosefile": "Elegir archivo", "kit.nofile": "Ningún archivo elegido",
 		"kit.presets": "Colores predefinidos", "kit.count": "{count} / {max}",
 		"kit.file.too_many": "Elige menos archivos.", "kit.file.too_large": "Este archivo supera el límite de tamaño.", "kit.file.batch_large": "Los archivos elegidos superan el límite de tamaño total.",
@@ -74,7 +76,8 @@ func catalogES() map[string]string {
 
 func catalogAR() map[string]string {
 	base := map[string]string{
-		"kit.required": "مطلوب", "kit.clear": "مسح", "kit.increase": "زيادة", "kit.decrease": "إنقاص",
+		"kit.currency.invalid": "أدخل مبلغًا صحيحًا.",
+		"kit.required":         "مطلوب", "kit.clear": "مسح", "kit.increase": "زيادة", "kit.decrease": "إنقاص",
 		"kit.show": "إظهار", "kit.hide": "إخفاء", "kit.choosefile": "اختيار ملف", "kit.nofile": "لم يتم اختيار ملف",
 		"kit.presets": "ألوان جاهزة", "kit.count": "{count} من {max}",
 		"kit.file.too_many": "اختر ملفات أقل.", "kit.file.too_large": "يتجاوز هذا الملف حد الحجم.", "kit.file.batch_large": "تتجاوز الملفات المختارة الحد الإجمالي للحجم.",

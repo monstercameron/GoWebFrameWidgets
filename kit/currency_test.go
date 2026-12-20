@@ -19,6 +19,12 @@ func TestCurrencyParseExact(t *testing.T) {
 		want               int64
 		ok                 bool
 	}{
+		{"tenths in cents", "1.2", "en-US", 2, 120, true},
+		{"hundredths in mills", "-0,05", "de-DE", 3, -50, true},
+		{"Arabic punctuation", "\u0661\u066c\u0662\u0663\u0664\u066b\u0665", "ar", 2, 123450, true},
+		{"malformed thousands", "1,2", "en-US", 2, 0, false},
+		{"group in fraction", "1.2,3", "en-US", 2, 0, false},
+		{"overflow after padding", "92233720368547758.1", "en-US", 2, 0, false},
 		{"zero decimal", "1234", "en-US", 0, 1234, true},
 		{"two decimal", "1,234.56", "en-US", 2, 123456, true},
 		{"three decimal", "12,345.678", "en-US", 3, 12345678, true},
@@ -74,5 +80,32 @@ func TestCurrencyFieldPreservesPartialDraft(t *testing.T) {
 	input.Input("12.35")
 	if value.Peek() != 1235 {
 		t.Fatalf("minor units = %d, want 1235", value.Peek())
+	}
+}
+
+func TestCurrencyFieldLocalizedDraft(t *testing.T) {
+	value := rx.New(int64(1234))
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return CurrencyField(ctx, CurrencyFieldOpts{Common: Common{ID: "amount"}, Label: Lit("Amount"), Value: value, Currency: "EUR", Scale: 2, Locale: "de-DE", Required: true})
+	})
+	input := dom.QueryAll("#amount")[0]
+	for _, tc := range []struct {
+		edit    string
+		minor   int64
+		invalid string
+	}{
+		{"1.2", 1234, "true"},
+		{"", 1234, "true"},
+		{"12,", 1234, "true"},
+		{"12,5", 1250, "false"},
+		{"1.250,01", 125001, "false"},
+	} {
+		input.Input(tc.edit)
+		if got := value.Peek(); got != tc.minor {
+			t.Errorf("after %q minor = %d, want %d", tc.edit, got, tc.minor)
+		}
+		if got := attr(dom.QueryAllHandles("#amount")[0], "aria-invalid"); got != tc.invalid {
+			t.Errorf("after %q invalid = %q, want %q", tc.edit, got, tc.invalid)
+		}
 	}
 }

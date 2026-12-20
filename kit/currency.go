@@ -38,6 +38,9 @@ type MoneyOpts struct {
 // decimal and grouping separators; applications can provide full currency
 // placement and symbol rules through Format.
 func Money(ctx context.Context, o MoneyOpts) h.Node {
+	if o.Value.Scale > 9 {
+		o.Value.Scale = 2
+	}
 	value := formatMoney(o.Value, o.Locale, o.Format, o.Accounting)
 	if o.Neutral {
 		value = strings.TrimPrefix(strings.TrimPrefix(value, "-"), "−")
@@ -80,11 +83,15 @@ func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
 	id := o.ElementID(ctx, "currency")
 	draft := o.Draft
 	if draft == nil {
-		draft = rx.New(formatMinor(o.Value.Peek(), o.Scale))
+		decimal, _ := currencySeparators(o.Locale)
+		display := func(minor int64) string {
+			return strings.Replace(formatMinor(minor, o.Scale), ".", decimal, 1)
+		}
+		draft = rx.New(display(o.Value.Peek()))
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			minor := o.Value.Get(t)
 			if parsed, ok := parseCurrency(draft.Peek(), o.Scale, o.Locale); !ok || parsed != minor {
-				draft.Set(formatMinor(minor, o.Scale))
+				draft.Set(display(minor))
 			}
 		})
 	}
@@ -98,14 +105,28 @@ func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
 			o.Value.Set(minor)
 		}
 	}
-	in := append(inputBase(ctx, id, o.Common, o.Required, o.Invalid, !o.Error.Zero()), h.Type("text"), h.Attr("inputmode", "decimal"), h.Attr("data-currency", strings.ToUpper(o.Currency)), h.BindValueFn(draft.Get, write), readOnlyItem(o.ReadOnly))
+	invalid := func(t *rx.Track) bool {
+		if orFalse(o.Invalid, t) {
+			return true
+		}
+		raw := draft.Get(t)
+		if raw == "" {
+			return o.Required
+		}
+		_, ok := parseCurrency(raw, o.Scale, o.Locale)
+		return !ok
+	}
+	if o.Error.Zero() {
+		o.Error = Msg("kit.currency.invalid")
+	}
+	in := append(inputBase(ctx, id, o.Common, o.Required, invalid, true), h.Type("text"), h.Attr("inputmode", "decimal"), h.Attr("data-currency", strings.ToUpper(o.Currency)), h.BindValueFn(draft.Get, write), readOnlyItem(o.ReadOnly))
 	in = append(in, valueEvents(o.OnInput, func(s string) {
 		if minor, ok := parseCurrency(s, o.Scale, o.Locale); ok {
 			emit(o.OnChange, minor)
 		}
 	})...)
 	in = append(in, o.Attrs...)
-	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Input(in...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Input(in...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, o.Error)), true)
 }
 
 func formatMinor(v int64, scale uint8) string {
@@ -153,12 +174,17 @@ func parseCurrency(s string, scale uint8, locale string) (int64, bool) {
 		return 0, false
 	}
 	decimal, group := currencySeparators(locale)
-	s = strings.ReplaceAll(s, group, "")
-	s = strings.ReplaceAll(s, "\u00a0", "")
-	s = strings.ReplaceAll(s, "\u202f", "")
+	s = strings.ReplaceAll(s, "\u00a0", group)
+	s = strings.ReplaceAll(s, "\u202f", group)
 	if strings.HasPrefix(strings.ToLower(locale), "ar") {
 		var b strings.Builder
 		for _, r := range s {
+			switch r {
+			case '\u066b':
+				r = ','
+			case '\u066c':
+				r = '.'
+			}
 			if r >= '٠' && r <= '٩' {
 				r = '0' + (r - '٠')
 			}
@@ -169,9 +195,6 @@ func parseCurrency(s string, scale uint8, locale string) (int64, bool) {
 		}
 		s = b.String()
 	}
-	if decimal != "." {
-		s = strings.ReplaceAll(s, decimal, ".")
-	}
 	neg := false
 	if strings.HasPrefix(s, "-") {
 		neg = true
@@ -180,7 +203,7 @@ func parseCurrency(s string, scale uint8, locale string) (int64, bool) {
 	if s == "" || strings.ContainsAny(s, "+-eE") {
 		return 0, false
 	}
-	parts := strings.Split(s, ".")
+	parts := strings.Split(s, decimal)
 	if len(parts) > 2 || parts[0] == "" {
 		return 0, false
 	}
@@ -190,6 +213,19 @@ func parseCurrency(s string, scale uint8, locale string) (int64, bool) {
 		if frac == "" || len(frac) > int(scale) {
 			return 0, false
 		}
+	}
+	// Reject misplaced grouping rather than silently changing an amount.
+	if strings.Contains(parts[0], group) {
+		digits := strings.Split(parts[0], group)
+		if len(digits[0]) == 0 || len(digits[0]) > 3 {
+			return 0, false
+		}
+		for _, block := range digits[1:] {
+			if len(block) != 3 {
+				return 0, false
+			}
+		}
+		parts[0] = strings.Join(digits, "")
 	}
 	for _, p := range []string{parts[0], frac} {
 		for _, r := range p {
@@ -209,6 +245,8 @@ func parseCurrency(s string, scale uint8, locale string) (int64, bool) {
 			return 0, false
 		}
 	}
+	// A single digit in the fractional part denotes tenths at every scale.
+	fv *= pow10(scale - uint8(len(frac)))
 	base := pow10(scale)
 	limit := uint64(math.MaxInt64)
 	if neg {
