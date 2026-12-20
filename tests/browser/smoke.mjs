@@ -1,3 +1,4 @@
+import { dates } from "./dates.mjs"
 import { inlineControls, suggestionControls } from "./inline.mjs"
 import { nodes } from "./nodes.mjs"
 import { board } from "./board.mjs"
@@ -336,6 +337,7 @@ async function interactions(page) {
   assert.equal(await $("#demo-contextmenu [role=menu]").count(), 0)
   await $("#param-contextmenu-disabled").click()
   assert.equal(await target.getAttribute("aria-haspopup"), "menu")
+  await dates(page)
   const tree = $("#demo-tree [role=treeitem]")
   await tree.first().press("g")
   assert.ok(await tree.nth(2).evaluate(el => document.activeElement === el))

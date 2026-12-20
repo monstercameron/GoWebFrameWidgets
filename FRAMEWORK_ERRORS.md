@@ -180,47 +180,41 @@ The search shortcut uses `h.SkipEditable()` in GoWebFrameWerks v1.10.0.
 GoWebFrameWerks v1.10.0 supplies `a11y.MenuItem.Radio` and `MenuOptions.TriggerID`.
 Menus and menu bars now use these options directly.
 
-## FW-025 — Window changes copy every keyed row
+## FW-025 (resolved) Keyed row snapshots
 
-[`virtual.List` issue #68](https://github.com/monstercameron/GoWebFrameWerks/issues/68)
-tracks a full `RowsSnapshot` before slicing. In `widgets/virtuallist.go`,
-`virtual.ComputeRange` determines the viewport and `h.ForSlice` reads the
-visible keys plus overscan. Keep the window benchmark when switching back.
-Allocation per scroll should stay independent of collection length.
+In GoWebFrameWerks v1.11.0, `virtual.List` reads only the requested window
+with `RowsRangeSnapshot` ([#68](https://github.com/monstercameron/GoWebFrameWerks/issues/68)).
+The Widgets implementation uses `virtual.ComputeRange` and `h.ForSlice`
+to render the visible keys plus overscan.
 
 ## FW-026 (resolved) External pointer tests
 
 GoWebFrameWerks v1.10.0 exposes `testkit.EventData` and `DispatchEventData`
 for nonzero pointer coordinates and keyboard modifiers.
 
-Two other v1.6.29 findings affect framework maintenance. Avoid same-signal
-reads from an equality function ([#66](https://github.com/monstercameron/GoWebFrameWerks/issues/66)).
-The framework's own Wasm vet run includes a native-only navigation test
+In v1.11.0 an equality function can read its own signal
+([#66](https://github.com/monstercameron/GoWebFrameWerks/issues/66)).
+The native-only navigation test is excluded from Wasm builds
 ([#67](https://github.com/monstercameron/GoWebFrameWerks/issues/67)).
 
-## FW-027 — The size report includes development imports
+## FW-027 (resolved) Production size reporting
 
-[`fw size` issue #72](https://github.com/monstercameron/GoWebFrameWerks/issues/72)
-tracks the untagged dependency check in v1.7.0. To inspect the release
-client, run `GOOS=js GOARCH=wasm go list -tags production -deps ./cmd/client`.
-The release graph excludes `fmt`, `reflect` and `encoding/json/v2`.
+In v1.11.0, `fw size` reports the untagged and production dependency
+graphs separately ([#72](https://github.com/monstercameron/GoWebFrameWerks/issues/72)).
 
-## FW-028 — Native tests cannot select files
+## FW-028 (resolved) Native file selection
 
-[`testkit` issue #73](https://github.com/monstercameron/GoWebFrameWerks/issues/73)
-tracks the missing driver for `device.BindFiles`. The Chromium suite exercises
-both controls with in-memory selections, including clearing and disabled input.
+GoWebFrameWerks v1.11.0 provides `testkit.TestEl.SelectFiles`
+([#73](https://github.com/monstercameron/GoWebFrameWerks/issues/73)).
+Pass files created with `device.NewMemoryFile` to select them or call
+`SelectFiles()` to clear the selection. Disabled inputs ignore the operation.
 
-## FW-029 — DatePicker cannot set its visible month
+## FW-029 (resolved) Direct month navigation
 
-[Framework issue #78](https://github.com/monstercameron/GoWebFrameWerks/issues/78)
-
-`a11y.DatePicker` exposes `Select`, `PrevMonth` and `NextMonth`, but no public
-set-view-month operation. Calendar keeps the selected ISO value as the
-authoritative ARIA selection and steps the controller when its controlled
-`Month` changes. Add a public `SetViewMonth` operation that preserves focus and
-does not emit user selection events, so callers need not step one month at a
-time.
+GoWebFrameWerks v1.11.0 provides `a11y.DatePicker.SetViewMonth`
+([#78](https://github.com/monstercameron/GoWebFrameWerks/issues/78)).
+Calendar and DateRange use it to show a distant month in one operation
+without changing the selected date.
 
 ## FW-030 (resolved) Text selection and caret positioning
 

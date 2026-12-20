@@ -165,6 +165,17 @@ committed choice. In `MultiSelect`, the query stays visible when you tab to
 **Select visible**. That action adds enabled matches in order up to `Max` and
 calls `OnChange` once if the selection changes.
 
+`DateField` treats a local date and time as wall-clock text. For time and
+local datetime inputs, `Step` is in seconds and defaults to one minute.
+Use `"0.5"` for half seconds or `"any"` to allow arbitrary steps. A rejected
+edit stays in the input while `Value` retains the last accepted value.
+
+`Calendar.Month` changes the visible month independently of the selection.
+`DateRangePicker` counts both endpoints and keeps the first pick pending if
+the second would cross an excluded day. For reports, `PeriodPicker` steps
+the preset reference day and emits a complete period. Cancelling a custom
+edit restores the committed dates without reloading the report.
+
 For a multi-step shortcut, use `Steps: []kit.KbdStep{kit.Chord("Ctrl++", zoomLabel), kit.Chord("P", printLabel)}`.
 Each label can follow the locale. `AriaLabel` or `Label` on the whole shortcut
 overrides the individual step names. Use `LinkBlank` for a new tab and

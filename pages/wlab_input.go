@@ -288,7 +288,7 @@ func calendarLab() *lab {
 				},
 				DayContent: func(_ context.Context, d a11y.CalendarDate) h.Node {
 					if d.ISO() == "2026-12-19" {
-						return h.Span(ds.Muted, h.T("2"))
+						return h.Span(ds.Muted, h.T("\u00b7"))
 					}
 					return h.Span()
 				}}
@@ -318,14 +318,14 @@ func calendarLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			value := "date // *rx.Signal[string]"
-			if _, ok := a11y.ParseISO(g.val("value")); ok {
-				value += ", now " + g.val("value")
+			value := g.val("value")
+			if _, ok := a11y.ParseISO(value); !ok {
+				value = ""
 			}
-			g.add("Value", value)
+			g.add("Value", "rx.New("+strconv.Quote(value)+")")
 			g.yes("clearable", "Clearable")
 			g.yes("readOnly", "ReadOnly")
-			g.add("Month", "month // *rx.Signal[string], YYYY-MM-01")
+			g.add("Month", `rx.New("2026-12-01")`)
 			g.add("Today", "&a11y.CalendarDate{Year: 2026, Month: time.December, Day: 19}")
 			if g.has("range") {
 				g.add("Min", `"2026-12-07"`)
@@ -333,17 +333,17 @@ func calendarLab() *lab {
 			}
 			g.yes("monday", "Monday")
 			if g.has("off") {
-				g.add("Off", "isWeekend // func(a11y.CalendarDate) bool")
+				g.add("Off", "func(d a11y.CalendarDate) bool { return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday }")
 			}
 			g.yes("popup", "Popup")
 			g.add("Events", "[]widgets.CalendarEvent{{ID: \"calibration\", Date: \"2026-12-19\", Label: kit.Msg(\"wg.calendar.sample.calibration\")}, {ID: \"inspection\", Date: \"2026-12-19\", Label: kit.Msg(\"wg.calendar.sample.inspection\")}, {ID: \"handoff\", Date: \"2026-12-22\", Label: kit.Msg(\"wg.calendar.sample.handoff\")}}")
-			viewValue := "view // *rx.Signal[widgets.CalendarView]"
+			viewValue := "rx.New(widgets.CalendarGrid)"
 			if g.has("agenda") {
-				viewValue = "view // rx.New(widgets.CalendarAgenda)"
+				viewValue = "rx.New(widgets.CalendarAgenda)"
 			}
 			g.add("View", viewValue)
 			g.add("DayMeta", "func(d a11y.CalendarDate) widgets.CalendarDayMeta { if d.ISO() == \"2026-12-19\" { return widgets.CalendarDayMeta{Label: kit.Msg(\"wg.calendar.scheduled\"), Count: 2} }; return widgets.CalendarDayMeta{} }")
-			g.add("DayContent", "func(ctx context.Context, d a11y.CalendarDate) h.Node { if d.ISO() == \"2026-12-19\" { return h.Span(ds.Muted, h.T(\"2\")) }; return h.Span() }")
+			g.add("DayContent", "func(ctx context.Context, d a11y.CalendarDate) h.Node { if d.ISO() == \"2026-12-19\" { return h.Span(ds.Muted, h.T(\"\\u00b7\")) }; return h.Span() }")
 			g.add("FormatDate", "func(ctx context.Context, d a11y.CalendarDate) kit.Text { return kit.Lit(strconv.Itoa(d.Day) + \" \" + kit.Msg(\"wg.month.\"+strconv.Itoa(int(d.Month))).Resolve(ctx) + \" \" + strconv.Itoa(d.Year)) }")
 			placement := map[string]string{
 				"bottom-start": "a11y.BottomStart", "bottom": "a11y.Bottom", "bottom-end": "a11y.BottomEnd",

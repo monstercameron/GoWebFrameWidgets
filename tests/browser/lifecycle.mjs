@@ -30,7 +30,8 @@ try {
     execFileSync("go", ["build", "-tags", tag, "-o", wasm, "./lifecycle"], {
       env: { ...process.env, GOOS: "js", GOARCH: "wasm" }, stdio: "inherit",
     })
-    const page = await browser.newPage({ viewport: { width: 375, height: 540 } })
+    const timezoneId = tag === "fwdev" ? "America/Los_Angeles" : "Asia/Tokyo"
+    const page = await browser.newPage({ timezoneId, viewport: { width: 375, height: 540 } })
     page.setDefaultTimeout(8000)
     const errors = []
     page.on("pageerror", e => errors.push(e.message))
@@ -60,6 +61,24 @@ try {
       if (link === "#new-tab") assert.ok(await tab.evaluate(() => window.opener === null))
       await tab.close()
       assert.ok(await $("#order").isVisible(), "browser navigation leaves source form mounted")
+    }
+    const local = $("#local-time")
+    const committed = $("#committed-time")
+    assert.equal(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), timezoneId)
+    for (const value of ["2024-02-29T09:00", "2026-11-01T01:30"]) {
+      await local.fill(value)
+      assert.equal(await committed.innerText(), value)
+    }
+    // Dispatch the native value explicitly for subsecond precision.
+    for (const fraction of [".250", ".500"]) {
+      await local.evaluate((el, suffix) => {
+        el.value = "2026-11-01T01:30:01" + suffix
+        for (const name of ["input", "change"]) el.dispatchEvent(new Event(name, {bubbles: true}))
+      }, fraction)
+      const valid = fraction === ".500"
+      assert.equal(await local.evaluate(el => el.validity.valid), valid)
+      assert.equal(await local.getAttribute("aria-invalid"), String(!valid))
+      assert.equal(await committed.innerText(), valid ? await local.inputValue() : "2026-11-01T01:30")
     }
     const directory = $("#directory")
     const lookup = $("#lookup")

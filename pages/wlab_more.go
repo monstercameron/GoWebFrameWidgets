@@ -203,8 +203,8 @@ func dateRangeLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Start", "start // *rx.Signal[string], 2006-01-02")
-			g.add("End", "end // *rx.Signal[string]")
+			g.add("Start", "rx.New("+strconv.Quote(g.val("start"))+")")
+			g.add("End", "rx.New("+strconv.Quote(g.val("end"))+")")
 			g.plain("min", "Min")
 			g.plain("max", "Max")
 			g.yes("monday", "Monday")

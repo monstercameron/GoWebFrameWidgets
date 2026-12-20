@@ -17,6 +17,9 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- DateField now checks fractional seconds, equivalent time bounds and ISO week steps around the epoch. Validation runs once per commit.
+- Calendar jumps directly to a controlled month, updates the month after keyboard navigation and translates mounted agenda items. Read-only dates cannot be cleared.
+- DateRangePicker exposes only accepted dates as selected and translates pending errors. PeriodPicker steps rolling windows from their reference day, restores the editor on cancellation and announces the committed interval once.
 - MultiSelect keeps its filter when tabbing to Select visible. Disabled controls and pending or failed searches cannot add a batch. Selections keep their labels across filtered results.
 - Combobox and MultiSelect keep dismissed results closed after a refresh. Hidden suggestions cannot become active or commit during loading or failure. Both labs now respond to loading and error changes.
 - Link preserves hash routes in new tabs, retains safe relationships and exposes the localized new-tab hint once. Downloads keep their file URL.

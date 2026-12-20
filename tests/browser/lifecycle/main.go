@@ -63,7 +63,7 @@ func main() {
 			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "leave"}, Href: "/away", Label: kit.Lit("Leave")}),
 			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "new-tab"}, Href: "/away", Target: kit.LinkBlank, Label: kit.Lit("Preview")}),
 			kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "download"}, Href: "/file.csv", Download: "report.csv", Label: kit.Lit("Download")}),
-			thread(ctx), directory(ctx))
+			thread(ctx), directory(ctx), appointment(ctx))
 	})
 	mux.Handle("/away", func(context.Context, *router.Context) h.Node { return h.P(h.ID("away"), h.Text(status.Get)) })
 	b := i18n.NewBundle("en")
@@ -73,6 +73,11 @@ func main() {
 	if err := app.New(mux, app.WithGlobalCSS(ds.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en"}, Bundle: b})).Mount("#app"); err != nil {
 		println(err.Error())
 	}
+}
+
+func appointment(ctx context.Context) h.Node {
+	v := rx.New("")
+	return h.Div(kit.DateField(ctx, kit.DateFieldOpts{Common: kit.Common{ID: "local-time"}, Kind: kit.DateLocal, Label: kit.Lit("Appointment"), Value: v, Step: "0.5", Min: "2024-02-29T09:00:00"}), h.P(h.ID("committed-time"), h.Text(v.Get)))
 }
 
 // directory lets Chromium deliver a response after focus changes without

@@ -119,51 +119,31 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 	syncing := false
 	var picked func()
 	var picker *a11y.DatePicker
-	var setMonth func(a11y.CalendarDate)
-	var newPicker func(*a11y.CalendarDate) *a11y.DatePicker
-	newPicker = func(initial *a11y.CalendarDate) *a11y.DatePicker {
-		return a11y.NewDatePicker(ctx, a11y.DatePickerOptions{
-			Initial: initial, Min: parse(o.Min), Max: parse(o.Max), FirstDayOfWeek: first, IDPrefix: id,
-			DisabledFn: func(d a11y.CalendarDate, t *rx.Track) bool { return o.IsDisabled(t) || o.Off != nil && o.Off(d) },
-			OnSelect: func(d a11y.CalendarDate) {
-				if syncing || o.ReadOnly {
-					return
-				}
-				value.Set(d.ISO())
-				if o.Month != nil {
-					o.Month.Set(picker.ViewMonth(rx.Untracked()).ISO())
-				}
-				if o.OnChange != nil {
-					o.OnChange(d.ISO())
-				}
-				if picked != nil {
-					picked()
-				}
-			},
-		})
-	}
-	picker = newPicker(parse(value.Peek()))
-	setMonth = func(target a11y.CalendarDate) {
-		target = a11y.CalendarDate{Year: target.Year, Month: target.Month, Day: 1}
-		for i := 0; i < 120000; i++ {
-			current := picker.ViewMonth(rx.Untracked())
-			if current.Equal(target) {
+	picker = a11y.NewDatePicker(ctx, a11y.DatePickerOptions{
+		Initial: parse(value.Peek()), Min: parse(o.Min), Max: parse(o.Max), FirstDayOfWeek: first, IDPrefix: id,
+		DisabledFn: func(d a11y.CalendarDate, t *rx.Track) bool { return o.IsDisabled(t) || o.Off != nil && o.Off(d) },
+		OnSelect: func(d a11y.CalendarDate) {
+			if syncing || o.ReadOnly {
 				return
 			}
-			if current.Before(target) {
-				picker.NextMonth()
-				continue
+			value.Set(d.ISO())
+			if o.Month != nil {
+				o.Month.Set(picker.ViewMonth(rx.Untracked()).ISO())
 			}
-			picker.PrevMonth()
-		}
-	}
+			if o.OnChange != nil {
+				o.OnChange(d.ISO())
+			}
+			if picked != nil {
+				picked()
+			}
+		},
+	})
+	// A controlled month may be distant or outside the available bounds.
+	// Let the date picker resolve it without walking through intervening months.
 	if o.Month != nil {
-		if month := parse(o.Month.Peek()); month != nil {
-			setMonth(*month)
-		}
 		rx.WatchSync(ctx, func(t *rx.Track) {
-			if month := parse(o.Month.Get(t)); month != nil {
-				setMonth(*month)
+			if month := parse(o.Month.Get(t)); month != nil && !o.IsDisabled(t) {
+				picker.SetViewMonth(*month)
 			}
 		})
 	}
@@ -179,7 +159,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 			syncing = false
 			if o.Month != nil {
 				if month := parse(o.Month.Peek()); month != nil {
-					setMonth(*month)
+					picker.SetViewMonth(*month)
 				}
 			}
 		}
@@ -217,9 +197,9 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		if label.Zero() {
 			label = kit.Msg("wg.calendar.clear")
 		}
-		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || value.Get(t) == "" }}, Variant: kit.Ghost, Label: label,
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm, Disabled: func(t *rx.Track) bool { return o.ReadOnly || o.IsDisabled(t) || value.Get(t) == "" }}, Variant: kit.Ghost, Label: label,
 			OnClick: func() {
-				if value.Peek() == "" {
+				if o.ReadOnly || value.Peek() == "" {
 					return
 				}
 				value.Set("")
@@ -240,6 +220,20 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		name = o.AriaLabel
 	}
 
+	eventsByMonth := make(map[string][]string)
+	eventsByID := make(map[string]CalendarEvent, len(o.Events))
+	counts := make(map[string]int)
+	for _, event := range o.Events {
+		if _, ok := a11y.ParseISO(event.Date); !ok {
+			continue
+		}
+		counts[event.Date]++
+		if o.View != nil {
+			key := event.Date[:7]
+			eventsByMonth[key] = append(eventsByMonth[key], event.ID)
+			eventsByID[event.ID] = event
+		}
+	}
 	body := func(context.Context) h.Node {
 		head := h.Div(calHead.Sheet(), nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle.Sheet(), h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title)), nav("wg.nextmonth", next, picker.NextMonth))
 		days := []h.Item{}
@@ -263,11 +257,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 							meta = o.DayMeta(c.Date)
 						}
 						if meta.Count == 0 {
-							for _, event := range o.Events {
-								if event.Date == c.Date.ISO() {
-									meta.Count++
-								}
-							}
+							meta.Count = counts[c.Date.ISO()]
 						}
 						label := func(t *rx.Track) string {
 							locale(t)
@@ -311,46 +301,36 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 						if meta.Count > 0 {
 							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.T(strconv.Itoa(meta.Count))))
 						}
-						cellItems := []h.Item{calDay.Sheet(), o.SizeAttr(), h.Attr("data-out", out), h.Attr("data-today", strconv.FormatBool(o.Today != nil && o.Today.Equal(c.Date))), h.BindAttr("aria-label", label), h.OnKeyDown(func(h.Event) {
-							if o.Month != nil {
-								o.Month.Set(picker.ViewMonth(rx.Untracked()).ISO())
-							}
-						})}
+						cellItems := []h.Item{calDay.Sheet(), o.SizeAttr(), h.Attr("data-out", out), h.Attr("data-today", strconv.FormatBool(o.Today != nil && o.Today.Equal(c.Date))), h.BindAttr("aria-label", label)}
 						row = append(row, h.Td(append(cellItems, children...)...))
 					}
 					rows = append(rows, h.Tr(row...))
 				}
 				return h.Tbody(rows...)
 			})
-		grid := h.Table(calGrid.Sheet(), picker.Grid(), h.Aria("labelledby", id+"-month"), h.Aria("readonly", strconv.FormatBool(o.ReadOnly)), h.Thead(h.Tr(days...)), weeks)
+		// The grid handles navigation after the key leaves its cell.
+		grid := h.Table(calGrid.Sheet(), picker.Grid(), h.OnKeyDown(func(h.Event) {
+			if o.Month != nil {
+				o.Month.Set(picker.ViewMonth(rx.Untracked()).ISO())
+			}
+		}), h.Aria("labelledby", id+"-month"), h.Aria("readonly", strconv.FormatBool(o.ReadOnly)), h.Thead(h.Tr(days...)), weeks)
 		content := []h.Item{head}
 		if o.View != nil {
 			viewButtons := h.Div(ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.calendar.grid"), OnClick: func() { o.View.Set(CalendarGrid) }}),
 				kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.calendar.agenda"), OnClick: func() { o.View.Set(CalendarAgenda) }}))
 			agenda := h.ForSlice(func(t *rx.Track) []string {
-				m := picker.ViewMonth(t)
-				ids := make([]string, 0, len(o.Events))
-				for _, event := range o.Events {
-					if d, ok := a11y.ParseISO(event.Date); ok && d.Year == m.Year && d.Month == m.Month {
-						ids = append(ids, event.ID)
-					}
+				return eventsByMonth[picker.ViewMonth(t).ISO()[:7]]
+			}, func(a string) string { return a }, func(a, b string) bool { return a == b }, func(ctx context.Context, id rx.Read[string], _ rx.Read[int]) h.Node {
+				event := eventsByID[id.Peek()]
+				content := []h.Item{h.Attr("data-event-id", event.ID), h.Span(ds.Muted, h.T(event.Date)), h.Span(event.Label.Node(ctx))}
+				if event.Body != nil {
+					content = append(content, event.Body(ctx))
 				}
-				return ids
-			}, func(a string) string { return a }, func(a, b string) bool { return a == b }, func(_ context.Context, id rx.Read[string], _ rx.Read[int]) h.Node {
-				for _, event := range o.Events {
-					if event.ID == id.Peek() {
-						content := []h.Item{h.Span(ds.Muted, h.T(event.Date)), h.Span(h.T(event.Label.Resolve(ctx)))}
-						if event.Body != nil {
-							content = append(content, event.Body(ctx))
-						}
-						return h.Li(append([]h.Item{h.Attr("data-event-id", event.ID)}, content...)...)
-					}
-				}
-				return h.Li()
+				return h.Li(content...)
 			})
 			content = append(content, viewButtons, h.If(func(t *rx.Track) bool { return o.View.Get(t) == CalendarAgenda },
 				func(context.Context) h.Node {
-					return h.Ul(h.Aria("label", kit.Msg("wg.calendar.agenda").Resolve(ctx)), agenda)
+					return h.Ul(kit.Msg("wg.calendar.agenda").Attr(ctx, "aria-label"), agenda)
 				}), h.If(func(t *rx.Track) bool { return o.View.Get(t) != CalendarAgenda },
 				func(context.Context) h.Node { return grid }))
 		} else {

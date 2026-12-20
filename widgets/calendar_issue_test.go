@@ -164,3 +164,67 @@ func TestDateRangeMinimumOneAllowsSameDay(t *testing.T) {
 		t.Fatalf("got end %q, want a same-day inclusive range", end.Peek())
 	}
 }
+
+func TestCalendarMonthTracksKeyboardAndReadOnly(t *testing.T) {
+	value, month := rx.New("2024-02-29"), rx.New("2024-02-01")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Calendar(ctx, CalendarOpts{Label: kit.Lit("Schedule"), Value: value, Month: month, ReadOnly: true, Clearable: true, ClearLabel: kit.Lit("Remove date")})
+	})
+	dom.ByRole("button", "Remove date").Click()
+	dom.QueryAll(`[data-date="2024-02-29"]`)[0].KeyDown("PageDown")
+	dom.Flush()
+	if month.Peek() != "2024-03-01" || value.Peek() != "2024-02-29" {
+		t.Fatalf("got month %s, selection %s, want March with leap day retained", month.Peek(), value.Peek())
+	}
+	month.Set("8824-02-01")
+	dom.Flush()
+	if len(dom.QueryAll(`[data-date="8824-02-29"]`)) != 1 {
+		t.Fatal("external month did not reach February 8824")
+	}
+}
+
+func TestDateRangeSelectionReflectsOnlyAcceptedDays(t *testing.T) {
+	start, end := rx.New("2026-12-18"), rx.New("")
+	invalid, changes := 0, 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return DateRangePicker(ctx, DateRangePickerOpts{Label: kit.Lit("Stay"), Start: start, End: end,
+			Off: func(d a11y.CalendarDate) bool { return d.Weekday() == 0 || d.Weekday() == 6 }, ExcludeOffDays: true,
+			OnInvalidRange: func(_, _ string, _ RangeError) { invalid++ }, OnChange: func(_, _ string) { changes++ }})
+	})
+	dom.QueryAll(`[data-date="2026-12-21"]`)[0].KeyDown("Enter")
+	if invalid != 1 || changes != 0 || len(dom.QueryAll(`[data-date="2026-12-18"][aria-selected="true"]`)) != 1 || len(dom.QueryAll(`[aria-selected="true"]`)) != 1 {
+		t.Fatalf("got %d rejections and %d changes, want only Friday selected", invalid, changes)
+	}
+	start.Set("2026-03-06")
+	end.Set("2026-03-09")
+	dom.Flush()
+	if got := len(dom.QueryAll(`[aria-selected="true"]`)); got != 4 || changes != 0 {
+		t.Fatalf("external range selected %d cells, want 4 and no change callback", got)
+	}
+	dom.ByRole("button", "Clear").Click()
+	if got := len(dom.QueryAll(`[aria-selected="true"]`)); got != 0 || changes != 1 {
+		t.Fatalf("got %d selected cells and %d changes after clearing", got, changes)
+	}
+}
+
+func TestPeriodPickerRollsFromReferenceAndRestoresDraft(t *testing.T) {
+	value := rx.New(Period{})
+	changes := 0
+	preset := PeriodPreset{ID: "trailing", Label: kit.Lit("Trailing week"), Resolve: func(d a11y.CalendarDate) (a11y.CalendarDate, a11y.CalendarDate) { return d.AddDays(-6), d }}
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return PeriodPicker(ctx, PeriodPickerOpts{Label: kit.Lit("Reports"), Value: value, ReferenceDay: a11y.CalendarDate{Year: 2024, Month: 1, Day: 31},
+			Presets: []PeriodPreset{preset}, Granularity: PeriodMonth, Custom: true, OnChange: func(Period) { changes++ }})
+	})
+	for _, want := range []string{"2024-02-29", "2024-03-31"} {
+		dom.QueryAll("button")[2].Click()
+		if value.Peek().End != want || len(dom.QueryAll(`[data-date="`+want+`"][data-range="end"]`)) != 1 {
+			t.Fatalf("got %+v, want preset and editor ending %s", value.Peek(), want)
+		}
+	}
+	dom.QueryAll(`[data-date="2024-03-10"]`)[0].Click()
+	buttons := dom.QueryAll("button")
+	buttons[len(buttons)-1].Click()
+	if changes != 2 || len(dom.QueryAll(`[data-date="2024-03-25"][data-range="start"]`)) != 1 {
+		t.Fatalf("got %d changes after cancellation, want two and the original start restored", changes)
+	}
+}

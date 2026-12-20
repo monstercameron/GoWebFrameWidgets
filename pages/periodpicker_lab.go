@@ -22,7 +22,7 @@ func periodPickerLab() *lab {
 	return widgetLab("input", "periodpicker", "PeriodPicker", events(params, "OnChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			value := rx.New(widgets.Period{})
-			monthStep, yearStep := widgets.PeriodMonth, widgets.PeriodYear
+			monthStep, yearStep, dayStep := widgets.PeriodMonth, widgets.PeriodYear, widgets.PeriodDay
 			granularity := map[string]widgets.PeriodGranularity{
 				"day": widgets.PeriodDay, "week": widgets.PeriodWeek, "month": widgets.PeriodMonth,
 				"quarter": widgets.PeriodQuarter, "year": widgets.PeriodYear,
@@ -34,6 +34,9 @@ func periodPickerLab() *lab {
 				}},
 				{ID: "year", Label: kit.Msg("wg.period.year"), StepGranularity: &yearStep, Resolve: func(d a11y.CalendarDate) (a11y.CalendarDate, a11y.CalendarDate) {
 					return a11y.CalendarDate{Year: d.Year, Month: 1, Day: 1}, a11y.CalendarDate{Year: d.Year, Month: 12, Day: 31}
+				}},
+				{ID: "trailing", Label: kit.Msg("wg.period.trailing"), StepGranularity: &dayStep, Resolve: func(d a11y.CalendarDate) (a11y.CalendarDate, a11y.CalendarDate) {
+					return d.AddDays(-364), d
 				}},
 			}
 			o := widgets.PeriodPickerOpts{Common: demo(l), Label: l.text("label"), Value: value, Presets: presets,
@@ -59,7 +62,10 @@ func periodPickerLab() *lab {
 				{ID: "year", Label: kit.Msg("wg.period.year"), StepGranularity: func() *widgets.PeriodGranularity { v := widgets.PeriodYear; return &v }(), Resolve: func(d a11y.CalendarDate) (a11y.CalendarDate, a11y.CalendarDate) {
 					return a11y.CalendarDate{Year: d.Year, Month: time.January, Day: 1}, a11y.CalendarDate{Year: d.Year, Month: time.December, Day: 31}
 				}},
-			}`)
+				{ID: "trailing", Label: kit.Msg("wg.period.trailing"), StepGranularity: func() *widgets.PeriodGranularity { v := widgets.PeriodDay; return &v }(), Resolve: func(d a11y.CalendarDate) (a11y.CalendarDate, a11y.CalendarDate) {
+					return d.AddDays(-364), d
+				}},
+            }`)
 			g.yes("custom", "Custom")
 			g.on("OnChange", "func(p widgets.Period) { /* reload once with the complete period */ }")
 			return g.call("PeriodPicker", "PeriodPickerOpts")

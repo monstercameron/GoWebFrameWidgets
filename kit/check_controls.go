@@ -185,8 +185,9 @@ func (o DateFieldOpts) problems() []string {
 			p = append(p, f[0]+" "+strconv.Quote(f[1])+" is not in the "+string(kind)+" format ("+dateExample(kind)+"), so the browser ignores it")
 		}
 	}
-	// A time range may run past midnight; every other format sorts as text.
-	if kind != DateClock && o.Min != "" && o.Max != "" && o.Min > o.Max {
+	// A time range may run past midnight. Local datetime bounds can
+	// have different precision even when they name the same instant.
+	if kind != DateClock && o.Min != "" && o.Max != "" && !dateInRange(kind, o.Min, "", o.Max) && dateFits(kind, o.Min) && dateFits(kind, o.Max) {
 		p = append(p, "Min is after Max, so no value is valid")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)

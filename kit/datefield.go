@@ -51,16 +51,51 @@ type DateFieldOpts struct {
 	OnChange func(string)
 }
 
+// dateTimeMillis compares local wall clocks without consulting the host
+// timezone. HTML permits omitted seconds as well as millisecond precision.
+func dateTimeMillis(kind DateKind, s string) (int64, bool) {
+	if kind == DateClock {
+		v, err := time.Parse("15:04:05", dateSeconds(s))
+		if err != nil {
+			return 0, false
+		}
+		return int64(v.Hour()*3600+v.Minute()*60+v.Second())*1000 + int64(v.Nanosecond()/1e6), true
+	}
+	if len(s) > 10 && s[10] == ' ' {
+		s = s[:10] + "T" + s[11:]
+	}
+	v, err := time.Parse("2006-01-02T15:04:05", dateLocalSeconds(s))
+	if err != nil {
+		return 0, false
+	}
+	return v.UnixMilli(), true
+}
+
 func dateInRange(kind DateKind, value, min, max string) bool {
-	if kind == DateClock && min != "" && max != "" && min > max {
-		return value >= min || value <= max
+	if kind == DateClock || kind == DateLocal {
+		v, ok := dateTimeMillis(kind, value)
+		low, hasMin := dateTimeMillis(kind, min)
+		high, hasMax := dateTimeMillis(kind, max)
+		if !ok {
+			return false
+		}
+		if kind == DateClock && hasMin && hasMax && low > high {
+			return v >= low || v <= high
+		}
+		return (!hasMin || v >= low) && (!hasMax || v <= high)
 	}
 	return (min == "" || value >= min) && (max == "" || value <= max)
 }
 
 func dateStepFits(kind DateKind, value, min, step string) bool {
-	if step == "" || step == "any" {
+	if step == "any" {
 		return true
+	}
+	if step == "" {
+		if kind != DateClock && kind != DateLocal {
+			return true
+		}
+		step = "60"
 	}
 	n, err := strconv.ParseFloat(step, 64)
 	if err != nil || n <= 0 {
@@ -78,26 +113,14 @@ func dateStepFits(kind DateKind, value, min, step string) bool {
 			return false
 		}
 		valueUnits, baseUnits = float64(v.Unix()/86400), float64(b.Unix()/86400)
-	case DateClock:
-		v, e1 := time.Parse("15:04:05", dateSeconds(value))
-		b, e2 := time.Parse("15:04:05", dateSeconds(min))
-		if min == "" {
-			b = time.Time{}
-		}
-		if e1 != nil || e2 != nil && min != "" {
+	case DateClock, DateLocal:
+		v, ok := dateTimeMillis(kind, value)
+		if !ok {
 			return false
 		}
-		valueUnits, baseUnits = float64(v.Hour()*3600+v.Minute()*60+v.Second()), float64(b.Hour()*3600+b.Minute()*60+b.Second())
-	case DateLocal:
-		v, e1 := time.Parse("2006-01-02T15:04:05", dateLocalSeconds(value))
-		b, e2 := time.Parse("2006-01-02T15:04:05", dateLocalSeconds(min))
-		if min == "" {
-			b = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
-		}
-		if e1 != nil || e2 != nil && min != "" {
-			return false
-		}
-		valueUnits, baseUnits = float64(v.Unix()), float64(b.Unix())
+		base, _ := dateTimeMillis(kind, min) // An absent or invalid minimum uses the epoch.
+		valueUnits, baseUnits = float64(v), float64(base)
+		n *= 1000
 	case DateMonth:
 		v, e1 := time.Parse("2006-01", value)
 		b, e2 := time.Parse("2006-01", min)
@@ -118,7 +141,8 @@ func dateStepFits(kind DateKind, value, min, step string) bool {
 			week, _ := strconv.Atoi(s[6:])
 			jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, time.UTC)
 			monday := jan4.AddDate(0, 0, -int((jan4.Weekday()+6)%7)).AddDate(0, 0, (week-1)*7)
-			return int(monday.Unix() / (7 * 24 * 60 * 60)), true
+			// The HTML week epoch is Monday 1969-12-29.
+			return int((monday.Unix() + 3*86400) / (7 * 86400)), true
 		}
 		v, ok := weekIndex(value)
 		if !ok {
@@ -168,28 +192,26 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 	if kind == "" {
 		kind = DateDay
 	}
+	validation := rx.New[*Text](nil)
 	raw := o.RawValue
 	if raw == nil {
 		raw = rx.New(o.Value.Peek())
-		rx.WatchSync(ctx, func(t *rx.Track) { raw.Set(o.Value.Get(t)) })
+		rx.WatchSync(ctx, func(t *rx.Track) { raw.Set(o.Value.Get(t)); validation.Set(nil) })
 	}
-	validation := rx.New(false)
-	invalid := func(t *rx.Track) bool { return orFalse(o.Invalid, t) || validation.Get(t) }
+	invalid := func(t *rx.Track) bool { return orFalse(o.Invalid, t) || validation.Get(t) != nil }
 	locked := func() bool { return o.IsDisabled(rx.Untracked()) || orFalse(o.ReadOnly, rx.Untracked()) }
 	commit := func(s string) bool {
-		validation.Set(false)
+		validation.Set(nil)
 		if locked() {
 			return false
 		}
-		if s != "" && !dateFits(kind, s) {
-			return false
-		}
-		if s != "" && !dateInRange(kind, s, o.Min, o.Max) || s != "" && !dateStepFits(kind, s, o.Min, o.Step) {
+		if s != "" && (!dateFits(kind, s) || !dateInRange(kind, s, o.Min, o.Max) || !dateStepFits(kind, s, o.Min, o.Step)) {
+			validation.Set(&o.Error)
 			return false
 		}
 		if o.Validate != nil {
 			if msg := o.Validate(s); !msg.Zero() {
-				validation.Set(true)
+				validation.Set(&msg)
 				return false
 			}
 		}
@@ -200,7 +222,7 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 		if locked() {
 			return
 		}
-		validation.Set(false)
+		validation.Set(nil)
 		raw.Set(s)
 		emit(o.OnInput, s)
 	}), readOnlyItem(o.ReadOnly))
@@ -220,7 +242,11 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 		in = append(in, h.Name(o.Name))
 	}
 	in = append(in, h.OnChange(func(e h.Event) {
+		if locked() {
+			return
+		}
 		s := e.Value()
+		raw.Set(s)
 		if commit(s) {
 			emit(o.OnChange, s)
 		}
@@ -243,8 +269,8 @@ func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 	err := o.Error
 	if o.Validate != nil {
 		err = Fn(func(t *rx.Track) string {
-			if validation.Get(t) {
-				return o.Validate(raw.Get(t)).Getter(ctx)(t)
+			if msg := validation.Get(t); msg != nil {
+				return msg.Getter(ctx)(t)
 			}
 			return o.Error.Getter(ctx)(t)
 		})

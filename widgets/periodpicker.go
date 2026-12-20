@@ -79,26 +79,35 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 		day = a11y.Today()
 	}
 	draftStart, draftEnd := rx.New(""), rx.New("")
+	valid := func(p Period) bool {
+		s, sok := a11y.ParseISO(p.Start)
+		e, eok := a11y.ParseISO(p.End)
+		return sok && eok && !s.After(e) && (o.Min == "" || p.Start >= o.Min) && (o.Max == "" || p.End <= o.Max)
+	}
 	if o.Value == nil || value.Peek().Start == "" || value.Peek().End == "" {
 		if len(o.Presets) > 0 && o.Presets[0].Resolve != nil {
 			s, e := o.Presets[0].Resolve(day)
-			value.Set(Period{Preset: o.Presets[0].ID, Start: s.ISO(), End: e.ISO()})
+			p := Period{Preset: o.Presets[0].ID, Start: s.ISO(), End: e.ISO()}
+			if valid(p) {
+				value.Set(p)
+			}
 		}
 	}
+	restore := func(p Period) {
+		rx.Batch(ctx, func() { draftStart.Set(p.Start); draftEnd.Set(p.End) })
+	}
+	if o.Custom {
+		rx.WatchSync(ctx, func(t *rx.Track) { restore(value.Get(t)) })
+	}
 	commit := func(p Period) bool {
-		s, sok := a11y.ParseISO(p.Start)
-		e, eok := a11y.ParseISO(p.End)
-		if !sok || !eok || s.After(e) || (o.Min != "" && p.Start < o.Min) || (o.Max != "" && p.End > o.Max) {
+		if !valid(p) {
 			return false
 		}
 		if value.Peek() == p {
+			restore(p)
 			return true
 		}
 		value.Set(p)
-		if p.Preset == "custom" {
-			draftStart.Set(p.Start)
-			draftEnd.Set(p.End)
-		}
 		if o.OnChange != nil {
 			o.OnChange(p)
 		}
@@ -128,21 +137,48 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 			return date
 		}
 	}
+	// Step the resolver's reference, not the first day of its output.
+	// Recompute from the original anchor so February cannot lose a day
+	// on a round trip from the 29th, 30th or 31st.
+	type position struct {
+		period Period
+		anchor a11y.CalendarDate
+		offset int
+	}
+	pos := position{}
+	resolve := func(preset PeriodPreset, date a11y.CalendarDate) Period {
+		s, e := preset.Resolve(date)
+		return Period{Preset: preset.ID, Start: s.ISO(), End: e.ISO()}
+	}
 	step := func(direction int) {
 		p := value.Peek()
 		if p.Preset != "" {
 			for _, preset := range o.Presets {
 				if preset.ID == p.Preset && preset.Resolve != nil {
-					current, ok := a11y.ParseISO(p.Start)
-					if !ok {
-						return
+					if pos.period != p {
+						// An external selection can be anchored to either end of a rolling interval.
+						first, ok := a11y.ParseISO(p.Start)
+						if !ok {
+							return
+						}
+						anchor := first
+						if resolve(preset, day) == p {
+							anchor = day
+						} else if last, ok := a11y.ParseISO(p.End); ok && resolve(preset, last) == p {
+							anchor = last
+						}
+						pos = position{period: p, anchor: anchor}
 					}
 					granularity := o.Granularity
 					if preset.StepGranularity != nil {
 						granularity = *preset.StepGranularity
 					}
-					s, e := preset.Resolve(shift(current, direction, granularity))
-					commit(Period{Preset: preset.ID, Start: s.ISO(), End: e.ISO()})
+					offset := pos.offset + direction
+					next := resolve(preset, shift(pos.anchor, offset, granularity))
+					if commit(next) {
+						pos.offset = offset
+						pos.period = next
+					}
 					return
 				}
 			}
@@ -165,8 +201,10 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 				if preset.Resolve == nil {
 					return
 				}
-				s, e := preset.Resolve(day)
-				commit(Period{Preset: preset.ID, Start: s.ISO(), End: e.ISO()})
+				p := resolve(preset, day)
+				if commit(p) {
+					pos = position{period: p, anchor: day}
+				}
 			}}))
 	}
 	previous := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.period.previous"), OnClick: func() { step(-1) }})
@@ -191,25 +229,20 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 	}
 	parts = append(parts, h.Div(append([]h.Item{ds.RowWrap}, buttons...)...), h.Div(ds.RowWrap, previous, next), h.P(ds.Muted, h.Role("status"), h.Text(periodLabel)))
 	if o.Custom {
-		p := value.Peek()
-		draftStart.Set(p.Start)
-		draftEnd.Set(p.End)
-		parts = append(parts, DateRangePicker(ctx, DateRangePickerOpts{
+		parts = append(parts, dateRangePicker(ctx, DateRangePickerOpts{
 			Common: inner(o.Common), Label: kit.Msg("wg.period.custom"), Start: draftStart, End: draftEnd, Min: o.Min, Max: o.Max,
 			OnChange: func(start, end string) {
 				if start != "" && end != "" {
 					commit(Period{Preset: "custom", Start: start, End: end})
 				}
 			},
-		}))
+		}, false))
 		cancelLabel := o.CancelLabel
 		if cancelLabel.Zero() {
 			cancelLabel = kit.Msg("wg.period.cancel")
 		}
 		parts = append(parts, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: cancelLabel, OnClick: func() {
-			p := value.Peek()
-			draftStart.Set(p.Start)
-			draftEnd.Set(p.End)
+			restore(value.Peek())
 			if o.OnCancel != nil {
 				o.OnCancel()
 			}

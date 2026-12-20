@@ -83,6 +83,12 @@ var (
 // and Page Down by month, and the summary under the grid is a polite live
 // region.
 func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
+	return dateRangePicker(ctx, o, true)
+}
+
+// PeriodPicker already announces its committed, formatted interval. Its draft
+// editor only announces the instructions for an incomplete range.
+func dateRangePicker(ctx context.Context, o DateRangePickerOpts, announceComplete bool) h.Node {
 	if ds.Dev {
 		warn("DateRangePicker", o.Common, o.problems())
 	}
@@ -103,7 +109,7 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			o.OnChange(start.Peek(), end.Peek())
 		}
 	}
-	invalid := rx.New("")
+	invalid := rx.New(RangeError(""))
 	reject := func(a, b string) bool {
 		startDate, startOK := a11y.ParseISO(a)
 		endDate, endOK := a11y.ParseISO(b)
@@ -114,8 +120,12 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			startDate, endDate = endDate, startDate
 			a, b = b, a
 		}
-		days := int(time.Date(endDate.Year, endDate.Month, endDate.Day, 0, 0, 0, 0, time.UTC).
-			Sub(time.Date(startDate.Year, startDate.Month, startDate.Day, 0, 0, 0, 0, time.UTC)).Hours()/24) + 1
+		// Sub saturates at about 292 years. UTC midnight ordinals also
+		// avoid a short or long local day changing the inclusive count.
+		ordinal := func(d a11y.CalendarDate) int64 {
+			return time.Date(d.Year, d.Month, d.Day, 0, 0, 0, 0, time.UTC).Unix() / 86400
+		}
+		days := int(ordinal(endDate)-ordinal(startDate)) + 1
 		var reason RangeError
 		switch {
 		case o.MinDays > 0 && days < o.MinDays:
@@ -134,7 +144,7 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			invalid.Set("")
 			return false
 		}
-		invalid.Set(kit.Msg("wg.range.invalid." + string(reason)).Resolve(ctx))
+		invalid.Set(reason)
 		if o.OnInvalidRange != nil {
 			o.OnInvalidRange(a, b, reason)
 		}
@@ -149,14 +159,12 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			switch {
 			case s == "" || e != "":
 				invalid.Set("")
-				start.Set(day)
-				end.Set("")
+				rx.Batch(ctx, func() { start.Set(day); end.Set("") })
 			case day < s:
 				if reject(s, day) {
 					return
 				}
-				start.Set(day)
-				end.Set(s)
+				rx.Batch(ctx, func() { start.Set(day); end.Set(s) })
 			default:
 				if reject(s, day) {
 					return
@@ -165,6 +173,19 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			}
 			report()
 		},
+	})
+	// Programmatic changes (including a cancelled report edit) should
+	// display the new start without reporting a user selection.
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		s := start.Get(t)
+		if d := parse(s); d != nil {
+			picker.SetViewMonth(*d)
+		}
+	})
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		start.Get(t)
+		end.Get(t)
+		invalid.Set("")
 	})
 	locale := i18n.Locale(ctx)
 	word := func(t *rx.Track, key string) string {
@@ -182,7 +203,7 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			return "start"
 		case e != "" && iso == e:
 			return "end"
-		case e != "" && iso > s && iso < e:
+		case s != "" && e != "" && iso > s && iso < e:
 			return "in"
 		}
 		return ""
@@ -214,6 +235,9 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 						cellStyle = css.Style(rangeDay.Sheet(), rangeOutlined.Sheet())
 					}
 					row = append(row, h.Td(cellStyle, o.SizeAttr(), h.Attr("data-out", strconv.FormatBool(!c.InMonth)), picker.Cell(c.Date),
+						// The headless model tracks the last pressed cell, even for a
+						// rejected endpoint. Only the accepted interval is selected.
+						h.BindAttr("aria-selected", func(t *rx.Track) string { return strconv.FormatBool(role(iso, t) != "") }),
 						h.BindAttr("data-range", func(t *rx.Track) string { return role(iso, t) }),
 						h.OnKeyDown(func(e h.Event) {
 							if e.Key() == "Enter" || e.Key() == " " {
@@ -238,12 +262,16 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			return h.Tbody(rows...)
 		})
 	summary := func(t *rx.Track) string {
+		locale(t)
 		s, e := start.Get(t), end.Get(t)
 		switch {
 		case s == "":
 			return word(t, "wg.range.none")
 		case e == "":
 			return kit.Msg("wg.range.from", i18n.Str("start", s)).Resolve(ctx)
+		}
+		if !announceComplete {
+			return ""
 		}
 		return kit.Msg("wg.range.between", i18n.Str("start", s), i18n.Str("end", e)).Resolve(ctx)
 	}
@@ -257,19 +285,22 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 		items = append(items, name.Attr(ctx, "aria-label"), h.Span(ds.Strong, name.Node(ctx)))
 	}
 	foot := []h.Item{ds.RowBetween, h.P(rangeSum.Sheet(), h.Role("status"), h.Text(summary))}
-	foot = append(foot, h.P(ds.SrOnly, h.Role("status"), h.Text(invalid.Get)))
+	foot = append(foot, h.P(ds.SrOnly, h.Role("status"), h.Text(func(t *rx.Track) string {
+		if reason := invalid.Get(t); reason != "" {
+			return word(t, "wg.range.invalid."+string(reason))
+		}
+		return ""
+	})))
 	if !o.NoClear {
 		foot = append(foot, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.range.clear"),
 			OnClick: func() {
-				start.Set("")
-				end.Set("")
-				invalid.Set("")
+				rx.Batch(ctx, func() { start.Set(""); end.Set(""); invalid.Set("") })
 				report()
 			}}))
 	}
 	items = append(items, h.Div(calBox.Sheet(), colTight.Sheet(),
 		h.Div(calHead.Sheet(), nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle.Sheet(), h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title)), nav("wg.nextmonth", next, picker.NextMonth)),
-		h.Table(calGrid.Sheet(), picker.Grid(), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks),
+		h.Table(calGrid.Sheet(), picker.Grid(), h.Aria("multiselectable", "true"), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks),
 		h.Div(foot...)), hint(ctx, o.Common, id))
 	return o.Themed(h.Div(items...), false)
 }
