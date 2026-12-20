@@ -31,7 +31,7 @@ func millimetres(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
 
 func tableLab() *lab {
 	params := []*param{
-		content("caption", "Caption", "Readings"),
+		content("title", "Title", "Readings"),
 		content("empty", "Empty", "No readings"),
 		choose("selection", "Selection", "multiple", "none", "single", "multiple"),
 		choose("pageSize", "PageSize", "5", "0", "5", "10"),
@@ -52,12 +52,12 @@ func tableLab() *lab {
 				rows = nil
 			}
 			sortable := l.b("sortable")
-			o := widgets.TableOpts[reading]{Common: demo(l), Caption: l.text("caption"), Empty: l.text("empty"),
+			o := widgets.TableOpts[reading]{Common: demo(l), Title: l.text("title"), Empty: l.text("empty"),
 				Rows: rx.NewEqual(rows, func(a, b []reading) bool { return len(a) == 0 && len(b) == 0 }), Key: func(r reading) string { return r.ID },
 				PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), Stack: l.b("stack"), Searchable: l.b("searchable"),
 				Descending: l.b("descending"), Loading: l.bFn("loading"), Columns: []widgets.Column[reading]{
-					{ID: "gauge", Title: kit.Lit("Gauge"), Text: func(r reading) string { return r.Gauge }, Sortable: sortable},
-					{ID: "value", Title: kit.Lit("mm"), Text: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: sortable,
+					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: sortable},
+					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: sortable,
 						Less: func(a, b reading) int {
 							switch {
 							case a.Value < b.Value:
@@ -67,7 +67,7 @@ func tableLab() *lab {
 							}
 							return 0
 						}},
-					{ID: "state", Title: kit.Lit("State"), Text: func(r reading) string { return r.State }, Align: widgets.AlignCenter,
+					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter,
 						Cell: func(ctx context.Context, r reading) h.Node {
 							tone := map[string]widgets.Tone{"OK": widgets.ToneSuccess, "High": widgets.ToneWarning, "Stop": widgets.ToneDanger}[r.State]
 							return widgets.Badge(ctx, widgets.BadgeOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Lit(r.State), Tone: tone})
@@ -97,13 +97,13 @@ func tableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			g.str("caption", "Caption")
+			g.str("title", "Title")
 			sorts := ""
 			if g.has("sortable") {
 				sorts = ", Sortable: true"
 			}
-			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Text: func(r Reading) string { return r.Gauge }"+sorts+
-				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Text: millimetres, Less: byValue, Numeric: true"+sorts+"},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Cell: stateBadge, Align: widgets.AlignCenter},\n\t}")
+			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }"+sorts+
+				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true"+sorts+"},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Cell: stateBadge, Align: widgets.AlignCenter},\n\t}")
 			g.add("Rows", "rows // *rx.Signal[[]Reading]")
 			g.add("Key", "func(r Reading) string { return r.ID }")
 			g.from("selection", "Selection", map[string]string{"single": "widgets.SelectSingle", "multiple": "widgets.SelectMultiple"})

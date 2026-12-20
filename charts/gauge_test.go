@@ -41,7 +41,7 @@ func attrs(tag string) map[string]string {
 
 func TestGaugeDialMatchesTheSite(t *testing.T) {
 	html := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return Gauge(ctx, GaugeOpts{Title: kit.Lit("Dial"), Value: rx.Const(42.0), Still: true, Caption: kit.Lit("GoWebFrameWerks")})
+		return Gauge(ctx, GaugeOpts{Title: kit.Lit("Dial"), Value: rx.Const(42.0), Still: true, Engraving: kit.Lit("GoWebFrameWerks")})
 	}).HTML()
 	svg := html[strings.Index(html, `viewBox="0 0 400 400"`):]
 	tags := regexp.MustCompile(`<(circle|rect)\b[^>]*>`).FindAllString(svg, -1)

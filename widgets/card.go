@@ -19,19 +19,19 @@ import (
 // CardOpts parameterises Card.
 type CardOpts struct {
 	kit.Common
-	Eyebrow    kit.Text
-	Title      kit.Text
-	Text       kit.Text
-	Icon       string
-	Level      int                          // heading level of the title, 3 when unset
-	Media      func(context.Context) h.Node // a picture or figure above the text
-	Body       func(context.Context) h.Node
-	Actions    []Action
-	Href       string // the whole card links here
-	Tone       Tone   // a coloured edge
-	Flat       bool   // no box, only the content
-	Horizontal bool   // the media beside the text instead of above
-	OnAction   func(id string)
+	Eyebrow      kit.Text
+	Title        kit.Text
+	Text         kit.Text
+	Icon         string
+	HeadingLevel int                          // heading level of the title, 3 when unset
+	Media        func(context.Context) h.Node // a picture or figure above the text
+	Body         func(context.Context) h.Node
+	Actions      []Action
+	Href         string // the whole card links here
+	Tone         Tone   // a coloured edge
+	Flat         bool   // no box, only the content
+	Horizontal   bool   // the media beside the text instead of above
+	OnAction     func(id string)
 }
 
 var (
@@ -103,7 +103,7 @@ func Card(ctx context.Context, o CardOpts) h.Node {
 		if o.Icon != "" {
 			head = append(head, glyph(o.Icon), h.T(" "))
 		}
-		main = append(main, heading(headLevel(o.Level, 3), append(head, title)...))
+		main = append(main, heading(headLevel(o.HeadingLevel, 3), append(head, title)...))
 	}
 	main = append(main, text(ctx, o.Text, "p", bodyStyle.Sheet()), content(ctx, o.Body), hint(ctx, o.Common, id))
 	if len(o.Actions) > 0 {
@@ -117,11 +117,11 @@ func Card(ctx context.Context, o CardOpts) h.Node {
 // FeatureGridOpts parameterises FeatureGrid.
 type FeatureGridOpts struct {
 	kit.Common
-	Label   kit.Text // names the list for screen readers
-	Items   []CardOpts
-	Columns int  // 2 to 4 columns; as many as fit when 0
-	Ruled   bool // cells on hairline gaps inside one frame, like the stat strip
-	Level   int  // heading level of the titles, 3 when unset
+	Label        kit.Text // names the list for screen readers
+	Items        []CardOpts
+	Columns      int  // 2 to 4 columns; as many as fit when 0
+	Ruled        bool // cells on hairline gaps inside one frame, like the stat strip
+	HeadingLevel int  // heading level of the titles, 3 when unset
 }
 
 var (
@@ -161,8 +161,8 @@ func FeatureGrid(ctx context.Context, o FeatureGridOpts) h.Node {
 		items = append(items, o.Label.Attr(ctx, "aria-label"))
 	}
 	for i, c := range o.Items {
-		if c.Level == 0 {
-			c.Level = o.Level
+		if c.HeadingLevel == 0 {
+			c.HeadingLevel = o.HeadingLevel
 		}
 		if c.ID == "" {
 			c.ID = id + "-" + strconv.Itoa(i)

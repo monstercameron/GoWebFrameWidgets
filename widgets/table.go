@@ -30,10 +30,10 @@ const (
 type Column[T any] struct {
 	ID       string
 	Title    kit.Text
-	Text     func(row T) string                      // the cell's text; also what sorting and searching read
-	Cell     func(ctx context.Context, row T) h.Node // draws the cell instead of Text
+	Value    func(row T) string                      // the cell's text; also what sorting and searching read
+	Cell     func(ctx context.Context, row T) h.Node // draws the cell instead of Value
 	Sortable bool
-	Less     func(a, b T) int // negative when a comes first; by Text when nil
+	Less     func(a, b T) int // negative when a comes first; by Value when nil
 	Numeric  bool             // tabular figures, aligned to the end
 	Align    Align
 	Facet    bool // DataTable offers a filter of this column's values
@@ -52,7 +52,7 @@ const (
 // TableOpts parameterises Table.
 type TableOpts[T any] struct {
 	kit.Common
-	Caption    kit.Text
+	Title      kit.Text // the table's name, drawn as its caption
 	Columns    []Column[T]
 	Rows       *rx.Signal[[]T]
 	Key        func(row T) string // unique for each row
@@ -151,8 +151,8 @@ func view[T any](rows []T, columns []Column[T], query, sortBy string, descending
 	for _, row := range rows {
 		match := query == ""
 		for _, c := range columns {
-			if !match && c.Text != nil {
-				match = strings.Contains(strings.ToLower(c.Text(row)), query)
+			if !match && c.Value != nil {
+				match = strings.Contains(strings.ToLower(c.Value(row)), query)
 			}
 		}
 		if match {
@@ -161,7 +161,7 @@ func view[T any](rows []T, columns []Column[T], query, sortBy string, descending
 	}
 	for _, c := range columns {
 		c := c
-		if c.ID != sortBy || c.Less == nil && c.Text == nil {
+		if c.ID != sortBy || c.Less == nil && c.Value == nil {
 			continue
 		}
 		slices.SortStableFunc(out, func(a, b T) int {
@@ -169,7 +169,7 @@ func view[T any](rows []T, columns []Column[T], query, sortBy string, descending
 			if c.Less != nil {
 				n = c.Less(a, b)
 			} else {
-				n = compareText(c.Text(a), c.Text(b))
+				n = compareText(c.Value(a), c.Value(b))
 			}
 			if descending {
 				return -n
@@ -197,8 +197,8 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		key = func(row T) string {
 			var b strings.Builder
 			for _, c := range o.Columns {
-				if c.Text != nil {
-					b.WriteString(c.Text(row) + "\x00")
+				if c.Value != nil {
+					b.WriteString(c.Value(row) + "\x00")
 				}
 			}
 			return b.String()
@@ -337,7 +337,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 
 	body := h.ForSlice(visible, key, func(a, b T) bool {
 		for _, c := range o.Columns {
-			if c.Text != nil && c.Text(a) != c.Text(b) {
+			if c.Value != nil && c.Value(a) != c.Value(b) {
 				return false
 			}
 		}
@@ -367,8 +367,8 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 				kind = "radio"
 			}
 			name := ""
-			if len(o.Columns) > 0 && o.Columns[0].Text != nil {
-				name = o.Columns[0].Text(row)
+			if len(o.Columns) > 0 && o.Columns[0].Value != nil {
+				name = o.Columns[0].Value(row)
 			}
 			tr = append(tr, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Input(tableCheck.Sheet(), h.Type(kind), h.Attr("data-size", "md"), h.BindAttr("aria-label", kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)),
 				h.BindAttr("checked", func(t *rx.Track) string {
@@ -396,8 +396,8 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			switch {
 			case c.Cell != nil:
 				td = append(td, c.Cell(ctx, row))
-			case c.Text != nil:
-				td = append(td, h.T(c.Text(row)))
+			case c.Value != nil:
+				td = append(td, h.T(c.Value(row)))
 			}
 			tr = append(tr, h.Td(td...))
 		}
@@ -421,12 +421,12 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	if o.Dense {
 		table = append(table, h.Attr("data-dense", "true"))
 	}
-	name := o.Caption
+	name := o.Title
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 		table = append(table, name.Attr(ctx, "aria-label"))
 	}
-	table = append(table, h.Attr("data-stack", stack), as("table"), text(ctx, o.Caption, "caption", tableCaption.Sheet()),
+	table = append(table, h.Attr("data-stack", stack), as("table"), text(ctx, o.Title, "caption", tableCaption.Sheet()),
 		h.Thead(tableHead.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), h.Tr(head...)), h.Tbody(tableGroup.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), status, body))
 	wrap := []h.Item{tableWrap.Sheet(), h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky)}
 	if !name.Zero() {

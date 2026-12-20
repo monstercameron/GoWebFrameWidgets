@@ -220,7 +220,7 @@ func TestSmallHelpers(t *testing.T) {
 }
 
 func TestTableView(t *testing.T) {
-	columns := []Column[string]{{ID: "v", Text: func(s string) string { return s }}}
+	columns := []Column[string]{{ID: "v", Value: func(s string) string { return s }}}
 	rows := []string{"10", "9", "100", "Bore", "apex"}
 	for _, tt := range []struct {
 		query, sort string

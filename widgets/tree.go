@@ -27,11 +27,11 @@ type TreeOpts struct {
 	kit.Common
 	Label    kit.Text
 	Nodes    []TreeItem
-	Expanded []string // node IDs open at first
-	Selected []string // node IDs selected at first
-	Multi    bool     // several nodes can be selected
-	Guides   bool     // lines down each level
-	OnSelect func(id string, selected bool)
+	Expanded []string           // node IDs open at first
+	Selected []string           // node IDs selected at first
+	Multi    bool               // several nodes can be selected
+	Guides   bool               // lines down each level
+	OnSelect func(ids []string) // the selected node IDs, in tree order
 	OnToggle func(id string, expanded bool)
 }
 
@@ -75,8 +75,26 @@ func tree(ctx context.Context, o TreeOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 	}
+	var onSelect func(id string, selected bool)
+	if o.OnSelect != nil {
+		picked := map[string]bool{}
+		for _, id := range o.Selected {
+			picked[id] = true
+		}
+		onSelect = func(id string, selected bool) {
+			if !o.Multi {
+				clear(picked)
+			}
+			if selected {
+				picked[id] = true
+			} else {
+				delete(picked, id)
+			}
+			o.OnSelect(inTreeOrder(o.Nodes, picked))
+		}
+	}
 	tree := a11y.NewTreeView(ctx, a11y.TreeOptions{Nodes: model(o.Nodes), Label: name.Resolve(ctx), MultiSelect: o.Multi,
-		InitialExpanded: o.Expanded, InitialSelected: o.Selected, OnSelect: o.OnSelect, OnToggle: o.OnToggle})
+		InitialExpanded: o.Expanded, InitialSelected: o.Selected, OnSelect: onSelect, OnToggle: o.OnToggle})
 	closed := "\u25b8"
 	if rtl(ctx) {
 		closed = "\u25c2"
@@ -118,4 +136,16 @@ func tree(ctx context.Context, o TreeOpts) h.Node {
 	items := box(ctx, o.Common, id, root.Sheet())
 	items = append(items, hint(ctx, o.Common, id), h.Ul(append(list, rows(o.Nodes)...)...))
 	return o.Themed(h.Div(items...), true)
+}
+
+// inTreeOrder lists the picked IDs in the order the nodes are drawn.
+func inTreeOrder(nodes []TreeItem, picked map[string]bool) []string {
+	out := make([]string, 0, len(picked))
+	for _, n := range nodes {
+		if picked[n.ID] {
+			out = append(out, n.ID)
+		}
+		out = append(out, inTreeOrder(n.Children, picked)...)
+	}
+	return out
 }

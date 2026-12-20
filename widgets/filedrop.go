@@ -23,7 +23,7 @@ type FileDropOpts struct {
 	Multiple bool
 	Required bool
 	Icon     string
-	OnFiles  func(count int) // files were dropped or chosen
+	OnChange func(count int) // files were dropped or chosen
 }
 
 var (
@@ -84,8 +84,8 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 			count.Set(n)
 			first.Set(fileName(e.Value()))
 			over.Set(false)
-			if o.OnFiles != nil {
-				o.OnFiles(n)
+			if o.OnChange != nil {
+				o.OnChange(n)
 			}
 		}),
 		h.OnDragEnter(func(h.Event) { over.Set(true) }), h.OnDragLeave(func(h.Event) { over.Set(false) }), h.OnDrop(func(h.Event) { over.Set(false) }),

@@ -429,7 +429,7 @@ func gaugeLab() *lab {
 		cChoice("style", "Style", "dial", "dial", "arc"),
 		textParam("value", "Value", "42", false).in("content"),
 		cText("title", "Title", "Pressure"),
-		cText("caption", "Caption", "GoWebFrameWerks"),
+		cText("engraving", "Engraving", "GoWebFrameWerks"),
 		cChoice("revolution", "Revolution", "100", "100", "50", "1000"),
 		cChoice("digits", "Digits", "3", "3", "4", "5"),
 		cText("unit", "Unit", "kPa"),
@@ -439,7 +439,7 @@ func gaugeLab() *lab {
 		cChoice("formatValue", "FormatValue", "default", "default", "percent", "ms"),
 	}, "OnValue"), func(ctx context.Context, l *lab) h.Node {
 		o := charts.GaugeOpts{Common: cdemo(l), Title: l.txt("title"), Style: map[string]charts.GaugeStyle{"dial": charts.GaugeDial, "arc": charts.GaugeArc}[l.s("style")],
-			Value: func(t *rx.Track) float64 { return floatOr(l.sT(t, "value")) }, Caption: l.txt("caption"), Revolution: floatOr(l.s("revolution")),
+			Value: func(t *rx.Track) float64 { return floatOr(l.sT(t, "value")) }, Engraving: l.txt("engraving"), Revolution: floatOr(l.s("revolution")),
 			Digits: int(floatOr(l.s("digits"))), Unit: l.txt("unit"), Min: floatOr(l.s("min")), Max: floatOr(l.s("max")), Still: l.b("still"), DataToggle: l.b("dataToggle"), FormatValue: formats[l.s("formatValue")]}
 		if l.s("style") == "arc" && l.s("bands") == "traffic" {
 			o.Bands = []charts.Band{{From: 0, To: 60, Tone: charts.ToneGood, Label: kit.Lit("Normal")}, {From: 60, To: 85, Tone: charts.ToneWarning, Label: kit.Lit("High")},
@@ -461,7 +461,7 @@ func gaugeLab() *lab {
 				g.add("Bands", `[]charts.Band{{From: 0, To: 60, Tone: charts.ToneGood, Label: kit.Lit("Normal")}, {From: 60, To: 100, Tone: charts.ToneDanger, Label: kit.Lit("High")}}`)
 			}
 		} else {
-			g.str("caption", "Caption")
+			g.str("engraving", "Engraving")
 			g.number("revolution", "Revolution", "100")
 			g.number("digits", "Digits", "3")
 		}

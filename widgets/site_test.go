@@ -140,10 +140,10 @@ func TestDataTableFiltersAndCounts(t *testing.T) {
 	rows := rx.NewEqual([]gauge{{"Dial A", "OK"}, {"Dial B", "High"}, {"Caliper", "OK"}}, func(a, b []gauge) bool { return false })
 	chosen := rx.NewEqual([]string(nil), slices.Equal[[]string])
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return DataTable(ctx, DataTableOpts[gauge]{Caption: kit.Lit("Gauges"), Rows: rows, Selection: SelectMultiple, Selected: chosen, Key: func(g gauge) string { return g.Name },
+		return DataTable(ctx, DataTableOpts[gauge]{Title: kit.Lit("Gauges"), Rows: rows, Selection: SelectMultiple, Selected: chosen, Key: func(g gauge) string { return g.Name },
 			Columns: []Column[gauge]{
-				{ID: "name", Title: kit.Lit("Gauge"), Text: func(g gauge) string { return g.Name }, Sortable: true},
-				{ID: "state", Title: kit.Lit("State"), Text: func(g gauge) string { return g.State }, Facet: true}}})
+				{ID: "name", Title: kit.Lit("Gauge"), Value: func(g gauge) string { return g.Name }, Sortable: true},
+				{ID: "state", Title: kit.Lit("State"), Value: func(g gauge) string { return g.State }, Facet: true}}})
 	})
 	if !strings.Contains(dom.Text(), "Showing 3 of 3 rows.") {
 		t.Errorf("got %q, want the count of every row", dom.Text())
@@ -162,8 +162,8 @@ func TestDataTableFiltersAndCounts(t *testing.T) {
 
 func TestStackedTableLabelsItsCells(t *testing.T) {
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return Table(ctx, TableOpts[gauge]{Caption: kit.Lit("Gauges"), Stack: true, Rows: rx.NewEqual([]gauge{{"Dial A", "OK"}}, func(a, b []gauge) bool { return false }), Key: func(g gauge) string { return g.Name },
-			Columns: []Column[gauge]{{ID: "name", Title: kit.Lit("Gauge"), Text: func(g gauge) string { return g.Name }}}})
+		return Table(ctx, TableOpts[gauge]{Title: kit.Lit("Gauges"), Stack: true, Rows: rx.NewEqual([]gauge{{"Dial A", "OK"}}, func(a, b []gauge) bool { return false }), Key: func(g gauge) string { return g.Name },
+			Columns: []Column[gauge]{{ID: "name", Title: kit.Lit("Gauge"), Value: func(g gauge) string { return g.Name }}}})
 	})
 	td := dom.QueryAll("td")
 	if len(td) == 0 {

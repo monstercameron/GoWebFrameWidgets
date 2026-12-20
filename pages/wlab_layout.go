@@ -114,7 +114,7 @@ func cardLab() *lab {
 		content("title", "Title", "Mean reading"),
 		content("text", "Text", "The mean of today's readings, in millimetres."),
 		content("icon", "Icon", "◎"),
-		choose("level", "Level", "3", "2", "3", "4"),
+		choose("headingLevel", "HeadingLevel", "3", "2", "3", "4"),
 		toneParam("neutral"),
 		content("href", "Href", ""),
 		toggle("media", "Media", false),
@@ -133,7 +133,7 @@ func cardLab() *lab {
 			g.str("title", "Title")
 			g.str("text", "Text")
 			g.plain("icon", "Icon")
-			g.number("level", "Level", "3")
+			g.number("headingLevel", "HeadingLevel", "3")
 			g.from("tone", "Tone", toneCode)
 			g.plain("href", "Href")
 			if g.has("media") {
@@ -154,7 +154,7 @@ func cardLab() *lab {
 
 // cardOpts builds the card the card lab and the grid lab show.
 func cardOpts(l *lab, c kit.Common) widgets.CardOpts {
-	o := widgets.CardOpts{Common: c, Eyebrow: l.text("eyebrow"), Title: l.text("title"), Text: l.text("text"), Icon: l.s("icon"), Level: l.num("level"),
+	o := widgets.CardOpts{Common: c, Eyebrow: l.text("eyebrow"), Title: l.text("title"), Text: l.text("text"), Icon: l.s("icon"), HeadingLevel: l.num("headingLevel"),
 		Tone: tones[l.s("tone")], Href: l.s("href"), Flat: l.b("flat"), Horizontal: l.b("horizontal")}
 	if l.b("media") {
 		o.Media = func(ctx context.Context) h.Node {
@@ -180,7 +180,7 @@ func featureGridLab() *lab {
 		content("label", "Label", "Features"),
 		choose("count", "Items", "4", "2", "3", "4", "6"),
 		choose("columns", "Columns", "0", "0", "2", "3", "4"),
-		choose("level", "Level", "3", "2", "3", "4"),
+		choose("headingLevel", "HeadingLevel", "3", "2", "3", "4"),
 		toggle("ruled", "Ruled", false),
 	}
 	return widgetLab("layout", "featuregrid", "FeatureGrid", events(params),
@@ -190,14 +190,14 @@ func featureGridLab() *lab {
 			for i := range items {
 				items[i] = widgets.CardOpts{Common: kit.Common{ID: "demo-feature-" + strconv.Itoa(i)}, Icon: "◎", Title: kit.Lit(names[i]), Text: kit.Lit("A short line about this feature.")}
 			}
-			return wide(widgets.FeatureGrid(ctx, widgets.FeatureGridOpts{Common: demo(l), Label: l.text("label"), Items: items, Columns: l.num("columns"), Ruled: l.b("ruled"), Level: l.num("level")}))
+			return wide(widgets.FeatureGrid(ctx, widgets.FeatureGridOpts{Common: demo(l), Label: l.text("label"), Items: items, Columns: l.num("columns"), Ruled: l.b("ruled"), HeadingLevel: l.num("headingLevel")}))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
 			g.add("Items", "[]widgets.CardOpts{\n\t\t{Icon: \"◎\", Title: kit.Lit(\"Typed\"), Text: kit.Lit(\"A short line.\")},\n\t\t{Icon: \"◎\", Title: kit.Lit(\"Tokens\"), Text: kit.Lit(\"A short line.\")},\n\t}")
 			g.number("columns", "Columns", "0")
-			g.number("level", "Level", "3")
+			g.number("headingLevel", "HeadingLevel", "3")
 			g.yes("ruled", "Ruled")
 			return g.call("FeatureGrid", "FeatureGridOpts")
 		})
