@@ -20,7 +20,7 @@ func TestReviewQueueLabCodeParsesWithEveryCallback(t *testing.T) {
 	if _, err := parser.ParseFile(token.NewFileSet(), "", "package example\nfunc _() {\n"+code+"\n}", 0); err != nil {
 		t.Fatalf("generated ReviewQueue code does not parse: %v\n%s", err, code)
 	}
-	for _, want := range []string{"ReviewQueue(ctx, widgets.ReviewQueueOpts", "ReviewVersion", "OnKeep", "OnMerge", "OnReject", "OnSave", "OnUndo", "RequireConfirm", "AnnounceChanges"} {
+	for _, want := range []string{"ReviewQueue(ctx, widgets.ReviewQueueOpts", "ReviewVersion", "FormatValue", "vendor-b", "attempts > 1", "OnKeep", "OnMerge", "OnReject", "OnSave", "OnUndo", "RequireConfirm", "AnnounceChanges"} {
 		if !strings.Contains(code, want) {
 			t.Errorf("generated ReviewQueue code %q does not contain %q", code, want)
 		}
@@ -29,7 +29,7 @@ func TestReviewQueueLabCodeParsesWithEveryCallback(t *testing.T) {
 
 func TestReviewQueueLabDocumentsEveryOption(t *testing.T) {
 	rows := reviewQueueRef()
-	if got, want := len(rows), 19; got != want {
+	if got, want := len(rows), 20; got != want {
 		t.Fatalf("ReviewQueue reference rows %d, want %d", got, want)
 	}
 	seen := make(map[string]bool, len(rows))

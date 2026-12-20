@@ -6,6 +6,8 @@ func ReviewQueueCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"wg.review.source":       "{source} para {field}",
+			"wg.review.invalid":      "Cada elemento y versión necesita un identificador único.",
 			"wg.review.items":        "Elementos por revisar",
 			"wg.review.staged":       "Decisión preparada",
 			"wg.review.keep":         "Conservar esta versión",
@@ -22,6 +24,8 @@ func ReviewQueueCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"wg.review.source":       "{source} لحقل {field}",
+			"wg.review.invalid":      "يحتاج كل عنصر وكل إصدار إلى معرف فريد.",
 			"wg.review.items":        "العناصر قيد المراجعة",
 			"wg.review.staged":       "تم تجهيز القرار",
 			"wg.review.keep":         "الاحتفاظ بهذه النسخة",
@@ -38,6 +42,8 @@ func ReviewQueueCatalog(locale string) map[string]string {
 		}
 	default:
 		return map[string]string{
+			"wg.review.source":       "{source} for {field}",
+			"wg.review.invalid":      "Each candidate and its versions need distinct, nonempty IDs.",
 			"wg.review.items":        "Items to review",
 			"wg.review.staged":       "Decision staged",
 			"wg.review.keep":         "Keep this version",

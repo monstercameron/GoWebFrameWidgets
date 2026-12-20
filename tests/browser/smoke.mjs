@@ -1,3 +1,4 @@
+import { reviewQueue } from "./review.mjs"
 import { importReview, touchImport } from "./import.mjs"
 import { dates } from "./dates.mjs"
 import { inlineControls, suggestionControls } from "./inline.mjs"
@@ -476,6 +477,7 @@ async function interactions(page) {
   await dates(page)
   await filterRemoval(page)
   await importReview(page)
+  await reviewQueue(page)
   const tree = $("#demo-tree [role=treeitem]")
   await tree.first().press("g")
   assert.ok(await tree.nth(2).evaluate(el => document.activeElement === el))
@@ -841,6 +843,7 @@ async function touchExamples() {
       assert.match(await output.innerText(), /123450/)
     } else if (path === "/widgets") {
       await touchImport(page)
+      await reviewQueue(page, true)
       await editors(page)
       await nodes(page)
       await $("#demo-statuspipeline").getByRole("button").press("Enter")

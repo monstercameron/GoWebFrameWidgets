@@ -378,6 +378,26 @@ Retry keeps the row ID and the next Start increments `Attempt`. Late
 progress and completion callbacks from the previous attempt return false.
 Read `state.Items(t)` reactively or use `state.Snapshot()` for a copy.
 
+### Comparing records
+
+Use `widgets.ReviewQueue` for duplicates and conflicts. Supply stable,
+nonempty candidate IDs and distinct version IDs within each candidate.
+`ActiveID` controls the comparison and keyboard tab stop. Select multiple
+rows to apply an action to the selection in queue order. Skip and Previous
+preserve unfinished field choices.
+
+Keep takes the first version. Merge uses the chosen version per field and
+defaults unchosen fields to the first version containing them. Reject
+stages a rejection. `OnSave` receives a separate snapshot of staged records.
+Return false to allow a retry or true to clear just the saved decisions.
+Use `RequireConfirm` for a second save press. Changing the decisions
+invalidates a pending confirmation.
+
+`FormatValue` changes displayed values. `AnnounceChanges` opts in to reading
+formatted values in the source buttons and announcing the staged count.
+Formatting leaves raw data available to the application. Remove sensitive
+data before passing records to the client if users must never see it.
+
 ### Reviewing an import
 
 Use `widgets.ImportWizard` with a separate `ImportWizardState` for each

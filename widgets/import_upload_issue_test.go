@@ -92,7 +92,7 @@ func TestImportWizardDraftControlsAndOneShotCommit(t *testing.T) {
 				rows[0].Errors["date"] = kit.Lit("external error")
 			}, OnCancel: func() { cancels++ }})
 	})
-	dom := testkit.RoundTripHydrate(t, importTestApp(mux), "/")
+	dom := testkit.RoundTripHydrate(t, widgetTestApp(mux), "/")
 	if got := state.MappingErrors([]ImportColumn{{ID: "source", Destinations: []ImportDestination{{ID: "date", Required: true}}}}); len(got) != 0 {
 		t.Fatal("valid required mapping reported an error")
 	}
@@ -171,7 +171,7 @@ func TestImportWizardAndUploadQueueHydration(t *testing.T) {
 	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 		return UploadQueue(ctx, UploadQueueOpts{Label: kit.Lit("Uploads"), State: queue, OnStart: func(UploadItem) {}})
 	})
-	dom := testkit.RoundTripHydrate(t, importTestApp(mux), "/")
+	dom := testkit.RoundTripHydrate(t, widgetTestApp(mux), "/")
 	if got := len(dom.QueryAll("[role='listitem']")); got != 1 {
 		t.Fatalf("hydrated upload rows %d, want 1", got)
 	}
@@ -181,7 +181,7 @@ func TestImportWizardAndUploadQueueHydration(t *testing.T) {
 	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 		return ImportWizard(ctx, ImportWizardOpts{Common: kit.Common{Attrs: []h.Item{h.Attr("data-owner", "wizard-test")}}, Label: kit.Lit("Import"), State: state, Columns: []ImportColumn{{ID: "source", Title: kit.Lit("Date"), Destinations: []ImportDestination{{ID: "date", Label: kit.Lit("Date"), Required: true}}}}})
 	})
-	dom = testkit.RoundTripHydrate(t, importTestApp(mux), "/")
+	dom = testkit.RoundTripHydrate(t, widgetTestApp(mux), "/")
 	if got := len(dom.QueryAll(`[data-owner="wizard-test"]`)); got != 1 {
 		t.Fatalf("wizard custom attribute count %d, want 1", got)
 	}

@@ -18,7 +18,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-func importTestApp(mux *router.Mux) *app.App {
+func widgetTestApp(mux *router.Mux) *app.App {
 	bundle := i18n.NewBundle("en")
 	bundle.AddMessages("en", kit.CatalogEN())
 	bundle.AddMessages("en", CatalogEN())
@@ -59,7 +59,7 @@ func TestImportReviewControlledRows(t *testing.T) {
 			OnCommit: func([]ImportRow) { t.Fatal("committed ineligible rows") },
 		})
 	})
-	dom := testkit.RoundTripHydrate(t, importTestApp(mux), "/")
+	dom := testkit.RoundTripHydrate(t, widgetTestApp(mux), "/")
 	check := func(values ...string) {
 		t.Helper()
 		fields := dom.QueryAll("tbody input")
@@ -145,7 +145,7 @@ func BenchmarkImportEdit(b *testing.B) {
 			mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 				return ImportWizard(ctx, ImportWizardOpts{State: state, Label: kit.Lit("Import"), Columns: []ImportColumn{{ID: "source", Title: kit.Lit("Value"), Destinations: []ImportDestination{{ID: "value", Label: kit.Lit("Value")}}}}})
 			})
-			dom := testkit.RoundTripHydrate(b, importTestApp(mux), "/")
+			dom := testkit.RoundTripHydrate(b, widgetTestApp(mux), "/")
 			if got := len(dom.QueryAll("tbody input")); got != 20 {
 				b.Fatalf("got %d mounted cells, want 20", got)
 			}

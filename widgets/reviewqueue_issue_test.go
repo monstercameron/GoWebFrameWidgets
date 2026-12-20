@@ -5,6 +5,7 @@ package widgets
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
+
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -47,15 +49,21 @@ func TestReviewQueueStagesFieldDecisionRejectsAndRetriesSave(t *testing.T) {
 
 	// Choose the third source, reject the current candidate, and verify roving
 	// focus lands on the next candidate while the per-field choice is retained.
+	dom.QueryAll("#review [aria-pressed]")[2].Click()
 	dom.QueryAll("#review-skip")[0].Click() // Skip forward from the first candidate.
 	if got := dom.FocusedID(); got != "review-row-1" || active.Peek() != "b" {
 		t.Fatalf("focus after skip %q and active ID %q, want review-row-1 and b", got, active.Peek())
+	}
+	if html := dom.HTML(); !strings.Contains(html, "Second") || strings.Contains(html, "Sensitive local name") {
+		t.Fatal("comparison did not follow the active ID")
 	}
 	dom.QueryAll("#review-previous")[0].Click() // Return to the candidate and keep its uncommitted choice.
 	if got := dom.FocusedID(); got != "review-row-0" || active.Peek() != "a" {
 		t.Fatalf("focus after previous %q and active ID %q, want review-row-0 and a; DOM %q", got, active.Peek(), dom.HTML())
 	}
-	dom.QueryAll("#review [aria-pressed]")[2].Click()
+	if pressed, _ := dom.QueryAll("#review [aria-pressed]")[2].Attr("aria-pressed"); pressed != "true" {
+		t.Fatal("previous lost staged choice")
+	}
 	dom.QueryAll("#review-reject")[0].Click()
 	if got := rejected; got != "a" {
 		t.Fatalf("rejected %q, want candidate a", got)
@@ -99,8 +107,8 @@ func TestReviewQueueZeroValuesAndMultiSelection(t *testing.T) {
 		}})
 	})
 	rows := dom.QueryAll(`#multi [role="option"]`)
-	rows[0].Click()
 	rows[1].Click()
+	rows[0].Click()
 	if got := len(selected.Peek()); got != 2 {
 		t.Fatalf("selected %d candidates, want 2", got)
 	}
@@ -163,5 +171,108 @@ func TestReviewQueueCatalogAndSensitiveAnnouncement(t *testing.T) {
 	})
 	if !strings.Contains(announced.HTML(), `aria-label="First source for Name: Secret alpha"`) {
 		t.Fatalf("explicit detail announcement is missing: %q", announced.HTML())
+	}
+}
+
+func BenchmarkReviewChoice(b *testing.B) {
+	for _, n := range []int{10, 500} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			items := make([]ReviewCandidate, n)
+			staged := make(map[string]ReviewDecision, n)
+			for i := range items {
+				id := strconv.Itoa(i)
+				items[i] = ReviewCandidate{ID: id, Label: kit.Lit(id), Versions: []ReviewVersion{
+					{ID: "a", Fields: map[string]string{"field": "first"}},
+					{ID: "b", Fields: map[string]string{"field": "second"}},
+				}}
+				if i > 0 {
+					staged[id] = ReviewDecision{Action: ReviewMerge, Fields: map[string]string{"field": "a"}}
+				}
+			}
+			mux := router.New()
+			mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
+				return ReviewQueue(ctx, ReviewQueueOpts{Items: items, Label: kit.Lit("Review"), Decisions: rx.NewEqual(staged, nil), AnnounceChanges: true, OnSave: func([]ReviewRecord) bool { return true }})
+			})
+			dom := testkit.RoundTripHydrate(b, widgetTestApp(mux), "/")
+			choices := dom.QueryAll("[aria-pressed]")
+			if len(choices) != 2 {
+				b.Fatalf("got %d choices, want 2", len(choices))
+			}
+			b.ReportAllocs()
+			i := 0
+			for b.Loop() {
+				choices[i%2].Click()
+				i++
+			}
+		})
+	}
+}
+
+func TestReviewQueuePreservesDraftAndRechecksConfirmation(t *testing.T) {
+	active := rx.New("gone")
+	disabled := rx.New(false)
+	decisions := rx.NewEqual(map[string]ReviewDecision{"other": {Action: ReviewReject}}, nil)
+	items := []ReviewCandidate{
+		{ID: "a", Versions: []ReviewVersion{{ID: "one", Fields: map[string]string{"Code": "private"}}}},
+		{ID: "b", Versions: []ReviewVersion{{ID: "one", Fields: map[string]string{"Name": "B"}}, {ID: "two", Fields: map[string]string{"Extra": "Added"}}}},
+	}
+	saves := 0
+	mux := router.New()
+	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
+		return ReviewQueue(ctx, ReviewQueueOpts{Common: kit.Common{ID: "inbox", Disabled: disabled.Get}, Label: kit.Lit("Inbox"), Items: items, ActiveID: active, Decisions: decisions, RequireConfirm: true, AnnounceChanges: true,
+			FormatValue: func(field, value string) kit.Text {
+				if field == "Code" {
+					return kit.Lit("***")
+				}
+				return kit.Lit(value)
+			},
+			OnSave: func(records []ReviewRecord) bool {
+				saves++
+				if len(records) != 1 || records[0].Candidate.ID != "b" || records[0].Decision.Fields["Extra"] != "two" {
+					t.Fatalf("got %#v, want only b with extra field from two", records)
+				}
+				records[0].Candidate.ID = "a"
+				records[0].Candidate.Versions[0].Fields["Name"] = "mutated"
+				return true
+			}})
+	})
+	dom := testkit.RoundTripHydrate(t, widgetTestApp(mux), "/")
+	if active.Peek() != "a" || strings.Contains(dom.HTML(), "private") || !strings.Contains(dom.HTML(), "***") {
+		t.Fatal("invalid active ID or formatter did not mask raw content")
+	}
+	field := dom.QueryAll("[aria-pressed]")[0]
+	disabled.Set(true)
+	field.Click()
+	dom.QueryAll("#inbox-row-1")[0].Click()
+	if active.Peek() != "a" || len(decisions.Peek()) != 1 {
+		t.Fatal("disabled queue changed draft")
+	}
+	disabled.Set(false)
+	field.Click()
+	active.Set("b")
+	if got := len(dom.QueryAll("[aria-pressed]")); got != 2 {
+		t.Fatalf("got %d choices, want only two present values", got)
+	}
+	dom.QueryAll("#inbox-merge")[0].Click()
+	save := dom.QueryAll("#inbox-save")[0]
+	save.Click()
+	next := copyReviewDecisions(decisions.Peek())
+	next["b"] = ReviewDecision{Action: ReviewMerge, Fields: map[string]string{"Extra": "two"}}
+	decisions.Set(next)
+	save.Click()
+	if saves != 0 {
+		t.Fatal("external changes bypassed confirmation")
+	}
+	save.Click()
+	left := decisions.Peek()
+	if saves != 1 || len(left) != 2 || left["other"].Action != ReviewReject || left["a"].Fields["Code"] != "one" || items[1].Versions[0].Fields["Name"] != "B" {
+		t.Fatalf("got saves %d remaining %#v", saves, left)
+	}
+	if got := dom.FocusedID(); got != "inbox-row-0" {
+		t.Fatalf("focus %q, want first unfinished row", got)
+	}
+	active.Set("missing")
+	if active.Peek() != "a" {
+		t.Fatal("stale selection left no tab stop")
 	}
 }
