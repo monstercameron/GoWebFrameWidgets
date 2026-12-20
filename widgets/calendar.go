@@ -47,8 +47,9 @@ var (
 		return ds.SX("padding: var(--fw-space-2xs) 0; font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
 	}}
 	calDay = ds.Lazy{Build: func() css.Sheet {
-		return sized("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums; transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+		return sized("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
 			ds.Attr(`[data-out="true"]`, "color: var(--fw-muted)"),
 			ds.Attr(`[aria-current="date"]`, "border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)"),
 			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),

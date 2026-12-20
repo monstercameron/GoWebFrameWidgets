@@ -2,9 +2,10 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
+	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -61,12 +62,15 @@ func (c *copier) status(ctx context.Context, note kit.Text) h.Node {
 	if note.Zero() {
 		note = kit.Msg("wg.copied.note")
 	}
-	return h.If(func(t *rx.Track) bool { return c.state.Get(t) != "" }, func(ctx context.Context) h.Node {
+	// Remove the notice immediately on reset so a failed copy never shows
+	// the success text while fading out.
+	return anim.IfInOut(func(t *rx.Track) bool { return c.state.Get(t) != "" }, ds.FadeTrans, anim.Transition{}, func(context.Context) h.Node {
+		success, failure := note.Getter(ctx), kit.Msg("wg.copyfail").Getter(ctx)
 		return h.P(hintStyle.Sheet(), h.Role("status"), h.Text(func(t *rx.Track) string {
 			if c.state.Get(t) == "failed" {
-				return kit.Msg("wg.copyfail").Resolve(ctx)
+				return failure(t)
 			}
-			return note.Getter(ctx)(t)
+			return success(t)
 		}))
 	})
 }

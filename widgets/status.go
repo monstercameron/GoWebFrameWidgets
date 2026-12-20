@@ -27,7 +27,7 @@ type SpinnerOpts struct {
 var (
 	spinnerRing = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: inline-block; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-border-width-accent) solid var(--fw-border); border-top-color: var(--fw-fg); animation: var(--fw-anim-spin)",
-			css.Media("(prefers-reduced-motion: reduce)", ds.Decl("animation-duration: var(--fw-duration-spin-calm)")...))
+			ds.Calm())
 	}}
 	spinnerRow = ds.Lazy{Build: func() css.Sheet {
 		return sized("display: inline-flex; align-items: center; gap: var(--fw-space-sm); width: fit-content; max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
@@ -219,7 +219,7 @@ var (
 		return ds.SX("flex: none; width: var(--fw-size-dot); height: var(--fw-size-dot); border-radius: var(--fw-radius-full); background: var(--w-tone)")
 	}}
 	badgeRemove = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none)", ds.Hover("background: var(--fw-subtle-hover)"), ds.TouchChip())
+		return plainButton("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none)", pointerHover("background: var(--fw-subtle-hover)"), ds.TouchChip())
 	}}
 )
 

@@ -2,9 +2,9 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"slices"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -104,8 +104,10 @@ func (m *ModeToggle) after(cur string) string {
 }
 
 var modeBar = ds.Lazy{Build: func() css.Sheet {
-	return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-icon); height: var(--fw-size-bar-button); padding: var(--fw-pad-bar-button); font-family: var(--fw-font-body); font-size: var(--fw-text-md); font-weight: var(--fw-weight-medium); line-height: inherit; background: transparent; color: var(--fw-fg-soft); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-control)",
-		ds.Hover("border-color: var(--fw-border-strong); color: var(--fw-fg)"), ds.FocusRing)
+	return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-icon); height: var(--fw-size-bar-button); padding: var(--fw-pad-bar-button); font-family: var(--fw-font-body); font-size: var(--fw-text-md); font-weight: var(--fw-weight-medium); line-height: inherit; background: transparent; color: var(--fw-fg-soft); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); cursor: pointer",
+		motion(css.Transition("var(--fw-transition-control)"), css.Active(css.Transform("scale(var(--fw-scale-press))"))),
+		css.Disabled(ds.Decl(disabledLook+"; transform: none")...),
+		pointerHover("border-color: var(--fw-border-strong); color: var(--fw-fg)"), ds.FocusRing)
 }}
 
 // modeIcon is the half-filled disc of the bar button.
@@ -155,7 +157,7 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 	}
 	attrs := append([]h.Item{h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
 	if o.Bar {
-		bar := append([]h.Item{modeBar.Sheet(), h.ID(id), h.Type("button"), kit.Fn(switchTo).Attr(ctx, "aria-label"), h.Click(m.Next), modeIcon(), h.Span(h.Text(next))}, attrs...)
+		bar := append([]h.Item{modeBar.Sheet(), h.ID(id), h.Type("button"), h.DisabledIf(o.Disabled), kit.Fn(switchTo).Attr(ctx, "aria-label"), h.Click(m.Next), modeIcon(), h.Span(h.Text(next))}, attrs...)
 		return o.Themed(h.Span(modeGroup.Sheet(), h.Button(bar...)), false)
 	}
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Attrs: attrs},

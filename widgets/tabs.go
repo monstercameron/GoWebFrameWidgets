@@ -63,7 +63,7 @@ var (
 	}}
 	tabButton = ds.Lazy{Build: func() css.Sheet {
 		return plainButton("flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); white-space: nowrap; font-weight: var(--fw-weight-medium); border-bottom: var(--fw-border-width-accent) solid transparent; color: var(--fw-muted)",
-			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
 			ds.Attr(`[data-block="true"]`, "flex: 1"),
 			ds.Attr(`[data-variant="line"]`, "--w-on-line: var(--fw-fg)"),
 			ds.Attr(`[data-variant="pill"]`, "border-radius: var(--fw-radius-sm); border-bottom: none; --w-on-fg: var(--fw-bg); --w-on-bg: var(--fw-fg)"),

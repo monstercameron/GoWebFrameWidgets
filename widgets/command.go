@@ -2,11 +2,11 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -44,14 +44,15 @@ var (
 		return ds.SX("width: 100%; max-width: var(--fw-size-command); max-height: 100%; border-radius: var(--fw-radius-lg); gap: var(--fw-space-xs); padding: var(--fw-space-sm)", surface.Sheet())
 	}}
 	paletteIn = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: 100%; box-sizing: border-box; min-height: var(--c-icon); padding: var(--c-pad); font: inherit; font-size: var(--fw-text-lg); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)", ds.FocusRing)
+		return ds.SX("width: 100%; box-sizing: border-box; min-height: var(--c-icon); padding: var(--c-pad); font: inherit; font-size: var(--fw-text-lg); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)",
+			motion(css.Transition("var(--fw-transition-focus)")), css.Focus(css.BorderColor("var(--fw-focus)")), ds.FocusRing)
 	}}
 	paletteUL = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("margin: 0; padding: 0; list-style: none; max-height: var(--fw-size-popup); overflow-y: auto")
 	}}
 	paletteRow = ds.Lazy{Build: func() css.Sheet {
 		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer",
-			ds.Hover("background: var(--fw-subtle-hover)"),
+			pointerHover("background: var(--fw-subtle-hover)"),
 			ds.Attr(`[data-active="true"]`, "background: var(--fw-fg); color: var(--fw-bg); --w-hint: var(--fw-bg)"),
 			ds.Attr(`[aria-disabled="true"]`, disabledLook))
 	}}
@@ -178,7 +179,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 				}
 				return h.Li(row...)
 			}, paletteUL.Sheet()),
-			h.If(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, func(context.Context) h.Node {
+			anim.IfInOut(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, ds.FadeTrans, anim.Transition{}, func(context.Context) h.Node {
 				return h.P(subStyle.Sheet(), h.Role("status"), empty.Node(ctx))
 			}),
 		}

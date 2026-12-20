@@ -47,16 +47,19 @@ var (
 	}}
 	stepButton = ds.Lazy{Build: func() css.Sheet {
 		return plainButton("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-2xs); border-radius: var(--fw-radius-sm)",
-			ds.Hover("background: var(--fw-subtle-hover)"),
+			pointerHover("background: var(--fw-subtle-hover)"),
 			ds.Attr(`[aria-disabled="true"]`, "cursor: default; color: var(--fw-muted)"))
 	}}
 	stepDot = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-line-heavy); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); transition: var(--fw-transition-fill)",
-			ds.Attr(`[data-state="done"]`, "background: var(--fw-emerald-tint); border-color: var(--fw-emerald)"),
+		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-icon); height: var(--c-icon); border-radius: var(--fw-radius-full); border: var(--fw-line-heavy); font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); animation: var(--w-completion, none)",
+			motion(css.Transition("var(--fw-transition-fill)")), ds.Calm(),
+			ds.Attr(`[data-state="done"]`, "background: var(--fw-emerald-tint); border-color: var(--fw-emerald); --w-completion: var(--fw-anim-pop)"),
 			ds.Attr(`[data-state="current"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)"))
 	}}
-	stepTitle = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-weight: var(--fw-weight-semibold)") }}
-	stepSub   = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-size: var(--fw-text-xs); color: var(--fw-muted)") }}
+	stepTitle  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-weight: var(--fw-weight-semibold)") }}
+	stepSub    = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: block; font-size: var(--fw-text-xs); color: var(--fw-muted)") }}
+	stepPanels = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: grid; min-width: 0") }}
+	stepPanel  = ds.Lazy{Build: func() css.Sheet { return ds.SX("grid-row: 1; grid-column: 1; min-width: 0") }}
 )
 
 // Stepper walks through stages in order, one panel at a time.
@@ -94,8 +97,9 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 	if !name.Zero() {
 		list = append(list, name.Attr(ctx, "aria-label"))
 	}
-	var panels []h.Item
-	trans := anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-base")))
+	// Keep every aria-controls target, but reserve just one row while the
+	// previous step leaves and the next one enters.
+	panels := []h.Item{stepPanels.Sheet()}
 	for i, s := range o.Steps {
 		i, s := i, s
 		state := func(t *rx.Track) string {
@@ -123,15 +127,16 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 			button = append(button, h.DisabledIf(o.Disabled))
 		}
 		list = append(list, h.Li(h.Button(button...)))
-		panels = append(panels, h.Div(h.ID(steps.PanelID(i)), h.Role("group"), h.Aria("labelledby", steps.StepID(i)),
-			anim.If(func(t *rx.Track) bool { return steps.ActiveIndex(t) == i }, trans, func(ctx context.Context) h.Node {
+		panels = append(panels, h.Div(stepPanel.Sheet(), h.ID(steps.PanelID(i)), h.Role("group"), h.Aria("labelledby", steps.StepID(i)),
+			h.BindBoolAttr("inert", func(t *rx.Track) bool { return steps.ActiveIndex(t) != i }),
+			anim.If(func(t *rx.Track) bool { return steps.ActiveIndex(t) == i }, ds.FadeTrans, func(ctx context.Context) h.Node {
 				return content(ctx, s.Body)
 			})))
 	}
 
 	items := box(ctx, o.Common, id, root.Sheet())
 	items = append(items, h.Ol(list...), hint(ctx, o.Common, id))
-	items = append(items, panels...)
+	items = append(items, h.Div(panels...))
 	if !o.NoActions {
 		or := func(t kit.Text, key string) kit.Text {
 			if t.Zero() {

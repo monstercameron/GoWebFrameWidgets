@@ -30,11 +30,17 @@ type FileDropOpts struct {
 
 var (
 	dropStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md); transition: var(--fw-transition-fill)",
-			ds.Attr(`[data-over="true"]`, "background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid"),
+		return sized("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			ds.Attr(`[data-over="true"]`, "background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid; --w-drop-lift: translateY(var(--fw-motion-lift))"),
 			ds.Attr(`[data-disabled="true"]`, disabledLook),
 			css.FocusWithin(ds.Decl("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")...),
-			css.Hover(ds.Decl("border-color: var(--fw-blue)")...))
+			pointerHover("border-color: var(--fw-blue)"))
+	}}
+	dropIcon = ds.Lazy{Build: func() css.Sheet {
+		// The input must keep receiving drag events while the icon moves.
+		return ds.SX("pointer-events: none",
+			motion(css.Transition("var(--fw-transition-transform)"), css.Transform("var(--w-drop-lift, none)")))
 	}}
 	// The real input covers the zone, so a drop lands on it and a press opens the
 	// picker; it stays focusable and keyboard operable.
@@ -139,7 +145,7 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	items := box(ctx, o.Common, id, dropStyle.Sheet())
 	items = append(items, h.BindAttr("data-over", flag(over.Get)))
 	if o.Icon != "" {
-		items = append(items, glyph(o.Icon))
+		items = append(items, glyph(o.Icon, dropIcon.Sheet()))
 	}
 	items = append(items, text(ctx, o.Title, "p", dropTitle.Sheet()), h.P(bodyStyle.Sheet(), h.ID(id+"-prompt"), prompt.Node(ctx)),
 		h.P(dropSum.Sheet(), h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), h.Input(in...))

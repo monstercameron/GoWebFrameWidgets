@@ -73,7 +73,8 @@ var (
 	navBarLink = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("padding: var(--fw-pad-nav-link); color: var(--fw-fg-soft); text-decoration: none; font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); border-radius: var(--fw-radius-sm); white-space: nowrap",
 			css.Media(below("--fw-bp-narrow"), ds.Decl("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")...),
-			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
+			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
 			ds.Attr(`[aria-current="page"]`, "color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"), ds.FocusRing, ds.Touch())
 	}}
 	navBarActions = ds.Lazy{Build: func() css.Sheet {

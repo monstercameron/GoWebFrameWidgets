@@ -59,8 +59,9 @@ var (
 		return ds.SX("margin: 0; padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
 	}}
 	railItem = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word; transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-subtle-hover); color: var(--fw-fg)"),
+		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover("background: var(--fw-subtle-hover); color: var(--fw-fg)"),
 			ds.Attr(`[aria-current="page"]`, "color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-red); background: var(--fw-surface)"),
 			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.FocusRing, ds.Touch())
 	}}

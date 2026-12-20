@@ -37,13 +37,14 @@ type CardOpts struct {
 
 var (
 	cardStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow-wrap: break-word; transition: var(--fw-transition-fill)",
+		return sized("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow-wrap: break-word",
 			append(toneRules(),
+				motion(css.Transition("var(--fw-transition-fill)")),
 				ds.Attr(`[data-flat="true"]`, "padding: 0; background: transparent; border: none"),
 				ds.Attr(`[data-ruled="true"]`, "border: none; border-radius: 0; background: transparent"),
 				ds.Attr(`[data-edge="true"]`, "border-inline-start: var(--fw-border-width-accent) solid var(--w-tone)"),
 				ds.Attr(`[data-link="true"]`, "cursor: pointer"),
-				css.Hover(ds.Decl("border-color: var(--fw-border-strong)")...),
+				css.AttrSel(`[data-link="true"]`, pointerHover("border-color: var(--fw-border-strong)")),
 				ds.Attr(`[data-horizontal="true"]`, "flex-direction: row; align-items: flex-start; flex-wrap: wrap"),
 				css.FocusWithin(ds.Decl("border-color: var(--fw-focus)")...))...)
 	}}
@@ -51,7 +52,7 @@ var (
 		return ds.SX("min-width: 0; overflow: hidden; border-radius: var(--fw-radius-sm)", ds.Attr(`[data-horizontal="true"]`, "flex: 0 1 var(--fw-size-col-card)"))
 	}}
 	cardMain = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex: 1 1 var(--fw-size-col-card); flex-direction: column; gap: var(--fw-space-xs); min-width: 0")
+		return ds.SX("display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--fw-space-xs); min-width: 0", ds.Attr(`[data-horizontal="true"]`, "flex-basis: var(--fw-size-col-card)"))
 	}}
 	cardKick  = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
 	cardTitle = ds.Lazy{Build: func() css.Sheet {
@@ -101,7 +102,7 @@ func Card(ctx context.Context, o CardOpts) h.Node {
 	if o.Href != "" {
 		title = h.A(cardLink.Sheet(), h.Href(o.Href), title)
 	}
-	main := []h.Item{cardMain.Sheet(), text(ctx, o.Eyebrow, "p", cardKick.Sheet())}
+	main := []h.Item{cardMain.Sheet(), h.Attr("data-horizontal", strconv.FormatBool(o.Horizontal)), text(ctx, o.Eyebrow, "p", cardKick.Sheet())}
 	if !o.Title.Zero() {
 		head := []h.Item{cardTitle.Sheet(), h.ID(id + "-title")}
 		if o.Icon != "" {
@@ -141,7 +142,7 @@ var (
 			ds.Attr(`[data-ruled="true"]`, "gap: var(--fw-border-width); background: var(--fw-border); border: var(--fw-line-rule)"),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, ds.Decl("grid-template-columns: var(--fw-cols-one)")...)))
 	}}
-	gridCell = ds.Lazy{Build: func() css.Sheet {
+	featureGridCell = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: grid; min-width: 0", ds.Attr(`[data-ruled="true"]`, "background: var(--fw-bg)"))
 	}}
 )
@@ -177,7 +178,7 @@ func FeatureGrid(ctx context.Context, o FeatureGridOpts) h.Node {
 		}
 		c.Size, c.SizeFn = o.Size, o.SizeFn
 		c.Attrs = append([]h.Item{h.Attr("data-ruled", strconv.FormatBool(o.Ruled))}, c.Attrs...)
-		items = append(items, h.Li(gridCell.Sheet(), h.Attr("data-ruled", strconv.FormatBool(o.Ruled)), Card(ctx, c)))
+		items = append(items, h.Li(featureGridCell.Sheet(), h.Attr("data-ruled", strconv.FormatBool(o.Ruled)), Card(ctx, c)))
 	}
 	return o.Themed(h.Ul(items...), true)
 }
@@ -353,9 +354,11 @@ var (
 		return ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--fw-muted)")
 	}}
 	statsLamp = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-block; flex: none; width: var(--fw-size-lamp); height: var(--fw-size-lamp); border-radius: 50%; background: var(--fw-red); opacity: var(--fw-opacity-lamp); animation: fw-lamp-a var(--fw-duration-lamp) ease-out",
-			ds.Attr(`[data-alt="true"]`, "animation-name: fw-lamp-b"),
-			ds.Attr(`[data-lit="true"]`, "opacity: 1; animation: none"),
+		return ds.SX("display: inline-block; flex: none; width: var(--fw-size-lamp); height: var(--fw-size-lamp); border-radius: 50%; background: var(--fw-red); opacity: var(--fw-opacity-lamp); animation: var(--w-flash, none) var(--fw-duration-lamp) var(--fw-ease-out)",
+			ds.Attr(`[data-flash="a"]`, "--w-flash: fw-lamp-a"),
+			ds.Attr(`[data-flash="b"]`, "--w-flash: fw-lamp-b"),
+			ds.Attr(`[data-lit="true"]`, "opacity: 1"),
+			motion(css.Transition("var(--fw-transition-opacity)")),
 			ds.Calm())
 	}}
 )
@@ -368,16 +371,20 @@ func lamp(ctx context.Context, value kit.Text, lit rx.Getter[bool]) h.Node {
 		return h.Span(statsLamp.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-lit", func(t *rx.Track) string { return strconv.FormatBool(lit(t)) }))
 	}
 	get := value.Getter(ctx)
-	prev, flips, first := "", 0, true
-	alt := rx.NewMemo(ctx, func(t *rx.Track) int {
+	prev, flash, first := "", "", true
+	name := rx.NewMemo(ctx, func(t *rx.Track) string {
 		v := get(t)
 		if !first && v != prev {
-			flips++
+			if flash == "a" {
+				flash = "b"
+			} else {
+				flash = "a"
+			}
 		}
 		first, prev = false, v
-		return flips
+		return flash
 	})
-	return h.Span(statsLamp.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-alt", func(t *rx.Track) string { return strconv.FormatBool(alt.Get(t)%2 == 1) }))
+	return h.Span(statsLamp.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-flash", name.Get))
 }
 
 // StatGrid is the stat strip: figures in cells on hairline gaps inside one

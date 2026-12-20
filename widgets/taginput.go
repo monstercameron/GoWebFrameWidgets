@@ -32,7 +32,8 @@ type TagInputOpts struct {
 
 var (
 	tagBox = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); transition: var(--fw-transition-focus)",
+		return sized("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)",
+			motion(css.Transition("var(--fw-transition-focus)")),
 			ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"))
 	}}
 	tagChips = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: contents") }}

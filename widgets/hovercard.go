@@ -30,7 +30,7 @@ type HoverCardOpts struct {
 
 var (
 	hoverTrigger = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: inline; padding: 0; color: var(--fw-fg); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--fw-border-strong); text-underline-offset: var(--fw-size-underline-offset)", ds.Hover("color: var(--fw-blue)"))
+		return plainButton("display: inline; padding: 0; color: var(--fw-fg); text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--fw-border-strong); text-underline-offset: var(--fw-size-underline-offset)", pointerHover("color: var(--fw-blue)"))
 	}}
 	hoverCard = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("width: var(--fw-size-hovercard); padding: var(--fw-space-md); display: flex; flex-direction: column; gap: var(--fw-space-xs)", floating.Sheet())

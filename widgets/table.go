@@ -116,6 +116,7 @@ var (
 	tableHeadRow = ds.Lazy{Build: func() css.Sheet { return ds.SX("background: var(--fw-surface-alt)") }}
 	tableTh      = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("position: relative; padding: var(--w-cell) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); white-space: nowrap; background: var(--fw-surface-alt); border-bottom: var(--fw-line-default)",
+			ds.Attr(`[aria-sort="descending"]`, "--w-sort-turn: rotate(calc(4 * var(--fw-motion-turn)))"),
 			ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
 			ds.Attr(`[data-ruled="true"]`, "padding: var(--fw-pad-head-ruled); font-size: var(--fw-text-sm); color: var(--fw-muted); background: transparent; border-bottom: var(--fw-line-default)"),
 			ds.Attr(`[data-sticky="true"]`, "position: sticky; top: 0; z-index: var(--fw-z-raised)"))
@@ -146,17 +147,22 @@ var (
 		return ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)), css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, ds.Decl("display: block")...)))
 	}}
 	tableRow = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("transition: var(--fw-transition-fill)",
+		return ds.SX("",
+			motion(css.Transition("var(--fw-transition-fill)")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block; padding-block: var(--fw-space-sm); border-bottom: var(--fw-line-subtle)")...)),
 			css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, ds.Decl("display: block; padding-block: var(--fw-pad-record); border-bottom: var(--fw-line-subtle)")...)),
 			ds.Attr(`[data-clickable="true"]`, "cursor: pointer"),
 			ds.Attr(`[data-stripe="true"]`, "background: var(--fw-surface)"),
-			ds.Hover("background: var(--fw-subtle-hover)"),
+			pointerHover("background: var(--fw-subtle-hover)"),
 			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"),
 			ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...))
 	}}
 	sortButton = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); padding: 0; font-weight: var(--fw-weight-semibold); border-radius: var(--fw-radius-sm)", ds.Hover("color: var(--fw-blue)"))
+		return plainButton("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); padding: 0; font-weight: var(--fw-weight-semibold); border-radius: var(--fw-radius-sm)", pointerHover("color: var(--fw-blue)"))
+	}}
+	sortMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: none; width: var(--fw-text-base); text-align: center; transform: var(--w-sort-turn, none)",
+			motion(css.Transition("var(--fw-transition-transform)")))
 	}}
 	tableCheck = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("width: var(--c-check); height: var(--c-check); accent-color: var(--fw-fg); cursor: pointer", ds.FocusRing, ds.TouchChip())
@@ -372,12 +378,9 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 				st := order.State(rx.Untracked())
 				o.OnSort(st.Column, st.Dir == virtual.SortDesc)
 			}
-		}), c.Title.Node(ctx), h.Span(h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
-			switch st := order.State(t); {
-			case st.Column != c.ID:
+		}), c.Title.Node(ctx), h.Span(sortMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			if order.State(t).Column != c.ID {
 				return "\u2195"
-			case st.Dir == virtual.SortDesc:
-				return "\u2193"
 			}
 			return "\u2191"
 		}))))...))

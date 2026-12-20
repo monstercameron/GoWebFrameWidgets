@@ -41,7 +41,8 @@ var (
 	}}
 	statUnit  = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-size: var(--fw-text-lg); color: var(--fw-muted)") }}
 	statDelta = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("font-weight: var(--fw-weight-semibold)", ds.Attr(`[data-good="true"]`, "color: var(--fw-emerald)"), ds.Attr(`[data-good="false"]`, "color: var(--fw-rose)"))
+		return ds.SX("font-weight: var(--fw-weight-semibold)", motion(css.Transition("var(--fw-transition-color)")),
+			ds.Attr(`[data-good="true"]`, "color: var(--fw-emerald)"), ds.Attr(`[data-good="false"]`, "color: var(--fw-rose)"))
 	}}
 )
 

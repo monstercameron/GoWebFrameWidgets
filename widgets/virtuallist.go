@@ -45,8 +45,9 @@ var (
 		return ds.SX("position: absolute; inset-inline: 0; top: var(--w-offset)")
 	}}
 	virtualOption = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("box-sizing: border-box; display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline: var(--fw-space-sm); border-block-end: var(--fw-line-subtle); white-space: nowrap; overflow: hidden; cursor: pointer; transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-subtle-hover)"),
+		return ds.SX("box-sizing: border-box; display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline: var(--fw-space-sm); border-block-end: var(--fw-line-subtle); white-space: nowrap; overflow: hidden; cursor: pointer",
+			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
+			pointerHover("background: var(--fw-subtle-hover)"),
 			css.Active(ds.Decl("box-shadow: var(--fw-shadow-inset)")...),
 			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint); font-weight: var(--fw-weight-semibold)"),
 			ds.Attr(`[data-active="true"]`, "outline: var(--fw-line-focus); outline-offset: calc(-1 * var(--fw-focus-width))"),

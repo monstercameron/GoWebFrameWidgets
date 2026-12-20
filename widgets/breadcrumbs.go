@@ -2,8 +2,8 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -36,12 +36,13 @@ var (
 		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: break-word")
 	}}
 	crumbLink = ds.Lazy{Build: func() css.Sheet {
-		return sized("color: var(--fw-blue); border-radius: var(--fw-radius-sm)", ds.Hover("color: var(--fw-fg)"), ds.FocusRing, ds.Touch())
+		return sized("color: var(--fw-blue); border-radius: var(--fw-radius-sm)",
+			motion(css.Transition("var(--fw-transition-color)")), pointerHover("color: var(--fw-fg)"), ds.FocusRing, ds.Touch())
 	}}
 	crumbHere = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-weight: var(--fw-weight-semibold)") }}
 	crumbSep  = ds.Lazy{Build: func() css.Sheet { return ds.SX("color: var(--fw-muted)") }}
 	crumbMore = ds.Lazy{Build: func() css.Sheet {
-		return plainButton("padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); color: var(--fw-blue)", ds.Hover("background: var(--fw-subtle-hover)"))
+		return plainButton("padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); color: var(--fw-blue)", pointerHover("background: var(--fw-subtle-hover)"))
 	}}
 )
 

@@ -47,14 +47,15 @@ var (
 			ds.Attr(`[data-bordered="true"]`, "border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"))
 	}}
 	listItem = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-cell) var(--fw-space-sm); text-align: start; overflow-wrap: break-word; transition: var(--fw-transition-fill)",
+		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-cell) var(--fw-space-sm); text-align: start; overflow-wrap: break-word",
+			motion(css.Transition("var(--fw-transition-fill)")),
 			ds.Attr(`[data-divided="true"]`, "border-bottom: var(--fw-line-subtle)"),
 			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.FocusRing,
 			css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...), ds.Touch())
 	}}
 	// listPick is added to the items of a list that can be chosen from.
 	listPick = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("cursor: pointer", ds.Hover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"))
+		return ds.SX("cursor: pointer", pointerHover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"))
 	}}
 	listMain = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex: 1; flex-direction: column; min-width: 0") }}
 	listMeta = ds.Lazy{Build: func() css.Sheet {

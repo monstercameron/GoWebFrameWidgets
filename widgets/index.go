@@ -34,7 +34,8 @@ var (
 	}}
 	indexRow = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: grid; font-size: var(--fw-text-body); grid-template-columns: var(--fw-cols-index); gap: var(--fw-space-index); min-width: 0; padding: var(--fw-pad-index); color: var(--fw-fg); text-decoration: none; border-bottom: var(--fw-line-subtle)",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch(),
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Touch(),
 			css.Media(below("--fw-bp-index"), ds.Decl("grid-template-columns: var(--fw-cols-index-narrow)")...))
 	}}
 	indexNumber = ds.Lazy{Build: func() css.Sheet {

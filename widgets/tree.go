@@ -46,12 +46,18 @@ var (
 			ds.Attr(`[data-guides="true"]`, "margin-inline-start: var(--fw-space-sm); padding-inline-start: var(--fw-space-sm); border-inline-start: var(--fw-line-subtle)"))
 	}}
 	treeRow = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-xs); min-height: var(--c-icon); min-width: 0; padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: break-word; transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+		return sized("display: flex; align-items: center; gap: var(--fw-space-xs); min-height: var(--c-icon); min-width: 0; padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: break-word",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
 			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
 			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch())
 	}}
-	treeMark = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: none; width: var(--fw-text-lg); text-align: center") }}
+	treeMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("flex: none; width: var(--fw-text-lg); text-align: center; direction: ltr",
+			motion(css.Transition("var(--fw-transition-transform)")),
+			ds.Attr(`[data-point="right"]`, "transform: rotate(calc(-2 * var(--fw-motion-turn)))"),
+			ds.Attr(`[data-point="left"]`, "transform: rotate(calc(2 * var(--fw-motion-turn)))"))
+	}}
 )
 
 // Tree shows a hierarchy that opens and closes, with the arrow keys and
@@ -108,17 +114,18 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 		for _, n := range nodes {
 			n := n
 			open := func(t *rx.Track) bool { return tree.IsExpanded(t, n.ID) }
-			mark := []h.Item{treeMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
-				switch {
-				case len(n.Children) == 0:
-					return ""
-				case open(t):
-					return "\u25be"
-				case i18n.Dir(locale(t)) == "rtl":
-					return "\u25c2"
-				}
-				return "\u25b8"
-			})}
+			mark := []h.Item{treeMark.Sheet(), h.Aria("hidden", "true")}
+			if len(n.Children) != 0 {
+				mark = append(mark, h.T("\u25be"), h.BindAttr("data-point", func(t *rx.Track) string {
+					if open(t) {
+						return "down"
+					}
+					if i18n.Dir(locale(t)) == "rtl" {
+						return "left"
+					}
+					return "right"
+				}))
+			}
 			if !disabled && !n.Disabled && len(n.Children) != 0 {
 				mark = append(mark, h.On("click", func(e h.Event) {
 					e.StopPropagation()

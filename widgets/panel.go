@@ -137,12 +137,7 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 						o.OnToggle(next)
 					}
 				}),
-				h.Span(accMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
-					if open.Get(t) {
-						return "\u25b4"
-					}
-					return "\u25be"
-				}))}
+				chevron(open.Get)}
 			if o.Disabled != nil {
 				button = append(button, h.DisabledIf(o.Disabled))
 			}
@@ -212,8 +207,9 @@ var (
 		return ds.SX("min-width: 0; min-height: 0; overflow: auto; padding: var(--fw-space-md); overflow-wrap: break-word")
 	}}
 	splitHandle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: grid; place-items: center; width: var(--fw-size-handle); background: var(--fw-surface-alt); border: none; cursor: col-resize; touch-action: none; transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-border-strong)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+		return sized("display: grid; place-items: center; width: var(--fw-size-handle); background: var(--fw-surface-alt); border: none; cursor: col-resize; touch-action: none",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover("background: var(--fw-border-strong)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
 			ds.Attr(`[aria-orientation="horizontal"]`, "width: auto; height: var(--fw-size-handle); cursor: row-resize"),
 			css.Media(ds.Coarse, ds.Decl("width: var(--fw-space-lg)")...),
 			css.Media(ds.Coarse, css.AttrSel(`[aria-orientation="horizontal"]`, ds.Decl("width: auto; height: var(--fw-space-lg)")...)))

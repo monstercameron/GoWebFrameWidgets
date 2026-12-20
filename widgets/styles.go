@@ -10,6 +10,17 @@ import (
 // sized is a sheet that follows the widget's size.
 func sized(decls string, extra ...css.Rule) css.Sheet { return kit.SizedSheet(decls, extra...) }
 
+// motion keeps state changes immediate when the user prefers reduced motion.
+// The global reset alone has lower precedence than a component's own rules.
+func motion(rules ...css.Rule) css.Rule {
+	return css.Media("(prefers-reduced-motion: no-preference)", rules...)
+}
+
+// pointerHover avoids leaving a hover highlight behind after a tap.
+func pointerHover(decls string) css.Rule {
+	return css.Media("(hover: hover)", ds.Hover(decls))
+}
+
 // toneRules point --w-tone and --w-tint at the colours of the data-tone.
 func toneRules() []css.Rule {
 	return []css.Rule{
@@ -61,11 +72,11 @@ var (
 		return sized("z-index: var(--fw-z-overlay); box-sizing: border-box; max-width: var(--fw-size-drawer); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); text-align: start")
 	}}
 
-	disabledLook = "opacity: var(--fw-opacity-disabled); cursor: not-allowed"
+	disabledLook = "opacity: var(--fw-opacity-disabled); cursor: not-allowed; transition: none"
 )
 
 // plainButton is a button that looks like its text, for triggers inside rows.
 func plainButton(decls string, extra ...css.Rule) css.Sheet {
-	return sized("font: inherit; font-size: var(--c-text); color: inherit; background: none; border: none; cursor: pointer; text-align: start; transition: var(--fw-transition-fill); "+decls,
-		append([]css.Rule{ds.FocusRing, css.Disabled(ds.Decl(disabledLook)...), ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch()}, extra...)...)
+	return sized("font: inherit; font-size: var(--c-text); color: inherit; background: none; border: none; cursor: pointer; text-align: start; "+decls,
+		append([]css.Rule{motion(css.Transition("var(--fw-transition-fill)")), ds.FocusRing, css.Disabled(ds.Decl(disabledLook)...), ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch()}, extra...)...)
 }

@@ -57,8 +57,9 @@ var (
 		return ds.SX("min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none", floating.Sheet())
 	}}
 	menuRow = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; white-space: nowrap; transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
+		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; white-space: nowrap",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
 			ds.Attr(`[data-tone="danger"]`, "color: var(--fw-rose)"),
 			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch())
 	}}
@@ -296,7 +297,7 @@ var (
 	}}
 	barItem = ds.Lazy{Build: func() css.Sheet {
 		return plainButton("min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm)",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-expanded="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"))
+			pointerHover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-expanded="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"))
 	}}
 )
 
