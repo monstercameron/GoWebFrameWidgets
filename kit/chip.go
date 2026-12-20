@@ -83,18 +83,22 @@ func emit0(fn func()) {
 
 var (
 	cChip = ds.Lazy{Build: func() css.Sheet {
-		return csx(ownSize+"display: inline-flex; align-items: stretch; min-height: var(--fw-control-icon-sm); font-size: var(--fw-text-sm); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-full); overflow-wrap: break-word; transition: var(--fw-transition-fill)",
+		return csx(ownSize+"display: inline-flex; align-items: stretch; min-height: var(--fw-control-icon-sm); font-size: var(--fw-text-sm); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-full); overflow-wrap: break-word",
+			motion(css.Transition("var(--fw-transition-fill)")),
 			ds.Attr(`[data-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)"),
 			ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-base)"), ds.Attr(`[data-disabled="true"]`, "opacity: var(--fw-opacity-disabled)"), ds.Touch())
 	}}
 	cChipMain = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-2xs); min-width: 0; padding: var(--fw-space-2xs) var(--fw-space-sm); font: inherit; color: inherit; background: none; border: none; border-radius: var(--fw-radius-full); cursor: pointer",
-			ds.FocusRing, css.Disabled(ds.Decl("cursor: not-allowed")...))
+			css.AttrSel(`[aria-pressed]`, pressFeedback()),
+			css.AttrSel(`[aria-pressed="false"]`, pointerHover("background: var(--fw-subtle-hover)")),
+			ds.FocusRing, css.Disabled(ds.Decl("cursor: not-allowed; background: none")...))
 	}}
 	cChipStatic = ds.Lazy{Build: func() css.Sheet { return ds.SX("cursor: default") }}
 	cChipIcon   = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: none") }}
 	cChipRemove = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-grid; place-items: center; flex: none; min-width: var(--fw-control-icon-sm); padding: 0 var(--fw-space-xs); font: inherit; font-size: var(--fw-text-lg); line-height: var(--fw-leading-none); color: inherit; background: none; border: none; border-inline-start: var(--fw-line-subtle); border-start-end-radius: var(--fw-radius-full); border-end-end-radius: var(--fw-radius-full); cursor: pointer; transition: var(--fw-transition-fill)",
-			ds.Hover("filter: var(--fw-filter-hover)"), ds.FocusRing, css.Disabled(ds.Decl("cursor: not-allowed")...), ds.TouchChip())
+		return ds.SX("display: inline-grid; place-items: center; flex: none; min-width: var(--fw-control-icon-sm); padding: 0 var(--fw-space-xs); font: inherit; font-size: var(--fw-text-lg); line-height: var(--fw-leading-none); color: inherit; background: none; border: none; border-inline-start: var(--fw-line-subtle); border-start-end-radius: var(--fw-radius-full); border-end-end-radius: var(--fw-radius-full); cursor: pointer",
+			pressFeedback(), pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing,
+			css.Disabled(ds.Decl("cursor: not-allowed; background: none")...), ds.TouchChip())
 	}}
 )

@@ -98,7 +98,7 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 				in = append(in, h.Aria("describedby", oid+"-desc"))
 				desc = h.Span(cHint.Sheet(), h.ID(oid+"-desc"), opt.Description.Node(ctx))
 			}
-			list = append(list, h.Label(cCardRadio.Sheet(), o.SizeAttr(), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(checked(t)) }),
+			list = append(list, h.Label(cCardRadio.Sheet(), o.SizeAttr(), h.Data("disabled", cbState(opt.Disabled)), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(checked(t)) }),
 				h.Input(in...), h.Div(ds.ColTight, cText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc)))
 			continue
 		}

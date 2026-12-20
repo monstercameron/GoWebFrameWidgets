@@ -143,7 +143,8 @@ func (o MultiSelectOpts) build(ctx context.Context, id string, common []h.Item) 
 
 var (
 	cMultiBox = ds.Lazy{Build: func() css.Sheet {
-		return csx("flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text; transition: var(--fw-transition-focus)",
+		return csx("flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text",
+			motion(css.Transition("var(--fw-transition-focus)")),
 			css.FocusWithin(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...))
 	}}
 	// The field inside the box has no frame of its own: the box is the frame.

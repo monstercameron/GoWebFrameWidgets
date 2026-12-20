@@ -13,9 +13,9 @@ func bsx(decls string, extra ...css.Rule) css.Sheet {
 }
 
 func btnFX() []css.Rule {
-	lift := css.Hover(ds.Decl("transform: translateY(var(--fw-motion-lift)); box-shadow: var(--fw-shadow-md)")...)
-	grow := css.Hover(ds.Decl("transform: scale(var(--fw-scale-hover))")...)
-	glow := css.Hover(ds.Decl("box-shadow: var(--fw-shadow-glow)")...)
+	lift := pointerHover("transform: translateY(var(--fw-motion-lift)); box-shadow: var(--fw-shadow-md)")
+	grow := pointerHover("transform: scale(var(--fw-scale-hover))")
+	glow := pointerHover("box-shadow: var(--fw-shadow-glow)")
 	squash := css.Active(ds.Decl("transform: scale(var(--fw-scale-squash-x), var(--fw-scale-squash-y)); box-shadow: var(--fw-shadow-inset)")...)
 	return []css.Rule{
 		ds.Touch(),
@@ -24,11 +24,18 @@ func btnFX() []css.Rule {
 		ds.Attr(`[data-flat="true"]`, "box-shadow: none; min-height: 0"),
 		ds.Attr(`[data-shape="pill"]`, "border-radius: var(--fw-radius-full)"),
 		ds.Attr(`[data-shape="square"]`, "border-radius: 0"),
-		css.AttrSel(`[data-hover="lift"]`, lift),
-		css.AttrSel(`[data-hover="grow"]`, grow),
-		css.AttrSel(`[data-hover="glow"]`, glow),
-		css.AttrSel(`[data-press="squash"]`, squash),
-		css.Active(ds.Decl("transform: scale(var(--fw-scale-press))")...),
+		motion(css.Transition("var(--fw-transition-control)"),
+			css.AttrSel(`[data-hover="lift"]`, lift),
+			css.AttrSel(`[data-hover="grow"]`, grow),
+			css.AttrSel(`[data-hover="glow"]`, glow),
+			css.Active(css.Transform("scale(var(--fw-scale-press))")),
+			css.AttrSel(`[data-hover]`, css.Active(css.Transform("scale(var(--fw-scale-press))"))),
+			css.AttrSel(`[data-press="squash"]`, squash)),
+		// Anchors styled as buttons do not match :disabled.
+		css.AttrSel(`[aria-disabled="true"]`, css.Decls(ctlDisabled),
+			pointerHover("transform: none; filter: none; box-shadow: none"),
+			css.Active(ds.Decl("transform: none; filter: none; box-shadow: none")...)),
+		css.Disabled(ds.Decl("box-shadow: none")...),
 	}
 }
 
@@ -36,15 +43,15 @@ func btnFX() []css.Rule {
 var (
 	btnRing = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: inline-block; flex: none; width: var(--fw-size-spinner); height: var(--fw-size-spinner); border: var(--fw-border-width-strong) solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: var(--fw-anim-spin)",
-			css.Media("(prefers-reduced-motion: reduce)", ds.Decl("animation-duration: var(--fw-duration-spin-calm)")...))
+			ds.Calm())
 	}}
 	btnDots  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-2xs)") }}
-	btnDot   = "display: block; width: var(--fw-size-dot); height: var(--fw-size-dot); border-radius: 50%; background: currentColor; animation: fw-dot var(--fw-duration-spin) ease-in-out infinite; "
-	btnDot1  = ds.Lazy{Build: func() css.Sheet { return ds.SX(btnDot) }}
-	btnDot2  = ds.Lazy{Build: func() css.Sheet { return ds.SX(btnDot + "animation-delay: var(--fw-delay-dot)") }}
-	btnDot3  = ds.Lazy{Build: func() css.Sheet { return ds.SX(btnDot + "animation-delay: calc(var(--fw-delay-dot) * 2)") }}
+	btnDot   = "display: block; width: var(--fw-size-dot); height: var(--fw-size-dot); border-radius: 50%; background: currentColor; animation: fw-dot var(--fw-duration-spin) var(--fw-ease-in-out) infinite; "
+	btnDot1  = ds.Lazy{Build: func() css.Sheet { return ds.SX(btnDot, ds.Calm()) }}
+	btnDot2  = ds.Lazy{Build: func() css.Sheet { return ds.SX(btnDot+"animation-delay: var(--fw-delay-dot)", ds.Calm()) }}
+	btnDot3  = ds.Lazy{Build: func() css.Sheet { return ds.SX(btnDot+"animation-delay: calc(var(--fw-delay-dot) * 2)", ds.Calm()) }}
 	btnBadge = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-normal); text-align: center; border: var(--fw-border-width) solid currentColor; border-radius: var(--fw-radius-full); animation: var(--fw-anim-pop)", ds.Calm())
+		return ds.SX("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-normal); text-align: center; border: var(--fw-border-width) solid currentColor; border-radius: var(--fw-radius-full)")
 	}}
 	btnKbd = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("padding: 0 var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); border: var(--fw-border-width) solid currentColor; border-radius: var(--fw-radius-sm); opacity: var(--fw-opacity-hint)")

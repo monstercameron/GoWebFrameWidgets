@@ -60,7 +60,7 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 			o.OnChange(next)
 		}
 	}
-	boxItems := []h.Item{cCheckBox.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Text(checkGlyph(state))}
+	boxItems := []h.Item{cCheckBox.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Span(cMark.Sheet(), h.Text(checkGlyph(state)))}
 	if o.Invalid != nil {
 		boxItems = append(boxItems, h.BindAttr("data-invalid", boolStr(o.Invalid)))
 	}

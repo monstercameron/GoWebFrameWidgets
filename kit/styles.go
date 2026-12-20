@@ -9,6 +9,25 @@ import (
 
 // ---- styles ----------------------------------------------------------------
 
+// The global reset is in fw-reset, below component declarations. Gate the
+// transitions themselves so later layers cannot re-enable motion by accident.
+func motion(rules ...css.Rule) css.Rule {
+	return css.Media("(prefers-reduced-motion: no-preference)", rules...)
+}
+
+// pointerHover avoids a sticky hover state after a tap.
+func pointerHover(decls string) css.Rule {
+	return css.Media("(hover: hover)", ds.Hover(decls))
+}
+
+// pressFeedback is for small actions with a native disabled state. The
+// disabled rule also covers buttons inside a disabled fieldset.
+func pressFeedback() css.Rule {
+	return motion(css.Transition("var(--fw-transition-control)"),
+		css.Active(css.Transform("scale(var(--fw-scale-press))")),
+		css.Disabled(css.Transform("none"), css.Transition("none")))
+}
+
 var (
 	fieldRow   = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs)") }}
 	fieldInput = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0") }}
@@ -40,9 +59,9 @@ func SizedSheet(decls string, extra ...css.Rule) css.Sheet { return csx(decls, e
 // does not stretch it, and it never grows wider than the space it has.
 const ownSize = "width: fit-content; height: fit-content; max-width: 100%; "
 
-const ctlBase = ownSize + "min-height: var(--c-icon); overflow-wrap: break-word; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); font-weight: var(--fw-weight-medium); line-height: var(--fw-leading-tight); border-radius: var(--fw-radius-sm); cursor: pointer; border: var(--fw-line-clear); transition: var(--fw-transition-control); "
+const ctlBase = ownSize + "min-height: var(--c-icon); overflow-wrap: break-word; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--fw-space-xs); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); font-weight: var(--fw-weight-medium); line-height: var(--fw-leading-tight); border-radius: var(--fw-radius-sm); cursor: pointer; border: var(--fw-line-clear); "
 
-const ctlDisabled = "opacity: var(--fw-opacity-disabled); cursor: not-allowed; filter: none"
+const ctlDisabled = "opacity: var(--fw-opacity-disabled); cursor: not-allowed; filter: none; transition: none; transform: none"
 
 const iconBtn = "flex: none; width: var(--c-icon); height: var(--c-icon); padding: 0; font-size: var(--fw-text-xl)"
 
@@ -50,32 +69,32 @@ var (
 	pressedRule = ds.Attr(`[aria-pressed="true"]`, "background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)")
 	cBtnPrimary = ds.Lazy{Build: func() css.Sheet {
 		return bsx(ctlBase+"background: var(--fw-cyan); color: var(--fw-cyan-ink); border-color: var(--fw-cyan); box-shadow: var(--fw-shadow-sm)",
-			ds.Hover("filter: var(--fw-filter-hover)"), css.Active(ds.Decl("filter: var(--fw-filter-press); box-shadow: var(--fw-shadow-inset)")...), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
+			pointerHover("filter: var(--fw-filter-hover)"), css.Active(ds.Decl("filter: var(--fw-filter-press); box-shadow: var(--fw-shadow-inset)")...), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
 			ds.Attr(`[data-flat="true"]`, "padding-inline: calc(var(--c-px) + var(--fw-pad-flat-fill))"),
-			css.AttrSel(`[data-flat="true"]`, css.Hover(ds.Decl("filter: none; background: var(--fw-blue); border-color: var(--fw-blue)")...)),
+			css.AttrSel(`[data-flat="true"]`, pointerHover("filter: none; background: var(--fw-blue); border-color: var(--fw-blue)")),
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
 	cBtnSecondary = ds.Lazy{Build: func() css.Sheet {
 		return bsx(ctlBase+"background: var(--fw-surface-elev); color: var(--fw-fg); border: var(--fw-line-default); box-shadow: var(--fw-shadow-sm)",
 			ds.Attr(`[data-flat="true"]`, "border: var(--fw-line-subtle)"),
-			css.AttrSel(`[data-flat="true"]`, css.Hover(ds.Decl("border-color: var(--fw-border-strong); background: var(--fw-surface)")...)),
-			ds.Hover("background: var(--fw-surface-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
-			css.AttrSel(`[aria-pressed="true"]`, css.Hover(ds.Decl("background: var(--fw-fg); border-color: var(--fw-fg)")...)),
+			css.AttrSel(`[data-flat="true"]`, pointerHover("border-color: var(--fw-border-strong); background: var(--fw-surface)")),
+			pointerHover("background: var(--fw-surface-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
+			css.AttrSel(`[aria-pressed="true"]`, pointerHover("background: var(--fw-fg); border-color: var(--fw-fg)")),
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
 	cBtnGhost = ds.Lazy{Build: func() css.Sheet {
 		return bsx(ctlBase+"background: transparent; color: var(--fw-fg)",
-			ds.Hover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
+			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
 	cBtnDanger = ds.Lazy{Build: func() css.Sheet {
 		return bsx(ctlBase+"background: var(--fw-red); color: var(--fw-red-ink); border-color: var(--fw-red); box-shadow: var(--fw-shadow-sm)",
-			ds.Hover("filter: var(--fw-filter-hover)"), css.Active(ds.Decl("filter: var(--fw-filter-press); box-shadow: var(--fw-shadow-inset)")...), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
+			pointerHover("filter: var(--fw-filter-hover)"), css.Active(ds.Decl("filter: var(--fw-filter-press); box-shadow: var(--fw-shadow-inset)")...), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
 	cBtnOutline = ds.Lazy{Build: func() css.Sheet {
 		return bsx(ctlBase+"background: transparent; color: var(--fw-fg); border: var(--fw-border-width) solid var(--w-outline, var(--fw-border-strong))",
-			ds.Hover("background: var(--fw-subtle-hover); border-color: var(--fw-fg)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
+			pointerHover("background: var(--fw-subtle-hover); border-color: var(--fw-fg)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...), pressedRule,
 			ds.Attr(`[data-icon="true"]`, iconBtn), ds.Attr(`[data-block="true"]`, "display: flex; width: 100%"))
 	}}
 
@@ -97,14 +116,21 @@ var (
 
 	cCheckRow = ds.Lazy{Build: func() css.Sheet {
 		return tcsx(ownSize+"min-height: var(--c-icon); overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer; text-align: start", ds.FocusRing,
-			css.Disabled(ds.Decl(ctlDisabled)...))
+			motion(css.Active(ds.Decl("--c-check-scale: var(--fw-scale-flat)")...)),
+			css.Disabled(ds.Decl(ctlDisabled+"; --c-check-scale: 1")...))
 	}}
 	cCheckBox = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-check); height: var(--c-check); border: var(--fw-border-width-strong) solid var(--fw-border-strong); border-radius: var(--fw-radius-sm); background: var(--fw-surface-elev); color: var(--fw-bg); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none); transition: var(--fw-transition-fill)",
-			ds.Attr(`[data-state="true"]`, "background: var(--fw-fg); border-color: var(--fw-fg); animation: var(--fw-anim-pop)"),
-			ds.Attr(`[data-state="mixed"]`, "background: var(--fw-fg); border-color: var(--fw-fg); animation: var(--fw-anim-pop)"),
-			ds.Calm(),
+		return ds.SX("display: inline-grid; place-items: center; flex: none; width: var(--c-check); height: var(--c-check); border: var(--fw-border-width-strong) solid var(--fw-border-strong); border-radius: var(--fw-radius-sm); background: var(--fw-surface-elev); color: var(--fw-bg); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none)",
+			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-spring)"), css.Transform("scale(var(--c-check-scale, 1))")),
+			ds.Attr(`[data-state="false"]`, "--c-mark-scale: var(--fw-scale-dot)"),
+			ds.Attr(`[data-state="true"]`, "background: var(--fw-fg); border-color: var(--fw-fg)"),
+			ds.Attr(`[data-state="mixed"]`, "background: var(--fw-fg); border-color: var(--fw-fg)"),
 			ds.Attr(`[data-invalid="true"]`, "border-color: var(--fw-red)"))
+	}}
+	// A stable glyph slot lets a newly selected mark grow without playing
+	// an entrance animation on a value already selected at first paint.
+	cMark = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("", motion(css.Transition("var(--fw-transition-spring)"), css.Transform("scale(var(--c-mark-scale, 1))")))
 	}}
 	cReq = ds.Lazy{Build: func() css.Sheet { return ds.SX("color: var(--fw-red); font-weight: var(--fw-weight-bold)") }}
 
@@ -112,14 +138,19 @@ var (
 		return tcsx(ownSize + "overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; cursor: pointer; font-size: var(--c-text)")
 	}}
 	cRadioIn = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: var(--c-check); height: var(--c-check); margin: 0; accent-color: var(--fw-fg); cursor: pointer; transition: var(--fw-transition-spring)", ds.FocusRing, css.Active(ds.Decl("transform: scale(var(--fw-scale-press))")...))
+		return ds.SX("width: var(--c-check); height: var(--c-check); margin: 0; accent-color: var(--fw-fg); cursor: pointer", ds.FocusRing, pressFeedback(), css.Disabled(ds.Decl("cursor: not-allowed")...))
 	}}
 	cCardRadio = ds.Lazy{Build: func() css.Sheet {
-		return tcsx("min-width: 0; overflow-wrap: break-word; display: flex; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text); transition: var(--fw-transition-fill), var(--fw-transition-shadow)",
-			ds.Hover("border-color: var(--fw-border-strong)"), ds.Attr(`[data-checked="true"]`, "border-color: var(--fw-fg); box-shadow: inset 0 0 0 var(--fw-border-width) var(--fw-fg)"))
+		return tcsx("min-width: 0; overflow-wrap: break-word; display: flex; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text)",
+			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
+			pointerHover("border-color: var(--c-card-hover, var(--fw-border-strong))"),
+			css.FocusWithin(ds.Decl("background: var(--fw-surface)")...),
+			ds.Attr(`[data-disabled="true"]`, "--c-card-hover: var(--fw-border); cursor: not-allowed"),
+			ds.Attr(`[data-checked="true"]`, "border-color: var(--fw-fg); box-shadow: inset 0 0 0 var(--fw-border-width) var(--fw-fg)"))
 	}}
 	cFieldset = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("overflow-wrap: break-word; margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: var(--fw-space-xs); min-inline-size: 0")
+		return ds.SX("overflow-wrap: break-word; margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: var(--fw-space-xs); min-inline-size: 0",
+			css.Disabled(ds.Decl("--c-card-hover: var(--fw-border)")...))
 	}}
 	cOptions = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs)") }}
 	cInline  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-md)") }}
@@ -129,17 +160,19 @@ var (
 
 	cSwitch = ds.Lazy{Build: func() css.Sheet {
 		return tcsx(ownSize+"min-height: var(--c-icon); overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer", ds.FocusRing,
-			css.Disabled(ds.Decl(ctlDisabled)...))
+			motion(css.Active(ds.Decl("--c-knob-scale: var(--fw-scale-flat)")...)),
+			css.Disabled(ds.Decl(ctlDisabled+"; --c-knob-scale: 1")...))
 	}}
 	cSwTrack = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: relative; flex: none; width: var(--c-sw-w); height: var(--c-sw-h); border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border-strong); transition: var(--fw-transition-fill)",
+		return ds.SX("position: relative; flex: none; width: var(--c-sw-w); height: var(--c-sw-h); border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border-strong)",
+			motion(css.Transition("var(--fw-transition-fill)")),
 			ds.Attr(`[data-on="true"]`, "background: var(--fw-fg); border-color: var(--fw-fg)"))
 	}}
 	// The knob moves with inset-inline-start so it travels the right way in RTL.
 	cSwKnob = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: absolute; top: var(--fw-space-2xs); inset-inline-start: var(--fw-space-2xs); width: calc(var(--c-sw-h) - var(--fw-space-xs) - var(--fw-border-width) * 2); height: calc(var(--c-sw-h) - var(--fw-space-xs) - var(--fw-border-width) * 2); border-radius: 50%; background: var(--fw-fg); transition: var(--fw-transition-slide)",
+		return ds.SX("position: absolute; top: var(--fw-space-2xs); inset-inline-start: var(--fw-space-2xs); width: calc(var(--c-sw-h) - var(--fw-space-xs) - var(--fw-border-width) * 2); height: calc(var(--c-sw-h) - var(--fw-space-xs) - var(--fw-border-width) * 2); border-radius: 50%; background: var(--fw-fg)",
 			ds.Attr(`[data-on="true"]`, "inset-inline-start: calc(100% - var(--fw-space-2xs) - var(--c-sw-h) + var(--fw-space-xs) + var(--fw-border-width) * 2); background: var(--fw-bg)"),
-			css.Media("(prefers-reduced-motion: reduce)", ds.Decl("transition: none")...))
+			motion(css.Transition("var(--fw-transition-slide), var(--fw-transition-transform)"), css.Transform("scale(var(--c-knob-scale, 1))")))
 	}}
 
 	// cText lets a label inside a flex row shrink, so a long word breaks instead
@@ -154,13 +187,15 @@ var (
 	}}
 	cHint  = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
 	cError = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red); animation: var(--fw-anim-rise)", ds.Calm())
+		return ds.SX("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red)")
 	}}
 	cInput = ds.Lazy{Build: func() css.Sheet {
-		return tcsx("width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none; transition: var(--fw-transition-focus)",
+		return tcsx("width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none",
+			motion(css.Transition("var(--fw-transition-focus)")),
+			pointerHover("border-color: var(--fw-fg)"),
 			css.Focus(ds.Decl("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")...),
 			ds.Attr(`[aria-invalid="true"]`, "border-color: var(--fw-red)"),
-			css.Disabled(ds.Decl("opacity: var(--fw-opacity-disabled); cursor: not-allowed")...),
+			css.Disabled(ds.Decl(ctlDisabled+"; border-color: var(--fw-border-strong)")...),
 			// Room for the button that sits over the end of the field.
 			ds.Attr(`[data-trail="clear"]`, "padding-inline-end: calc(var(--fw-control-icon-sm) + var(--fw-space-md))"),
 			ds.Attr(`[data-trail="reveal"]`, "padding-inline-end: var(--fw-size-reveal)"),
@@ -173,12 +208,16 @@ var (
 	}}
 	cSelect = ds.Lazy{Build: func() css.Sheet { return ds.SX("appearance: auto; cursor: pointer") }}
 	cRange  = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: 100%; margin: 0; accent-color: var(--fw-red); cursor: pointer", ds.FocusRing)
+		return ds.SX("width: 100%; margin: 0; accent-color: var(--fw-red); cursor: pointer", ds.FocusRing,
+			motion(css.Transition("var(--fw-transition-shadow)")),
+			css.Active(ds.Decl("box-shadow: var(--fw-focus-halo)")...),
+			css.FocusVisible(ds.Decl("box-shadow: var(--fw-focus-halo)")...),
+			css.Disabled(ds.Decl(ctlDisabled+"; box-shadow: none")...))
 	}}
 	cWrapRel = ds.Lazy{Build: func() css.Sheet { return ds.SX("position: relative; display: flex; align-items: center") }}
 	cClear   = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill); animation: var(--fw-anim-pop)",
-			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, ds.Calm())
+		return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
+			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, pressFeedback())
 	}}
 	cCount = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("margin: 0; font-size: var(--fw-text-xs); color: var(--fw-muted); text-align: end; font-variant-numeric: tabular-nums")
@@ -186,18 +225,22 @@ var (
 	// The keyboard highlight is data-active; it is listed first so a chosen
 	// option keeps its own colours and gains only the ring.
 	cOption = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("overflow-wrap: break-word; list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; font-size: var(--fw-text-base); transition: var(--fw-transition-fill)",
-			ds.Hover("background: var(--fw-subtle-hover)"),
+		return ds.SX("overflow-wrap: break-word; list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; font-size: var(--fw-text-base)",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			pointerHover("background: var(--fw-subtle-hover)"),
 			ds.Attr(`[data-active="true"]`, "background: var(--fw-subtle-hover); outline: var(--fw-line-focus); outline-offset: calc(-1 * var(--fw-focus-width))"),
-			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
-			ds.Attr(`[aria-disabled="true"]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
+			ds.Attr(`[aria-selected="false"]`, "--c-mark-scale: var(--fw-scale-dot)"),
+			ds.Attr(`[aria-disabled="true"]`, ctlDisabled+"; background: transparent"),
+			ds.Attr(`[aria-selected="true"]`, "background: var(--fw-fg); color: var(--fw-bg)"))
 	}}
 )
 
 // segBtn is a segmented button with the given borders.
 func segBtn(decls string, extra ...css.Rule) css.Sheet {
-	return tcsx("padding: var(--c-pad); font: inherit; font-size: var(--c-text); flex: none; background: var(--fw-surface-elev); color: var(--fw-fg); cursor: pointer; transition: var(--fw-transition-fill); "+decls,
-		append([]css.Rule{ds.Hover("background: var(--fw-surface-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...),
+	return tcsx("padding: var(--c-pad); font: inherit; font-size: var(--c-text); flex: none; background: var(--fw-surface-elev); color: var(--fw-fg); cursor: pointer; "+decls,
+		append([]css.Rule{motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
+			pointerHover("background: var(--fw-surface-hover)"), css.Active(ds.Decl("box-shadow: var(--fw-shadow-inset)")...),
+			ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled + "; box-shadow: none")...),
 			ds.Attr(`[aria-pressed="true"]`, "background: var(--fw-fg); color: var(--fw-bg)")}, extra...)...)
 }
 
@@ -234,7 +277,9 @@ func stageModes() []css.Rule {
 }
 
 var cReveal = ds.Lazy{Build: func() css.Sheet {
-	return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer", ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled)...))
+	return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
+		pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, pressFeedback(),
+		ds.Attr(`[aria-pressed="true"]`, "color: var(--fw-fg); background: var(--fw-subtle-hover)"), css.Disabled(ds.Decl(ctlDisabled)...))
 }}
 
 // tcsx is csx for controls a finger has to hit.

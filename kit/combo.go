@@ -145,7 +145,7 @@ func indexOf(options []a11y.ComboboxOption, value string) int {
 var (
 	cOptRow  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; align-items: baseline; gap: var(--fw-space-xs)") }}
 	cOptMark = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-block; flex: none; inline-size: var(--fw-text-base); text-align: center")
+		return ds.SX("display: inline-block; flex: none; inline-size: var(--fw-text-base); text-align: center", cMark.Sheet())
 	}}
 	cOptNone = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("list-style: none; padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); color: var(--fw-muted)")
@@ -153,7 +153,10 @@ var (
 	// cChevron is the button at the end of a type-ahead field. It is not in the
 	// tab order: the field itself opens the list from the keyboard.
 	cChevron = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-md); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)",
-			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, ds.TouchChip(), css.Disabled(ds.Decl("cursor: not-allowed")...))
+		return ds.SX("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-md); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
+			motion(css.Transition("var(--fw-transition-control)")),
+			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"),
+			ds.Attr(`[aria-expanded="true"]`, "color: var(--fw-fg); transform: rotate(calc(360deg / 2))"),
+			ds.FocusRing, ds.TouchChip(), css.Disabled(ds.Decl(ctlDisabled+"; background: none; color: var(--fw-muted)")...))
 	}}
 )

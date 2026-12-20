@@ -2,9 +2,9 @@ package kit
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -138,7 +138,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 				}
 				e.PreventDefault()
 			}),
-			h.Span(cText.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			h.Span(cStarGlyph.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 				if lit(t) {
 					return "\u2605"
 				}
@@ -167,14 +167,19 @@ var (
 	}}
 	cStars = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: inline-flex; flex-wrap: wrap; min-width: 0") }}
 	cStar  = ds.Lazy{Build: func() css.Sheet {
-		return tcsx(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-fill)",
-			ds.Attr(`[data-on="true"]`, "color: var(--fw-fg)"),
+		return tcsx(ownSize+"min-width: var(--c-icon); min-height: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-border-strong); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
+			motion(css.Transition("var(--fw-transition-fill)")),
+			ds.Attr(`[data-on="true"]`, "color: var(--fw-fg); --c-star-scale: var(--fw-scale-pop)"),
 			ds.Attr(`[data-size="lg"]`, "font-size: var(--fw-text-2xl)"),
 			ds.Attr(`[data-size="sm"]`, "font-size: var(--fw-text-lg)"),
-			ds.FocusRing, ds.Attr(`[disabled]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed"))
+			ds.FocusRing, css.Disabled(ds.Decl(ctlDisabled+"; --c-star-scale: 1")...))
+	}}
+	// Only the glyph grows. The hit target and keyboard ring stay fixed.
+	cStarGlyph = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("min-width: 0", motion(css.Transition("var(--fw-transition-spring)"), css.Transform("scale(var(--c-star-scale, 1))")))
 	}}
 	cStarClear = ds.Lazy{Build: func() css.Sheet {
 		return tcsx(ownSize+"min-width: var(--c-icon); display: inline-grid; place-items: center; padding: 0; font: inherit; font-size: var(--fw-text-xl); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer",
-			ds.Hover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing)
+			pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, pressFeedback())
 	}}
 )

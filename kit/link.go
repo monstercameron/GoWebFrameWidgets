@@ -80,11 +80,12 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 
 var (
 	cLink = ds.Lazy{Build: func() css.Sheet {
-		return csx("display: inline; min-width: 0; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); text-decoration: underline; text-decoration-color: var(--fw-steel); text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-color)",
-			ds.Hover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
+		return csx("display: inline; min-width: 0; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); text-decoration: underline; text-decoration-color: var(--fw-steel); text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); border-radius: var(--fw-radius-sm); cursor: pointer",
+			motion(css.Transition("var(--fw-transition-color), text-decoration-color var(--fw-duration-fast) var(--fw-ease)")),
+			pointerHover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
 			ds.Attr(`[data-quiet="true"]`, "text-decoration-color: transparent; color: inherit"),
 			ds.Attr(`[data-inherit="true"]`, "font-size: inherit; min-height: 0"),
-			css.AttrSel(`[data-quiet="true"]`, css.Hover(ds.Decl("text-decoration-color: currentColor")...)),
+			css.AttrSel(`[data-quiet="true"]`, pointerHover("text-decoration-color: currentColor"), css.FocusVisible(ds.Decl("text-decoration-color: currentColor")...)),
 			ds.Attr(`[aria-current="page"]`, "font-weight: var(--fw-weight-bold)"),
 			ds.Attr(`[data-disabled="true"]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed; text-decoration: none; pointer-events: none"),
 			ds.Touch())

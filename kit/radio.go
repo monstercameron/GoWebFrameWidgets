@@ -75,7 +75,7 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 				in = append(in, h.Aria("describedby", oid+"-desc"))
 				desc = h.Span(cHint.Sheet(), h.ID(oid+"-desc"), opt.Description.Node(ctx))
 			}
-			list = append(list, h.Label(cCardRadio.Sheet(), o.SizeAttr(), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
+			list = append(list, h.Label(cCardRadio.Sheet(), o.SizeAttr(), h.Data("disabled", cbState(opt.Disabled)), h.BindAttr("data-checked", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
 				h.Input(in...), h.Div(ds.ColTight, cText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc)))
 			continue
 		}
