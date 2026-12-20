@@ -89,6 +89,23 @@ func choose(key, label, def string, values ...string) *param {
 	return choiceParam(key, label, def, true, values...).in("appearance")
 }
 
+// enum maps a lab's visible default choice to the option's Go zero value.
+// This keeps the live preview consistent with snippets that omit the field.
+func (l *lab) enum(key, zero string) string {
+	value := l.s(key)
+	if value == zero {
+		return ""
+	}
+	return value
+}
+
+func gapFromLab(value string) widgets.Gap {
+	if value == "md" {
+		return widgets.GapMD
+	}
+	return widgets.Gap(value)
+}
+
 // events adds a callback switch for each name, then the focus and key listeners.
 func events(params []*param, names ...string) []*param {
 	for _, n := range names {

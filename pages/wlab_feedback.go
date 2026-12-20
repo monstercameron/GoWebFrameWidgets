@@ -41,7 +41,7 @@ func toasterLab() *lab {
 	}
 	return widgetLab("feedback", "toaster", "Toaster", events(params, "OnDismiss", "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.ToasterOpts{Common: demo(l), Position: positions[l.s("position")], Max: l.num("max"), NoDismiss: l.b("noDismiss"), NewestFirst: l.b("newestFirst"), Width: widgets.ToastWidth(l.s("width")), Gap: widgets.Gap(l.s("gap")), Inset: widgets.ToastInset(l.s("inset"))}
+			o := widgets.ToasterOpts{Common: demo(l), Position: positions[l.s("position")], Max: l.num("max"), NoDismiss: l.b("noDismiss"), NewestFirst: l.b("newestFirst"), Width: widgets.ToastWidth(l.enum("width", "default")), Gap: gapFromLab(l.s("gap")), Inset: widgets.ToastInset(l.s("inset"))}
 			if l.b("onDismiss") {
 				o.OnDismiss = l.logValue("OnDismiss")
 			}
@@ -49,7 +49,7 @@ func toasterLab() *lab {
 			count := 0
 			show := func() {
 				count++
-				toast := widgets.Toast{Title: kit.Lit(l.s("title") + " " + strconv.Itoa(count)), Text: l.text("text"), Tone: tones[l.s("tone")], Duration: durations[l.s("duration")], KeepOnAction: l.b("keepOnAction"), DismissPolicy: widgets.ToastDismissPolicy(l.s("dismissPolicy"))}
+				toast := widgets.Toast{Title: kit.Lit(l.s("title") + " " + strconv.Itoa(count)), Text: l.text("text"), Tone: tones[l.s("tone")], Duration: durations[l.s("duration")], KeepOnAction: l.b("keepOnAction"), DismissPolicy: widgets.ToastDismissPolicy(l.enum("dismissPolicy", "inherit"))}
 				if l.b("replace") {
 					toast.ID = "demo-toast"
 				}
@@ -136,7 +136,7 @@ func alertLab() *lab {
 		func(ctx context.Context, l *lab) h.Node {
 			open := rx.New(true)
 			o := widgets.AlertOpts{Common: demo(l), Open: open, Title: l.text("title"), Text: l.text("text"), Tone: tones[l.s("tone")],
-				NoIcon: l.b("noIcon"), Banner: l.b("banner"), Dismissible: l.b("dismissible"), Live: l.b("live"), Icon: l.s("icon"), Announce: widgets.Announcement(l.s("announce")), ActionPlacement: widgets.AlertActionPlacement(l.s("actionPlacement"))}
+				NoIcon: l.b("noIcon"), Banner: l.b("banner"), Dismissible: l.b("dismissible"), Live: l.b("live"), Icon: l.s("icon"), Announce: widgets.Announcement(l.enum("announce", "auto")), ActionPlacement: widgets.AlertActionPlacement(l.enum("actionPlacement", "below"))}
 			if v := l.s("variant"); v != "soft" {
 				o.Variant = widgets.AlertVariant(v)
 			}
@@ -180,9 +180,9 @@ func spinnerLab() *lab {
 	params := []*param{content("label", "Label", "Reading the gauge"), toggle("showLabel", "ShowLabel", true), choose("labelPosition", "LabelPosition", "inline", "inline", "below"), choose("gap", "Gap", "default", "default", "none", "xs", "md", "lg"), toggle("still", "Still", false)}
 	return widgetLab("feedback", "spinner", "Spinner", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.SpinnerOpts{Common: demo(l), Label: l.text("label"), ShowLabel: l.b("showLabel"), LabelPosition: widgets.SpinnerLabelPosition(l.s("labelPosition")), Still: l.b("still")}
+			o := widgets.SpinnerOpts{Common: demo(l), Label: l.text("label"), ShowLabel: l.b("showLabel"), LabelPosition: widgets.SpinnerLabelPosition(l.enum("labelPosition", "inline")), Still: l.b("still")}
 			if l.s("gap") != "default" {
-				gap := widgets.Gap(l.s("gap"))
+				gap := gapFromLab(l.s("gap"))
 				o.Gap = &gap
 			}
 			return widgets.Spinner(ctx, o)
@@ -220,10 +220,10 @@ func skeletonLab() *lab {
 				o.LastLine = widgets.SkeletonMeasure(l.s("lastLine"))
 			}
 			if l.s("shape") == "block" {
-				o.BlockHeight = widgets.SkeletonBlockHeight(l.s("blockHeight"))
+				o.BlockHeight = widgets.SkeletonBlockHeight(l.enum("blockHeight", "default"))
 			}
 			if l.s("shape") == "circle" {
-				o.Diameter = widgets.SkeletonDiameter(l.s("diameter"))
+				o.Diameter = widgets.SkeletonDiameter(l.enum("diameter", "default"))
 			}
 			return wide(widgets.Skeleton(ctx, o))
 		},
@@ -263,7 +263,7 @@ func emptyStateLab() *lab {
 	return widgetLab("feedback", "emptystate", "EmptyState", events(params, "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.EmptyOpts{Common: demo(l), Icon: l.s("icon"), Title: l.text("title"), Text: l.text("text"), HeadingLevel: l.num("headingLevel"),
-				Alignment: widgets.EmptyAlignment(l.s("alignment")), Layout: widgets.EmptyLayout(l.s("layout")), Gap: gapFromLab(l.s("gap")),
+				Alignment: widgets.EmptyAlignment(l.enum("alignment", "center")), Layout: widgets.EmptyLayout(l.enum("layout", "stacked")), Gap: gapFromLab(l.s("gap")),
 				Bordered: l.b("bordered"), Compact: l.b("compact")}
 			if l.b("leading") {
 				o.Leading = func(context.Context) h.Node { return h.Span(ds.Soft, h.T("◉")) }
@@ -314,7 +314,7 @@ func badgeLab() *lab {
 	return widgetLab("feedback", "badge", "Badge", events(params, "OnRemove"),
 		func(ctx context.Context, l *lab) h.Node {
 			shown := rx.New(true)
-			o := widgets.BadgeOpts{Common: demo(l), Label: l.text("label"), RemoveLabel: l.text("removeLabel"), Tone: tones[l.s("tone")], Max: l.num("max"), Dot: l.b("dot"), Square: l.b("square"), HideZero: l.b("hideZero"), Placement: widgets.BadgePlacement(l.s("placement")),
+			o := widgets.BadgeOpts{Common: demo(l), Label: l.text("label"), RemoveLabel: l.text("removeLabel"), Tone: tones[l.s("tone")], Max: l.num("max"), Dot: l.b("dot"), Square: l.b("square"), HideZero: l.b("hideZero"), Placement: widgets.BadgePlacement(l.enum("placement", "top-end")),
 				Anchor: func(ctx context.Context) h.Node {
 					return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-notification-anchor"}, Label: kit.Msg("wg.notifications"), Variant: kit.Ghost})
 				}}

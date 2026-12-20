@@ -56,13 +56,6 @@ func avatarGroupLab() *lab {
 		})
 }
 
-func gapFromLab(value string) widgets.Gap {
-	if value == "md" {
-		return widgets.GapMD
-	}
-	return widgets.Gap(value)
-}
-
 func avatarGroupMembersCode(n int, brokenPortrait bool) string {
 	members := syntheticAvatarMembers(n, brokenPortrait)
 	code := "[]widgets.AvatarMember{"

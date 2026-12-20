@@ -224,7 +224,7 @@ func dividerLab() *lab {
 				o.LabelAlign = &a
 			}
 			if l.s("labelGap") != "default" {
-				g := widgets.Gap(l.s("labelGap"))
+				g := gapFromLab(l.s("labelGap"))
 				o.LabelGap = &g
 			}
 			rule := widgets.Divider(ctx, o)

@@ -177,7 +177,7 @@ func tableLab() *lab {
 			if l.b("controlledWidths") {
 				o.Widths = rx.NewEqual(map[string]widgets.ColumnWidth{"gauge": width}, maps.Equal[map[string]widgets.ColumnWidth, map[string]widgets.ColumnWidth])
 			}
-			if l.b("onWidthsChange") {
+			if o.Widths != nil && l.b("onWidthsChange") {
 				o.OnWidthsChange = func(widths map[string]widgets.ColumnWidth) {
 					l.logf("OnWidthsChange(" + strconv.Itoa(len(widths)) + " columns)")
 				}
@@ -255,7 +255,9 @@ func tableLab() *lab {
 			if g.has("controlledWidths") {
 				g.add("Widths", "widths // *rx.Signal[map[string]widgets.ColumnWidth]")
 			}
-			g.on("OnWidthsChange", "func(widths map[string]widgets.ColumnWidth) { /* persist the widths */ }")
+			if g.has("controlledWidths") {
+				g.on("OnWidthsChange", "func(widths map[string]widgets.ColumnWidth) { /* persist the widths */ }")
+			}
 			if g.val("source") == "keyed" && g.val("empty") == "No readings" {
 				g.add("Empty", quote("No bills"))
 			} else {
@@ -341,7 +343,7 @@ func descriptionsLab() *lab {
 	}
 	return widgetLab("data", "descriptions", "Descriptions", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			rowGap, columnGap := widgets.Gap(l.s("rowGap")), widgets.Gap(l.s("columnGap"))
+			rowGap, columnGap := gapFromLab(l.s("rowGap")), gapFromLab(l.s("columnGap"))
 			return wide(widgets.Descriptions(ctx, widgets.DescriptionsOpts{Common: demo(l), Columns: l.num("columns"), Inline: l.b("inline"), Bordered: l.b("bordered"), RowGap: &rowGap, ColumnGap: &columnGap,
 				Items: []widgets.Description{{Term: l.text("term"), Value: l.text("value")}, {Term: kit.Lit("Range"), Value: kit.Lit("0 to 25 mm")},
 					{Term: kit.Lit("Resolution"), Content: func(context.Context) h.Node {
@@ -430,7 +432,7 @@ func panelLab() *lab {
 				o.ScrollLimit = widgets.PanelScrollLimit(l.s("scrollLimit"))
 			}
 			if l.s("bodyGap") != "sm" {
-				gap := widgets.Gap(l.s("bodyGap"))
+				gap := gapFromLab(l.s("bodyGap"))
 				o.BodyGap = &gap
 			}
 			if b := l.s("badge"); b != "" {

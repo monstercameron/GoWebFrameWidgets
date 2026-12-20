@@ -394,7 +394,7 @@ func progressLab() *lab {
 		flagParam("unknown", "IndeterminateFn", false, false).in("states"),
 		choiceParam("buffer", "Buffer", "60", true, "none", "40", "60", "80").in("content"),
 		choose("status", "Status", "active", "none", "active", "paused", "failed", "complete").in("states"),
-		flagParam("stacked", "Placement", false, false).in("layout"),
+		flagParam("stacked", "Placement", false, false).in("appearance"),
 		flagParam("animate", "Animate (demo)", false, true).in("states"),
 		callback("onValue", "Watch Value"),
 		browser(onClick, true), browser(onPointer, true),

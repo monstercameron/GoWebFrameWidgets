@@ -24,7 +24,7 @@ func imageGalleryLab() *lab {
 	return widgetLab("data", "imagegallery", "ImageGallery", events(params, "OnOpen", "OnChange", "OnClose"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.ImageGalleryOpts{Common: demo(l), Label: l.text("label"), Images: imageGalleryFixture(l.num("images"), l.b("longCaptions")),
-				Columns: widgets.GalleryColumns(l.s("columns")), Gap: widgets.Gap(l.s("gap")), Fit: widgets.GalleryFit(l.s("fit"))}
+				Columns: widgets.GalleryColumns(l.s("columns")), Gap: gapFromLab(l.s("gap")), Fit: widgets.GalleryFit(l.enum("fit", "cover"))}
 			if l.b("onOpen") {
 				o.OnOpen = func(index int) { l.logf("OnOpen(" + strconv.Itoa(index) + ")") }
 			}

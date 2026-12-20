@@ -50,7 +50,7 @@ func formLab() *lab {
 				return ""
 			})
 			saved := rx.New("")
-			o := widgets.FormOpts[gaugeFormRecord]{Common: demo(l), Model: model, Title: l.text("title"), Text: l.text("text"), SubmitLabel: l.text("submitLabel"), Columns: l.num("columns"), RowGap: widgets.Gap(l.s("rowGap")), ColumnGap: widgets.Gap(l.s("columnGap")),
+			o := widgets.FormOpts[gaugeFormRecord]{Common: demo(l), Model: model, Title: l.text("title"), Text: l.text("text"), SubmitLabel: l.text("submitLabel"), Columns: l.num("columns"), RowGap: gapFromLab(l.s("rowGap")), ColumnGap: gapFromLab(l.s("columnGap")),
 				Live: l.b("live"), ErrorSummary: l.b("errorSummary"), Busy: l.bFn("busy"), Fields: []widgets.FormField[gaugeFormRecord]{
 					{Field: widgets.Field{Name: "name", Label: kit.Lit("Name"), Required: true, MinLength: 3}, Binding: widgets.BindTypedField(name)},
 					{Field: widgets.Field{Name: "email", Kind: widgets.FieldEmail, Label: kit.Lit("Keeper's email"), Required: true, Autocomplete: "email"}, Binding: widgets.BindTypedField(email)},

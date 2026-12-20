@@ -15,8 +15,8 @@ import (
 func reviewQueueLab() *lab {
 	params := []*param{
 		content("label", "Label", "Review inbox"),
-		toggle("confirm", "Require save confirmation", true).in("behavior"),
-		toggle("announce", "Announce staged count", false).in("behavior"),
+		toggle("confirm", "Require save confirmation", true).in("behaviour"),
+		toggle("announce", "Announce staged count", false).in("behaviour"),
 	}
 	return widgetLab("data", "reviewqueue", "ReviewQueue", events(params, "OnKeep", "OnMerge", "OnReject", "OnSave", "OnUndo"),
 		func(ctx context.Context, l *lab) h.Node {

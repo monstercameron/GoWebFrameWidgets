@@ -16,7 +16,7 @@ func splitButtonLab() *lab {
 		content("label", "Label", "Save report"),
 		content("menuLabel", "MenuLabel", "More save options"),
 		variantParam("primary"),
-		flagParam("busy", "Busy", false, true).in("state"),
+		flagParam("busy", "Busy", false, true).in("states"),
 	}
 	return widgetLab("input", "splitbutton", "SplitButton", events(params, "OnClick", "OnSelect", "OnOpenChange"),
 		func(ctx context.Context, l *lab) h.Node {

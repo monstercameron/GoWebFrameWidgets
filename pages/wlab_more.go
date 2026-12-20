@@ -48,7 +48,7 @@ func listLab() *lab {
 			}
 			o := widgets.ListOpts{Common: demo(l), Label: l.text("label"), Empty: l.text("empty"), Items: items, Dense: l.b("dense"), Divided: l.b("divided"), Bordered: l.b("bordered"), NoLoop: l.b("noLoop")}
 			if l.s("itemGap") != "default" {
-				gap := widgets.Gap(l.s("itemGap"))
+				gap := gapFromLab(l.s("itemGap"))
 				o.ItemGap = &gap
 			}
 			if !l.b("rich") && len(items) > 0 {
@@ -440,7 +440,7 @@ func dataTableLab() *lab {
 			if l.b("noRows") {
 				rows = nil
 			}
-			gap := widgets.Gap(l.s("toolbarGap"))
+			gap := gapFromLab(l.s("toolbarGap"))
 			stickyHeight := widgets.StickyHeight(l.s("stickyHeight"))
 			if stickyHeight == "default" {
 				stickyHeight = widgets.StickyHeightDefault
@@ -472,7 +472,7 @@ func dataTableLab() *lab {
 			if l.b("controlledWidths") {
 				o.Widths = rx.NewEqual(map[string]widgets.ColumnWidth{"gauge": columnWidth}, maps.Equal[map[string]widgets.ColumnWidth, map[string]widgets.ColumnWidth])
 			}
-			if l.b("onWidthsChange") {
+			if o.Widths != nil && l.b("onWidthsChange") {
 				o.OnWidthsChange = func(widths map[string]widgets.ColumnWidth) {
 					l.logf("OnWidthsChange(" + strconv.Itoa(len(widths)) + " columns)")
 				}
@@ -582,7 +582,9 @@ func dataTableLab() *lab {
 			g.on("OnPage", "func(page int) { /* turned to a page */ }")
 			g.on("OnFilter", "func(column, value string) { /* a facet changed */ }")
 			g.on("OnSearch", "func(value string) { /* the query changed */ }")
-			g.on("OnWidthsChange", "func(widths map[string]widgets.ColumnWidth) { /* persist widths */ }")
+			if g.has("controlledWidths") {
+				g.on("OnWidthsChange", "func(widths map[string]widgets.ColumnWidth) { /* persist widths */ }")
+			}
 			g.on("OnAction", "func(id string, keys []string) { /* a bulk button ran */ }")
 			return g.render("widgets.DataTable(ctx, widgets.DataTableOpts[Reading]")
 		})

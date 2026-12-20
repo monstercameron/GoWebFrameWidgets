@@ -94,3 +94,23 @@ func indexByte(s string, b byte) int {
 var demoParam = map[string]bool{
 	"select.groups": true, "color.initial": true, "progress.animate": true,
 }
+
+func TestLabChoicesAndGroupTranslations(t *testing.T) {
+	catalogs := []map[string]string{Catalog("en"), Catalog("es"), Catalog("ar")}
+	for _, labs := range [][]*lab{controlLabs(), widgetLabs(), chartLabs()} {
+		for _, l := range labs {
+			for _, p := range l.params {
+				if p.group != "" {
+					for _, catalog := range catalogs {
+						if catalog["lab.group."+p.group] == "" {
+							t.Errorf("%s.%s: missing group %q", l.id, p.key, p.group)
+						}
+					}
+				}
+				if p.kind == pChoice && !slices.ContainsFunc(p.opts, func(o kit.Option) bool { return o.Value == p.str.Peek() }) {
+					t.Errorf("%s.%s: default %q has no option", l.id, p.key, p.str.Peek())
+				}
+			}
+		}
+	}
+}

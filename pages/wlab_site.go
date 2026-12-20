@@ -54,7 +54,7 @@ func navBarLab() *lab {
 			mode := map[string]widgets.NarrowMode{"scroll": widgets.NarrowScroll, "wrap": widgets.NarrowWrap, "disclosure": widgets.NarrowDisclosure}[l.s("narrowMode")]
 			var linkGap *widgets.Gap
 			if l.s("linkGap") != "default" {
-				v := widgets.Gap(l.s("linkGap"))
+				v := gapFromLab(l.s("linkGap"))
 				linkGap = &v
 			}
 			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
@@ -183,7 +183,7 @@ func footerLab() *lab {
 				v := widgets.Padding(l.s("cellPadding"))
 				padding = &v
 			}
-			return wide(widgets.Footer(ctx, widgets.FooterOpts{Common: demo(l), Label: l.text("label"), Note: l.text("note"), Cells: cells, Variant: variant, CellPadding: padding, ColumnGap: widgets.Gap(l.s("columnGap"))}))
+			return wide(widgets.Footer(ctx, widgets.FooterOpts{Common: demo(l), Label: l.text("label"), Note: l.text("note"), Cells: cells, Variant: variant, CellPadding: padding, ColumnGap: gapFromLab(l.s("columnGap"))}))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
@@ -450,7 +450,7 @@ func heroLab() *lab {
 				o.NarrowOrder = widgets.ControlsBeforeVisual
 			}
 			if l.s("copyGap") != "default" {
-				g := widgets.Gap(l.s("copyGap"))
+				g := gapFromLab(l.s("copyGap"))
 				o.CopyGap = &g
 			}
 			if l.s("titleMeasure") == "title" {

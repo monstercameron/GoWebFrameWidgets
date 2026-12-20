@@ -135,7 +135,7 @@ func contextMenuLab() *lab {
 		content("triggerID", "TriggerID", ""),
 		content("target", "Target", "Right click here, or focus and press Shift+F10"),
 		choose("targetStyle", "TargetStyle", "outlined", "plain", "outlined", "inset"),
-		placementParam("placement"),
+		placementParam("bottom-start"),
 		choose("offset", "Offset", "2xs", "2xs", "xs", "sm"),
 		toggle("extras", "Headings and separators", true),
 		toggle("checkable", "Checkable item", false),
@@ -182,7 +182,7 @@ func menubarLab() *lab {
 		content("second", "Menus[1].Label", "Reading"),
 		content("third", "Menus[2].Label", "View"),
 		toggle("lockMiddle", "Disable middle menu", false),
-		placementParam("placement"),
+		placementParam("bottom-start"),
 		toggle("matchWidth", "MatchWidth", false),
 		toggle("checkable", "Checkable item", true),
 	}

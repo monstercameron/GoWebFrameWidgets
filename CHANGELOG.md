@@ -16,6 +16,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- The labs use valid menu placements, translated group headings and the same option defaults as their generated examples. Table resize callbacks require controlled widths.
 - Board now supports controlled regrouping with focus retention, pointer capture, a destination menu and immutable moves for undo.
 - ExpressionEditor restores Unicode selections on undo and redo, completes identifiers by keyboard and cancels superseded preview requests.
 - NodeEditor refreshes ports and inspector content after restore and announces keyboard connection outcomes in the current locale.
