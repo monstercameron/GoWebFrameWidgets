@@ -2,12 +2,13 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -66,10 +67,21 @@ type Toaster struct {
 	o       ToasterOpts
 	ctx     context.Context
 	manager *a11y.ToastManager
-	list    *rx.KeyedList[string, a11y.ToastItem]
-	toasts  map[string]Toast
-	next    int
+	list    *rx.KeyedList[string, *toastEntry]
+	changed *rx.Signal[uint64]
 	prefix  string
+
+	mu       sync.Mutex
+	toasts   map[string]*toastEntry
+	next     int
+	revision uint64
+	pending  int
+}
+
+type toastEntry struct {
+	Toast
+	item     a11y.ToastItem
+	revision uint64
 }
 
 var (
@@ -104,36 +116,57 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 	if ds.Dev {
 		warn("Toaster", o.Common, unknownValue("Position", o.Position, ToastBottomEnd, ToastBottomStart, ToastBottom, ToastTopEnd, ToastTopStart, ToastTop))
 	}
-	t := &Toaster{o: o, ctx: ctx, toasts: map[string]Toast{}, prefix: o.ElementID(ctx, "toaster"),
+	t := &Toaster{o: o, ctx: ctx, toasts: map[string]*toastEntry{}, prefix: o.ElementID(ctx, "toaster"), changed: rx.New(uint64(0)),
 		manager: o.Manager,
-		list:    rx.NewKeyedList([]a11y.ToastItem{}, func(it a11y.ToastItem) string { return it.ID })}
+		list:    rx.NewKeyedList(nil, func(it *toastEntry) string { return it.ID })}
 	if t.manager == nil {
 		t.manager = a11y.NewToastManager(ctx, a11y.WithMaxToasts(o.Max), a11y.WithDefaultDuration(o.Duration))
 	}
-	// The keyed list is what anim.ForFLIP animates.
+	rx.OnCleanup(ctx, func() {
+		t.mu.Lock()
+		t.toasts = nil
+		t.mu.Unlock()
+		rx.Reconcile(ctx, t.list, nil)
+	})
+	// The manager owns ordering, expiry and eviction. A replacement may
+	// change only a callback, which is invisible to the manager's equality.
 	rx.WatchSync(ctx, func(track *rx.Track) {
+		t.changed.Get(track)
 		items := t.manager.Items(track)
-		if o.NewestFirst {
-			for i, j := 0, len(items)-1; i < j; i, j = i+1, j-1 {
-				items[i], items[j] = items[j], items[i]
-			}
+		t.mu.Lock()
+		if t.pending != 0 || t.toasts == nil {
+			t.mu.Unlock()
+			return
 		}
-		rx.Reconcile(ctx, t.list, items)
+		rows := make([]*toastEntry, 0, len(items))
+		active := make(map[string]*toastEntry, len(items))
+		for i := range items {
+			if o.NewestFirst {
+				i = len(items) - 1 - i
+			}
+			item := items[i]
+			row := t.toasts[item.ID]
+			// A shared manager can add or replace a toast outside Show.
+			if row == nil || row.item != item {
+				t.revision++
+				row = &toastEntry{Toast: fromItem(item), item: item, revision: t.revision}
+			}
+			rows = append(rows, row)
+			active[row.ID] = row
+		}
+		t.toasts = active
+		t.mu.Unlock()
+		rx.Reconcile(ctx, t.list, rows)
 	})
 	return t
 }
 
 // Show raises a toast and returns its ID.
 func (t *Toaster) Show(toast Toast) string {
-	if toast.ID == "" {
-		t.next++
-		toast.ID = t.prefix + "-" + strconv.Itoa(t.next)
-	}
 	if ds.Dev && toast.Title.Zero() && toast.Text.Zero() {
 		ds.Warn("widgets.Toaster: a toast has neither Title nor Text, so it shows nothing.")
 	}
 	level := map[Tone]a11y.ToastLevel{ToneSuccess: a11y.ToastSuccess, ToneWarning: a11y.ToastWarning, ToneDanger: a11y.ToastError}[toast.Tone]
-	t.toasts[toast.ID] = toast
 	title, message := "", ""
 	if !toast.Title.Zero() {
 		title = toast.Title.Resolve(t.ctx)
@@ -141,7 +174,30 @@ func (t *Toaster) Show(toast Toast) string {
 	if !toast.Text.Zero() {
 		message = toast.Text.Resolve(t.ctx)
 	}
-	t.manager.Push(a11y.ToastItem{ID: toast.ID, Title: title, Message: message, Level: level, Duration: toast.Duration})
+	t.mu.Lock()
+	if t.toasts == nil {
+		t.mu.Unlock()
+		return toast.ID
+	}
+	for toast.ID == "" {
+		t.next++
+		toast.ID = t.prefix + "-" + strconv.Itoa(t.next)
+		if t.toasts[toast.ID] != nil {
+			toast.ID = ""
+		}
+	}
+	t.revision++
+	item := a11y.ToastItem{ID: toast.ID, Title: title, Message: message, Level: level, Duration: toast.Duration}
+	entry := &toastEntry{Toast: toast, item: item, revision: t.revision}
+	t.toasts[toast.ID] = entry
+	t.pending++
+	t.mu.Unlock()
+
+	t.manager.Push(item)
+	t.mu.Lock()
+	t.pending--
+	t.mu.Unlock()
+	t.changed.Set(entry.revision)
 	return toast.ID
 }
 
@@ -172,43 +228,59 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 		if name.Zero() {
 			name = kit.Msg("wg.notifications")
 		}
-		items := []h.Item{toastRegion.Sheet(), t.manager.Region(), h.Attr("data-pos", pos), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+		items := []h.Item{toastRegion.Sheet(), h.ID(t.prefix), h.Role("region"), h.Aria("live", "polite"), h.Attr("data-pos", pos), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 		if o.Mode != nil {
 			items = append(items, h.BindAttr("data-theme", o.Mode))
 		}
 		items = append(items, o.Attrs...)
-		items = append(items, anim.ForFLIP(t.list, flip, func(ctx context.Context, row rx.Read[a11y.ToastItem], _ rx.Read[int]) h.Node {
-			item := row.Peek()
-			toast, raised := t.toasts[item.ID]
-			if !raised {
-				toast = fromItem(item)
-			}
-			card := []h.Item{toastCard.Sheet(), t.manager.Toast(item), toast.Tone.attr(),
-				glyph(toast.Tone.glyph(), toneMark.Sheet()),
-				h.Div(colTight.Sheet(), grow.Sheet(), text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Text, "span", ds.Soft),
-					when(!toast.ActionLabel.Zero(), func() h.Node {
-						return h.Span(rowWrap.Sheet(), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: toast.ActionLabel, Variant: kit.Secondary, OnClick: func() {
-							if toast.OnAction != nil {
-								toast.OnAction()
-							}
-							if !toast.KeepOnAction {
-								t.Dismiss(item.ID)
-							}
-						}}))
-					}))}
-			card = append(card, o.ItemAttrs...)
-			if !o.NoDismiss {
-				card = append(card, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
-					t.Dismiss(item.ID)
-					if o.OnDismiss != nil {
-						o.OnDismiss(item.ID)
-					}
-				}}))
-			}
-			return h.Div(card...)
+		items = append(items, anim.ForFLIP(t.list, flip, func(ctx context.Context, row rx.Read[*toastEntry], _ rx.Read[int]) h.Node {
+			// Keep the animation key stable but rebuild the card on replacement.
+			return h.Div(h.ForSlice(func(track *rx.Track) []*toastEntry { return []*toastEntry{row.Get(track)} },
+				func(e *toastEntry) uint64 { return e.revision },
+				func(a, b *toastEntry) bool { return a == b },
+				func(ctx context.Context, r rx.Read[*toastEntry], _ rx.Read[int]) h.Node { return t.card(ctx, r.Peek()) }))
 		}))
 		return h.Div(items...)
 	})
+}
+
+func (t *Toaster) card(ctx context.Context, toast *toastEntry) h.Node {
+	item := toast.item
+	card := []h.Item{toastCard.Sheet(), t.manager.Toast(item), toast.Tone.attr(),
+		glyph(toast.Tone.glyph(), toneMark.Sheet()),
+		h.Div(colTight.Sheet(), grow.Sheet(), text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Text, "span", ds.Soft),
+			when(!toast.ActionLabel.Zero(), func() h.Node {
+				return h.Span(rowWrap.Sheet(), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: toast.ActionLabel, Variant: kit.Secondary, OnClick: func() {
+					if !t.current(toast) {
+						return
+					}
+					if toast.OnAction != nil {
+						toast.OnAction()
+					}
+					if !toast.KeepOnAction && t.current(toast) {
+						t.Dismiss(item.ID)
+					}
+				}}))
+			}))}
+	card = append(card, t.o.ItemAttrs...)
+	if !t.o.NoDismiss {
+		card = append(card, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
+			if !t.current(toast) {
+				return
+			}
+			t.Dismiss(item.ID)
+			if t.o.OnDismiss != nil {
+				t.o.OnDismiss(item.ID)
+			}
+		}}))
+	}
+	return h.Div(card...)
+}
+
+func (t *Toaster) current(entry *toastEntry) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.toasts[entry.ID] == entry
 }
 
 // fromItem is the toast for an item that was pushed straight to a shared

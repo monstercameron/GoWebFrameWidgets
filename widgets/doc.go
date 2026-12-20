@@ -8,6 +8,9 @@
 // [kit.Text], its colours and measures are design tokens, and it reports what
 // the user does through callbacks.
 //
+// Use [List] for a small collection, [VirtualList] for a large single-line
+// collection and [DataTable] for sortable columns with filters and bulk actions.
+//
 // Merge [Catalog] into the application's i18n bundle to translate the built-in
 // strings; without it they read as English.
 package widgets

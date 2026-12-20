@@ -160,7 +160,7 @@ func TagInput(ctx context.Context, o TagInputOpts) h.Node {
 		for _, s := range o.Suggestions {
 			options = append(options, h.Option(h.Value(s)))
 		}
-		items = append(items, h.Elem("datalist", options...))
+		items = append(items, h.Datalist(options...))
 	}
 	items = append(items, hint(ctx, o.Common, id), h.Div(h.Aria("live", "polite"), h.If(invalid, func(ctx context.Context) h.Node {
 		return h.P(tagError.Sheet(), reason.Node(ctx))

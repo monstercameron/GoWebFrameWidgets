@@ -32,12 +32,26 @@ jobs:
         run: GOOS=js GOARCH=wasm go build ./...
       - name: Test
         run: |
-          go test ./...
-          go test -tags production ./ds ./kit ./widgets ./pages
+          go test -race -count=1 ./...
+          go test -tags production -count=1 ./...
       - name: Framework checks
         run: |
           fw vet
           fw doclint
+      - name: Build the production showcase
+        run: |
+          fw build --profile release
+          go build -tags production -o tests/browser/server ./cmd/server
+          wc -c dist/app.*.wasm dist/app.*.wasm.gz
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Chromium interactions, layouts and accessibility
+        working-directory: tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium --only-shell
+          npm test
 
   build-pages:
     needs: check

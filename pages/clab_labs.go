@@ -439,9 +439,14 @@ func gaugeLab() *lab {
 		cChoice("formatValue", "FormatValue", "default", "default", "percent", "ms"),
 	}, "OnValue"), func(ctx context.Context, l *lab) h.Node {
 		o := charts.GaugeOpts{Common: cdemo(l), Title: l.txt("title"), Style: map[string]charts.GaugeStyle{"dial": charts.GaugeDial, "arc": charts.GaugeArc}[l.s("style")],
-			Value: func(t *rx.Track) float64 { return floatOr(l.sT(t, "value")) }, Engraving: l.txt("engraving"), Revolution: floatOr(l.s("revolution")),
-			Digits: int(floatOr(l.s("digits"))), Unit: l.txt("unit"), Min: floatOr(l.s("min")), Max: floatOr(l.s("max")), Still: l.b("still"), DataToggle: l.b("dataToggle"), FormatValue: formats[l.s("formatValue")]}
-		if l.s("style") == "arc" && l.s("bands") == "traffic" {
+			Value: func(t *rx.Track) float64 { return floatOr(l.sT(t, "value")) },
+			Still: l.b("still"), DataToggle: l.b("dataToggle"), FormatValue: formats[l.s("formatValue")]}
+		if o.Style == charts.GaugeArc {
+			o.Unit, o.Min, o.Max = l.txt("unit"), floatOr(l.s("min")), floatOr(l.s("max"))
+		} else {
+			o.Engraving, o.Revolution, o.Digits = l.txt("engraving"), floatOr(l.s("revolution")), int(floatOr(l.s("digits")))
+		}
+		if o.Style == charts.GaugeArc && l.s("bands") == "traffic" {
 			o.Bands = []charts.Band{{From: 0, To: 60, Tone: charts.ToneGood, Label: kit.Lit("Normal")}, {From: 60, To: 85, Tone: charts.ToneWarning, Label: kit.Lit("High")},
 				{From: 85, To: 100, Tone: charts.ToneDanger, Label: kit.Lit("Critical")}}
 		}
@@ -458,7 +463,7 @@ func gaugeLab() *lab {
 			g.numeric("min", "Min")
 			g.numeric("max", "Max")
 			if l.sT(t, "bands") == "traffic" {
-				g.add("Bands", `[]charts.Band{{From: 0, To: 60, Tone: charts.ToneGood, Label: kit.Lit("Normal")}, {From: 60, To: 100, Tone: charts.ToneDanger, Label: kit.Lit("High")}}`)
+				g.add("Bands", `[]charts.Band{{From: 0, To: 60, Tone: charts.ToneGood, Label: kit.Lit("Normal")}, {From: 60, To: 85, Tone: charts.ToneWarning, Label: kit.Lit("High")}, {From: 85, To: 100, Tone: charts.ToneDanger, Label: kit.Lit("Critical")}}`)
 			}
 		} else {
 			g.str("engraving", "Engraving")

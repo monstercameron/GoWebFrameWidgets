@@ -7,6 +7,37 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-20
+
+### Added
+- `kit.FileField` and `widgets.FileDrop` accept a multipart field `Name` and an `OnFiles` callback with the ordered selection. Existing `OnChange` callbacks still receive the count.
+- `widgets.VirtualList` provides windowed rendering, keyboard navigation, type-ahead, controlled selection and activation. The lab includes a 10,000-item example.
+- `kit.NumberFieldOpts.RawValue` and `OnInput` preserve edits and report clearing and stepping. `kit.SelectOpts.Clearable` adds a reset button. The Select lab now demonstrates reactive options.
+- `widgets.AppShellOpts.Embedded` lets a shell fit inside an existing page without adding another main landmark.
+- Chromium checks exercise the release build in all three themes and languages, with keyboard interactions, mobile accessibility scans and four viewport widths.
+
+### Changed
+- GoWebFrameWerks and the fw CLI now require v1.7.0. Semantic HTML builders and checked CSS declarations replace the corresponding workarounds.
+- Showcase builds report artifact sizes without enforcing size or startup targets.
+- Filtered links defer unmatched previews until first use. Later searches preserve preview state. The lab index derives constructor names without generating sample code for every entry.
+- Tables cache filtering, sorting and pagination. Selection changes no longer rescan the dataset. Bulk actions preserve off-page selections and removed keys are pruned.
+- Form submission includes only declared, visible, enabled fields. Reset restores initial values and field defaults. Optional numbers distinguish incomplete edits from clearing.
+- English fallback catalogues load once on first use.
+
+### Fixed
+- Clipboard writes start inside the click handler. Lab buttons report success only after the browser accepts the write.
+- Context menus track disabled state, size and accessible names. Pointer selection uses the corrected framework dismissal handling.
+- Tables refresh text, custom cells, accessible labels and callbacks when a row changes under an existing key. Facets recover when values disappear.
+- Searchable selects and comboboxes follow external resets. Dynamic options refresh labels, disabled state and attributes even when values are reused.
+- Disabled links, actions, trees, charts and hover cards respect interaction locks. Targeted local buttons retain their destination when enabled.
+- Toast replacement refreshes content and actions, including shared manager updates. Dismissal, eviction, timeout and cleanup release retained callbacks.
+- Trees, tabs and steppers preserve navigation state across language changes. Tree search uses current labels.
+- Chart legends support more than 64 series and recover from data changes. Charts retain source indexes, sparklines expose real caption targets, and numeric axes and bins guard against stalled iteration.
+- Carousel controls, stat descriptions, validation messages, page headings and scrollable code samples have accessible targets and semantics. The showcase includes the current-page shadow description in every locale, a site icon and corrected examples.
+
+### Breaking
+- `ds.Decl` and `ds.SX` now reject unknown CSS properties and malformed declarations. Use `css.RawDecl` for properties outside the framework table.
+
 ## [0.13.0] - 2026-12-20
 
 The GoWebFrameWerks restaurant demo is built on this library, and the options

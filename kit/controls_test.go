@@ -282,8 +282,11 @@ func TestMultiSelectAddsRemovesAndLimits(t *testing.T) {
 }
 
 func TestLinkExternalAndDisabled(t *testing.T) {
+	disabled := rx.New(false)
+	calls := 0
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
 		return h.Div(
+			Link(ctx, LinkOpts{Common: Common{ID: "local", Disabled: disabled.Get}, Label: Lit("Local"), Href: "/local", OnClick: func() { calls++ }}),
 			Link(ctx, LinkOpts{Common: Common{ID: "x"}, Label: Lit("Docs"), Href: "https://example.com/docs", External: true}),
 			Link(ctx, LinkOpts{Common: Common{ID: "n"}, Label: Lit("Nowhere")}))
 	})
@@ -299,6 +302,18 @@ func TestLinkExternalAndDisabled(t *testing.T) {
 	}
 	if tag := dom.QueryAll("#n")[0]; attrOf(t, tag, "href") != "" {
 		t.Error("a link with no Href has an href")
+	}
+	for _, off := range []bool{false, true, false} {
+		disabled.Set(off)
+		dom.Flush()
+		el := dom.QueryAll("#local")[0]
+		if _, ok := el.Attr("href"); ok == off {
+			t.Errorf("disabled %v, href present %v", off, ok)
+		}
+		el.Click()
+	}
+	if calls != 2 {
+		t.Errorf("got %d callbacks, want 2", calls)
 	}
 }
 

@@ -28,6 +28,9 @@ func main() {
 	public := http.FileServerFS(assets.Public())
 	mux := http.NewServeMux()
 	mux.Handle("GET /base.css", public)
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, assets.Public(), "favicon.svg")
+	})
 	mux.Handle("GET /fonts/", public)
 	mux.Handle("/", a.Handler(app.WithAssets(assets.Dist()), app.WithHealthChecks("/healthz", "/readyz")))
 

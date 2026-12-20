@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 	"strconv"
-	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/router"
@@ -33,7 +32,7 @@ func ChartsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 			h.Div(install.Sheet(),
 				h.Code(installCode.Sheet(), h.Span(installArt.Sheet(), h.Aria("hidden", "true"), h.T("$ ")), h.T(installCmd)),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "copy-install", Size: kit.SizeSm}, Variant: kit.Secondary,
-					Label: kit.Msg("ctl.copy"), OnClick: func() { copy(installCmd) }})),
+					Label: kit.Msg("ctl.copy"), OnClick: func() { copy(installCmd, nil) }})),
 			chartStats(ctx, len(labs))),
 		h.Div(bench.Sheet(),
 			h.Aside(side.Sheet(), kit.Msg("chp.side").Attr(ctx, "aria-label"),
@@ -53,13 +52,7 @@ func ChartsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 
 // chartCtor is the charts function a lab's code calls, such as charts.Line.
 func chartCtor(l *lab) string {
-	code := l.code(rx.Untracked(), l)
-	i := strings.Index(code, "charts.")
-	if i < 0 {
-		return l.name
-	}
-	name, _, _ := strings.Cut(code[i:], "(")
-	return name
+	return "charts." + l.name
 }
 
 func chartStats(ctx context.Context, n int) h.Node {

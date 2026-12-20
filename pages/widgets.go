@@ -2,12 +2,11 @@ package pages
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/router"
-	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -49,12 +48,11 @@ func WidgetsPage(ctx context.Context, rc *router.Context) h.Node {
 
 // widgetCtor is the widgets function a lab's code calls, such as widgets.Dialog.
 func widgetCtor(l *lab) string {
-	code := l.code(rx.Untracked(), l)
-	if i := strings.Index(code, "widgets."); i >= 0 {
-		code = code[i:]
+	// Setup code can mention other widgets before the constructor.
+	if l.id == "toaster" || l.id == "modetoggle" {
+		return "widgets.New" + l.name
 	}
-	name, _, _ := strings.Cut(code, "(")
-	return name
+	return "widgets." + l.name
 }
 
 // widgetSignature is how the constructor is written, with its options type.
@@ -77,16 +75,21 @@ func widgetSignature(ctor string, l *lab) string {
 	return ctor + "(ctx context.Context, o " + opts + ") " + result
 }
 
+type copyCode func(code string, done func(bool))
+
 // copier puts code on the clipboard and says how that went in a toast.
-func copier(ctx context.Context) (h.Node, func(string)) {
+func copier(ctx context.Context) (h.Node, copyCode) {
 	toaster := widgets.NewToaster(ctx, widgets.ToasterOpts{Common: kit.Common{ID: "site-toasts", Size: kit.SizeSm}, Position: widgets.ToastBottom, Max: 1})
-	return toaster.Node(ctx), func(code string) {
+	return toaster.Node(ctx), func(code string, done func(bool)) {
 		ds.Copy(code, func(ok bool) {
 			toast := widgets.Toast{ID: "copied", Title: kit.Msg("w.copied"), Tone: widgets.ToneSuccess}
 			if !ok {
 				toast.Title, toast.Tone = kit.Msg("w.copyfail"), widgets.ToneDanger
 			}
 			toaster.Show(toast)
+			if done != nil {
+				done(ok)
+			}
 		})
 	}
 }

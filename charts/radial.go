@@ -3,6 +3,7 @@ package charts
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -61,8 +62,9 @@ func (o RadarOpts) build(e *env) *model {
 	visible := make([]int, 0, len(data))
 	hi := 0.0
 	for i, s := range data {
-		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), index: i})
-		if !e.hiddenAt(i) {
+		drawable := n >= 3 && slices.ContainsFunc(s.Values, finite)
+		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), drawable: drawable})
+		if drawable && !e.hiddenAt(i) {
 			visible = append(visible, i)
 			for _, v := range s.Values {
 				if finite(v) {
@@ -79,14 +81,14 @@ func (o RadarOpts) build(e *env) *model {
 		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
-	if o.Max > 0 {
+	if finite(o.Max) && o.Max > 0 {
 		hi = o.Max
 	}
 	if hi <= 0 {
 		hi = 1
 	}
 	rings, _, top, _ := niceExtent(0, hi, 4)
-	if o.Max > 0 {
+	if finite(o.Max) && o.Max > 0 {
 		top = o.Max
 	}
 	widest := 0.0
@@ -132,7 +134,7 @@ func (o RadarOpts) build(e *env) *model {
 			if k < len(s.Values) && finite(s.Values[k]) {
 				v = s.Values[k]
 			}
-			pts[k] = at2(k, math.Min(v, top))
+			pts[k] = at2(k, math.Max(0, math.Min(v, top)))
 			row[k] = cell{x: pts[k].x, y: pts[k].y, head: axes[k], line: name + ": " + fv(v), say: e.say(axes[k], name, fv(v)), series: i, index: k, val: v}
 		}
 		d := polyPath(pts)

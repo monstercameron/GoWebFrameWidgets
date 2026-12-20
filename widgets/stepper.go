@@ -2,11 +2,11 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -61,12 +61,6 @@ var (
 
 // Stepper walks through stages in order, one panel at a time.
 func Stepper(ctx context.Context, o StepperOpts) h.Node {
-	o.ID = o.ElementID(ctx, "steps")
-	o.Value = signal(o.Value, 0)
-	return perLocale(ctx, func(ctx context.Context) h.Node { return stepper(ctx, o) })
-}
-
-func stepper(ctx context.Context, o StepperOpts) h.Node {
 	if ds.Dev {
 		warn("Stepper", o.Common, o.problems())
 	}

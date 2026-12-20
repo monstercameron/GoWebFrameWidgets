@@ -108,7 +108,7 @@ func (o SelectOpts) problems() []string {
 	if o.OptionsFn != nil && (len(o.Options) > 0 || o.Searchable) {
 		p = append(p, "OptionsFn replaces Options and does not work with Searchable, so set only one of them")
 	}
-	if !o.Searchable && o.Placeholder.Zero() && o.Value != nil && o.Value.Peek() == "" && len(o.Options) > 0 && !hasValue(o.Options, "") {
+	if o.OptionsFn == nil && !o.Clearable && !o.Searchable && o.Placeholder.Zero() && o.Value != nil && o.Value.Peek() == "" && len(o.Options) > 0 && !hasValue(o.Options, "") {
 		p = append(p, "Value is empty and there is no Placeholder, so the browser shows the first option while Value stays empty")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
@@ -223,14 +223,22 @@ func dateExample(kind DateKind) string {
 func (o NumberFieldOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
 	switch {
-	case o.Value == nil:
+	case o.Value == nil && o.RawValue == nil:
 		p = append(p, nilSignal("Value", "rx.New(0.0)"))
+	case o.Value != nil && o.RawValue != nil:
+		p = append(p, "RawValue overrides Value, so Value is ignored")
+	}
+	switch {
+	case o.Min != nil && !finiteNumber(*o.Min), o.Max != nil && !finiteNumber(*o.Max):
+		p = append(p, "Min and Max must be finite")
 	case o.Min != nil && o.Max != nil && *o.Min > *o.Max:
 		p = append(p, "Min is greater than Max, so no value is valid")
-	default:
+	case o.RawValue == nil && o.Value != nil:
 		p = append(p, outside("Value", o.Value.Peek(), o.Min, o.Max)...)
 	}
-	if o.Step < 0 {
+	if !finiteNumber(o.Step) {
+		p = append(p, "Step must be finite, so 1 is used")
+	} else if o.Step < 0 {
 		p = append(p, "Step is negative, so 1 is used")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)

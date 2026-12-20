@@ -68,13 +68,14 @@ func (o PieOpts) build(e *env) *model {
 	names := make([]string, len(vals))
 	total := 0.0
 	for i, v := range vals {
+		var label kit.Text
 		if i < len(labels) {
-			names[i] = e.tx(labels[i])
-		} else {
-			names[i] = e.msg("ch.series", "n", strconv.Itoa(i+1))
+			label = labels[i]
 		}
-		m.legend = append(m.legend, legendItem{name: names[i], index: i})
-		if finite(v) && v > 0 && !e.hiddenAt(i) {
+		names[i] = e.name(label, i)
+		drawable := finite(v) && v > 0
+		m.legend = append(m.legend, legendItem{name: names[i], drawable: drawable})
+		if drawable && !e.hiddenAt(i) {
 			total += v
 		}
 	}
@@ -143,7 +144,7 @@ func (o PieOpts) build(e *env) *model {
 		}
 		share := e.percent(v / total)
 		row = append(row, cell{x: anchor.x, y: anchor.y, hl: d, head: names[i], line: fv(v) + " (" + share + ")",
-			say: e.say(names[i], "", fv(v)+", "+share), series: i, index: len(row), val: v})
+			say: e.say(names[i], "", fv(v)+", "+share), series: i, index: i, val: v})
 	}
 	if o.Donut && r0 > mt.big {
 		caption := e.tx(o.CenterLabel)
@@ -220,7 +221,6 @@ func (o SparklineOpts) build(e *env) *model {
 	if o.Title.Zero() {
 		name = e.msg("ch.value.col")
 	}
-	m.legend = []legendItem{{name: name, index: 0}}
 	m.table = tableData{corner: e.msg("ch.axis.x"), head: []string{name}}
 	pts := make([]Point, 0, len(vals))
 	for i, v := range vals {
@@ -251,7 +251,7 @@ func (o SparklineOpts) build(e *env) *model {
 			x = m.w - x
 		}
 		px[j] = pt{x, sy.at(p.Y)}
-		row[j] = cell{x: px[j].x, y: px[j].y, head: strconv.Itoa(int(p.X)), line: fv(p.Y), say: e.say(strconv.Itoa(int(p.X)), name, fv(p.Y)), index: j, val: p.Y}
+		row[j] = cell{x: px[j].x, y: px[j].y, head: strconv.Itoa(int(p.X)), line: fv(p.Y), say: e.say(strconv.Itoa(int(p.X)), name, fv(p.Y)), index: int(p.X) - 1, val: p.Y}
 	}
 	g := []h.Item{chSeries.Sheet(), seriesAttr(0)}
 	if o.Area {

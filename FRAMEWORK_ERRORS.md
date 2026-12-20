@@ -9,13 +9,24 @@ A test (`framework_errors_test.go`) fails when a file uses `syscall/js`,
 cannot see workarounds written in plain Go, so those rely on review.
 
 Entries FW-001 to FW-013 were found on GoWebFrameWerks v1.6.8, FW-014 to FW-017
-on v1.6.26, and the rest on v1.6.28. All of them were rechecked on v1.6.29.
+on v1.6.26, FW-018 to FW-023 on v1.6.28 and FW-024 onward on v1.6.29.
 Recheck them on every upgrade. Two problems found while building the charts and
 the new controls were fixed in the framework instead of worked around: keyed
 rows whose keys need URL escaping crashed the server render (v1.6.28), and the
 server formatted numbers differently from the browser (v1.6.29).
 Numbers are never reused: FW-011 (fixed in v1.6.26) and FW-016 (fixed in
-v1.6.27) are gone with their workarounds.
+v1.6.27) are gone with their workarounds. FW-021 was retired after verifying
+that nested `css.AttrSel` rules already match both attributes on one element.
+
+Rechecked on v1.7.0. Retired FW-003 (equivalent numeric edits), FW-007
+(clipboard writes in the user gesture), FW-010 (context menu clicks) and
+FW-018 (semantic HTML builders). NumberField still keeps editable text so
+forms can distinguish blank and incomplete input from zero.
+
+FW-019 was retired after finding `device.BindFiles`. Both file controls use a
+native file input. Its change binding exposes the actual selection, including
+files dropped on that input. [#61](https://github.com/monstercameron/GoWebFrameWerks/issues/61)
+still applies to arbitrary drop targets.
 
 ## FW-001: an event does not say whether a disclosure opened
 
@@ -33,29 +44,18 @@ v1.6.27) are gone with their workarounds.
 - **Workaround:** `querySelectorAll("[id]")` through `syscall/js`.
 - **Fixed by:** a duplicate-id warning in the framework's development build.
 
-## FW-003: numeric binding rewrites the field while it is typed in
-
-- **Where:** `kit/numberfield.go`
-- **Problem:** `h.BindFloatValue` writes the formatted number back whenever the
-  number changes and the text differs. Type `1.05` and delete the `5`: the text
-  `1.0` is replaced by `1`, and typing `7` then gives `17` instead of `1.07`.
-  Seen in Edge.
-- **Workaround:** `h.BindValue` on a string signal, synchronised with the number
-  by two `rx.WatchSync` watchers.
-- **Fixed by:** the binding leaving text alone while it parses to the same
-  number.
-
 ## FW-004: accessible widgets copy their labels once
 
-- **Where:** `kit/select.go`, `widgets/common.go` (`perLocale`: tabs, tree,
-  stepper and menus), `widgets/toast.go`, `widgets/command.go`
+- **Affected code** includes `kit/combo.go`, `widgets/common.go`,
+  `widgets/tree.go`, `widgets/toast.go` and `widgets/command.go`.
 - **Missing:** `a11y.Combobox`, `TreeView`, `Stepper`, `ProgressBar` and
   `ToastManager` take labels as plain strings, so they cannot follow a change of
   language.
-- **Workaround:** the searchable select, tabs, tree, stepper and menus are
-  rebuilt for each locale, so a tree forgets what was opened. The command
-  palette is built each time it opens. Raised toasts keep the language they were
-  made in.
+- **Workaround** — rebuild the option models for searchable controls and menus
+  on a language change. The command palette is built each time it opens. Tabs,
+  trees and steppers keep their models and bind the visible labels. Tree search
+  resolves mounted labels on each keypress. Toast cards retain the original
+  reactive text while the manager announces a snapshot when pushed.
 - **Fixed by:** label getters on those options.
 
 ## FW-005: no throttle that drops the later event
@@ -75,26 +75,14 @@ v1.6.27) are gone with their workarounds.
   leave or cancel.
 - **Fixed by:** a long-press event helper.
 
-## FW-007: the clipboard cannot be written from the click itself
+## FW-008: two properties are missing from the declaration parser
 
-- **Where:** `ds/clipboard.go`
-- **Problem:** `device.ClipboardWriteText` refuses to run inside an event
-  handler. Some browsers, Safari in particular, only allow the write while the
-  handler for a user's action is running.
-- **Workaround:** none. The write is started with `app.Go`, as the framework
-  requires. Copy has not been tried in Safari and may fail there.
-- **Fixed by:** a write that starts in the handler and reports later.
-
-## FW-008: typed CSS does not cover the properties used
-
-- **Where:** `ds/globals.go`
-- **Missing:** no typed helper for about half of the CSS properties this project
-  sets, among them `animation`, the logical insets, custom properties and
-  `outline-offset`.
-- **Workaround:** `ds.SX` and `ds.Decl` take declaration strings and compile
-  every one through `css.RawDecl`, including those that do have a typed helper.
-- **Fixed by:** typed helpers for the rest. Moving the covered declarations to
-  typed calls is possible today and has not been done.
+- [Framework issue #71](https://github.com/monstercameron/GoWebFrameWerks/issues/71)
+- **Where** — `ds/globals.go`
+- **Problem** — GoWebFrameWerks v1.7.0 rejects `field-sizing` for growing
+  text areas and `-webkit-touch-callout` for context menus.
+- **Workaround** — Only these properties use `css.RawDecl`. All other
+  declarations in `ds.Decl` go through `css.Decls`.
 
 ## FW-009: a popup cannot leave a transformed ancestor or stacking context
 
@@ -107,17 +95,6 @@ v1.6.27) are gone with their workarounds.
   sticky bar that overlaps it, is still misplaced or covered.
 - **Fixed by:** a popover or top-layer item, or positioning that accounts for
   the containing block.
-
-## FW-010: a context menu closes before its item is clicked
-
-- **Where:** `widgets/menu.go` (`ContextMenu`)
-- **Problem:** `a11y.ContextMenu.List` dismisses on a document `mousedown` and
-  relies on the list stopping propagation, which does not stop document
-  listeners. A mouse press on an item closes the menu first, so the item never
-  runs. Keyboard selection works. Seen in Edge.
-- **Workaround:** the popup takes `ContextMenu.Menu().Menu()`, whose dismissal
-  records presses that started inside.
-- **Fixed by:** `List` sharing the menu's inside-press check.
 
 ## FW-012: global CSS cannot style `body`
 
@@ -181,23 +158,6 @@ v1.6.27) are gone with their workarounds.
 - **Fixed by:** a LAN option for `fw dev` that serves the page without the MCP
   endpoint.
 
-## FW-018: no builders for `figure`, `figcaption`, `caption` and `kbd`
-
-- **Where:** `charts/frame.go`, `charts/gauge.go`, `charts/parts.go`,
-  `kit/kbd.go`, `widgets/snippet.go`
-- **Missing:** `h` has no `Figure`, `Figcaption`, `Caption` or `Kbd`.
-- **Workaround:** `h.Elem("figure", ...)` and the same for the others.
-- **Fixed by:** the four builders in `h`.
-
-## FW-019: a file input or drop gives only a count
-
-- **Where:** `widgets/filedrop.go`
-- **Missing:** `h.Event` exposes `FilesCount()` and `Value()` for files. There
-  is no name, size, type or content for each file.
-- **Workaround:** FileDrop reports a count and shows the browser's fake path
-  for the first file. It cannot list files or read them.
-- **Fixed by:** a typed file list on `h.Event` (name, size, type, and a reader).
-
 ## FW-020: no styling for a range thumb, and no pointer capture
 
 - **Where:** `kit/rangeslider.go`
@@ -207,14 +167,6 @@ v1.6.27) are gone with their workarounds.
 - **Workaround:** RangeSlider is two native range inputs laid over one track,
   with a drawn fill between the thumbs. The thumbs keep the browser's look.
 - **Fixed by:** typed thumb and track selectors, and `ElRef.CapturePointer`.
-
-## FW-021: an attribute selector takes one attribute
-
-- **Where:** `widgets/` styles that need two conditions
-- **Problem:** `css.AttrSel` refuses `,`, `[` and `]`, so a rule cannot match two
-  attributes at once.
-- **Workaround:** set one data attribute that combines both conditions.
-- **Fixed by:** an `AttrSel` that accepts a list of attribute tests.
 
 ## FW-022: a media rule takes only a query string
 
@@ -238,6 +190,7 @@ v1.6.27) are gone with their workarounds.
 
 ## FW-024: a menu item has no radio role
 
+- [Framework issue #70](https://github.com/monstercameron/GoWebFrameWerks/issues/70)
 - **Where:** `widgets/menu.go`, `MenuEntry.Radio`
 - **Problem:** `a11y.MenuItem` renders a checkable item with
   `role="menuitemcheckbox"` only, so an exclusive choice, which WAI-ARIA gives
@@ -246,3 +199,36 @@ v1.6.27) are gone with their workarounds.
   attributes when `Radio` is set, which replaces the role; `aria-checked` is the
   framework's.
 - **Fixed by:** a `Radio` (or `Role`) field on `a11y.MenuItem`.
+
+## FW-025 — Window changes copy every keyed row
+
+[`virtual.List` issue #68](https://github.com/monstercameron/GoWebFrameWerks/issues/68)
+tracks a full `RowsSnapshot` before slicing. In `widgets/virtuallist.go`,
+`virtual.ComputeRange` determines the viewport and `h.ForSlice` reads the
+visible keys plus overscan. Keep the window benchmark when switching back.
+Allocation per scroll should stay independent of collection length.
+
+## FW-026 — External tests cannot construct pointer events
+
+[`testkit` issue #69](https://github.com/monstercameron/GoWebFrameWerks/issues/69)
+tracks the internal type in `TestEl.DispatchEvent`. Chart tests use generic
+type inference to dispatch a zero-value event. Nonzero pointer coordinates
+need a public event snapshot or a pointer helper.
+
+Two other v1.6.29 findings affect framework maintenance. Avoid same-signal
+reads from an equality function ([#66](https://github.com/monstercameron/GoWebFrameWerks/issues/66)).
+The framework's own Wasm vet run includes a native-only navigation test
+([#67](https://github.com/monstercameron/GoWebFrameWerks/issues/67)).
+
+## FW-027 — The size report includes development imports
+
+[`fw size` issue #72](https://github.com/monstercameron/GoWebFrameWerks/issues/72)
+tracks the untagged dependency check in v1.7.0. To inspect the release
+client, run `GOOS=js GOARCH=wasm go list -tags production -deps ./cmd/client`.
+The release graph excludes `fmt`, `reflect` and `encoding/json/v2`.
+
+## FW-028 — Native tests cannot select files
+
+[`testkit` issue #73](https://github.com/monstercameron/GoWebFrameWerks/issues/73)
+tracks the missing driver for `device.BindFiles`. The Chromium suite exercises
+both controls with in-memory selections, including clearing and disabled input.

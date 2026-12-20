@@ -287,7 +287,7 @@ var (
 )
 
 // form renders one lab: preview and configuration side by side, then the code.
-func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(string)) h.Node {
+func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy copyCode) h.Node {
 	var fields []h.Item
 	fields = append(fields, labConfig.Sheet(), h.P(labHeading.Sheet(), kit.Msg("lab.config").Node(ctx)))
 	var order []string
@@ -325,7 +325,7 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 			h.Div(ds.RowBetween, h.P(labHeading.Sheet(), kit.Msg("lab.log").Node(ctx)),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "clear-" + l.id, Size: kit.SizeSm}, Variant: kit.Ghost, Label: kit.Msg("lab.clear"),
 					OnClick: func() { l.log.Set("") }})),
-			h.Pre(labLog.Sheet(), h.Aria("live", "off"), h.Text(l.log.Get)))}
+			h.Pre(labLog.Sheet(), h.TabIndex(0), h.Aria("live", "off"), h.Text(l.log.Get)))}
 
 	return h.Section(labHidden.Sheet(), h.BindAttr("data-hidden", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
 		h.Div(ds.ColStack,
@@ -342,14 +342,17 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 							return copyLabel(t)
 						}),
 						OnClick: func() {
-							copy(codeText(rx.Untracked()))
-							copied.Set(true)
-							if cancel != nil {
-								cancel()
-							}
-							cancel = rx.After(ctx, ds.Duration("--fw-delay-feedback"), func() { copied.Set(false) })
+							copy(codeText(rx.Untracked()), func(ok bool) {
+								copied.Set(ok)
+								if cancel != nil {
+									cancel()
+								}
+								if ok {
+									cancel = rx.After(ctx, ds.Duration("--fw-delay-feedback"), func() { copied.Set(false) })
+								}
+							})
 						}})),
-				h.Pre(labCode.Sheet(), h.Text(codeText))),
+				h.Pre(labCode.Sheet(), h.TabIndex(0), h.Text(codeText))),
 			l.apiTable(ctx)))
 }
 

@@ -86,7 +86,7 @@ func (l *themeLab) props(mode rx.Getter[string]) []h.Item {
 }
 
 // form is the theme lab's controls and the Go code of the configuration.
-func (l *themeLab) form(ctx context.Context, copy func(string)) h.Node {
+func (l *themeLab) form(ctx context.Context, copy copyCode) h.Node {
 	row := func(id, label string, sig *rx.Signal[string], ids []string) []h.Item {
 		opts := make([]kit.Option, len(ids))
 		for i, v := range ids {
@@ -120,8 +120,8 @@ func (l *themeLab) form(ctx context.Context, copy func(string)) h.Node {
 							l.fonts.Set(fresh.fonts.Peek())
 						}}),
 					kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "theme-copy", Size: kit.SizeSm}, Variant: kit.Secondary, Label: kit.Msg("lab.copy"),
-						OnClick: func() { copy(l.code(rx.Untracked())) }}))),
-			h.Pre(labCode.Sheet(), h.Code(h.Text(code)))))
+						OnClick: func() { copy(l.code(rx.Untracked()), nil) }}))),
+			h.Pre(labCode.Sheet(), h.TabIndex(0), h.Code(h.Text(code)))))
 }
 
 // code is the Go that sets up the chosen theme.

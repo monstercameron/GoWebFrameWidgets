@@ -194,20 +194,27 @@ func compareText(a, b string) int {
 // view filters by query and sorts by the column named sortBy.
 func view[T any](rows []T, columns []Column[T], query, sortBy string, descending bool) []T {
 	query = strings.ToLower(strings.TrimSpace(query))
-	out := make([]T, 0, len(rows))
-	for _, row := range rows {
-		match := query == ""
-		for _, c := range columns {
-			if !match && c.Value != nil {
-				match = strings.Contains(strings.ToLower(c.Value(row)), query)
+	if query == "" && sortBy == "" {
+		return rows
+	}
+	var out []T
+	if query == "" {
+		out = slices.Clone(rows)
+	} else {
+		out = make([]T, 0, len(rows))
+		for _, row := range rows {
+			for _, c := range columns {
+				if c.Value != nil && strings.Contains(strings.ToLower(c.Value(row)), query) {
+					out = append(out, row)
+					break
+				}
 			}
 		}
-		if match {
-			out = append(out, row)
-		}
+	}
+	if sortBy == "" {
+		return out
 	}
 	for _, c := range columns {
-		c := c
 		if c.ID != sortBy || c.Less == nil && c.Value == nil {
 			continue
 		}
@@ -232,16 +239,19 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	if ds.Dev {
 		warn("Table", o.Common, o.problems())
 	}
+	node, _ := table(ctx, o, nil, nil)
+	return node
+}
+
+func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], size *rx.Signal[string]) (h.Node, rx.Getter[int]) {
 	id := o.ElementID(ctx, "table")
-	rows := o.Rows
-	if rows == nil {
-		rows = rx.NewEqual([]T(nil), func(a, b []T) bool { return len(a) == 0 && len(b) == 0 })
+	if o.Rows == nil {
+		o.Rows = rx.NewEqual([]T(nil), nil)
 	}
-	query := signal(o.Query, "")
-	selected := sliceSignal(o.Selected)
-	key := o.Key
-	if key == nil {
-		key = func(row T) string {
+	o.Query = signal(o.Query, "")
+	o.Selected = sliceSignal(o.Selected)
+	if o.Key == nil {
+		o.Key = func(row T) string {
 			var b strings.Builder
 			for _, c := range o.Columns {
 				if c.Value != nil {
@@ -256,45 +266,36 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		dir = virtual.SortDesc
 	}
 	order := virtual.NewTableSort(o.SortBy, dir)
-	matching := func(t *rx.Track) []T {
-		st := order.State(t)
-		return view(rows.Get(t), o.Columns, query.Get(t), st.Column, st.Dir == virtual.SortDesc)
+	visible, count, nav := tableView(ctx, o, facets, size, order)
+	if o.Selection != SelectNone {
+		reconcileTableSelection(ctx, o)
 	}
-	var pager *virtual.Paginator
-	page := rx.New(1)
-	if o.PageSize > 0 {
-		pager = virtual.NewPaginator(ctx, virtual.PaginatorOptions{PageSize: o.PageSize, TotalItems: func(t *rx.Track) int { return len(matching(t)) }})
-		rx.WatchSync(ctx, func(t *rx.Track) { page.Set(pager.Page(t) + 1) })
-	}
-	visible := func(t *rx.Track) []T {
-		all := matching(t)
-		if pager == nil {
-			return all
+	selected := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) map[string]bool {
+		keys := o.Selected.Get(t)
+		set := make(map[string]bool, len(keys))
+		for _, k := range keys {
+			set[k] = true
 		}
-		from, to := pager.SliceRange(t)
-		return all[min(from, len(all)):min(to, len(all))]
-	}
+		return set
+	})
 	pick := func(keys []string) {
-		selected.Set(keys)
+		o.Selected.Set(keys)
 		if o.OnSelect != nil {
-			o.OnSelect(keys)
+			o.OnSelect(slices.Clone(keys))
 		}
 	}
-	toggle := func(k string) {
-		if o.IsDisabled(rx.Untracked()) {
+	choose := func(k string, on bool) {
+		if o.IsDisabled(rx.Untracked()) || selected.Peek()[k] == on {
 			return
 		}
-		now := selected.Peek()
-		has := slices.Contains(now, k)
+		now := o.Selected.Peek()
 		switch {
-		case o.Selection == SelectSingle && has:
-			pick(nil)
-		case o.Selection == SelectSingle:
+		case o.Selection == SelectSingle && on:
 			pick([]string{k})
-		case has:
-			pick(slices.DeleteFunc(slices.Clone(now), func(s string) bool { return s == k }))
-		default:
+		case on:
 			pick(append(slices.Clone(now), k))
+		default:
+			pick(slices.DeleteFunc(slices.Clone(now), func(s string) bool { return s == k }))
 		}
 	}
 	columns := len(o.Columns)
@@ -325,29 +326,22 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		every := func(t *rx.Track) bool {
 			shown, chosen := visible(t), selected.Get(t)
 			for _, row := range shown {
-				if !slices.Contains(chosen, key(row)) {
+				if !chosen[row.key] {
 					return false
 				}
 			}
 			return len(shown) > 0
 		}
-		box := []h.Item{tableCheck.Sheet(), h.Type("checkbox"), o.SizeAttr(), kit.Msg("wg.selectall").Attr(ctx, "aria-label"), h.BindAttr("checked", func(t *rx.Track) string {
-			if every(t) {
-				return "checked"
-			}
-			return ""
-		}), h.On("change", func(h.Event) {
-			on := !every(rx.Untracked())
-			next := slices.Clone(selected.Peek())
-			for _, row := range visible(rx.Untracked()) {
-				k := key(row)
-				next = slices.DeleteFunc(next, func(s string) bool { return s == k })
-				if on {
-					next = append(next, k)
+		box := []h.Item{tableCheck.Sheet(), h.Type("checkbox"), o.SizeAttr(), kit.Msg("wg.selectall").Attr(ctx, "aria-label"),
+			h.DisabledIf(func(t *rx.Track) bool { return o.IsDisabled(t) || len(visible(t)) == 0 }),
+			h.BindCheckedFn(every, func(on bool) {
+				if o.IsDisabled(rx.Untracked()) || every(rx.Untracked()) == on {
+					return
 				}
-			}
-			pick(next)
-		})}
+				if shown := visible(rx.Untracked()); len(shown) > 0 {
+					pick(selectTablePage(o.Selected.Peek(), shown, on))
+				}
+			})}
 		head = append(head, h.Th(tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Input(box...)))
 	case SelectSingle:
 		head = append(head, h.Th(tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-sticky", sticky), h.Span(ds.SrOnly, kit.Msg("wg.select").Node(ctx))))
@@ -369,7 +363,10 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			}
 			return ""
 		}))
-		head = append(head, h.Th(append(th, h.Button(sortButton.Sheet(), h.Type("button"), o.SizeAttr(), h.Click(func() {
+		head = append(head, h.Th(append(th, h.Button(sortButton.Sheet(), h.Type("button"), o.SizeAttr(), h.DisabledIf(o.Disabled), h.Click(func() {
+			if o.IsDisabled(rx.Untracked()) {
+				return
+			}
 			order.Toggle(c.ID)
 			if o.OnSort != nil {
 				st := order.State(rx.Untracked())
@@ -386,17 +383,12 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		}))))...))
 	}
 
-	body := h.ForSlice(visible, key, func(a, b T) bool {
-		for _, c := range o.Columns {
-			if c.Value != nil && c.Value(a) != c.Value(b) {
-				return false
-			}
-		}
-		return true
-	}, func(ctx context.Context, item rx.Read[T], at rx.Read[int]) h.Node {
-		row := item.Peek()
-		k := key(row)
-		chosen := func(t *rx.Track) bool { return slices.Contains(selected.Get(t), k) }
+	body := h.ForSlice(visible, func(r tableRecord[T]) string { return r.key }, func(a, b tableRecord[T]) bool {
+		// Equal keys in the same snapshot are the same row, even after a sort.
+		return a.source == b.source
+	}, func(ctx context.Context, item rx.Read[tableRecord[T]], at rx.Read[int]) h.Node {
+		k := item.Peek().key
+		chosen := func(t *rx.Track) bool { return selected.Get(t)[k] }
 		tr := []h.Item{tableRow.Sheet(), as("row"), h.Attr("data-stack", stack)}
 		if o.Striped {
 			tr = append(tr, h.BindAttr("data-stripe", flag(func(t *rx.Track) bool { return at.Get(t)%2 == 1 })))
@@ -405,31 +397,46 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			tr = append(tr, h.BindAttr("aria-selected", flag(chosen)))
 		}
 		if o.OnRowClick != nil {
-			tr = append(tr, h.Attr("data-clickable", "true"), h.TabIndex(0), h.Click(func() { o.OnRowClick(row) }), h.OnKeyDown(func(e h.Event) {
-				if e.Key() == "Enter" {
-					e.PreventDefault()
-					o.OnRowClick(row)
-				}
-			}))
+			enabled := func(t *rx.Track) bool { return !o.IsDisabled(t) }
+			tr = append(tr, h.BindAttr("data-clickable", flag(enabled)), h.BindAttr("aria-disabled", flag(o.IsDisabled)),
+				h.BindAttr("tabindex", func(t *rx.Track) string {
+					if enabled(t) {
+						return "0"
+					}
+					return "-1"
+				}),
+				h.Click(func() {
+					if enabled(rx.Untracked()) {
+						o.OnRowClick(item.Peek().value)
+					}
+				}), h.OnKeyDown(func(e h.Event) {
+					if e.Key() == "Enter" && enabled(rx.Untracked()) {
+						e.PreventDefault()
+						o.OnRowClick(item.Peek().value)
+					}
+				}))
 		}
 		if o.Selection != SelectNone {
 			kind := "checkbox"
 			if o.Selection == SelectSingle {
 				kind = "radio"
 			}
-			name := ""
-			if len(o.Columns) > 0 && o.Columns[0].Value != nil {
-				name = o.Columns[0].Value(row)
+			label := func(t *rx.Track) string {
+				name := k
+				if len(o.Columns) > 0 && o.Columns[0].Value != nil {
+					name = o.Columns[0].Value(item.Get(t).value)
+				}
+				return kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)(t)
 			}
-			tr = append(tr, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Input(tableCheck.Sheet(), h.Type(kind), h.Attr("data-size", "md"), h.BindAttr("aria-label", kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)),
-				h.BindAttr("checked", func(t *rx.Track) string {
-					if chosen(t) {
-						return "checked"
-					}
-					return ""
-				}),
-				h.On("click", func(e h.Event) { e.StopPropagation() }),
-				h.On("change", func(h.Event) { toggle(k) }))))
+			tr = append(tr, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack),
+				h.Input(tableCheck.Sheet(), h.Type(kind), o.SizeAttr(), h.DisabledIf(o.Disabled),
+					h.BindAttr("aria-label", label), h.BindCheckedFn(chosen, func(on bool) { choose(k, on) }),
+					h.OnClick(func(e h.Event) { e.StopPropagation() }),
+					h.OnKeyDown(func(e h.Event) {
+						if e.Key() == "Enter" {
+							e.StopPropagation()
+						}
+					}))))
 		}
 		for _, c := range o.Columns {
 			align := c.Align
@@ -455,12 +462,19 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			td = append(td, h.Attr("data-align", string(align)))
 			switch {
 			case c.Cell != nil:
-				td = append(td, c.Cell(ctx, row))
-			case c.Value != nil && c.Look == LookCode:
-				// The name is code, so it is marked up as code; the cell keeps its own line.
-				td = append(td, h.Code(tableCode.Sheet(), h.T(c.Value(row))))
+				// Cell takes a value, so only its subtree needs a fresh owner on a
+				// source update. Keep the row, focus target and plain cells mounted.
+				td = append(td, h.Key(func(t *rx.Track) *tableSnapshot[T] {
+					return item.Get(t).source
+				}, func(ctx context.Context, _ *tableSnapshot[T]) h.Node {
+					return c.Cell(ctx, item.Peek().value)
+				}))
 			case c.Value != nil:
-				td = append(td, h.T(c.Value(row)))
+				value := h.Text(func(t *rx.Track) string { return c.Value(item.Get(t).value) })
+				if c.Look == LookCode {
+					value = h.Code(tableCode.Sheet(), value)
+				}
+				td = append(td, value)
 			}
 			if c.RowHeader {
 				tr = append(tr, h.Th(td...))
@@ -475,10 +489,10 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		empty = kit.Msg("wg.nodata")
 	}
 	loading := func(t *rx.Track) bool { return o.Loading != nil && o.Loading(t) }
-	status := h.If(func(t *rx.Track) bool { return loading(t) || len(matching(t)) == 0 }, func(ctx context.Context) h.Node {
+	status := h.If(func(t *rx.Track) bool { return loading(t) || count(t) == 0 }, func(ctx context.Context) h.Node {
 		return h.Tr(as("row"), h.Td(tableNone.Sheet(), as("cell"), h.Attr("colspan", strconv.Itoa(columns)), h.Role("status"), h.Text(func(t *rx.Track) string {
 			if loading(t) {
-				return kit.Msg("wg.loading").Resolve(ctx)
+				return kit.Msg("wg.loading").Getter(ctx)(t)
 			}
 			return empty.Getter(ctx)(t)
 		})))
@@ -499,21 +513,13 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	if !name.Zero() {
 		wrap = append(wrap, name.Attr(ctx, "aria-label"))
 	}
-	items := []h.Item{root.Sheet(), h.ID(id), o.SizeAttr()}
-	items = append(items, o.Attrs...)
+	items := box(ctx, o.Common, id, root.Sheet())
 	items = append(items, hint(ctx, o.Common, id))
 	if o.Searchable {
 		items = append(items, kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Msg("wg.search")},
-			Value: query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true}))
+			Value: o.Query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true}))
 	}
 	items = append(items, h.Div(append(wrap, h.Table(table...))...))
-	if pager != nil {
-		items = append(items, Pagination(ctx, PaginationOpts{Common: inner(o.Common), Page: page, PagesFn: func(t *rx.Track) int { return pager.TotalPages(t) }, OnChange: func(n int) {
-			pager.GoTo(n - 1)
-			if o.OnPage != nil {
-				o.OnPage(n)
-			}
-		}}))
-	}
-	return o.Themed(h.Div(items...), true)
+	items = append(items, nav)
+	return o.Themed(h.Div(items...), true), count
 }

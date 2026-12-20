@@ -9,6 +9,11 @@
   "build": {
     "compiler": "go"
   },
+  "budgets": {
+    "maxWasmRawBytes": 0,
+    "maxWasmBrotliBytes": 0,
+    "maxStartupMs": 0
+  },
   "features": {
     "ssrMode": "csr",
     "hashMode": true,

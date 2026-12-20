@@ -59,8 +59,9 @@ func (b *barChart) build(e *env) *model {
 	fv := b.format
 	visible := make([]int, 0, len(data))
 	for i, s := range data {
-		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), index: i})
-		if !e.hiddenAt(i) {
+		drawable := slices.ContainsFunc(s.Values, finite)
+		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), drawable: drawable})
+		if drawable && !e.hiddenAt(i) {
 			visible = append(visible, i)
 		}
 	}
@@ -102,6 +103,9 @@ func (b *barChart) build(e *env) *model {
 		lo, hi = math.Min(lo, neg), math.Max(hi, pos)
 	}
 	for _, a := range b.annots {
+		if !finite(a.At) || !finite(a.To) {
+			continue
+		}
 		lo, hi = math.Min(lo, a.At), math.Max(hi, math.Max(a.At, a.To))
 	}
 	if b.domain.set() {
@@ -272,7 +276,7 @@ func (b *barChart) describe(e *env, data []Values) string {
 			}
 		}
 	}
-	if n == 0 {
+	if n == 0 || !finite(lo) {
 		return e.msg("ch.empty")
 	}
 	return e.msg("ch.auto.series", "kind", e.msg("ch.kind."+b.kind), "series", strconv.Itoa(len(data)), "n", strconv.Itoa(n), "min", e.value(lo), "max", e.value(hi))
@@ -362,16 +366,25 @@ func bins(samples []float64, want int) (edges []float64, counts []float64) {
 	if want <= 0 {
 		want = min(max(int(math.Ceil(math.Log2(float64(len(kept)))))+1, 4), 30)
 	}
+	want = min(want, 200)
 	if hi == lo {
 		hi = lo + 1
 	}
 	step := niceStep(hi-lo, want)
 	start := clean(math.Floor(lo/step)*step, step)
-	for v := start; v < hi+step*0.999; v = clean(v+step, step) {
-		edges = append(edges, v)
-		if v >= hi {
-			break
+	// At large offsets even a finite step can round back to the same edge.
+	// Fall back to a single bin if the requested precision is unavailable.
+	edges = []float64{start}
+	for v := start; v < hi; {
+		next := clean(v+step, step)
+		if !finite(next) || next <= v || len(edges) > 2*want+1 {
+			return []float64{lo, hi}, []float64{float64(len(kept))}
 		}
+		edges = append(edges, next)
+		v = next
+	}
+	if len(edges) < 2 {
+		return []float64{lo, hi}, []float64{float64(len(kept))}
 	}
 	counts = make([]float64, len(edges)-1)
 	for _, v := range kept {

@@ -52,6 +52,25 @@ func rebuildOnLocale(ctx context.Context, build func(ctx context.Context) h.Node
 		func(ctx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node { return build(ctx) })
 }
 
+// syncSelection keeps a committed value separate from the user's in-progress
+// query. Only a change to the external selection should replace the query.
+func syncSelection(ctx context.Context, cb *a11y.Combobox, value *rx.Signal[string], shown func(string) string, disabled rx.Getter[bool]) {
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		v := value.Get(t)
+		cb.SelectedSignal().Set(v)
+		cb.QuerySignal().Set(shown(v))
+	})
+	if disabled != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if disabled(t) {
+				cb.Close()
+				cb.ActiveIndexSignal().Set(-1)
+				cb.QuerySignal().Set(shown(value.Peek()))
+			}
+		})
+	}
+}
+
 // panel is the popup list and the status text that announces an empty result.
 func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.Node {
 	cb := l.cb

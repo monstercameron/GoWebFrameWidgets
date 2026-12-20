@@ -290,6 +290,21 @@ func (o ListOpts) problems() []string {
 	return append(p, duplicated("ListItem", ids)...)
 }
 
+func (o VirtualListOpts) problems() []string {
+	p := named(o.Label, o.AriaLabel)
+	if o.Items == nil {
+		p = append(p, "Items is nil; supply a keyed list using ListItem.ID")
+	} else if it, ok := o.Items.PeekAt(0); ok {
+		if _, keyed := o.Items.Peek(it.ID); it.ID == "" || !keyed {
+			p = append(p, "key Items by non-empty ListItem.ID")
+		}
+	}
+	if o.Rows < 0 || o.Overscan < 0 {
+		p = append(p, "Rows and Overscan must be non-negative")
+	}
+	return p
+}
+
 func (o CarouselOpts) problems() []string {
 	p := named(o.Label, o.AriaLabel)
 	if len(o.Slides) == 0 {

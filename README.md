@@ -3,13 +3,13 @@
 [![CI](https://github.com/monstercameron/GoWebFrameWidgets/actions/workflows/ci.yml/badge.svg)](https://github.com/monstercameron/GoWebFrameWidgets/actions/workflows/ci.yml)
 
 **[Live demo](https://monstercameron.github.io/GoWebFrameWidgets/)** (a WebAssembly
-download of about 2 MB compressed, so give the first load a moment)
+download that includes every lab, code generator and catalogue)
 
 ![The widget lab: a table preview beside its parameters](docs/widgets.png)
 
 A configurable component library for
 [GoWebFrameWerks](https://github.com/monstercameron/GoWebFrameWerks): 27
-controls, 55 widgets and 11 charts, all in Go compiled to WebAssembly, styled
+controls, 57 widgets and 11 charts, all in Go compiled to WebAssembly, styled
 only from design tokens and animated only with the framework's native `anim`
 package. One `ds.Config` retunes all of them, and an application pays only for
 the components it renders.
@@ -23,14 +23,13 @@ an agent reading the page can see everything each component can do.
   token in light, dark and high-contrast modes. Click a token to copy it.
 - **Controls** (`/controls`): the 27 form and settings controls of `kit`, beside
   a theme playground that writes the `ds.Config` code for what you pick.
-- **Widgets** (`/widgets`): the 55 widgets, filterable by kind: overlays,
+- **Widgets** (`/widgets`): the 57 widgets, filterable by kind: overlays,
   navigation, input, feedback, data and layout, including the pieces a whole
   documentation site is made of.
 - **Charts** (`/charts`): the 11 SVG charts of `charts`, with data presets.
 
-Everything is translated into English, Spanish and Arabic (right to left), works
-from 320 px to 2560 px, by keyboard and with a screen reader, and follows the
-visitor's light, dark or high-contrast setting.
+The interface supports English, Spanish and Arabic (right to left), keyboard
+navigation, reduced motion and light, dark and high-contrast themes.
 
 ## Use it in your app
 
@@ -84,7 +83,7 @@ func NewApp() *app.App {
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.
 - Build with `-tags production` to leave the development warnings out.
-- Needs GoWebFrameWerks v1.6.29 or newer; `go get` raises yours if it is older.
+- Needs GoWebFrameWerks v1.7.0 or newer; `go get` raises yours if it is older.
 
 ### Widgets
 
@@ -114,7 +113,7 @@ return h.Main(
 | Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `TagInput`, `FileDrop`, `CopyField`, `ModeToggle` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar` |
-| Data | `DataTable`, `Table`, `List`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock` |
+| Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock` |
 | Layout | `AppShell`, `Container`, `Stack`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -123,6 +122,54 @@ text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
 `CheckboxGroup`, `RadioGroup`, `Switch`, `Segmented`, `ToggleGroup`, `Chip`,
 `Slider`, `RangeSlider`, `Rating`, `PinInput`, `Fieldset`, `Disclosure`,
 `Progress`, `Meter` and `Kbd`.
+
+### Large lists and controlled fields
+
+`VirtualList` renders a window of fixed-height, single-line options. Supply a
+unique ID without whitespace for each item. Pass `Rows` and `Overscan` to
+change the defaults of six visible rows and three extra rows on each side.
+
+```go
+items := rx.NewKeyedListEqual(rows, func(r widgets.ListItem) string { return r.ID }, nil)
+selection := rx.New("")
+list := widgets.VirtualList(ctx, widgets.VirtualListOpts{
+    Label: kit.Lit("Instruments"), Items: items, Selected: selection,
+    OnActivate: func(id string) { openInstrument(id) },
+})
+```
+
+Arrow keys, Home, End, Page Up, Page Down and type-ahead move focus. Space
+selects. Enter selects and activates. For sortable columns use `DataTable`.
+Filtering and paging retain selected IDs. Removing a row removes its selection.
+
+- Set `SelectOpts.Clearable` to offer a reset button in native and searchable selects.
+- Use `NumberFieldOpts.RawValue` with an `*rx.Signal[string]` for optional
+  numbers or to retain trailing zeros. It takes precedence over `Value`.
+  `OnInput` receives edits, including clearing. `OnChange` reports valid commits.
+- Set `AppShellOpts.Embedded` inside an existing page to avoid a second main landmark.
+
+### File selection
+
+`kit.FileFieldOpts` and `widgets.FileDropOpts` both support `Name` for
+multipart forms. Use `OnChange` for the count and `OnFiles` for the actual
+selection. Import `github.com/monstercameron/GoWebFrameWerks/web/device`.
+
+```go
+selected := rx.NewEqual([]device.File(nil), nil)
+field := widgets.FileDrop(ctx, widgets.FileDropOpts{
+    Name: "readings", Title: kit.Lit("Attach readings"),
+    Multiple: true, Accept: ".csv,text/csv",
+    OnFiles: func(files []device.File) {
+        // An empty selection clears any previous files.
+        selected.Set(files)
+    },
+})
+```
+
+The browser supplies the name, type, size and last modified time without
+reading file contents. Check size before reading and call `file.Bytes(ctx)`
+outside the event handler, for example in `app.Go`. Validate uploads again
+on the server. `Accept` is a picker hint.
 
 ### Charts
 
@@ -163,7 +210,7 @@ Every component follows the same shape, so one example teaches them all:
 Requirements: Go 1.25 or newer, and a Chromium, Firefox or Safari browser.
 
 ```sh
-go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.6.29
+go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.7.0
 fw dev        # builds the client and serves http://127.0.0.1:3000
 ```
 
@@ -194,9 +241,34 @@ go vet ./...
 GOOS=js GOARCH=wasm go vet ./...
 GOOS=js GOARCH=wasm go build ./...
 go test ./...
+go test -race ./...
+go test -tags production ./...
 fw vet
 fw doclint
 ```
+
+Run the browser suite on a production build with Node 24 or newer. Its npm
+dependencies are isolated from the Go modules.
+
+```sh
+fw build --profile release
+go build -tags production -o tests/browser/server ./cmd/server
+cd tests/browser
+npm ci
+npx playwright install chromium --only-shell
+npm test
+```
+
+Set `WIDGET_URL` to an existing local server to skip startup, or
+`WIDGET_SERVER` to a compiled server path. `CHROMIUM_PATH` selects an installed
+Chromium binary. The suite tests real Wasm interactions, keyboard focus,
+console errors and layout at 375, 768, 1280 and 1920 px in all three themes
+and languages. A separate mobile axe scan checks WCAG 2.1 A/AA rules.
+Manual assistive technology testing remains necessary.
+
+The showcase downloads one binary for all routes. Filtered URLs defer
+unmatched previews until they first become visible. CI reports raw and
+compressed sizes for reference.
 
 The full definition of done, including the browser checks, is in
 [AGENTS.md](AGENTS.md#15-definition-of-done).
@@ -210,7 +282,7 @@ The full definition of done, including the browser checks, is in
 | [`widgets`](widgets) | The widget library: overlays, menus, navigation, feedback, data, layout and forms, built from `kit` and the framework's `a11y` models, animated through `anim`. |
 | [`pages`](pages) | The Design tokens page, the control lab and the widget lab, plus their message catalogue. |
 | [`ui`](ui) | The application: routes, the top bar (built from `kit`), the news ledger and the merged i18n bundle. |
-| [`version`](version) | The semantic version, `0.13.0`. |
+| [`version`](version) | The semantic version, `0.14.0`. |
 | `cmd/`, `assets.go` | The client and server entry points, the static-hosting client (`cmd/pages`) and the embedded `dist`. |
 
 Dependencies point one way: `ds` ← `kit` ← `widgets` ← `pages` ← `ui`.
@@ -242,7 +314,7 @@ Dependencies point one way: `ds` ← `kit` ← `widgets` ← `pages` ← `ui`.
   it.
 
 The complete rules, including the design language, accessibility target,
-performance budgets and release process, are in [AGENTS.md](AGENTS.md).
+performance guidance and release process, are in [AGENTS.md](AGENTS.md).
 Places where the framework falls short are logged in
 [FRAMEWORK_ERRORS.md](FRAMEWORK_ERRORS.md).
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -68,13 +69,14 @@ func (t Text) Resolve(ctx context.Context) string {
 
 // fallbacks are the catalogues that stand in, in English, for keys an app has
 // not merged, by key prefix.
-var fallbacks = map[string]func(locale string) map[string]string{"kit.": Catalog}
+var fallbacks = map[string]func() map[string]string{"kit.": sync.OnceValue(CatalogEN)}
 
 // Fallback lets the English text of a package's catalogue stand in for its keys
 // under prefix when the app has not merged it, so the screen shows words and not
-// keys. Call it from an init function.
+// keys. Call it from an init function. The English catalogue is read once,
+// on first use, so a missing bundle does not rebuild it for every label.
 func Fallback(prefix string, catalog func(locale string) map[string]string) {
-	fallbacks[prefix] = catalog
+	fallbacks[prefix] = sync.OnceValue(func() map[string]string { return catalog("en") })
 }
 
 // shownText is what a catalogue lookup puts on screen. A missing message gives
@@ -88,7 +90,7 @@ func shownText(key, got string, args []i18n.Arg) string {
 		if !strings.HasPrefix(key, prefix) {
 			continue
 		}
-		if s, ok := catalog("en")[key]; ok {
+		if s, ok := catalog()[key]; ok {
 			for _, a := range args {
 				s = strings.ReplaceAll(s, "{"+a.Key+"}", a.Value)
 			}

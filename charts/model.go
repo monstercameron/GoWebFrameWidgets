@@ -23,8 +23,8 @@ type cell struct {
 
 // legendItem is one legend button.
 type legendItem struct {
-	name  string
-	index int
+	name     string
+	drawable bool
 }
 
 // tableData is the accessible data table.
@@ -79,6 +79,9 @@ func (m *model) KeyString() string { return strconv.Itoa(m.seq) }
 func (m *model) legendKey() string {
 	var b strings.Builder
 	for _, it := range m.legend {
+		if it.drawable {
+			b.WriteByte(1)
+		}
 		b.WriteString(it.name)
 		b.WriteByte(0)
 	}

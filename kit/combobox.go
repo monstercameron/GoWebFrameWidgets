@@ -85,14 +85,7 @@ func (o ComboboxOpts) build(ctx context.Context, id string, common []h.Item) h.N
 	list := &comboList{cb: cb, noResults: o.NoResults}
 	query := cb.QuerySignal()
 
-	// A value set by code shows in the field.
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		v := o.Value.Get(t)
-		if want := shown(v); query.Peek() != want {
-			query.Set(want)
-		}
-		cb.SelectedSignal().Set(v)
-	})
+	syncSelection(ctx, cb, o.Value, shown, o.Disabled)
 	// accept turns what is typed into the value: the option with that label, or
 	// the text when that is allowed, or nothing when the field was emptied.
 	accept := func() {

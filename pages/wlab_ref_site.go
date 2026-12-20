@@ -30,6 +30,7 @@ var siteRef = map[string][]refRow{
 		{"Note", "kit.Text", "none", "Small print under the block.", ""},
 	},
 	"appshell": {
+		{"Embedded", "bool", "false", "Fit inside another page without creating a second main landmark.", ""},
 		{"Header", bodyFn, "nil", "Usually a NavBar.", "header"},
 		{"Side", bodyFn, "nil", "Usually a NavRail.", "side"},
 		{"Main", bodyFn, "nil", "The page content, inside the main landmark.", ""},
@@ -174,13 +175,15 @@ var siteRef = map[string][]refRow{
 		{"OnActivate", "func(string)", "nil", "Enter or a double click on an item.", ""},
 	},
 	"filedrop": {
+		{"Name", "string", `""`, "Field name in a multipart form.", ""},
+		{"OnFiles", "func([]device.File)", "nil", "Dropped or selected files in order. Empty on clear.", ""},
 		{"Title", "kit.Text", "none", "The heading of the zone.", ""},
 		{"Prompt", "kit.Text", `"Drop files here, or press to choose"`, "What to do.", ""},
 		{"Accept", "string", `""`, "File types, such as image/*,.pdf.", ""},
 		{"Multiple", "bool", "false", "More than one file.", ""},
 		{"Required", "bool", "false", "A form needs a file here.", ""},
 		{"Icon", "string", `""`, "A glyph above the words.", ""},
-		{"OnChange", "func(int)", "nil", "Files were dropped or chosen; the count only, as the framework gives no more.", ""},
+		{"OnChange", "func(int)", "nil", "Number of files dropped or chosen.", ""},
 	},
 	"daterange": {
 		{"Label", "kit.Text", "none", "Names the picker.", ""},

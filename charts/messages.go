@@ -1,25 +1,29 @@
 package charts
 
-import "github.com/monstercameron/GoWebFrameWidgets/kit"
+import (
+	"maps"
+
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
 
 // init lets the English text stand in for the chart strings when an application
 // has not merged Catalog into its bundle.
-func init() { kit.Fallback("ch.", func(string) map[string]string { return CatalogEN() }) }
+func init() { kit.Fallback("ch.", func(string) map[string]string { return messagesEN }) }
 
-// CatalogEN returns only the English chart strings. An English-only program
+// CatalogEN returns a copy of the English chart strings. An English-only program
 // that merges it instead of Catalog links no other locale's table.
-func CatalogEN() map[string]string { return messagesEN }
+func CatalogEN() map[string]string { return maps.Clone(messagesEN) }
 
-// Catalog returns the chart strings for a locale. Merge it into the
+// Catalog returns a copy of the chart strings for a locale. Merge it into the
 // application's i18n bundle.
 func Catalog(locale string) map[string]string {
 	switch locale {
 	case "es":
-		return messagesES
+		return maps.Clone(messagesES)
 	case "ar":
-		return messagesAR
+		return maps.Clone(messagesAR)
 	}
-	return messagesEN
+	return CatalogEN()
 }
 
 var messagesEN = map[string]string{

@@ -1,0 +1,294 @@
+import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
+import { mkdtemp, rm, rmdir, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createRequire } from "node:module"
+import { setTimeout as delay } from "node:timers/promises"
+import { chromium } from "playwright"
+
+const require = createRequire(import.meta.url)
+const baseURL = process.env.WIDGET_URL || "http://127.0.0.1:34781"
+const routes = ["/widgets", "/controls", "/charts", "/"]
+const errors = []
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+const server = process.env.WIDGET_URL ? null : spawn(process.env.WIDGET_SERVER || "./server", [], {
+  env: { ...process.env, ADDR: new URL(baseURL).host },
+  windowsHide: true, stdio: "inherit",
+})
+
+async function ready() {
+  if (!server) return
+  for (let i = 0; i < 100; i++) {
+    assert.equal(server.exitCode, null, "Showcase server exited before startup")
+    const response = await fetch(new URL("/readyz", baseURL)).catch(() => null)
+    if (response?.ok) return
+    await delay(100)
+  }
+  assert.fail("Showcase server failed readiness check")
+}
+
+async function open(page, path) {
+  const response = await page.goto(path)
+  assert.equal(response.status(), 200, path)
+  await page.waitForFunction(() => window.__FW_WASM_READY__ === true)
+  assert.equal(await page.locator("main").count(), 1, path)
+  assert.equal(await page.locator("h1").count(), 1, path)
+  const repeated = await page.evaluate(() => {
+    const ids = new Set()
+    const duplicates = []
+    for (const { id } of document.querySelectorAll("[id]")) {
+      if (ids.has(id)) duplicates.push(id)
+      ids.add(id)
+    }
+    return duplicates
+  })
+  assert.deepEqual(repeated, [], path + " duplicate IDs")
+}
+
+// Synthetic drop listeners cannot exercise the native file input default action.
+async function dropFile(page, input) {
+  const dir = await mkdtemp(join(tmpdir(), "widget-drop-"))
+  const fixture = join(dir, "measurement.csv")
+  try {
+    await writeFile(fixture, "a,b")
+    await input.scrollIntoViewIfNeeded()
+    const box = await input.boundingBox()
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    const session = await page.context().newCDPSession(page)
+    try {
+      for (const type of ["dragEnter", "dragOver", "drop"]) {
+        await session.send("Input.dispatchDragEvent", {
+          type, x, y, data: { items: [], files: [fixture], dragOperationsMask: 1 },
+        })
+      }
+    } finally {
+      await session.detach()
+    }
+    await page.locator("#demo-filedrop-sum").getByText("measurement.csv", { exact: true }).waitFor()
+    await input.setInputFiles([])
+  } finally {
+    await rm(fixture, { force: true })
+    await rmdir(dir)
+  }
+}
+
+async function fileSelection(page, inputID, lab, name) {
+  const input = page.locator("#" + inputID)
+  const log = page.locator("#clear-" + lab).locator("xpath=../..").locator("pre")
+  assert.equal(await input.getAttribute("name"), name)
+  if (lab === "filedrop") {
+    await dropFile(page, input)
+    assert.match(await log.innerText(), /OnFiles\("measurement.csv" 3 B/)
+  }
+  const file = { name: "Δ.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") }
+  await input.setInputFiles([file, { ...file, buffer: Buffer.alloc(0) }])
+  const entries = await log.innerText()
+  assert.match(entries, /OnFiles\("Δ.csv" 3 B text\/csv, "Δ.csv" 0 B text\/csv\)/)
+  assert.match(entries, /OnChange\(2\)/)
+  await input.setInputFiles([file])
+  if (lab === "filedrop") {
+    assert.equal(await page.locator("#demo-filedrop-sum").innerText(), "Δ.csv")
+  }
+  await input.setInputFiles([])
+  assert.match(await log.innerText(), /OnFiles\(\)[\s\S]*OnChange\(0\)/)
+  const disabled = page.locator("#param-" + lab + "-disabled")
+  await disabled.click()
+  assert.ok(await input.isDisabled())
+  const before = await log.innerText()
+  await input.dispatchEvent("change")
+  assert.equal(await log.innerText(), before)
+  await disabled.click()
+  assert.ok(await input.isEnabled())
+}
+
+async function interactions(page) {
+  const $ = selector => page.locator(selector)
+  await open(page, "/widgets?q=VirtualList")
+  // Exercise both permission outcomes without changing the system clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(text) {
+          if (window.copiedCode) throw new DOMException("Denied", "NotAllowedError")
+          window.copiedCode = text
+        },
+      },
+    })
+  })
+  const copy = $("#copy-virtuallist")
+  await copy.click()
+  await page.getByText("Code copied", { exact: true }).first().waitFor()
+  assert.match(await page.evaluate(() => window.copiedCode), /widgets\.VirtualList\(/)
+  await copy.click()
+  await page.getByText(/Could not copy/).first().waitFor()
+  assert.equal((await copy.innerText()).trim(), "Copy code")
+  const list = $("#demo-virtuallist")
+  const search = $("#wb-search")
+  assert.equal(await $("#demo-form").count(), 0)
+  assert.equal(await list.getByRole("option").count(), 9)
+  await list.press("ArrowDown")
+  assert.equal(await list.getAttribute("aria-activedescendant"), "demo-virtuallist-option-3")
+  assert.ok(await list.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"))
+  await list.press("End")
+  await list.press("Enter")
+  const last = $("#demo-virtuallist-option-10000")
+  await last.waitFor()
+  assert.equal(await last.getAttribute("aria-selected"), "true")
+  assert.ok(await last.evaluate(el => {
+    const box = el.closest("[role=listbox]").getBoundingClientRect()
+    const row = el.getBoundingClientRect()
+    return row.top >= box.top - 1 && row.bottom <= box.bottom + 1
+  }), "Last option should be in the viewport")
+  assert.ok(await list.getByRole("option").count() <= 13)
+  await search.fill("Form")
+  await $("#demo-form").waitFor()
+  const range = $("#demo-form-range")
+  await range.fill("")
+  await range.press("-")
+  assert.ok(await range.evaluate(el => el.validity.badInput))
+  await range.press("Enter")
+  assert.equal(await range.getAttribute("aria-invalid"), "true")
+  await range.fill("")
+  await range.press("Backspace")
+  await range.press("Enter")
+  assert.equal(await range.getAttribute("aria-invalid"), "false")
+  await search.fill("")
+  await last.waitFor()
+  await fileSelection(page, "demo-filedrop-input", "filedrop", "readings")
+  assert.equal(await last.getAttribute("aria-selected"), "true")
+  await list.press("Home")
+  await $("#demo-virtuallist-option-1").waitFor()
+  const box = $("#demo-datatable tbody input").first()
+  await box.check()
+  assert.ok(await box.evaluate(el => document.activeElement === el))
+  await $("#demo-datatable-f-state").selectOption({ index: 1 })
+  await $("#demo-datatable-f-state").selectOption({ index: 0 })
+  assert.ok(await box.isChecked())
+  await $("#demo-toaster-show").click()
+  const previewToast = $('#modal-root [id^="demo-toaster-"][data-toast-level]')
+  await previewToast.waitFor()
+  await $("#demo-toaster-clear").click()
+  await previewToast.waitFor({ state: "detached" })
+  await $("#demo-tabs-limits").click()
+  const target = $("#demo-contextmenu [role=group]")
+  await target.click({ button: "right" })
+  await $("#demo-contextmenu [role=menuitem]").first().click()
+  await page.locator("pre").filter({ hasText: 'Items.OnSelect "zero"' }).first().waitFor()
+  await target.press("Shift+F10")
+  await $("#demo-contextmenu [role=menu]").waitFor()
+  await page.keyboard.press("Escape")
+  await $("#demo-contextmenu [role=menu]").waitFor({ state: "detached" })
+  await $("#param-contextmenu-disabled").click()
+  assert.equal(await target.getAttribute("aria-disabled"), "true")
+  await target.dispatchEvent("contextmenu")
+  assert.equal(await $("#demo-contextmenu [role=menu]").count(), 0)
+  await $("#param-contextmenu-disabled").click()
+  assert.equal(await target.getAttribute("aria-haspopup"), "menu")
+  const tree = $("#demo-tree [role=treeitem]")
+  await tree.first().press("g")
+  assert.ok(await tree.nth(2).evaluate(el => document.activeElement === el))
+  await tree.nth(2).press("ArrowRight")
+  await page.locator("header").getByText("ES", { exact: true }).click()
+  assert.equal(await tree.nth(2).getAttribute("aria-expanded"), "true")
+  assert.equal(await $("#demo-tabs-limits").getAttribute("aria-selected"), "true")
+
+  await open(page, "/controls")
+  await fileSelection(page, "lab-file", "file", "attachments")
+  const number = $("#lab-number")
+  await number.fill("1.05")
+  await number.press("End")
+  await number.press("Backspace")
+  await number.press("7")
+  assert.equal(await number.inputValue(), "1.07")
+  await $("#param-select-clearable").click()
+  const select = $("#lab-select")
+  await select.selectOption({ index: 1 })
+  await $("#lab-select-clear").click()
+  assert.equal(await select.inputValue(), "")
+  await $("#param-select-searchable").click()
+  await select.press("ArrowDown")
+  await select.press("Enter")
+  assert.ok(await select.inputValue())
+  await $("#lab-select-clear").click()
+  assert.equal(await select.inputValue(), "")
+  await $("#param-select-optionsFn").click()
+  await select.selectOption("mc")
+  const caliper = select.locator('option[value="cp"]')
+  assert.ok(await caliper.isDisabled())
+  await $("#param-select-available").click()
+  assert.ok(await caliper.isEnabled())
+  assert.equal(await select.inputValue(), "mc")
+  await $("#lab-select-clear").click()
+  assert.equal(await select.inputValue(), "")
+  await $("#param-link-disabled").click()
+  assert.equal(await $("#lab-link").getAttribute("href"), null)
+  assert.equal(await $("#lab-link").getAttribute("aria-disabled"), "true")
+}
+
+async function layouts(page) {
+  for (const path of routes) {
+    await open(page, path)
+    for (const language of ["EN", "ES", "AR"]) {
+      await page.locator("header").getByText(language, { exact: true }).click()
+      await page.waitForFunction(code => document.documentElement.lang === code, language.toLowerCase())
+      assert.equal(await page.locator("html").getAttribute("dir"), language === "AR" ? "rtl" : "ltr")
+      const modes = new Set()
+      for (let i = 0; i < 3; i++) {
+        await page.locator("#mode-toggle").click()
+        const theme = await page.locator("[data-shell]").getAttribute("data-theme")
+        modes.add(theme)
+        for (const width of [375, 768, 1280, 1920]) {
+          await page.setViewportSize({ width, height: 900 })
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+          assert.ok(overflow <= 0, [path, language, theme, width, overflow].join(" "))
+        }
+      }
+      assert.deepEqual(modes, new Set(["light", "dark", "contrast"]))
+    }
+    console.log("Layout passed", path)
+  }
+}
+
+async function accessibility() {
+  // Axe injects its own styles. Only this isolated audit context permits them.
+  const page = await browser.newPage({ baseURL, bypassCSP: true, viewport: { width: 375, height: 900 } })
+  await page.addInitScript({ path: require.resolve("axe-core/axe.min.js") })
+  for (const path of routes) {
+    await open(page, path)
+    const failures = await page.evaluate(async () => {
+      const result = await axe.run({
+        preload: false, runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+      })
+      return result.violations.map(v => [v.id, v.nodes.length, v.nodes[0].target, v.nodes[0].failureSummary])
+    })
+    assert.deepEqual(failures, [], path + " accessibility")
+    console.log("Axe passed", path)
+  }
+  await page.close()
+}
+
+try {
+  await ready()
+  const page = await browser.newPage({ baseURL, reducedMotion: "reduce" })
+  page.setDefaultTimeout(15000)
+  page.on("pageerror", error => errors.push(error.message))
+  page.on("console", message => {
+    if (["warning", "error"].includes(message.type())) errors.push(message.text())
+  })
+  page.on("response", response => {
+    if (response.status() >= 400) errors.push(response.status() + " " + response.url())
+  })
+  await interactions(page)
+  console.log("Interactions passed")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await layouts(page)
+  assert.deepEqual(errors, [], "Unexpected console or network errors")
+  await page.close()
+  await accessibility()
+} finally {
+  server?.kill()
+  await browser.close()
+}

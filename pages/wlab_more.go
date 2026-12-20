@@ -69,6 +69,7 @@ func listLab() *lab {
 
 func fileDropLab() *lab {
 	params := []*param{
+		content("name", "Name", "readings"),
 		content("title", "Title", "Attach readings"),
 		content("prompt", "Prompt", ""),
 		content("accept", "Accept", ".csv,text/csv"),
@@ -76,9 +77,12 @@ func fileDropLab() *lab {
 		toggle("multiple", "Multiple", true),
 		toggle("required", "Required", false),
 	}
-	return widgetLab("input", "filedrop", "FileDrop", events(params, "OnChange"),
+	return widgetLab("input", "filedrop", "FileDrop", events(params, "OnChange", "OnFiles"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.FileDropOpts{Common: demo(l), Title: l.text("title"), Accept: l.s("accept"), Icon: l.s("icon"), Multiple: l.b("multiple"), Required: l.b("required")}
+			o := widgets.FileDropOpts{Common: demo(l), Name: l.s("name"), Title: l.text("title"), Accept: l.s("accept"), Icon: l.s("icon"), Multiple: l.b("multiple"), Required: l.b("required")}
+			if l.b("onFiles") {
+				o.OnFiles = l.logFiles
+			}
 			if l.s("prompt") != "" {
 				o.Prompt = l.text("prompt")
 			}
@@ -89,6 +93,7 @@ func fileDropLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
+			g.plain("name", "Name")
 			g.str("title", "Title")
 			g.str("prompt", "Prompt")
 			g.plain("accept", "Accept")
@@ -96,6 +101,7 @@ func fileDropLab() *lab {
 			g.yes("multiple", "Multiple")
 			g.yes("required", "Required")
 			g.on("OnChange", "func(count int) { /* files were dropped or chosen */ }")
+			g.on("OnFiles", "func(files []device.File) { /* inspect metadata here, read bytes outside the handler */ }")
 			return g.call("FileDrop", "FileDropOpts")
 		})
 }

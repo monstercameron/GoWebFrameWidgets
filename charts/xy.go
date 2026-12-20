@@ -39,16 +39,22 @@ type xyChart struct {
 	fmtX, fmtY  func(float64) string
 }
 
+// indexedPoint keeps OnActive tied to the source after filtering and sorting.
+type indexedPoint struct {
+	Point
+	index int
+}
+
 // clean returns the drawable points of a series, in x order for lines.
-func (x *xyChart) clean(s Series) []Point {
-	pts := make([]Point, 0, len(s.Points))
-	for _, p := range s.Points {
+func (x *xyChart) clean(s Series) []indexedPoint {
+	pts := make([]indexedPoint, 0, len(s.Points))
+	for i, p := range s.Points {
 		if finite(p.X) && finite(p.Y) {
-			pts = append(pts, p)
+			pts = append(pts, indexedPoint{Point: p, index: i})
 		}
 	}
 	if x.kind != xyScatter {
-		slices.SortStableFunc(pts, func(a, b Point) int {
+		slices.SortStableFunc(pts, func(a, b indexedPoint) int {
 			switch {
 			case a.X < b.X:
 				return -1
@@ -72,11 +78,11 @@ func (x *xyChart) build(e *env) *model {
 	if x.kind != xyScatter {
 		m.near = 'x'
 	}
-	all := make([][]Point, len(data))
+	all := make([][]indexedPoint, len(data))
 	visible := make([]int, 0, len(data))
 	for i, s := range data {
 		all[i] = x.clean(s)
-		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), index: i})
+		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), drawable: len(all[i]) > 0})
 		if !e.hiddenAt(i) && len(all[i]) > 0 {
 			visible = append(visible, i)
 		}
@@ -129,7 +135,7 @@ func (x *xyChart) build(e *env) *model {
 		ylo, yhi = math.Min(ylo, 0), math.Max(yhi, 0)
 	}
 	for _, a := range x.annotations {
-		if a.Axis == AxisY {
+		if a.Axis == AxisY && finite(a.At) && finite(a.To) {
 			ylo, yhi = math.Min(ylo, a.At), math.Max(yhi, math.Max(a.At, a.To))
 		}
 	}
@@ -214,8 +220,8 @@ func (x *xyChart) build(e *env) *model {
 		case xyLine:
 			g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
 		}
-		if len(px) <= 80 || x.kind == xyScatter {
-			shown := strconv.FormatBool(x.markers || x.kind == xyScatter)
+		if len(px) <= 80 || x.markers || x.kind == xyScatter {
+			shown := strconv.FormatBool(len(px) == 1 || x.markers || x.kind == xyScatter)
 			for _, q := range px {
 				g = append(g, h.Path(chMark.Sheet(), at("data-on", shown), at("d", marker(i, q.x, q.y, mt.point*1.2))))
 			}
@@ -231,7 +237,7 @@ func (x *xyChart) build(e *env) *model {
 				head = fx(p.X) + ", " + val
 				val = fy(p.Y)
 			}
-			row[j] = cell{x: px[j].x, y: sy.at(y), head: head, line: name + ": " + val, say: e.say(head, name, val), series: i, index: j, val: p.Y}
+			row[j] = cell{x: px[j].x, y: sy.at(y), head: head, line: name + ": " + val, say: e.say(head, name, val), series: i, index: p.index, val: p.Y}
 		}
 		m.grid = append(m.grid, row)
 	}
@@ -245,7 +251,7 @@ func f0(e *env) string { return e.id }
 
 // describe is the automatic description: what kind of chart, how much data and
 // the range of the values.
-func (x *xyChart) describe(e *env, all [][]Point) string {
+func (x *xyChart) describe(e *env, all [][]indexedPoint) string {
 	n, lo, hi := 0, math.Inf(1), math.Inf(-1)
 	for _, pts := range all {
 		n = max(n, len(pts))
@@ -261,7 +267,7 @@ func (x *xyChart) describe(e *env, all [][]Point) string {
 
 // table is the data table: one row for each x when every series shares its x
 // values, otherwise a row for each point.
-func (x *xyChart) table(e *env, data []Series, all [][]Point) tableData {
+func (x *xyChart) table(e *env, data []Series, all [][]indexedPoint) tableData {
 	fx, fy := x.fmtX, x.fmtY
 	if fx == nil {
 		fx = e.value

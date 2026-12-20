@@ -98,7 +98,7 @@ func TestToasterSharesAManagerAndStampsItems(t *testing.T) {
 		tt := NewToaster(ctx, ToasterOpts{Manager: mgr, ItemAttrs: []h.Item{h.TestID("toast")}})
 		return tt.Node(ctx)
 	})
-	mgr.Push(a11y.ToastItem{Title: "Undone", Message: "Seat order", Level: a11y.ToastError})
+	id := mgr.Push(a11y.ToastItem{Title: "Undone", Message: "Seat order", Level: a11y.ToastError, Duration: -1})
 	dom.Flush()
 	got := dom.ByTestID("toast")
 	if !got.Exists() {
@@ -106,6 +106,11 @@ func TestToasterSharesAManagerAndStampsItems(t *testing.T) {
 	}
 	if text := got.Text(); !strings.Contains(text, "Undone") || !strings.Contains(text, "Seat order") {
 		t.Errorf("got toast text %q, want its title and message", text)
+	}
+	mgr.Push(a11y.ToastItem{ID: id, Title: "Restored", Level: a11y.ToastSuccess, Duration: -1})
+	dom.Flush()
+	if got := dom.ByTestID("toast").Text(); !strings.Contains(got, "Restored") || strings.Contains(got, "Undone") {
+		t.Errorf("shared replacement %q, want only the new title", got)
 	}
 }
 

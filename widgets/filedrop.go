@@ -3,12 +3,12 @@ package widgets
 import (
 	"context"
 	"strconv"
-	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -17,13 +17,15 @@ import (
 // FileDropOpts parameterises FileDrop.
 type FileDropOpts struct {
 	kit.Common
+	Name     string   // form field name for multipart submissions
 	Title    kit.Text // the heading of the zone
 	Prompt   kit.Text // what to do; "Drop files here, or press to choose" when unset
 	Accept   string   // for example image/*,.pdf
 	Multiple bool
 	Required bool
 	Icon     string
-	OnChange func(count int) // files were dropped or chosen
+	OnChange func(count int)     // files were dropped or chosen
+	OnFiles  func([]device.File) // ordered selection, empty when cleared
 }
 
 var (
@@ -47,17 +49,11 @@ var (
 	}}
 )
 
-// fileName is the last part of a path the browser reports for a chosen file.
-func fileName(path string) string {
-	if i := strings.LastIndexAny(path, `\/`); i >= 0 {
-		return path[i+1:]
-	}
-	return path
-}
-
 // FileDrop is a zone that takes files dropped on it or chosen from the picker.
 // The whole zone is the native file input, so the keyboard, assistive
 // technology and touch work as they do for any file field.
+// OnFiles receives file handles after OnChange. Read file contents outside
+// the event handler, for example in app.Go.
 func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	if ds.Dev {
 		var p []string
@@ -79,16 +75,35 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 		name = o.AriaLabel
 	}
 	in := []h.Item{dropInput.Sheet(), h.ID(id + "-input"), h.Type("file"), name.Attr(ctx, "aria-label"), h.Aria("describedby", id+"-prompt "+id+"-sum"),
-		h.OnChange(func(e h.Event) {
-			n := e.FilesCount()
-			count.Set(n)
-			first.Set(fileName(e.Value()))
+		device.BindFiles(func(files []device.File) {
 			over.Set(false)
+			if o.IsDisabled(rx.Untracked()) {
+				return
+			}
+			if len(files) == 1 {
+				first.Set(files[0].Name)
+			} else {
+				first.Set("")
+			}
+			count.Set(len(files))
 			if o.OnChange != nil {
-				o.OnChange(n)
+				o.OnChange(len(files))
+			}
+			if o.OnFiles != nil {
+				o.OnFiles(files)
 			}
 		}),
-		h.OnDragEnter(func(h.Event) { over.Set(true) }), h.OnDragLeave(func(h.Event) { over.Set(false) }), h.OnDrop(func(h.Event) { over.Set(false) }),
+		h.OnDragEnter(func(h.Event) { over.Set(!o.IsDisabled(rx.Untracked())) }),
+		h.OnDragLeave(func(h.Event) { over.Set(false) }),
+		h.OnDrop(func(e h.Event) {
+			over.Set(false)
+			if o.IsDisabled(rx.Untracked()) {
+				e.PreventDefault()
+			}
+		}),
+	}
+	if o.Name != "" {
+		in = append(in, h.Name(o.Name))
 	}
 	if o.Accept != "" {
 		in = append(in, h.Attr("accept", o.Accept))
@@ -101,6 +116,11 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	}
 	if o.Disabled != nil {
 		in = append(in, h.DisabledIf(o.Disabled))
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if o.Disabled(t) {
+				over.Set(false)
+			}
+		})
 	}
 	locale := i18n.Locale(ctx)
 	summary := func(t *rx.Track) string {

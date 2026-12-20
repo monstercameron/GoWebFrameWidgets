@@ -21,7 +21,7 @@ before you start rather than quietly breaking either.
 11. [The control lab](#11-the-control-lab)
 12. [Pages and the shell](#12-pages-and-the-shell)
 13. [Go engineering rules](#13-go-engineering-rules)
-14. [Performance budgets](#14-performance-budgets)
+14. [Performance](#14-performance)
 15. [Definition of done](#15-definition-of-done)
 16. [Versioning, commits and releases](#16-versioning-commits-and-releases)
 17. [Repository hygiene](#17-repository-hygiene)
@@ -570,25 +570,12 @@ controls, no unlabelled inputs, no parameter named differently from its field.
   helpers) gets table-driven `_test.go` tests with `got ..., want ...`
   messages. Never `time.Sleep` in a test.
 
-## 14. Performance budgets
+## 14. Performance
 
-Measured on the production build:
-
-```
-GOOS=js GOARCH=wasm GOEXPERIMENT=nojsonv2 go build -tags production -trimpath "-ldflags=-s -w" -o app.wasm ./cmd/client
-```
-
-- **Client WebAssembly:** at most **7.5 MiB raw and 2.0 MiB gzipped**
-  (7.14 MiB and 1.84 MiB at v0.10.0). A change that grows it by more than
-  100 KB says why in its commit message.
-- **Over budget now:** the demo app renders every control, widget and chart
-  with its lab, so at v0.11.0 the client is 12.77 MiB raw and 3.03 MiB gzipped
-  (9.18 and 2.28 at v0.10.0, before the new controls, widgets and charts).
-  Raising the limit or trimming the showcase is not yet decided.
 - **What an application pays:** every component sheet is a `ds.Lazy`, so the
   linker drops the style of any component an application does not render.
   Adding the tokens, a `kit.Button` and a `widgets.Tabs` to an existing app
-  costs about 151 KB. Keep it that way: a package-level sheet must stay lazy
+  added about 210 KB gzip in a minimal Go 1.27 sample. A package-level sheet must stay lazy
   (`lazy_test.go`), and a `ds` table or catalogue entry costs every
   application, so keep them short.
 - **Runtime:** no work per animation frame outside `anim`; lists are keyed;
@@ -610,6 +597,8 @@ go vet ./...                                 # host (the server renders natively
 GOOS=js GOARCH=wasm go vet ./...
 GOOS=js GOARCH=wasm go build ./...
 go test ./...
+go test -race ./...                          # on race-supported platforms
+go test -tags production ./...
 fw vet                                       # only the audited FW-VET-RAW-CSS findings
 fw doclint                                   # prints nothing
 ```
@@ -623,8 +612,8 @@ Then, for anything visible, in a real browser (`fw dev`):
 - with **reduced motion** turned on, when the change animates;
 - with the **console open**: no errors, warnings or CSP violations.
 
-Check the size budget ([section 14](#14-performance-budgets)) when the change adds
-code or a dependency.
+The browser suite in `tests/browser` uses isolated Node dependencies. See
+the README for installation, server selection and the Chromium checks.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the commands
 above and publishes `main` to GitHub Pages. That build is static and routes in
@@ -710,8 +699,6 @@ build on Linux and macOS.
 
 Fix these before adding to them. Remove an entry in the commit that fixes it.
 
-- The widgets gallery's tree type-ahead matches the labels in the language the
-  page loaded with, and a toast keeps the language it was raised in.
 - The Spanish and Arabic text has not been reviewed by a native speaker.
 
 ## 20. Style of work

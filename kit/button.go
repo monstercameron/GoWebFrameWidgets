@@ -201,7 +201,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if o.Href != "" {
 		// A link has no disabled attribute: drop the href and say so with aria.
 		href, target := o.Href, o.Target
-		if !localPath(href) {
+		if !localPath(href) || target != "" {
 			items = append(items, h.BindAttr("href", func(t *rx.Track) string {
 				if isDisabled(t) {
 					return ""
@@ -371,7 +371,17 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	case localPath(o.Href) && o.Target == "":
 		// A path in this app goes through the router: no reload, the right href
 		// in hash mode, aria-current on the page it names.
-		node = router.Link(o.Href, items...)
+		if dis == nil {
+			node = router.Link(o.Href, items...)
+		} else {
+			// router.Link always installs both an href and a navigation
+			// listener, even when the activation callback returns early.
+			node = h.IfElse(dis, func(context.Context) h.Node {
+				return h.A(append(items, h.Role("link"))...)
+			}, func(context.Context) h.Node {
+				return router.Link(o.Href, items...)
+			})
+		}
 	case o.Href != "":
 		node = h.A(items...)
 	default:

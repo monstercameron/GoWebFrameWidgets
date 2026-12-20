@@ -7,6 +7,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -110,30 +111,42 @@ func numberLab() *lab {
 		textParam("max", "Max", "100", true).in("range"),
 		choiceParam("step", "Step", "1", true, "0.1", "0.5", "1", "5", "10").in("range"),
 		flagParam("steppers", "Steppers", true, true).in("content"),
+		flagParam("rawValue", "RawValue", false, true).in("content"),
 		flagParam("required", "Required", false, true).in("states"),
 		flagParam("readOnly", "ReadOnly", false, false).in("states"),
 		flagParam("invalid", "Invalid", false, false).in("states"),
 		textParam("error", "Error", "Enter a number in range.", false).in("states"),
-		callback("onChange", "OnChange"),
+		callback("onInput", "OnInput"), callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		v := rx.New(10.0)
 		o := kit.NumberFieldOpts{Common: l.common(), Label: l.text("label"), Value: v, Min: optFloat(l.s("min")), Max: optFloat(l.s("max")),
 			Step: floatOf(l.s("step")), Steppers: l.b("steppers"), Required: l.b("required"), ReadOnly: l.bFn("readOnly"),
 			Invalid: l.bFn("invalid"), Error: l.text("error")}
+		display := func(t *rx.Track) string { return strconv.FormatFloat(v.Get(t), 'f', -1, 64) }
+		if l.b("rawValue") {
+			o.Value, o.RawValue = nil, rx.New("10")
+			display = o.RawValue.Get
+		}
+		if l.b("onInput") {
+			o.OnInput = l.logValue("OnInput")
+		}
 		if u := l.s("unit"); u != "" {
 			o.Unit = kit.Lit(u)
 		}
 		if l.b("onChange") {
 			o.OnChange = l.logNumber("OnChange")
 		}
-		return h.Div(ds.ColStack, kit.NumberField(ctx, o),
-			readout(ctx, func(t *rx.Track) string { return strconv.FormatFloat(v.Get(t), 'f', -1, 64) }))
+		return h.Div(ds.ColStack, kit.NumberField(ctx, o), readout(ctx, display))
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
-		g.add("Value", "value // *rx.Signal[float64]")
+		if l.bT(t, "rawValue") {
+			g.add("RawValue", "raw // *rx.Signal[string]")
+		} else {
+			g.add("Value", "value // *rx.Signal[float64]")
+		}
 		if s := l.sT(t, "min"); optFloat(s) != nil {
 			g.add("Min", "kit.F("+s+")")
 		}
@@ -155,6 +168,7 @@ func numberLab() *lab {
 		g.add("ReadOnly", "readOnly // rx.Getter[bool]")
 		g.add("Invalid", "invalid // rx.Getter[bool]")
 		g.add("Error", quote(l.sT(t, "error")))
+		l.addCallback(t, g, "onInput", "OnInput", "func(text string) { /* includes empty edits */ }")
 		l.addCallback(t, g, "onChange", "OnChange", "func(value float64) { /* committed, within Min and Max */ }")
 		return g.render("kit.NumberField(ctx, kit.NumberFieldOpts")
 	})
@@ -211,8 +225,22 @@ func colorLab() *lab {
 
 // ---- File --------------------------------------------------------------------
 
+// logFiles shows metadata only. A large selection should not flood the event log.
+func (l *lab) logFiles(files []device.File) {
+	var names []string
+	for i, file := range files {
+		if i == 3 {
+			names = append(names, "…")
+			break
+		}
+		names = append(names, strconv.Quote(file.Name)+" "+strconv.FormatInt(file.Size, 10)+" B "+file.Type)
+	}
+	l.logf("OnFiles(" + strings.Join(names, ", ") + ")")
+}
+
 func fileLab() *lab {
 	return newLab("file", "File", []*param{
+		textParam("name", "Name", "attachments", true).in("content"),
 		textParam("label", "Label", "Attachments", false).in("content"),
 		textParam("prompt", "Prompt", "", true).in("content"),
 		choiceParam("accept", "Accept", "any", true, "any", "image/*", ".pdf", "audio/*,video/*").in("rules"),
@@ -220,9 +248,13 @@ func fileLab() *lab {
 		choiceParam("capture", "Capture", "none", true, "none", "user", "environment").in("rules"),
 		flagParam("required", "Required", false, true).in("rules"),
 		callback("onChange", "OnChange"),
+		callback("onFiles", "OnFiles"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.FileFieldOpts{Common: l.common(), Label: l.text("label"), Multiple: l.b("multiple"), Required: l.b("required")}
+		o := kit.FileFieldOpts{Common: l.common(), Name: l.s("name"), Label: l.text("label"), Multiple: l.b("multiple"), Required: l.b("required")}
+		if l.b("onFiles") {
+			o.OnFiles = l.logFiles
+		}
 		if l.b("onChange") {
 			o.OnChange = func(n int) { l.logf("OnChange(" + strconv.Itoa(n) + ")") }
 		}
@@ -239,6 +271,9 @@ func fileLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
+		if name := l.sT(t, "name"); name != "" {
+			g.add("Name", strconv.Quote(name))
+		}
 		g.add("Label", quote(l.sT(t, "label")))
 		if p := l.sT(t, "prompt"); p != "" {
 			g.add("Prompt", quote(p))
@@ -256,6 +291,7 @@ func fileLab() *lab {
 			g.add("Required", "true")
 		}
 		l.addCallback(t, g, "onChange", "OnChange", "func(count int) { /* files chosen */ }")
+		l.addCallback(t, g, "onFiles", "OnFiles", "func(files []device.File) { /* inspect metadata here, read bytes outside the handler */ }")
 		return g.render("kit.FileField(ctx, kit.FileFieldOpts")
 	})
 }

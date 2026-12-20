@@ -48,18 +48,31 @@ func keyframes() []css.GlobalRule {
 	}
 }
 
-// Decl compiles a compact declaration list ("prop: value; prop: value") into
-// typed css rules. Every declaration still passes css.RawDecl's validation, so
-// the output is the same layered, content-hashed, Strict-CSP class as a
-// hand-written css.Style call.
+// Decl compiles a compact declaration list into checked rules, one per
+// declaration. Empty segments are ignored. Unknown properties panic.
 func Decl(decls string) []css.Rule {
-	parts := strings.Split(decls, ";")
-	out := make([]css.Rule, 0, len(parts))
-	for _, d := range parts {
-		if i := strings.IndexByte(d, ':'); i > 0 {
-			if p, v := strings.TrimSpace(d[:i]), strings.TrimSpace(d[i+1:]); p != "" && v != "" {
-				out = append(out, css.RawDecl(p, v))
-			}
+	out := make([]css.Rule, 0, strings.Count(decls, ";")+1)
+	for item := range strings.SplitSeq(decls, ";") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		prop, value, _ := strings.Cut(item, ":")
+		value = strings.TrimSpace(value)
+		if value == "" {
+			// Keep malformed declarations on the framework's coded error path.
+			out = append(out, css.Decls(item))
+			continue
+		}
+		switch strings.TrimSpace(prop) {
+		case "field-sizing":
+			// Auto-growing text areas. Absent from css.Decls in v1.7 (FW-008).
+			out = append(out, css.RawDecl("field-sizing", value))
+		case "-webkit-touch-callout":
+			// Native touch callouts. Absent from css.Decls in v1.7 (FW-008).
+			out = append(out, css.RawDecl("-webkit-touch-callout", value))
+		default:
+			out = append(out, css.Decls(item))
 		}
 	}
 	return out
@@ -93,4 +106,4 @@ func Attr(sel string, d string) css.Rule { return css.AttrSel(sel, Decl(d)...) }
 // FocusRing is the visible keyboard focus indicator, built from focus tokens.
 var FocusRing = css.FocusVisible(
 	css.Outline("var(--fw-focus-width) solid var(--fw-focus)"),
-	css.RawDecl("outline-offset", "var(--fw-focus-offset)"))
+	css.Decls("outline-offset: var(--fw-focus-offset)"))

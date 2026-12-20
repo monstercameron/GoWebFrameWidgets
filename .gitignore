@@ -6,6 +6,8 @@
 # The static build for GitHub Pages (scripts/pages.sh).
 /dist-pages/
 /site/
+/tests/browser/node_modules/
+/tests/browser/server
 
 # fw dev state: process lock, port and a local access token.
 /.fw/

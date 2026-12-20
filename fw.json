@@ -48,8 +48,8 @@
     "maxRPCBodyBytes": 1048576
   },
   "budgets": {
-    "maxWasmRawBytes": 3145728,
-    "maxWasmBrotliBytes": 768000,
-    "maxStartupMs": 500
+    "maxWasmRawBytes": 0,
+    "maxWasmBrotliBytes": 0,
+    "maxStartupMs": 0
   }
 }

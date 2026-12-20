@@ -256,7 +256,7 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 		if len(c.Links) > 0 {
 			list := []h.Item{footLinks.Sheet(), footValue.Sheet()}
 			for _, l := range c.Links {
-				list = append(list, h.Li(footItem.Sheet(), kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size, Attrs: l.Attrs}, Label: l.Label, Href: l.Href, External: l.External, NoMark: l.NoMark, Inherit: true})))
+				list = append(list, h.Li(footItem.Sheet(), kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: l.Attrs}, Label: l.Label, Href: l.Href, External: l.External, NoMark: l.NoMark, Inherit: true})))
 			}
 			cell = append(cell, h.Ul(list...))
 		}
@@ -277,11 +277,13 @@ type AppShellOpts struct {
 	Footer    func(context.Context) h.Node
 	SkipLabel kit.Text // the skip link; "Skip to content" when unset
 	Fit       Fit      // how wide the main column grows
+	Embedded  bool     // fit the parent and omit the page-level main landmark
 }
 
 var (
 	shellStyle = ds.Lazy{Build: func() css.Sheet {
-		return sized("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)")
+		return sized("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)",
+			ds.Attr(`[data-embedded="true"]`, "position: relative; min-height: 0"))
 	}}
 	shellBody = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex: 1; align-items: flex-start; min-width: 0", css.Media(belowSplit, ds.Decl("flex-direction: column; align-items: stretch")...))
@@ -318,7 +320,12 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	if o.Side != nil {
 		body = append(body, o.Side(ctx))
 	}
-	body = append(body, h.Main(shellMain.Sheet(), h.ID(id+"-main"), h.TabIndex(-1), h.Ref(&main),
+	tag := "main"
+	if o.Embedded {
+		tag = "div"
+		items = append(items, h.Data("embedded", "true"))
+	}
+	body = append(body, h.Elem(tag, shellMain.Sheet(), h.ID(id+"-main"), h.TabIndex(-1), h.Ref(&main),
 		Container(ctx, ContainerOpts{Fit: o.Fit, Body: o.Main})))
 	items = append(items, h.Div(body...), content(ctx, o.Footer))
 	return o.Themed(h.Div(items...), true)
