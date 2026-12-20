@@ -144,6 +144,10 @@ var siteRef = map[string][]refRow{
 		{"Columns", "int", "4", "2 to 4; phones always use 2.", ""},
 		{"Strip", "bool", "false", "A single instrument strip: one row of cells on hairlines, with a Kind line and an optional lamp on each.", ""},
 	},
+	"indexlist": {
+		{"Label", "kit.Text", "none", "Names the list for screen readers.", ""},
+		{"Items", "[]widgets.IndexItem", "none", "Number, Title, Text, Tags and Href of each row; the whole row is one link.", "count"},
+	},
 	"carousel": {
 		{"Label", "kit.Text", "none", "Names the carousel.", ""},
 		{"Slides", "[]widgets.Slide", "none", "Label and Body of each.", "count"},

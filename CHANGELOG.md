@@ -14,6 +14,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `widgets.CopyFieldOpts.Note`: the line shown after a copy.
 - `widgets.StatGridOpts.Strip` and `StatItem.Kind`, `Lamp` and `Lit`: a one-row instrument strip with change lamps.
 - `widgets.TableOpts.Ruled` and `NoHead`, `Column.RowHeader`, `Look` and `NoWrap`, and the `Look` values `LookFigure`, `LookSoft`, `LookIndex`, `LookCode`, `LookNumber`, `LookStrong` and `LookKey`: the ruled inspection-report table that stacks into records on a phone.
+- `kit.CatalogEN`, `kit.PluralsEN`, `widgets.CatalogEN` and `charts.CatalogEN`: only the English strings, so an English-only program links no other locale's table. The built-in English fallback uses them too.
 - `widgets.IndexList`: a ruled list of numbered rows, each one link, with tags in the code face.
 - `widgets.GapLinks` and `widgets.FooterLink.NoMark` and `Attrs`.
 - Tokens for the above, and the `--fw-text-flow` token: set it to change the type size of layout widgets (`Stack`, `SpecSection`, `Hero`) without changing their controls.

@@ -114,7 +114,7 @@ return h.Main(
 | Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `TagInput`, `FileDrop`, `CopyField`, `ModeToggle` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar` |
-| Data | `DataTable`, `Table`, `List`, `Stat`, `StatGrid`, `Descriptions`, `Timeline`, `CodeBlock` |
+| Data | `DataTable`, `Table`, `List`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock` |
 | Layout | `AppShell`, `Container`, `Stack`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing

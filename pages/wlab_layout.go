@@ -290,6 +290,28 @@ func statGridLab() *lab {
 		})
 }
 
+func indexListLab() *lab {
+	params := []*param{
+		content("label", "Label", "Demos"),
+		choose("count", "Items", "3", "2", "3", "4"),
+	}
+	return widgetLab("data", "indexlist", "IndexList", events(params),
+		func(ctx context.Context, l *lab) h.Node {
+			all := []widgets.IndexItem{
+				{Number: kit.Lit("01"), Title: kit.Lit("Counter"), Text: kit.Lit("A signal written straight to the node that reads it."), Tags: []string{"rx", "h"}, Href: "#/demos/01"},
+				{Number: kit.Lit("02"), Title: kit.Lit("Todo"), Text: kit.Lit("Keyed lists that move rows instead of rebuilding them."), Tags: []string{"rx", "h.For"}, Href: "#/demos/02"},
+				{Number: kit.Lit("03"), Title: kit.Lit("Forms"), Text: kit.Lit("Typed validation with errors beside the field."), Tags: []string{"validate"}, Href: "#/demos/03"},
+				{Number: kit.Lit("04"), Title: kit.Lit("Router"), Text: kit.Lit("Nested layouts, guards and loaders."), Tags: []string{"router"}, Href: "#/demos/04"}}
+			return wide(widgets.IndexList(ctx, widgets.IndexListOpts{Common: demo(l), Label: l.text("label"), Items: all[:l.num("count")]}))
+		},
+		func(t *rx.Track, l *lab) string {
+			g := sourceFor(t, l)
+			g.str("label", "Label")
+			g.add("Items", "[]widgets.IndexItem{\n\t\t{Number: kit.Lit(\"01\"), Title: kit.Lit(\"Counter\"), Text: kit.Lit(\"A signal written to the node.\"), Tags: []string{\"rx\"}, Href: \"#/demos/01\"},\n\t}")
+			return g.call("IndexList", "IndexListOpts")
+		})
+}
+
 func carouselLab() *lab {
 	params := []*param{
 		content("label", "Label", "Gauges"),

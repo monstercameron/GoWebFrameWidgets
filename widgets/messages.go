@@ -6,7 +6,15 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-func init() { kit.Fallback("wg.", Catalog) }
+func init() { kit.Fallback("wg.", func(string) map[string]string { return CatalogEN() }) }
+
+// CatalogEN returns only the English strings of the widgets. An English-only
+// program that merges it instead of Catalog links no other locale's table.
+func CatalogEN() map[string]string {
+	out := baseEN()
+	maps.Copy(out, siteEN())
+	return out
+}
 
 // Catalog returns the widgets' own strings for one locale: "en" (the default),
 // "es" or "ar". Merge it into your i18n bundle with kit.Catalog; without it the
@@ -145,6 +153,12 @@ func base(locale string) map[string]string {
 			"wg.day.6":         "سبت",
 		}
 	}
+	return baseEN()
+}
+
+// baseEN is the English strings of the first widgets. A program that has no
+// other locale links only this table.
+func baseEN() map[string]string {
 	return map[string]string{
 		"wg.close":         "Close",
 		"wg.dismiss":       "Dismiss",
@@ -304,6 +318,11 @@ func site(locale string) map[string]string {
 			"wg.titleblock":    "كتلة العنوان",
 		}
 	}
+	return siteEN()
+}
+
+// siteEN is the English strings of the layout, site and data widgets.
+func siteEN() map[string]string {
 	return map[string]string{
 		"wg.announcement":  "Announcement",
 		"wg.carousel":      "carousel",
