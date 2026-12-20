@@ -221,12 +221,12 @@ var (
 	labGrid = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--fw-space-md); align-items: start", mediaNarrow("display: flex; flex-direction: column; align-items: stretch"), css.Media(ds.At2XL, ds.Decl("grid-template-columns: minmax(0, 2fr) minmax(0, 3fr)")...))
 	}}
-	// The preview column sticks below the top bar while the parameters scroll.
+	// The preview column sticks below the top bar (and, below LG, the pinned search) while the parameters scroll.
 	// The bar wraps onto two rows below the LG breakpoint, and scrolls away on
 	// short screens.
 	labLeft = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); position: sticky; top: calc(var(--fw-size-bar) + var(--fw-space-md))",
-			css.Media(ds.BelowLG, ds.Decl("top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-md))")...),
+			css.Media(ds.BelowLG, ds.Decl("top: calc(var(--fw-size-bar-wrapped) + var(--fw-size-browse) + var(--fw-space-md))")...),
 			css.Media(ds.Short, ds.Decl("top: var(--fw-space-xs)")...),
 			mediaNarrow("display: contents"))
 	}}
@@ -242,7 +242,7 @@ var (
 			mediaNarrow("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-md)"),
 			css.Media(ds.Short, ds.Decl("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-sm)")...),
 			// Only tall phones can spare the room for a pinned preview.
-			css.Media(ds.TallPhone, ds.Decl("position: sticky; top: 0; z-index: var(--fw-z-raised)")...))
+			css.Media(ds.TallPhone, ds.Decl("position: sticky; top: var(--fw-size-browse); z-index: var(--fw-z-raised)")...))
 	}}
 	labConfig = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); padding: var(--fw-space-md); background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)", css.Media(ds.At2XL, ds.Decl("display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--fw-size-col-form), 1fr)); align-items: start")...))

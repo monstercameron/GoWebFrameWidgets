@@ -7,6 +7,14 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Added
+- Search and category filter on the Controls, Widgets and Charts pages: a search field at the top of the sidebar matches a component's Go name, title, category and every option field (so `OnChange` or `Href` finds each component that has it), words combine, case and accents are ignored. Categories are now on controls (actions, text and values, choice, selection, range, display) and charts (trend, comparison, part of whole, distribution, single value) as on widgets.
+- The query and category are kept in the URL (`?q=table&kind=data`), so a filtered view can be linked and back and forward work. `/` focuses the search, Escape clears it, a polite live region announces the count (for example "12 of 56 widgets shown") once typing pauses, and an empty state offers Clear search. Filtering hides sections and index entries without rebuilding them, so previews keep their state.
+- `pages.Plurals`: the page plural messages; merge them with `kit.Plurals` as `ui` does.
+
+### Changed
+- The Widgets page count line is now the plural "N of M widgets shown" (`wb.shown`); `wb.count` is gone.
+
 ## [0.12.0] - 2026-12-19
 
 The GoWebFrameWerks showcase site is now built from this library, and looks

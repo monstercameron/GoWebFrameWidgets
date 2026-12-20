@@ -14,7 +14,7 @@ func Catalog(locale string) map[string]string {
 	}
 	all := maps.Clone(page)
 	maps.Copy(all, tokens)
-	for _, area := range []map[string]map[string]string{kitPageMessages, widgetsPageMessages, chartsPageMessages} {
+	for _, area := range []map[string]map[string]string{kitPageMessages, widgetsPageMessages, chartsPageMessages, browsePageMessages} {
 		maps.Copy(all, area[locale])
 	}
 	return all
