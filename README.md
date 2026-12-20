@@ -9,27 +9,35 @@ download that includes every lab, code generator and catalogue)
 
 A configurable component library for
 [GoWebFrameWerks](https://github.com/monstercameron/GoWebFrameWerks): 27
-controls, 57 widgets and 11 charts, all in Go compiled to WebAssembly, styled
-only from design tokens and animated only with the framework's native `anim`
-package. One `ds.Config` retunes all of them, and an application pays only for
-the components it renders.
+controls, 58 widgets and 11 charts, all in Go compiled to WebAssembly.
+One `ds.Config` tunes the design tokens. State changes use CSS transitions
+and the framework's native `anim` package handles moving content.
 
-Four pages show it working. Each is a workbench: every component is on the page
-at once with a live preview, every option as an input named after its Go field,
-its events in a log, the Go code that builds it and its API table. A person or
-an agent reading the page can see everything each component can do.
+Five pages offer live previews, configuration examples and copyable Go.
+The [component roadmap](docs/component-roadmap.md) tracks individual API gaps
+and proposed additions for each family. The [CashFlux coverage map](docs/cashflux-coverage.md)
+connects each screen to reusable components and outstanding requirements.
 
 - **Design tokens** (`/`): every colour, type, space, radius, shadow and motion
   token in light, dark and high-contrast modes. Click a token to copy it.
 - **Controls** (`/controls`): the 27 form and settings controls of `kit`, beside
   a theme playground that writes the `ds.Config` code for what you pick.
-- **Widgets** (`/widgets`): the 57 widgets, filterable by kind: overlays,
+- **Widgets** (`/widgets`): the 58 widgets, filterable by kind: overlays,
   navigation, input, feedback, data and layout, including the pieces a whole
   documentation site is made of.
 - **Charts** (`/charts`): the 11 SVG charts of `charts`, with data presets.
+- **Layouts** (`/layouts`) demonstrates dashboards, card grids, forms,
+  sidebars and wrapping filters. Change spacing and preview width, then copy
+  the composition. `widgets.Grid` fits cards automatically at zero columns.
+  Set `Columns` to 1–4 to enable `GridItem.Span`. Use `Full` for a complete
+  row. Fixed grids use one track below 30rem and at most two below 48rem,
+  measured inside the parent. `widgets.Stack` handles wrapping rows.
 
 The interface supports English, Spanish and Arabic (right to left), keyboard
 navigation, reduced motion and light, dark and high-contrast themes.
+
+[Which layer should I use?](docs/choosing-a-layer.md) covers headless models,
+styled components, typed forms, keyed data and large lists.
 
 ## Use it in your app
 
@@ -114,7 +122,7 @@ return h.Main(
 | Input | `Form`, `Calendar`, `DateRangePicker`, `TagInput`, `FileDrop`, `CopyField`, `ModeToggle` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar` |
 | Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock` |
-| Layout | `AppShell`, `Container`, `Stack`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer` |
+| Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
 text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,

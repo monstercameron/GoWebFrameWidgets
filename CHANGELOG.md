@@ -7,6 +7,22 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+- A Layouts page with five live examples, adjustable spacing and width, and copyable Go in English, Spanish and Arabic.
+- `widgets.Grid` and `GridItem` with container-based column counts, spans, full rows and a widget lab.
+- A [component roadmap](docs/component-roadmap.md) and proposed additions below each catalogue index.
+
+### Changed
+
+- Controls and widgets now give more feedback on hover, press, selection, expansion and focus. State transitions follow the motion preference and use the theme's timings.
+
+### Fixed
+
+- Disabled disclosures ignore pointer and keyboard activation.
+- Disabled carousels stop advancing. Slides share a single row during fades, and stat lamps flash only after a change.
+- Vertical cards size their body to its content instead of reserving a column width as height.
+
 ## [0.14.0] - 2026-12-20
 
 ### Added
