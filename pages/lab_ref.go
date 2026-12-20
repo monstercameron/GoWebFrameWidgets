@@ -328,7 +328,7 @@ var controlRef = map[string][]refRow{
 	},
 	"rating": {
 		{"Label", "kit.Text", "none", "Visible label; names the radio group.", ""},
-		{"Value", "*rx.Signal[int]", "required", "Chosen number of stars; 0 means no rating yet.", ""},
+		{"Value", "*rx.Signal[int]", "required unless Fractional is set", "Chosen number of stars; 0 means no rating yet.", ""},
 		{"Fractional", "*rx.Signal[float64]", "nil", "Opt into fractional values; takes precedence over Value.", ""},
 		{"Step", "float64", "0.5 when Fractional is set", "Fractional increment from 0 to Max.", ""},
 		{"Symbol", "kit.RatingSymbol", "kit.RatingStars", "RatingStars, RatingHearts or RatingCircles.", ""},

@@ -101,7 +101,8 @@ func ratingLab() *lab {
 		o := kit.RatingOpts{Common: l.common(), Label: l.text("label"), Value: v, Max: int(floatOf(l.s("max"))), Clearable: l.b("clearable"),
 			ReadOnly: l.bFn("readOnly"), Required: l.b("required"), Invalid: l.bFn("invalid"), Error: l.text("error")}
 		if l.b("fractional") {
-			o.Fractional = rx.New(3.5)
+			o.Value = nil
+			o.Fractional = rx.New(min(3.5, float64(o.Max)))
 			o.Step = 0.5
 			o.Symbol = kit.RatingHearts
 		}
@@ -109,7 +110,11 @@ func ratingLab() *lab {
 			o.OnInput = l.logNumber("OnInput")
 		}
 		if l.b("onChange") {
-			o.OnChange = l.logInt("OnChange")
+			if o.Fractional != nil {
+				o.OnFractionalChange = l.logNumber("OnFractionalChange")
+			} else {
+				o.OnChange = l.logInt("OnChange")
+			}
 		}
 		display := func(t *rx.Track) string {
 			if o.Fractional != nil {
@@ -122,7 +127,9 @@ func ratingLab() *lab {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
-		g.add("Value", "stars // *rx.Signal[int]")
+		if !l.bT(t, "fractional") {
+			g.add("Value", "stars // *rx.Signal[int]")
+		}
 		if l.bT(t, "onInput") {
 			g.add("OnInput", "func(value float64) { /* selected value */ }")
 		}
@@ -143,7 +150,11 @@ func ratingLab() *lab {
 		}
 		g.add("Invalid", "invalid // rx.Getter[bool]")
 		g.add("Error", quote(l.sT(t, "error")))
-		l.addCallback(t, g, "onChange", "OnChange", "func(stars int) { /* zero when cleared */ }")
+		if l.bT(t, "fractional") {
+			l.addCallback(t, g, "onChange", "OnFractionalChange", "func(score float64) { /* zero when cleared */ }")
+		} else {
+			l.addCallback(t, g, "onChange", "OnChange", "func(stars int) { /* zero when cleared */ }")
+		}
 		return g.render("kit.Rating(ctx, kit.RatingOpts")
 	})
 }

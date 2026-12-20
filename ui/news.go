@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.15.3.date": "20 dic 2026", "news.0.15.3.title": "Valoraciones con decimales",
+			"news.0.15.3.body": "Las flechas respetan la dirección de lectura. Los símbolos se actualizan al cambiar o borrar la valoración.",
 			"news.0.15.2.date": "20 dic 2026", "news.0.15.2.title": "Identificadores y nombres accesibles",
 			"news.0.15.2.body": "Money, Rating, RangeSlider y PinInput ahora respetan el identificador y el nombre accesible que elijas. Los identificadores de los campos y las estrellas no cambian.",
 			"news.0.15.1.date": "20 dic 2026", "news.0.15.1.title": "Una guía para empezar",
@@ -66,6 +68,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.15.3.date": "20 ديسمبر 2026", "news.0.15.3.title": "التقييم بالكسور",
+			"news.0.15.3.body": "تتبع مفاتيح الأسهم اتجاه القراءة وتتحدّث الرموز عند تغيير التقييم أو مسحه.",
 			"news.0.15.2.date": "20 ديسمبر 2026", "news.0.15.2.title": "معرّفات العناصر وأسماؤها لقارئات الشاشة",
 			"news.0.15.2.body": "تستخدم عناصر Money وRating وRangeSlider وPinInput الآن المعرّف والاسم اللذين تحددهما. تبقى معرّفات الحقول والنجوم كما هي.",
 			"news.0.15.1.date": "20 ديسمبر 2026", "news.0.15.1.title": "دليل البدء",
@@ -89,6 +93,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.15.3.date": "20 Dec 2026", "news.0.15.3.title": "Fractional ratings",
+		"news.0.15.3.body": "Arrow keys follow the reading direction. Symbols update when you change or clear a rating.",
 		"news.0.15.2.date": "20 Dec 2026", "news.0.15.2.title": "Control IDs and accessible names",
 		"news.0.15.2.body": "Money, Rating, RangeSlider and PinInput now use the ID and accessible name you supply. Individual inputs and stars keep their existing IDs.",
 		"news.0.15.1.date": "20 Dec 2026", "news.0.15.1.title": "A new getting started guide",
