@@ -35,10 +35,8 @@ func fractionalRating(ctx context.Context, o RatingOpts) h.Node {
 			o.OnFractionalChange(v)
 		}
 	}
-	group := []h.Item{cStars.Sheet(), h.Role("radiogroup"), h.Aria("labelledby", labelID)}
-	if !o.AriaLabel.Zero() {
-		group = append(group, o.AriaLabel.Attr(ctx, "aria-label"))
-	}
+	group := []h.Item{cStars.Sheet(), h.ID(id), h.Role("radiogroup"), o.groupName(ctx, labelID, o.Label)}
+	group = append(group, o.Attrs...)
 	for i := 1; i <= count; i++ {
 		i := i
 		v := float64(i) * step

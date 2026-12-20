@@ -53,14 +53,22 @@ func Money(ctx context.Context, o MoneyOpts) h.Node {
 		return value
 	}
 	items := []h.Item{ds.TNum}
+	if o.ID != "" {
+		items = append(items, h.ID(o.ID))
+	}
 	if o.ValueFn == nil {
 		items = append(items, h.T(format(o.Value)))
 	} else {
 		text := rx.NewMemo(ctx, func(t *rx.Track) string { return format(o.ValueFn(t)) })
 		items = append(items, h.Text(text.Get), feedback.Change(o.Common, text.Get, "fade"))
 	}
-	if !o.AriaLabel.Zero() {
-		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
+	label := o.AriaLabel
+	if label.Zero() {
+		label = o.Common.AriaLabel
+	}
+	if !label.Zero() {
+		// A generic span cannot expose an accessible name.
+		items = append(items, h.Role("group"), label.Attr(ctx, "aria-label"))
 	}
 	items = append(items, o.Attrs...)
 	items = append(items, o.inlineMotionItems()...)

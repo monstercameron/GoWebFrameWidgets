@@ -77,6 +77,21 @@ func (c Common) ElementID(ctx context.Context, prefix string) string {
 	return a11y.UseID(ctx, "kit-"+prefix)
 }
 
+// groupName emits only one name source. Browsers give aria-labelledby
+// precedence over aria-label, which would mask a caller's explicit name.
+func (c Common) groupName(ctx context.Context, labelID string, label Text) h.Item {
+	if c.AriaLabel.Zero() {
+		return h.Aria("labelledby", labelID)
+	}
+	custom, visible := c.AriaLabel.Getter(ctx), label.Getter(ctx)
+	return h.BindAttr("aria-label", func(t *rx.Track) string {
+		if name := custom(t); strings.TrimSpace(name) != "" {
+			return name
+		}
+		return visible(t)
+	})
+}
+
 func descID(id string) string { return id + "-desc" }
 func errID(id string) string  { return id + "-err" }
 

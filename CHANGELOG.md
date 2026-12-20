@@ -7,6 +7,12 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-20
+
+### Fixed
+
+- Money, Rating, RangeSlider and PinInput now expose the requested `Common.ID` and honor an explicit accessible name. Existing input and star IDs stay the same. Rating and RangeSlider also apply `Common.Attrs` to the group.
+
 ## [0.15.1] - 2026-12-20
 
 ### Changed

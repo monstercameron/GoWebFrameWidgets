@@ -129,8 +129,9 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 		h.Span(cRangeFill.Sheet(), css.BindProp("--c-from", func(t *rx.Track) string { return percent(o.Low.Get(t)) }),
 			css.BindProp("--c-to", func(t *rx.Track) string { return percent(o.High.Get(t)) })))
 	marks := scaleMarks(o.Marks, o.Min, o.Max)
-	group := []h.Item{cRangeGroup.Sheet(), h.Role("group"), h.Aria("labelledby", id+"-label"), bar,
+	group := []h.Item{cRangeGroup.Sheet(), h.ID(id), h.Role("group"), o.groupName(ctx, id+"-label", o.Label), bar,
 		thumb("-low", o.LowLabel, o.Low.Get, true), thumb("-high", o.HighLabel, o.High.Get, false)}
+	group = append(group, o.Attrs...)
 	for _, mark := range markNodes(ctx, marks, o.Min, o.Max, o.Orientation) {
 		group = append(group, mark)
 	}

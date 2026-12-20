@@ -97,11 +97,9 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 	}
 	max := strconv.Itoa(n)
 
-	stars := []h.Item{cStars.Sheet(), h.Role("radiogroup"), h.Aria("labelledby", labelID), h.BindAttr("aria-readonly", boolStr(func(t *rx.Track) bool { return orFalse(o.ReadOnly, t) })),
+	stars := []h.Item{cStars.Sheet(), h.ID(id), h.Role("radiogroup"), o.groupName(ctx, labelID, o.Label), h.BindAttr("aria-readonly", boolStr(func(t *rx.Track) bool { return orFalse(o.ReadOnly, t) })),
 		h.OnPointerLeave(func(h.Event) { hover.Set(0) })}
-	if !o.AriaLabel.Zero() {
-		stars = append(stars, o.AriaLabel.Attr(ctx, "aria-label"))
-	}
+	stars = append(stars, o.Attrs...)
 	if o.Required {
 		stars = append(stars, h.Aria("required", "true"))
 	}
