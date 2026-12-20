@@ -114,7 +114,9 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 		following = rx.New(true)
 	}
 	transcriptRef := &h.ElRef{}
-	lastScroll := 0.0
+
+	lastCompleted := ""
+	announcement := rx.New("")
 	messages := func(t *rx.Track) []ConversationMessage {
 		if o.Messages == nil {
 			return nil
@@ -122,18 +124,31 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 		rows := o.Messages(t)
 		out := make([]ConversationMessage, 0, len(rows))
 		seen := make(map[string]bool, len(rows))
-		for i, msg := range rows {
+		var completed ConversationMessage
+		for _, msg := range rows {
 			if msg.ID == "" || seen[msg.ID] {
 				continue
 			}
 			seen[msg.ID] = true
-			if i == len(rows)-1 && following.Get(t) {
-				id := msg.ID
-				rx.AfterCommit(ctx, func() {
-					transcriptRef.Find(`[data-message-id="` + id + `"]`).ScrollIntoView(h.ScrollOpts{Block: "end", Inline: "nearest"})
-				})
+			if msg.Role == ConversationAssistant && msg.Status == ConversationComplete {
+				completed = msg
 			}
 			out = append(out, msg)
+		}
+		if len(out) > 0 && following.Get(t) {
+			rx.AfterCommit(ctx, func() {
+				if following.Peek() {
+					scrollTranscript(transcriptRef)
+				}
+			})
+		}
+		if completed.ID != lastCompleted {
+			lastCompleted = completed.ID
+			rx.AfterCommit(ctx, func() {
+				if lastCompleted == completed.ID {
+					announcement.Set(completed.Content)
+				}
+			})
 		}
 		return out
 	}
@@ -179,17 +194,10 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 
 	latest := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Attrs: []h.Item{h.BindBoolAttr("hidden", func(t *rx.Track) bool { return following.Get(t) })}},
 		Label: conversationText(ctx, o.LatestLabel, "wg.conversation.latest"), Variant: kit.Secondary,
-		OnClick: func() {
-			following.Set(true)
-			transcriptRef.ScrollIntoView(h.ScrollOpts{Block: "end", Inline: "nearest"})
-		}})
+		OnClick: func() { following.Set(true) }})
 	transcript := h.Div(conversationTranscript.Sheet(), h.Ref(transcriptRef), h.Role("log"), h.Aria("label", label.Resolve(ctx)),
 		h.OnScroll(func(e h.Event) {
-			next := e.ScrollTop()
-			if next < lastScroll {
-				following.Set(false)
-			}
-			lastScroll = next
+			following.Set(transcriptAtEnd(transcriptRef, e.ScrollTop()))
 		}),
 		h.Aria("live", "off"),
 		h.ForSlice(messages, func(msg ConversationMessage) string { return msg.ID }, func(ConversationMessage, ConversationMessage) bool { return false }, func(rowCtx context.Context, item rx.Read[ConversationMessage], _ rx.Read[int]) h.Node {
@@ -222,17 +230,8 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 			return h.Article(items...)
 		}),
 	)
-	announcement := h.Div(ds.SrOnly, h.Role("status"), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string {
-		rows := messages(t)
-		for i := len(rows) - 1; i >= 0; i-- {
-			msg := rows[i]
-			if msg.Role == ConversationAssistant && msg.Status == ConversationComplete {
-				return msg.Content
-			}
-		}
-		return ""
-	}))
-	return o.Themed(h.Div(conversationStyles.Sheet(), transcript, latest, announcement,
+	announcementNode := h.Div(ds.SrOnly, h.Role("status"), h.Aria("live", "polite"), h.Text(announcement.Get))
+	return o.Themed(h.Div(conversationStyles.Sheet(), transcript, latest, announcementNode,
 		h.Form(h.OnSubmit(func(e h.Event) { e.PreventDefault() }), h.Div(composer...))), true)
 }
 

@@ -9,7 +9,8 @@ A test (`framework_errors_test.go`) fails when a file uses `syscall/js`,
 cannot see workarounds written in plain Go, so those rely on review.
 
 Entries FW-001 to FW-013 were found on GoWebFrameWerks v1.6.8, FW-014 to FW-017
-on v1.6.26, FW-018 to FW-023 on v1.6.28 and FW-024 onward on v1.6.29.
+on v1.6.26, FW-018 to FW-023 on v1.6.28 and FW-024 on v1.6.29.
+FW-033 and FW-034 describe gaps in v1.10.0.
 Recheck them on every upgrade. Two problems found while building the charts and
 the new controls were fixed in the framework instead of worked around: keyed
 rows whose keys need URL escaping crashed the server render (v1.6.28), and the
@@ -94,6 +95,9 @@ still applies to arbitrary drop targets.
 - **Workaround:** the kit's entrance animations fill `backwards`, so none leaves
   a transform behind. A searchable select under a lasting transform, or under a
   sticky bar that overlaps it, is still misplaced or covered.
+  In `widgets/overlay.go`, menus bind the X and Y coordinates returned by
+  `PositionOverlay` directly to fixed offsets. This avoids creating a new
+  transformed containing block for nested submenus. See [framework #56](https://github.com/monstercameron/GoWebFrameWerks/issues/56).
 - **Fixed by:** a popover or top-layer item, or positioning that accounts for
   the containing block.
 
@@ -159,15 +163,11 @@ still applies to arbitrary drop targets.
 - **Fixed by:** a LAN option for `fw dev` that serves the page without the MCP
   endpoint.
 
-## FW-020: no styling for a range thumb, and no pointer capture
+## FW-020 (resolved) Range styling and pointer capture
 
-- **Where:** `kit/rangeslider.go`
-- **Missing:** `css` has no pseudo-element selectors such as
-  `::-webkit-slider-thumb` and `::-moz-range-thumb`, and `h.ElRef` cannot
-  capture the pointer.
-- **Workaround:** RangeSlider is two native range inputs laid over one track,
-  with a drawn fill between the thumbs. The thumbs keep the browser's look.
-- **Fixed by:** typed thumb and track selectors, and `ElRef.CapturePointer`.
+GoWebFrameWerks v1.10.0 exposes range thumb and track selectors and
+`ElRef.SetPointerCapture`. Split panes, table columns, sortable handles and
+the signature pad use capture so a drag can continue outside its origin.
 
 ## FW-022: a media rule takes only a query string
 
@@ -178,28 +178,14 @@ still applies to arbitrary drop targets.
 - **Workaround:** build the query string from the token value.
 - **Fixed by:** typed width conditions, such as `css.MaxWidth(value)`.
 
-## FW-023: a document key listener cannot tell whether a field has the focus
+## FW-023 (resolved) Keyboard shortcuts in editable controls
 
-- **Where:** `pages/browse.go`, the `/` key that focuses the search
-- **Problem:** `h.Shortcut` always calls `PreventDefault`, so a `/` typed into a
-  text field would be lost, and `h.Event` carries neither the target element nor
-  a way to read `document.activeElement` outside `js/wasm`.
-- **Workaround:** `h.DelegateDocument` with a `body:not(:has(input:focus, ...))`
-  selector, so the handler only runs while no field has the focus.
-- **Fixed by:** `Event.Target()` (tag name and editable flag), or an
-  `h.Shortcut` option that skips events from editable targets.
+The search shortcut uses `h.SkipEditable()` in GoWebFrameWerks v1.10.0.
 
-## FW-024: a menu item has no radio role
+## FW-024 (resolved) Menu radio roles
 
-- [Framework issue #70](https://github.com/monstercameron/GoWebFrameWerks/issues/70)
-- **Where:** `widgets/menu.go`, `MenuEntry.Radio`
-- **Problem:** `a11y.MenuItem` renders a checkable item with
-  `role="menuitemcheckbox"` only, so an exclusive choice, which WAI-ARIA gives
-  `menuitemradio`, cannot be told apart from independent toggles.
-- **Workaround:** the row gets `h.Role("menuitemradio")` after the item's own
-  attributes when `Radio` is set, which replaces the role; `aria-checked` is the
-  framework's.
-- **Fixed by:** a `Radio` (or `Role`) field on `a11y.MenuItem`.
+GoWebFrameWerks v1.10.0 supplies `a11y.MenuItem.Radio` and `MenuOptions.TriggerID`.
+Menus and menu bars now use these options directly.
 
 ## FW-025 — Window changes copy every keyed row
 
@@ -209,12 +195,10 @@ tracks a full `RowsSnapshot` before slicing. In `widgets/virtuallist.go`,
 visible keys plus overscan. Keep the window benchmark when switching back.
 Allocation per scroll should stay independent of collection length.
 
-## FW-026 — External tests cannot construct pointer events
+## FW-026 (resolved) External pointer tests
 
-[`testkit` issue #69](https://github.com/monstercameron/GoWebFrameWerks/issues/69)
-tracks the internal type in `TestEl.DispatchEvent`. Chart tests use generic
-type inference to dispatch a zero-value event. Nonzero pointer coordinates
-need a public event snapshot or a pointer helper.
+GoWebFrameWerks v1.10.0 exposes `testkit.EventData` and `DispatchEventData`
+for nonzero pointer coordinates and keyboard modifiers.
 
 Two other v1.6.29 findings affect framework maintenance. Avoid same-signal
 reads from an equality function ([#66](https://github.com/monstercameron/GoWebFrameWerks/issues/66)).
@@ -245,13 +229,10 @@ authoritative ARIA selection and steps the controller when its controlled
 does not emit user selection events, so callers need not step one month at a
 time.
 
-## FW-030 — Text selection and caret positioning
+## FW-030 (resolved) Text selection and caret positioning
 
-`widgets/expression_selection_wasm.go` uses `ElRef.JS()` to read the selection and
-restore the caret after inserting a variable. Browser offsets count UTF-16
-code units, so the editor translates them to Go byte offsets before editing.
-[Framework issue #79](https://github.com/monstercameron/GoWebFrameWerks/issues/79)
-tracks a typed replacement and testkit support.
+GoWebFrameWerks v1.10.0 supplies `ElRef.Selection` and `SetSelection`.
+The expression editor and masked input use these APIs with UTF-16 offsets.
 
 ## FW-031 — Corrected numeric input keeps an earlier parse error
 
@@ -270,3 +251,22 @@ resetting all three controls.
 `form` property using `Event.Raw()` and `ElRef.JS()`. This covers both a
 surrounding form and an explicit form ID. The framework does not expose a
 typed form owner or a way to match it to a document reset event.
+
+## FW-033: Context menu trigger IDs
+
+[Framework issue #99](https://github.com/monstercameron/GoWebFrameWerks/issues/99)
+
+In v1.10.0, `a11y.MenuOptions` accepts a custom trigger ID but
+`a11y.ContextMenuOptions` still generates its own. In `widgets/menu.go` the
+context menu applies the caller's ID to the trigger and sets the popup's
+`aria-labelledby` to the same ID. Remove both overrides when the framework
+can carry that ID through the context menu options.
+
+## FW-034: Follow a transcript without scrolling the page
+
+[Framework issue #100](https://github.com/monstercameron/GoWebFrameWerks/issues/100)
+
+`ElRef.ScrollIntoView` may move every scrolling ancestor. The transcript
+uses `ElRef.JS()` in `widgets/conversation_scroll_wasm.go` to read the
+container heights and set only its own `scrollTop`. This keeps a reader's
+position while earlier turns are in view. Native rendering has no viewport.

@@ -39,6 +39,27 @@ func TestConversationEscapesPlainTextAndAnnouncesCompletedTurn(t *testing.T) {
 	}
 }
 
+func TestConversationMessageIDDoesNotBecomeSelectorSource(t *testing.T) {
+	const id = `x"] , [data-role="user`
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Conversation(ctx, ConversationOpts{Messages: rx.NewEqual([]ConversationMessage{{ID: id, Role: ConversationAssistant, Content: "Working", Status: ConversationStreaming}}, nil).Get})
+	})
+	if got := len(dom.QueryAll(`[data-message-id]`)); got != 1 {
+		t.Fatalf("got %d transcript messages, want 1", got)
+	}
+}
+
+func TestConversationCompletedTurnAnnouncementDoesNotRepeatTokenUpdates(t *testing.T) {
+	messages := rx.NewEqual([]ConversationMessage{{ID: "earlier", Role: ConversationAssistant, Content: "Earlier", Status: ConversationComplete}, {ID: "turn-1", Role: ConversationAssistant, Content: "Done", Status: ConversationComplete}}, nil)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Conversation(ctx, ConversationOpts{Messages: messages.Get})
+	})
+	messages.Set([]ConversationMessage{{ID: "earlier", Role: ConversationAssistant, Content: "Earlier", Status: ConversationComplete}, {ID: "turn-1", Role: ConversationAssistant, Content: "Done with a later refresh", Status: ConversationComplete}})
+	if got := dom.QueryAll(`[role="status"]`)[0].Text(); got != "Done" {
+		t.Errorf("got announcement %q after same-turn refresh, want one announcement", got)
+	}
+}
+
 func TestConversationSendPassesAttachmentsAndClearsDraft(t *testing.T) {
 	draft := rx.New("Review this file")
 	attachments := rx.NewEqual([]ConversationAttachment{{ID: "a1", Name: kit.Lit("report.pdf")}}, nil)
