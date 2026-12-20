@@ -16,6 +16,11 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- RangeSlider keeps decimal steps, locked intervals and conflicting gap constraints inside the available scale.
+- Searchable selects retain the focused draft during a dynamic refresh and drop disabled or missing active options. Required selects expose native validity.
+- FileDrop now reports the original file positions and reasons for rejected batches. The lab includes a CSV validator.
+- Table and DataTable footers receive live typed rows for the requested totals scope. The demos calculate totals and include the footer in the announced row count.
+- Combo keeps its horizontal scale stable when a series containing the first or last timestamp is hidden.
 - The 10,000-bill examples use localized bill headings and amounts in place of the gauge and millimetre labels.
 - Column resize controls apply the declared minimum and maximum widths to keyboard steps, pointer drags and the range announced to assistive technology.
 - Table and DataTable update both spacer heights on every window change. Keyboard navigation keeps the target row visible beneath sticky headings, and paged windows announce logical row indexes across pages.

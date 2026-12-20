@@ -20,12 +20,20 @@ workflow.
 | `button` | One `kit.Button` | Increment above the shell. |
 | `datatable` | One `widgets.DataTable` | Composite table cost. |
 | `families` | Representative kit, widget and chart components | Imports only components used by the fixture. |
+| `catalogue` | Every public component constructor in kit, widgets and charts | Generated per checkout, including icons and handle constructors. No labs. |
 | `showcase` | Full production client | Includes the labs, docs, locales and playground. |
 
 Each fixture uses the same Go toolchain, pinned framework, `production` tag,
 `-trimpath`, stripped linker symbols and gzip level 9. The output records the
 Go and framework versions. The fixture builds are intended for relative
 comparison; they are not claims about every application's exact bundle.
+
+The `catalogue` fixture measures linking with empty options and string type
+arguments. It is never mounted in the browser. Its release delta includes new
+components and changes to existing components. The smaller `families` fixture
+keeps the same calls across releases. The optional package table uses reachable
+framework symbols from the linker. Fully inlined code can lack a distinct symbol.
+The report archives the generated Go and compressed linker output for inspection.
 
 A separate `icon` fixture builds `widgets.CheckIcon` alone. The native test
 checks that its SVG path is present in the Wasm and the unused close and
@@ -59,8 +67,11 @@ when changing a contract.
 | Component and contract | Native regression | Chromium check |
 | --- | --- | --- |
 | RadioGroup and Select refresh | `TestDynamicOptionsRefreshSameKey`, `TestDynamicSearchableSelectRefreshAndMissingPolicy` | Remove the selected plan, check validity and form data, then restore the option without changing a new selection. |
+| RangeSlider gap and step constraints | `TestRangeSliderBoundaries` | Drag a decimal interval and count commits. Move both thumbs to their limits by keyboard in Arabic and check focus. |
+| FileDrop rejection | `TestValidateFilesRejectsWholeBatchByMetadata` | Drop and pick the same invalid batch, then check position, reason and native validity. |
 | CurrencyField draft and precision | `TestCurrencyParseExact`, `TestCurrencyFieldLocalizedDraft` | Reject excess precision, preserve a value above 2^53 and enter Arabic digits on a touch screen. |
 | Repeater and table identity | `TestRepeaterKeepsKeyedRowsAndBlocksSubmission`, `TestTableWindowEndKeyMountsAndFocusesLastRow`, `TestTableWindowPageOffsetAndKeyboard`, `TestDataTableKeyedEditWithFacet` | Move an edited allocation twice. Jump between interior rows and bill 10,000. Check the painted rows, scroll height, mounted row count and keyboard focus beneath the sticky heading. |
+| Table footer scope | `TestTableFooterScopes`, `TestKeyedTableFooterReadsOnlyChangedBlock` | Check the 10,000-bill total and logical index, then filter and check the all-rows total again. |
 | Menu and Popover ownership | `TestMenuTriggerIDKeepsARIAReferencesUnique`, `TestPopoverCustomTriggerForwardsStateAndEscape` | Resolve controls and labels to unique elements. Check focus after Escape. |
 | `Form[T]` validation | `TestTypedFormBindingPreservesModelDuringIncompleteEdit` | Submit an incomplete number, verify error focus, correct the record and reset. |
 | Button and checkbox events | `TestButtonDisabledNamedSubmitDoesNotActivate`, `TestButtonNamedFormActionAndSlots` | Disable a named action, submit by keyboard and inspect native form entries. Reset the enclosing form. |

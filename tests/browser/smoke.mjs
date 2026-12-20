@@ -48,11 +48,13 @@ async function open(page, path) {
 }
 
 // Synthetic drop listeners cannot exercise the native file input default action.
-async function dropFile(page, input) {
+async function dropFile(page, input, rejectBatch = false) {
   const dir = await mkdtemp(join(tmpdir(), "widget-drop-"))
   const fixture = join(dir, "measurement.csv")
+  const valid = join(dir, "empty.csv")
   try {
     await writeFile(fixture, "a,b")
+    if (rejectBatch) await writeFile(valid, "")
     await input.scrollIntoViewIfNeeded()
     const box = await input.boundingBox()
     const x = box.x + box.width / 2
@@ -61,16 +63,21 @@ async function dropFile(page, input) {
     try {
       for (const type of ["dragEnter", "dragOver", "drop"]) {
         await session.send("Input.dispatchDragEvent", {
-          type, x, y, data: { items: [], files: [fixture], dragOperationsMask: 1 },
+          type, x, y, data: { items: [], files: rejectBatch ? [valid, fixture] : [fixture], dragOperationsMask: 1 },
         })
       }
     } finally {
       await session.detach()
     }
+    if (rejectBatch) {
+      await page.locator("#demo-filedrop [role=alert]").waitFor()
+      return
+    }
     await page.locator("#demo-filedrop-sum").getByText("measurement.csv", { exact: true }).waitFor()
     await input.setInputFiles([])
   } finally {
     await rm(fixture, { force: true })
+    await rm(valid, { force: true })
     await rmdir(dir)
   }
 }
@@ -102,6 +109,32 @@ async function fileSelection(page, inputID, lab, name) {
   assert.equal(await log.innerText(), before)
   await disabled.click()
   assert.ok(await input.isEnabled())
+}
+
+async function fileRejection(page) {
+  const input = page.locator("#demo-filedrop-input")
+  const alert = page.locator("#demo-filedrop [role=alert]")
+  await page.locator("#param-filedrop-required").click()
+  await page.locator("#param-filedrop-maxFileBytes").fill("2")
+  const valid = { name: "empty.csv", mimeType: "text/csv", buffer: Buffer.alloc(0) }
+  await input.setInputFiles([valid, { ...valid, name: "measurement.csv", buffer: Buffer.from("a,b") }])
+  await alert.waitFor()
+  const rejected = await alert.innerText()
+  assert.match(rejected, /File 2.*measurement\.csv.*size limit/)
+  const empty = () => input.evaluate(el => el.files.length === 0 && el.validity.valueMissing)
+  assert.ok(await empty(), "Rejected picker batch clears required native field")
+  await input.setInputFiles(valid)
+  await alert.waitFor({ state: "hidden" })
+  assert.ok(await input.evaluate(el => el.checkValidity()))
+  await dropFile(page, input, true)
+  assert.equal(await alert.innerText(), rejected)
+  assert.ok(await empty(), "Rejected drop clears required native field")
+  await page.locator("#param-filedrop-validateFile").click()
+  await input.setInputFiles({ ...valid, name: "no-extension" })
+  await alert.waitFor()
+  assert.match(await alert.innerText(), /no-extension.*CSV/i)
+  await input.setInputFiles(valid)
+  await alert.waitFor({ state: "hidden" })
 }
 
 async function interactions(page) {
@@ -185,6 +218,7 @@ async function interactions(page) {
   await page.getByText("Copied to the clipboard.", { exact: true }).first().waitFor()
   assert.equal(await page.evaluate(() => window.copiedCode), command)
   await fileSelection(page, "demo-filedrop-input", "filedrop", "readings")
+  await fileRejection(page)
   assert.equal(await last.getAttribute("aria-selected"), "true")
   await list.press("Home")
   await $("#demo-virtuallist-option-1").waitFor()
@@ -197,8 +231,11 @@ async function interactions(page) {
   const grid = $("#demo-datatable")
   const windowed = grid.locator('div[data-windowed="true"]')
   await $("#param-datatable-source").getByText("keyed", { exact: true }).click()
-  const billTable = grid.locator('table[aria-rowcount="10001"]')
+  const billTable = grid.locator('table[aria-rowcount="10002"]')
   await billTable.waitFor()
+  const total = grid.locator("tfoot tr")
+  assert.equal(await total.getAttribute("aria-rowindex"), "10002")
+  assert.match(await total.innerText(), /499950\.00/)
   const mounted = billTable.locator("tbody tr[aria-rowindex]")
   assert.ok(await mounted.count() <= 20, "10,000 bills must stay windowed")
   // Two interior jumps leave both spacers mounted. Row counts alone cannot
@@ -258,8 +295,9 @@ async function interactions(page) {
     await mounted.filter({ hasText: label + " 10000" }).waitFor()
   }
   await $("#demo-datatable-search").fill("Bill 9876")
-  await grid.locator('table[aria-rowcount="2"]').waitFor()
+  await grid.locator('table[aria-rowcount="3"]').waitFor()
   assert.match(await grid.locator("tbody").innerText(), /Bill 9876/)
+  assert.match(await total.innerText(), /499950\.00/)
   await $("#demo-datatable-search").fill("")
   await billTable.waitFor()
   await $("#param-datatable-source").getByText("slice", { exact: true }).click()
@@ -400,6 +438,26 @@ async function interactions(page) {
   await number.press("Backspace")
   await number.press("7")
   assert.equal(await number.inputValue(), "1.07")
+  await $("#param-range-step").getByText("0.1", { exact: true }).click()
+  await $("#param-range-locked").click()
+  const lower = $("#lab-range-low")
+  const upper = $("#lab-range-high")
+  await lower.press("ArrowRight")
+  assert.equal(await lower.inputValue(), "25.1")
+  assert.equal(await upper.inputValue(), "75.1")
+  await $("#clear-range").click()
+  await lower.scrollIntoViewIfNeeded()
+  const track = await lower.boundingBox()
+  const y = track.y + track.height / 2
+  await page.mouse.move(track.x + track.width * 0.25, y)
+  await page.mouse.down()
+  await page.mouse.move(track.x + track.width * 0.45, y, { steps: 6 })
+  await page.mouse.up()
+  const rangeLog = $("#clear-range").locator("xpath=../..").locator("pre")
+  await rangeLog.filter({ hasText: "OnChange(" }).waitFor()
+  assert.equal((await rangeLog.innerText()).match(/OnChange\(/g)?.length, 1)
+  assert.ok(Number(await lower.inputValue()) > 30)
+  assert.equal(Math.round(10 * (Number(await upper.inputValue()) - Number(await lower.inputValue()))), 500)
   await $("#param-select-clearable").click()
   const select = $("#lab-select")
   await select.selectOption({ index: 1 })
@@ -421,6 +479,22 @@ async function interactions(page) {
   assert.equal(await select.inputValue(), "mc")
   await $("#lab-select-clear").click()
   assert.equal(await select.inputValue(), "")
+  await $("#param-select-searchable").click()
+  await select.fill("Cal")
+  await select.press("ArrowDown")
+  // Simulate a background availability refresh without blurring the field.
+  await $("#param-select-available").evaluate(el => el.click())
+  await page.waitForFunction(() => document.activeElement?.id === "lab-select")
+  assert.equal(await select.inputValue(), "Cal")
+  assert.equal(await select.getAttribute("aria-expanded"), "true")
+  assert.ok(await select.evaluate(el => {
+    const active = el.getAttribute("aria-activedescendant")
+    return !active || document.getElementById(active)?.getAttribute("aria-disabled") === "false"
+  }))
+  await $("#param-select-available").evaluate(el => el.click())
+  await select.press("ArrowDown")
+  await select.press("Enter")
+  assert.equal(await select.inputValue(), "Caliper")
   await $("#param-link-disabled").click()
   assert.equal(await $("#lab-link").getAttribute("href"), null)
   assert.equal(await $("#lab-link").getAttribute("aria-disabled"), "true")

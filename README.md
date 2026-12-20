@@ -220,7 +220,36 @@ the price cell without rebuilding an unrelated status filter. Changing the
 query, sort or facet can still scan the full source. See the
 [10,000-bill benchmarks](docs/measurement-matrix.md#keyed-table-updates).
 
-- Set `SelectOpts.Clearable` to offer a reset button in native and searchable selects.
+### Table totals
+
+Set `TotalsScope` to `widgets.TotalsAll` (the default), `widgets.TotalsMatched`
+(after search and facets) or `widgets.TotalsPage` (after paging). Scrolling a
+window leaves the total unchanged. A footer can iterate `footer.Rows(t)`
+for custom calculations. For additive values, `SumColumn` caches partial
+sums so a keyed edit touches only a block of rows.
+
+```go
+type Charge struct{ Cents int64 }
+
+func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node {
+    total := widgets.SumColumn(ctx, footer, func(c Charge) int64 { return c.Cents })
+    return h.Text(func(t *rx.Track) string { return strconv.FormatInt(total(t), 10) })
+}
+
+// Set FooterCell: totalCents on the amount column.
+```
+
+### More control options
+
+- Set `SelectOpts.Clearable` to offer a reset button in native and searchable
+  selects. With `Searchable` and `OptionsFn`, a refresh keeps the open search
+  and restores the active choice if it is still enabled and matches.
+- Use `RangeSliderOpts.Locked` for a fixed-width interval. During input,
+  `MinGap` rounds up and `MaxGap` rounds down to whole steps. If the bounds
+  conflict, the minimum wins up to the available width.
+- Use `FileDropOpts.ValidateFile` for per-file rules. A rejected batch clears
+  the native field. `OnReject` receives zero-based positions and localized
+  reasons. The visible error list numbers files starting at one.
 - Use `NumberFieldOpts.RawValue` with an `*rx.Signal[string]` for optional
   numbers or to retain trailing zeros. It takes precedence over `Value`.
   `OnInput` receives edits, including clearing. `OnChange` reports valid commits.
