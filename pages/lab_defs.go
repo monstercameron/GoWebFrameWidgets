@@ -151,6 +151,8 @@ func selectLab() *lab {
 		flagParam("searchable", "Searchable", false, true),
 		flagParam("clearable", "Clearable", false, true),
 		flagParam("groups", "Option groups", false, true),
+		flagParam("optionsFn", "OptionsFn", false, true),
+		flagParam("available", "OptionsFn (Caliper)", false, false),
 		flagParam("placeholder", "Placeholder", true, true),
 		flagParam("required", "Required", false, true),
 		flagParam("invalid", "Invalid", false, false),
@@ -165,7 +167,15 @@ func selectLab() *lab {
 		if l.b("placeholder") {
 			o.Placeholder = kit.Lit("Choose one")
 		}
-		if l.b("groups") {
+		if l.b("optionsFn") {
+			base := o.Options
+			o.Options, o.Searchable = nil, false
+			o.OptionsFn = func(t *rx.Track) []kit.Option {
+				options := append([]kit.Option(nil), base...)
+				options[len(options)-1].Disabled = !l.bT(t, "available")
+				return options
+			}
+		} else if l.b("groups") {
 			o.Options = []kit.Option{
 				{Value: "di", Label: kit.Lit("Dial indicator"), Group: kit.Lit("Measuring")}, {Value: "mc", Label: kit.Lit("Micrometer"), Group: kit.Lit("Measuring")},
 				{Value: "gb", Label: kit.Lit("Gauge blocks"), Group: kit.Lit("Reference")}, {Value: "cp", Label: kit.Lit("Caliper"), Group: kit.Lit("Measuring"), Disabled: true}}
@@ -182,7 +192,16 @@ func selectLab() *lab {
 		if l.bT(t, "placeholder") {
 			g.add("Placeholder", quote("Choose one"))
 		}
-		if l.bT(t, "groups") {
+		if l.bT(t, "optionsFn") {
+			g.add("OptionsFn", `func(t *rx.Track) []kit.Option {
+		return []kit.Option{
+			{Value: "di", Label: kit.Lit("Dial indicator")},
+			{Value: "mc", Label: kit.Lit("Micrometer")},
+			{Value: "gb", Label: kit.Lit("Gauge blocks")},
+			{Value: "cp", Label: kit.Lit("Caliper"), Disabled: !available.Get(t)},
+		}
+	}`)
+		} else if l.bT(t, "groups") {
 			g.add("Options", `[]kit.Option{{Value: "di", Label: kit.Lit("Dial indicator"), Group: kit.Lit("Measuring")}, /* and the rest */}`)
 		} else {
 			g.add("Options", `[]kit.Option{{Value: "di", Label: kit.Lit("Dial indicator")}, /* and the rest */}`)
@@ -190,7 +209,7 @@ func selectLab() *lab {
 		if l.bT(t, "clearable") {
 			g.add("Clearable", "true")
 		}
-		if l.bT(t, "searchable") {
+		if l.bT(t, "searchable") && !l.bT(t, "optionsFn") {
 			g.add("Searchable", "true")
 		}
 		if l.bT(t, "required") {

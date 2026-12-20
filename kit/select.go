@@ -39,6 +39,10 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 	if o.Value == nil {
 		o.Value = rx.New("")
 	}
+	if o.OptionsFn != nil {
+		o.Options = nil
+		o.Searchable = false
+	}
 	id := o.ElementID(ctx, "sel")
 	label := []h.Item{cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)}
 	if o.Required {
@@ -68,20 +72,11 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		}
 		if !o.Placeholder.Zero() {
 			sel = append(sel, h.Option(h.Value(""), h.Disabled(true), o.Placeholder.Node(ctx)))
-		} else if o.Clearable && !hasValue(o.Options, "") {
+		} else if o.Clearable && o.OptionsFn == nil && !hasValue(o.Options, "") {
 			sel = append(sel, h.Option(h.Value(""), h.Disabled(true), h.T("")))
 		}
 		if o.OptionsFn != nil {
-			sel = append(sel, h.ForSlice(o.OptionsFn, func(op Option) string { return op.Value },
-				func(a, b Option) bool { return a.Value == b.Value && a.Disabled == b.Disabled && a.Label.same(b.Label) },
-				func(ctx context.Context, row rx.Read[Option], _ rx.Read[int]) h.Node {
-					op := row.Peek()
-					opt := append([]h.Item{h.Value(op.Value), op.Label.Node(ctx)}, op.Attrs...)
-					if op.Disabled {
-						opt = append(opt, h.Disabled(true))
-					}
-					return h.Option(opt...)
-				}))
+			sel = append(sel, o.dynamicOptions(ctx))
 		}
 		var group []h.Item
 		var heading Text
@@ -125,6 +120,33 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		control = h.Div(fieldRow.Sheet(), h.Div(fieldInput.Sheet(), control), clear)
 	}
 	return o.Themed(h.Div(cField.Sheet(), h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), true)
+}
+
+// dynamicOptions keeps the select mounted when its options change. An option
+// can have opaque attributes or listeners, even when its value is unchanged.
+// Replace just the options on a new snapshot and reapply the chosen value.
+func (o SelectOpts) dynamicOptions(ctx context.Context) h.Node {
+	options := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
+	version := rx.New(0)
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		options.Get(t)
+		version.Set(version.Peek() + 1)
+	})
+	return h.ForSlice(func(t *rx.Track) []int { return []int{version.Get(t)} },
+		func(i int) int { return i }, func(a, b int) bool { return a == b },
+		func(ctx context.Context, _ rx.Read[int], _ rx.Read[int]) h.Node {
+			opts := options.Peek()
+			selected := o.Value.Peek()
+			rows := make([]h.Item, 0, len(opts)+1)
+			if o.Clearable && o.Placeholder.Zero() && !hasValue(opts, "") {
+				rows = append(rows, h.Option(h.Value(""), h.Disabled(true), h.Selected(selected == ""), h.T("")))
+			}
+			for _, op := range opts {
+				items := []h.Item{h.Value(op.Value), h.Disabled(op.Disabled), h.Selected(op.Value == selected), op.Label.Node(ctx)}
+				rows = append(rows, h.Option(append(items, op.Attrs...)...))
+			}
+			return h.Fragment(rows...)
+		})
 }
 
 // combobox is the searchable form of Select in the current locale.

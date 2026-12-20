@@ -12,6 +12,49 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 )
 
+func TestDynamicOptionsRefreshSameKey(t *testing.T) {
+	v := rx.New("b")
+	rows := rx.NewEqual([]Option{{Value: "a", Label: Lit("Alpha")}, {Value: "b", Label: Lit("Beta")}}, nil)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Select(ctx, SelectOpts{Common: Common{ID: "pick"}, Label: Lit("Pick"), Value: v, Clearable: true, OptionsFn: rows.Get})
+	})
+	rows.Set([]Option{{Value: "b", Label: Lit("Updated"), Disabled: true, Attrs: []h.Item{h.TestID("new")}}})
+	dom.Flush()
+	if got := dom.QueryAll("option"); len(got) != 2 || got[1].Text() != "Updated" || !dom.ByTestID("new").Exists() {
+		t.Fatalf("options not refreshed: %s", dom.HTML())
+	}
+	if _, ok := dom.ByTestID("new").Attr("disabled"); !ok {
+		t.Error("updated option should be disabled")
+	}
+	if got := dom.QueryAll("#pick")[0].Value(); got != "b" {
+		t.Errorf("selection %q, want b", got)
+	}
+	dom.QueryAll("#pick-clear")[0].Click()
+	if v.Peek() != "" {
+		t.Error("clear did not reset dynamic select")
+	}
+}
+
+func TestDisabledLocalButtonHasNoDestination(t *testing.T) {
+	disabled, busy := rx.New(false), rx.New(false)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return h.Div(Button(ctx, ButtonOpts{Common: Common{ID: "path", Disabled: disabled.Get}, Busy: busy.Get, Label: Lit("Path"), Href: "/local"}),
+			Button(ctx, ButtonOpts{Common: Common{ID: "blank"}, Label: Lit("New tab"), Href: "/local", Target: "_blank"}))
+	})
+	for _, tc := range [][2]bool{{false, false}, {true, false}, {false, true}, {false, false}} {
+		disabled.Set(tc[0])
+		busy.Set(tc[1])
+		dom.Flush()
+		got, _ := dom.QueryAll("#path")[0].Attr("href")
+		if (got == "") != (tc[0] || tc[1]) {
+			t.Errorf("disabled/busy %v, got href %q", tc, got)
+		}
+	}
+	if href, _ := dom.QueryAll("#blank")[0].Attr("href"); href != "/local" {
+		t.Errorf("targeted path %q, want /local", href)
+	}
+}
+
 func TestSelectionSync(t *testing.T) {
 	for _, kind := range []string{"native", "searchable", "combobox"} {
 		t.Run(kind, func(t *testing.T) {
