@@ -7,17 +7,31 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-20
+
+The GoWebFrameWerks restaurant demo is built on this library, and the options
+it needed are now here. The Controls, Widgets and Charts pages can be searched
+and filtered, and dialogs build their contents only when they open.
+
 ### Added
 - Search and category filter on the Controls, Widgets and Charts pages: a search field at the top of the sidebar matches a component's Go name, title, category and every option field (so `OnChange` or `Href` finds each component that has it), words combine, case and accents are ignored. Categories are now on controls (actions, text and values, choice, selection, range, display) and charts (trend, comparison, part of whole, distribution, single value) as on widgets.
 - The query and category are kept in the URL (`?q=table&kind=data`), so a filtered view can be linked and back and forward work. `/` focuses the search, Escape clears it, a polite live region announces the count (for example "12 of 56 widgets shown") once typing pauses, and an empty state offers Clear search. Filtering hides sections and index entries without rebuilding them, so previews keep their state.
 - `pages.Plurals`: the page plural messages; merge them with `kit.Plurals` as `ui` does.
-
 - `widgets.StatItem.Note` (a caption under the figure) and `Attrs` (extra attributes of the cell, such as a test id). `StatGrid` now has two columns on phones whatever `Columns` is, and long figures wrap, so a figure such as $1.3M no longer clips at 375 px. The StatGrid lab has Strip, Kind and lamp, and Note switches.
-
 - `widgets.MenuEntry.Radio`: one choice of an exclusive group, such as the language or the theme, is a `menuitemradio` with `aria-checked` and a dot as its mark, where a checkable entry is a `menuitemcheckbox` with a tick. Set it on every entry of the group; the Menu and ContextMenu labs have an Exclusive choice switch (FRAMEWORK_ERRORS FW-024).
+- `kit.ButtonOpts.Leading` and `widgets.Action.Leading`: an icon drawn by the caller, such as an SVG, in place of `Icon`. `ButtonOpts.Href` and `widgets.Action.Href` navigate inside the app through the router.
+- `kit.SelectOpts.OptionsFn`: the option list, read again when it changes while the select is on screen. `Option.Attrs` and `Tab.Attrs` add attributes to one option or tab, such as a test id.
+- `widgets.CardOpts.HeaderActions`: buttons at the far end of the card's title row, such as Add.
+- `widgets.ToasterOpts.Manager` shares an application's toast manager, and `ItemAttrs` adds attributes to every toast; `--fw-inset-toast` sets the toast inset.
+- `ds.DensityTouch`: the density for tablets and point-of-sale screens used with a finger.
+- `widgets.Action.Form` (submit a form by its id) and `Attrs`, `widgets.MenuEntry.Leading`, and `EmptyOpts.Leading` for an icon drawn by the caller.
 
 ### Changed
+- A dialog or drawer builds its body when it opens, not when the page renders.
 - The Widgets page count line is now the plural "N of M widgets shown" (`wb.shown`); `wb.count` is gone.
+
+### Fixed
+- The Arabic chart hint no longer embeds English key names.
 
 ## [0.12.0] - 2026-12-19
 
