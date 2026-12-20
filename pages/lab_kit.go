@@ -158,11 +158,13 @@ func rangeLab() *lab {
 		flagParam("format", "Format", true, true).in("content"),
 		choiceParam("min", "Min", "0", true, "-100", "0").in("range"),
 		choiceParam("max", "Max", "100", true, "10", "100", "1000").in("range"),
-		choiceParam("step", "Step", "1", true, "1", "5", "10").in("range"),
+		choiceParam("step", "Step", "1", true, "0.1", "1", "5", "10").in("range"),
 		choiceParam("minGap", "MinGap", "0", true, "0", "5", "20").in("range"),
 		choiceParam("maxGap", "MaxGap", "0", true, "0", "20", "50").in("range"),
 		choiceParam("policy", "Policy", "clamp", true, "clamp", "push").in("range"),
 		flagParam("locked", "Locked", false, true).in("behaviour"),
+		flagParam("marks", "Marks", true, true).in("range"),
+		choiceParam("valuePosition", "ValuePosition", "end", true, "end", "below", "hidden").in("content"),
 		callback("onInput", "OnInput"), callback("onChange", "OnChange"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
@@ -173,7 +175,18 @@ func rangeLab() *lab {
 			policy = kit.RangePush
 		}
 		o := kit.RangeSliderOpts{Common: l.common(), Label: l.text("label"), Low: low, High: high, Min: min, Max: max, Step: floatOf(l.s("step")),
-			MinGap: floatOf(l.s("minGap")), MaxGap: floatOf(l.s("maxGap")), Policy: policy, Locked: l.b("locked"), Marks: []kit.SliderMark{{Value: min, Label: kit.Lit("Low")}, {Value: (min + max) / 2, Label: kit.Lit("Mid")}, {Value: max, Label: kit.Lit("High")}}}
+			MinGap: floatOf(l.s("minGap")), MaxGap: floatOf(l.s("maxGap")), Policy: policy, Locked: l.b("locked")}
+		if l.b("marks") {
+			for _, v := range []float64{min, (min + max) / 2, max} {
+				o.Marks = append(o.Marks, kit.SliderMark{Value: v, Label: kit.Lit(strconv.FormatFloat(v, 'f', -1, 64))})
+			}
+		}
+		switch l.s("valuePosition") {
+		case "below":
+			o.ValuePosition = kit.SliderValueBelow
+		case "hidden":
+			o.ValuePosition = kit.SliderValueHidden
+		}
 		if s := l.s("lowLabel"); s != "" {
 			o.LowLabel = kit.Lit(s)
 		}
@@ -211,7 +224,21 @@ func rangeLab() *lab {
 		if l.bT(t, "locked") {
 			g.add("Locked", "true")
 		}
-		g.add("Marks", `[]kit.SliderMark{{Value: 0, Label: kit.Lit("Low")}, {Value: 50, Label: kit.Lit("Mid")}, {Value: 100, Label: kit.Lit("High")}}`)
+		if l.bT(t, "marks") {
+			lo, hi := floatOf(l.sT(t, "min")), floatOf(l.sT(t, "max"))
+			var marks []string
+			for _, v := range []float64{lo, (lo + hi) / 2, hi} {
+				value := strconv.FormatFloat(v, 'f', -1, 64)
+				marks = append(marks, "{Value: "+value+", Label: "+quote(value)+"}")
+			}
+			g.add("Marks", "[]kit.SliderMark{"+strings.Join(marks, ", ")+"}")
+		}
+		switch l.sT(t, "valuePosition") {
+		case "below":
+			g.add("ValuePosition", "kit.SliderValueBelow")
+		case "hidden":
+			g.add("ValuePosition", "kit.SliderValueHidden")
+		}
 		if s := l.sT(t, "lowLabel"); s != "" {
 			g.add("LowLabel", quote(s))
 		}

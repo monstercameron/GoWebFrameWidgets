@@ -2,6 +2,8 @@ package kit
 
 import (
 	"context"
+	"math"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -31,10 +33,11 @@ type RangeSliderOpts struct {
 	OnChange      func(low, high float64) // a thumb was released, or a key moved it
 }
 
-// RangeSlider renders two native sliders that share one range, with the
-// selected span drawn between them. The two never cross: the lower value stops
-// at the upper one less MinGap, and the other way round. Two real sliders keep
-// every keyboard, touch and screen reader behaviour of the platform.
+// RangeSlider renders two native sliders on a shared step grid starting at
+// Min. During input, MinGap rounds up and MaxGap rounds down to whole steps.
+// The minimum takes precedence if both cannot be met, capped at the available
+// span. Locked keeps the nearest allowed span. RangePush moves the opposite
+// handle to maintain MinGap, then stops at the end of the scale.
 func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 	if ds.Dev {
 		warn("RangeSlider", o.Common, o.Label, o.problems())
@@ -47,13 +50,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 		o.High = rx.New(o.Max)
 	}
 	id := o.ElementID(ctx, "rs")
-	step := o.Step
-	gap := max(o.MinGap, 0)
-	maxGap := o.MaxGap
-	if maxGap <= 0 || maxGap > o.Max-o.Min {
-		maxGap = o.Max - o.Min
-	}
-	maxGap = max(maxGap, gap)
+	grid := newRangeGrid(o)
 	format := o.Format
 	if format == nil {
 		format = formatNum
@@ -67,67 +64,47 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 	}
 	percent := func(v float64) string { return scalePercent(v, o.Min, o.Max) }
 
-	setLow := func(v float64) {
-		if o.Locked {
-			width := o.High.Peek() - o.Low.Peek()
-			v = min(max(v, o.Min), o.Max-width)
-			if v != o.Low.Peek() {
-				delta := v - o.Low.Peek()
-				o.Low.Set(v)
-				o.High.Set(o.High.Peek() + delta)
-				emit2(o.OnInput, v, o.High.Peek())
-			}
-			return
+	move := func(v float64, lower bool) bool {
+		if o.IsDisabled(rx.Untracked()) || !finiteNumber(v) {
+			return false
 		}
-		v = min(max(v, o.Min), o.Max)
-		if o.Policy == RangePush && v > o.High.Peek()-gap {
-			o.High.Set(min(v+gap, o.Max))
+		low, high := o.Low.Peek(), o.High.Peek()
+		a, b := grid.move(low, high, v, lower, o.Locked, o.Policy)
+		if a == low && b == high {
+			return false
 		}
-		v = min(v, o.High.Peek()-gap)
-		if o.MaxGap > 0 {
-			v = max(v, o.High.Peek()-maxGap)
-		}
-		if v != o.Low.Peek() {
-			o.Low.Set(v)
-			emit2(o.OnInput, v, o.High.Peek())
-		}
+		rx.Batch(ctx, func() { o.Low.Set(a); o.High.Set(b) })
+		emit2(o.OnInput, a, b)
+		return true
 	}
-	setHigh := func(v float64) {
-		if o.Locked {
-			width := o.High.Peek() - o.Low.Peek()
-			v = min(max(v, o.Min+width), o.Max)
-			if v != o.High.Peek() {
-				delta := v - o.High.Peek()
-				o.High.Set(v)
-				o.Low.Set(o.Low.Peek() + delta)
-				emit2(o.OnInput, o.Low.Peek(), v)
-			}
-			return
-		}
-		v = min(max(v, o.Min), o.Max)
-		if o.Policy == RangePush && v < o.Low.Peek()+gap {
-			o.Low.Set(max(v-gap, o.Min))
-		}
-		v = max(v, o.Low.Peek()+gap)
-		if o.MaxGap > 0 {
-			v = min(v, o.Low.Peek()+maxGap)
-		}
-		if v != o.High.Peek() {
-			o.High.Set(v)
-			emit2(o.OnInput, o.Low.Peek(), v)
-		}
-	}
-	changed := h.OnChange(func(h.Event) { emit2(o.OnChange, o.Low.Peek(), o.High.Peek()) })
 
 	label := o.Label.Getter(ctx)
-	thumb := func(suffix string, name Text, get func(*rx.Track) float64, set func(float64)) h.Node {
+	thumb := func(suffix string, name Text, get func(*rx.Track) float64, lower bool) h.Node {
+		// A native thumb can move past a constraint without either signal
+		// changing. In that case re-read the binding to restore its position.
+		restore := rx.New(false)
+		dirty := false
+		binding := h.BindFloatValueFn(func(t *rx.Track) float64 { restore.Get(t); return get(t) }, func(v float64) {
+			if move(v, lower) {
+				dirty = true
+			}
+			if v != get(rx.Untracked()) {
+				restore.Set(!restore.Peek())
+			}
+		})
+		changed := h.OnChange(func(h.Event) {
+			if dirty && !o.IsDisabled(rx.Untracked()) {
+				emit2(o.OnChange, o.Low.Peek(), o.High.Peek())
+			}
+			dirty = false
+		})
 		named := name.Getter(ctx)
 		rangeSheet := cRange.Sheet()
 		if o.Orientation == SliderVertical {
 			rangeSheet = cRangeVertical.Sheet()
 		}
 		items := []h.Item{rangeSheet, h.ID(id + suffix), h.Type("range"), o.SizeAttr(),
-			h.Attr("min", num(o.Min)), h.Attr("max", num(o.Max)), h.Attr("step", num(step)),
+			h.Attr("min", num(o.Min)), h.Attr("max", num(o.Max)), h.Attr("step", num(o.Step)),
 			h.BindAttr("aria-label", func(t *rx.Track) string {
 				if o.AriaLabel.Zero() {
 					return label(t) + " " + named(t)
@@ -135,7 +112,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 				return o.AriaLabel.Getter(ctx)(t) + " " + named(t)
 			}),
 			h.BindAttr("aria-valuetext", func(t *rx.Track) string { return format(get(t)) }),
-			h.BindFloatValueFn(get, set), changed, describedBy(id, o.Common, false)}
+			binding, changed, describedBy(id, o.Common, false)}
 		items = append(items, o.disabledItems()...)
 		if o.Orientation == SliderVertical {
 			items = append(items, h.Attr("orient", "vertical"))
@@ -150,7 +127,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 			css.BindProp("--c-to", func(t *rx.Track) string { return percent(o.High.Get(t)) })))
 	marks := scaleMarks(o.Marks, o.Min, o.Max)
 	group := []h.Item{cRangeGroup.Sheet(), h.Role("group"), h.Aria("labelledby", id+"-label"), bar,
-		thumb("-low", o.LowLabel, o.Low.Get, setLow), thumb("-high", o.HighLabel, o.High.Get, setHigh)}
+		thumb("-low", o.LowLabel, o.Low.Get, true), thumb("-high", o.HighLabel, o.High.Get, false)}
 	for _, mark := range markNodes(ctx, marks, o.Min, o.Max, o.Orientation) {
 		group = append(group, mark)
 	}
@@ -165,6 +142,71 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 	}
 	children = append(children, descNode(ctx, id, o.Common))
 	return o.Themed(h.Div(children...), true)
+}
+
+// rangeGrid works in whole ticks so translating a locked interval doesn't
+// accumulate rounding errors. Scale only when integer arithmetic is exact.
+type rangeGrid struct {
+	min, step, last, scale float64
+	gap, limit             float64
+}
+
+func newRangeGrid(o RangeSliderOpts) rangeGrid {
+	places := func(v float64) int { _, frac, _ := strings.Cut(formatNum(v), "."); return len(frac) }
+	scale := math.Pow10(max(places(o.Min), places(o.Step)))
+	if !finiteNumber(scale) || max(math.Abs(o.Min), math.Abs(o.Max), o.Step)*scale >= 1<<52 {
+		scale = 0
+	}
+	// Permit a few ULPs of error in decimal quotients such as 0.3/0.1.
+	ticks := func(v float64) float64 {
+		q := v / o.Step
+		if math.Abs(q-math.Round(q)) <= 4*(math.Nextafter(q, math.Inf(1))-q) {
+			return math.Round(q)
+		}
+		return q
+	}
+	last := math.Floor(ticks(o.Max - o.Min))
+	gap, limit := 0.0, last
+	if o.MinGap > 0 {
+		gap = min(last, math.Ceil(ticks(o.MinGap)))
+	}
+	if o.MaxGap > 0 {
+		limit = max(gap, min(last, math.Floor(ticks(o.MaxGap))))
+	}
+	return rangeGrid{min: o.Min, step: o.Step, last: last, scale: scale, gap: gap, limit: limit}
+}
+
+func (g rangeGrid) value(tick float64) float64 {
+	if g.scale == 0 {
+		return g.min + tick*g.step
+	}
+	return (math.Round(g.min*g.scale) + tick*math.Round(g.step*g.scale)) / g.scale
+}
+
+func (g rangeGrid) move(low, high, v float64, lower, locked bool, policy RangePolicy) (float64, float64) {
+	index := func(x float64) float64 { return min(g.last, max(0, math.Round((x-g.min)/g.step))) }
+	a, b, target := index(low), index(high), index(v)
+	if locked {
+		width := min(g.limit, max(g.gap, b-a))
+		if !lower {
+			target -= width
+		}
+		a = min(g.last-width, max(0, target))
+		b = a + width
+	} else if lower {
+		b = max(b, g.gap)
+		if policy == RangePush {
+			b = min(g.last, max(b, target+g.gap))
+		}
+		a = min(b-g.gap, max(target, b-g.limit))
+	} else {
+		a = min(a, g.last-g.gap)
+		if policy == RangePush {
+			a = max(0, min(a, target-g.gap))
+		}
+		b = max(a+g.gap, min(target, a+g.limit))
+	}
+	return g.value(a), g.value(b)
 }
 
 // emit2 calls a two-value callback when it is set.
