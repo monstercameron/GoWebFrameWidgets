@@ -3,6 +3,8 @@ name: Release compatibility
 on:
   pull_request:
     paths:
+      - 'go.mod'
+      - 'go.sum'
       - 'kit/**'
       - 'widgets/**'
       - 'charts/**'
@@ -86,6 +88,24 @@ jobs:
               go test -count=1 -mod=mod -modfile="$RUNNER_TEMP/$fixture.mod" ./...
             )
           done
+      - name: Resolve the pinned framework release
+        id: framework
+        run: |
+          tag=$(go list -m -f '{{.Version}}' github.com/monstercameron/GoWebFrameWerks)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Check out the framework applications
+        uses: actions/checkout@v7
+        with:
+          repository: monstercameron/GoWebFrameWerks
+          ref: ${{ steps.framework.outputs.tag }}
+          path: .fw/consumers
+          sparse-checkout: |
+            site
+            examples/15-restaurant
+          persist-credentials: false
+      - name: Test real downstream applications before and after upgrading
+        run: bash scripts/compat/check-apps.sh .fw/consumers
       - name: Summarize selected release pair
         env:
           BASE_TAG: ${{ steps.baseline.outputs.tag }}

@@ -30,3 +30,15 @@ token:--fw-focus
 The note must also contain the human migration explanation described above. The key permits the release gate; it does not replace the explanation. Additive entries are reported but do not require migration keys.
 
 `tests/compat/consumer` is a deliberately small downstream compile fixture. It covers keyed option literals, struct comparability assumptions, generic chart/table types, and the public `ds` configuration surface. The release workflow compiles it against the proposed module and against the published versions currently used by the framework site's and restaurant's compatibility fixtures. The root `go.mod` remains pinned to a released framework module and is never edited by the gate.
+
+## Downstream applications
+
+The release workflow checks out the framework tag selected by the Widgets
+module and runs the actual site and restaurant tests and Wasm builds twice.
+The first pass uses each application's published Widgets dependency. The
+second uses the proposed source. Both passes use the same released framework
+and temporary module files. The framework checkout stays unchanged.
+
+To reproduce the comparison from the Widgets root, check out the matching
+framework tag in a sibling directory and run
+`bash scripts/compat/check-apps.sh ../GoWebFrameWerks`.
