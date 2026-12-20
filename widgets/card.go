@@ -413,7 +413,7 @@ func StatGrid(ctx context.Context, o StatGridOpts) h.Node {
 		}
 		strip := h.Attr("data-strip", strconv.FormatBool(o.Strip))
 		cell := append([]h.Item{statsCell.Sheet(), strip}, it.Attrs...)
-		cell = append(cell, h.Elem("dl", statsPair.Sheet(), h.Elem("dt", statsLabel.Sheet(), strip, it.Label.Node(ctx)), h.Elem("dd", value...)))
+		cell = append(cell, h.Dl(statsPair.Sheet(), h.Dt(statsLabel.Sheet(), strip, it.Label.Node(ctx)), h.Dd(value...)))
 		if !it.Kind.Zero() || it.Lamp {
 			head := []h.Item{statsHead.Sheet(), h.Span(it.Kind.Node(ctx))}
 			if it.Lamp {

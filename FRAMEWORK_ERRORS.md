@@ -18,6 +18,11 @@ Numbers are never reused: FW-011 (fixed in v1.6.26) and FW-016 (fixed in
 v1.6.27) are gone with their workarounds. FW-021 was retired after verifying
 that nested `css.AttrSel` rules already match both attributes on one element.
 
+Rechecked on v1.7.0. Retired FW-003 (equivalent numeric edits), FW-007
+(clipboard writes in the user gesture), FW-010 (context menu clicks) and
+FW-018 (semantic HTML builders). NumberField still keeps editable text so
+forms can distinguish blank and incomplete input from zero.
+
 ## FW-001: an event does not say whether a disclosure opened
 
 - **Where:** `kit/toggle_wasm.go`
@@ -33,20 +38,6 @@ that nested `css.AttrSel` rules already match both attributes on one element.
   way to list the ids in the document.
 - **Workaround:** `querySelectorAll("[id]")` through `syscall/js`.
 - **Fixed by:** a duplicate-id warning in the framework's development build.
-
-## FW-003: numeric binding rewrites the field while it is typed in
-
-- **Where:** `kit/numberfield.go`
-- **Problem:** `h.BindFloatValue` writes the formatted number back whenever the
-  number changes and the text differs. Type `1.05` and delete the `5`: the text
-  `1.0` is replaced by `1`, and typing `7` then gives `17` instead of `1.07`.
-  Seen in Edge.
-- **Workaround** — `h.BindValueFn` stores the edit string. A single watcher
-  synchronizes an external float. Forms use `RawValue` to preserve empty input
-  and trailing zeros. For optional numbers the form checks `input:invalid`
-  because a browser can report an unfinished exponent as an empty value.
-- **Fixed by:** the binding leaving text alone while it parses to the same
-  number.
 
 ## FW-004: accessible widgets copy their labels once
 
@@ -79,26 +70,14 @@ that nested `css.AttrSel` rules already match both attributes on one element.
   leave or cancel.
 - **Fixed by:** a long-press event helper.
 
-## FW-007: the clipboard cannot be written from the click itself
+## FW-008: two properties are missing from the declaration parser
 
-- **Where:** `ds/clipboard.go`
-- **Problem:** `device.ClipboardWriteText` refuses to run inside an event
-  handler. Some browsers, Safari in particular, only allow the write while the
-  handler for a user's action is running.
-- **Workaround:** none. The write is started with `app.Go`, as the framework
-  requires. Copy has not been tried in Safari and may fail there.
-- **Fixed by:** a write that starts in the handler and reports later.
-
-## FW-008: typed CSS does not cover the properties used
-
-- **Where:** `ds/globals.go`
-- **Missing:** no typed helper for about half of the CSS properties this project
-  sets, among them `animation`, the logical insets, custom properties and
-  `outline-offset`.
-- **Workaround:** `ds.SX` and `ds.Decl` take declaration strings and compile
-  every one through `css.RawDecl`, including those that do have a typed helper.
-- **Fixed by:** typed helpers for the rest. Moving the covered declarations to
-  typed calls is possible today and has not been done.
+- [Framework issue #71](https://github.com/monstercameron/GoWebFrameWerks/issues/71)
+- **Where** — `ds/globals.go`
+- **Problem** — GoWebFrameWerks v1.7.0 rejects `field-sizing` for growing
+  text areas and `-webkit-touch-callout` for context menus.
+- **Workaround** — Only these properties use `css.RawDecl`. All other
+  declarations in `ds.Decl` go through `css.Decls`.
 
 ## FW-009: a popup cannot leave a transformed ancestor or stacking context
 
@@ -111,17 +90,6 @@ that nested `css.AttrSel` rules already match both attributes on one element.
   sticky bar that overlaps it, is still misplaced or covered.
 - **Fixed by:** a popover or top-layer item, or positioning that accounts for
   the containing block.
-
-## FW-010: a context menu closes before its item is clicked
-
-- **Where:** `widgets/menu.go` (`ContextMenu`)
-- **Problem:** `a11y.ContextMenu.List` dismisses on a document `mousedown` and
-  relies on the list stopping propagation, which does not stop document
-  listeners. A mouse press on an item closes the menu first, so the item never
-  runs. Keyboard selection works. Seen in Edge.
-- **Workaround:** the popup takes `ContextMenu.Menu().Menu()`, whose dismissal
-  records presses that started inside.
-- **Fixed by:** `List` sharing the menu's inside-press check.
 
 ## FW-012: global CSS cannot style `body`
 
@@ -184,14 +152,6 @@ that nested `css.AttrSel` rules already match both attributes on one element.
   token. The firewall may ask to allow it.
 - **Fixed by:** a LAN option for `fw dev` that serves the page without the MCP
   endpoint.
-
-## FW-018: no builders for `figure`, `figcaption`, `caption` and `kbd`
-
-- **Where:** `charts/frame.go`, `charts/gauge.go`, `charts/parts.go`,
-  `kit/kbd.go`, `widgets/snippet.go`
-- **Missing:** `h` has no `Figure`, `Figcaption`, `Caption` or `Kbd`.
-- **Workaround:** `h.Elem("figure", ...)` and the same for the others.
-- **Fixed by:** the four builders in `h`.
 
 ## FW-019: a file input or drop gives only a count
 
@@ -263,3 +223,10 @@ Two other v1.6.29 findings affect framework maintenance. Avoid same-signal
 reads from an equality function ([#66](https://github.com/monstercameron/GoWebFrameWerks/issues/66)).
 The framework's own Wasm vet run includes a native-only navigation test
 ([#67](https://github.com/monstercameron/GoWebFrameWerks/issues/67)).
+
+## FW-027 — The size report includes development imports
+
+[`fw size` issue #72](https://github.com/monstercameron/GoWebFrameWerks/issues/72)
+tracks the untagged dependency check in v1.7.0. To inspect the release
+client, run `GOOS=js GOARCH=wasm go list -tags production -deps ./cmd/client`.
+The release graph excludes `fmt`, `reflect` and `encoding/json/v2`.

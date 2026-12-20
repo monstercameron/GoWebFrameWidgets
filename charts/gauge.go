@@ -115,7 +115,7 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 	}
 	items = append(items, h.Div(chPlot.Sheet(), plot), gaugeTable(ctx, id, o, reading))
 	items = append(items, o.Attrs...)
-	return o.Themed(h.Elem("figure", items...), true)
+	return o.Themed(h.Figure(items...), true)
 }
 
 // text formats a reading for the active locale, tracking it.
@@ -133,7 +133,7 @@ func (o GaugeOpts) text(ctx context.Context) func(t *rx.Track, v float64) string
 func gaugeTable(ctx context.Context, id string, o GaugeOpts, reading rx.Getter[string]) h.Node {
 	open := rx.New(false)
 	table := h.Div(chTableWrap.Sheet(), h.ID(id+"-table"), h.BindAttr("data-open", func(t *rx.Track) string { return strconv.FormatBool(open.Get(t)) }),
-		h.Table(chTable.Sheet(), h.Elem("caption", chCap.Sheet(), kit.Msg("ch.data").Node(ctx)),
+		h.Table(chTable.Sheet(), h.Caption(chCap.Sheet(), kit.Msg("ch.data").Node(ctx)),
 			h.Thead(h.Tr(h.Th(chTh.Sheet(), at("scope", "col"), kit.Msg("ch.kind.gauge").Node(ctx)), h.Th(chTh.Sheet(), at("scope", "col"), kit.Msg("ch.value.col").Node(ctx)))),
 			h.Tbody(h.Tr(h.Th(chTd.Sheet(), at("scope", "row"), o.Title.Node(ctx)), h.Td(chTd.Sheet(), h.Text(reading))))))
 	if !o.DataToggle {

@@ -150,9 +150,9 @@ func Descriptions(ctx context.Context, o DescriptionsOpts) h.Node {
 	}
 	inline := strconv.FormatBool(o.Inline)
 	for _, d := range o.Items {
-		items = append(items, h.Div(descPair.Sheet(), h.Attr("data-inline", inline), h.Elem("dt", descTerm.Sheet(), d.Term.Node(ctx)), h.Elem("dd", descValue.Sheet(), d.Value.Node(ctx))))
+		items = append(items, h.Div(descPair.Sheet(), h.Attr("data-inline", inline), h.Dt(descTerm.Sheet(), d.Term.Node(ctx)), h.Dd(descValue.Sheet(), d.Value.Node(ctx))))
 	}
-	return o.Themed(h.Div(colTight.Sheet(), h.Elem("dl", items...), hint(ctx, o.Common, id)), true)
+	return o.Themed(h.Div(colTight.Sheet(), h.Dl(items...), hint(ctx, o.Common, id)), true)
 }
 
 // ---- Timeline ----------------------------------------------------------------

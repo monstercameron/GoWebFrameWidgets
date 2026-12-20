@@ -46,6 +46,25 @@ async function open(page, path) {
 async function interactions(page) {
   const $ = selector => page.locator(selector)
   await open(page, "/widgets?q=VirtualList")
+  // Exercise both permission outcomes without changing the system clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(text) {
+          if (window.copiedCode) throw new DOMException("Denied", "NotAllowedError")
+          window.copiedCode = text
+        },
+      },
+    })
+  })
+  const copy = $("#copy-virtuallist")
+  await copy.click()
+  await page.getByText("Code copied", { exact: true }).first().waitFor()
+  assert.match(await page.evaluate(() => window.copiedCode), /widgets\.VirtualList\(/)
+  await copy.click()
+  await page.getByText(/Could not copy/).first().waitFor()
+  assert.equal((await copy.innerText()).trim(), "Copy code")
   const list = $("#demo-virtuallist")
   const search = $("#wb-search")
   assert.equal(await $("#demo-form").count(), 0)
@@ -88,10 +107,25 @@ async function interactions(page) {
   await $("#demo-datatable-f-state").selectOption({ index: 0 })
   assert.ok(await box.isChecked())
   await $("#demo-toaster-show").click()
-  await $("#modal-root [data-toast-level]").waitFor()
+  const previewToast = $('#modal-root [id^="demo-toaster-"][data-toast-level]')
+  await previewToast.waitFor()
   await $("#demo-toaster-clear").click()
-  await $("#modal-root [data-toast-level]").waitFor({ state: "detached" })
+  await previewToast.waitFor({ state: "detached" })
   await $("#demo-tabs-limits").click()
+  const target = $("#demo-contextmenu [role=group]")
+  await target.click({ button: "right" })
+  await $("#demo-contextmenu [role=menuitem]").first().click()
+  await page.locator("pre").filter({ hasText: 'Items.OnSelect "zero"' }).first().waitFor()
+  await target.press("Shift+F10")
+  await $("#demo-contextmenu [role=menu]").waitFor()
+  await page.keyboard.press("Escape")
+  await $("#demo-contextmenu [role=menu]").waitFor({ state: "detached" })
+  await $("#param-contextmenu-disabled").click()
+  assert.equal(await target.getAttribute("aria-disabled"), "true")
+  await target.dispatchEvent("contextmenu")
+  assert.equal(await $("#demo-contextmenu [role=menu]").count(), 0)
+  await $("#param-contextmenu-disabled").click()
+  assert.equal(await target.getAttribute("aria-haspopup"), "menu")
   const tree = $("#demo-tree [role=treeitem]")
   await tree.first().press("g")
   assert.ok(await tree.nth(2).evaluate(el => document.activeElement === el))

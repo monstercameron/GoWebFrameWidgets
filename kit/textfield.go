@@ -155,7 +155,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		for _, s := range o.Suggestions {
 			opts = append(opts, h.Option(h.Value(s.Value), s.Label.Attr(ctx, "label")))
 		}
-		wrap = append(wrap, h.Elem("datalist", append([]h.Item{h.ID(listID)}, opts...)...))
+		wrap = append(wrap, h.Datalist(append([]h.Item{h.ID(listID)}, opts...)...))
 	}
 	if reveal {
 		showLabel, hideLabel := Msg("kit.show").Getter(ctx), Msg("kit.hide").Getter(ctx)

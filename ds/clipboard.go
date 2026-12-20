@@ -8,12 +8,14 @@ import (
 )
 
 // Copy writes text to the clipboard and reports whether the browser allowed
-// it. done runs exactly once, after Copy returns. It fails on the server, which
-// has no clipboard.
+// it. The browser write starts in the calling user gesture. A non-nil done
+// runs asynchronously exactly once, reporting false on the server.
 func Copy(text string, done func(ok bool)) {
-	// The framework refuses to wait for the clipboard inside an event handler,
-	// so the write runs as a task of its own (FRAMEWORK_ERRORS.md, FW-007).
-	app.Go(context.Background(), func(ctx context.Context) {
-		done(device.ClipboardWriteText(ctx, text) == nil)
+	ctx := context.Background()
+	device.ClipboardWriteTextAsync(ctx, text, func(err error) {
+		// Even an unavailable clipboard can complete synchronously.
+		if done != nil {
+			app.Go(ctx, func(context.Context) { done(err == nil) })
+		}
 	})
 }

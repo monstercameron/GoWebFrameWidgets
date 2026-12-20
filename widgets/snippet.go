@@ -198,5 +198,5 @@ func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
 	}
 	items = append(items, h.Pre(blockPre.Sheet(), h.ID(id+"-pre"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label"),
 		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-tall", strconv.FormatBool(o.Tall)), h.Code(h.T(o.Code))), c.status(ctx, kit.Text{}))
-	return o.Themed(h.Elem("figure", items...), true)
+	return o.Themed(h.Figure(items...), true)
 }

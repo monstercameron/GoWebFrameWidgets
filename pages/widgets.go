@@ -75,16 +75,21 @@ func widgetSignature(ctor string, l *lab) string {
 	return ctor + "(ctx context.Context, o " + opts + ") " + result
 }
 
+type copyCode func(code string, done func(bool))
+
 // copier puts code on the clipboard and says how that went in a toast.
-func copier(ctx context.Context) (h.Node, func(string)) {
+func copier(ctx context.Context) (h.Node, copyCode) {
 	toaster := widgets.NewToaster(ctx, widgets.ToasterOpts{Common: kit.Common{ID: "site-toasts", Size: kit.SizeSm}, Position: widgets.ToastBottom, Max: 1})
-	return toaster.Node(ctx), func(code string) {
+	return toaster.Node(ctx), func(code string, done func(bool)) {
 		ds.Copy(code, func(ok bool) {
 			toast := widgets.Toast{ID: "copied", Title: kit.Msg("w.copied"), Tone: widgets.ToneSuccess}
 			if !ok {
 				toast.Title, toast.Tone = kit.Msg("w.copyfail"), widgets.ToneDanger
 			}
 			toaster.Show(toast)
+			if done != nil {
+				done(ok)
+			}
 		})
 	}
 }

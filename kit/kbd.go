@@ -40,13 +40,13 @@ func Kbd(ctx context.Context, o KbdOpts) h.Node {
 		if spoken {
 			cap = append(cap, h.Aria("hidden", "true"))
 		}
-		shown = append(shown, h.Elem("kbd", cap...))
+		shown = append(shown, h.Kbd(cap...))
 	}
 	if spoken {
 		shown = append(shown, h.Span(ds.SrOnly, o.Label.Node(ctx)))
 	}
 	shown = append(shown, o.Attrs...)
-	return o.Themed(h.Elem("kbd", shown...), false)
+	return o.Themed(h.Kbd(shown...), false)
 }
 
 var (

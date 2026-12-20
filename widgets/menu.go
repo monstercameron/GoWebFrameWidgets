@@ -233,21 +233,34 @@ func contextMenu(ctx context.Context, o ContextMenuOpts) h.Node {
 	id := o.ElementID(ctx, "ctx")
 	items, commands, before := menuModel(ctx, o.Items, o.OnSelect)
 	cm := a11y.NewContextMenu(ctx, a11y.ContextMenuOptions{Items: items, OnOpenChange: o.OnOpenChange})
-	disabled := o.IsDisabled(rx.Untracked())
-	area := []h.Item{contextArea.Sheet(), h.TabIndex(0), h.Role("group")}
-	if !o.Label.Zero() {
-		area = append(area, o.Label.Attr(ctx, "aria-label"))
+	name := o.Label
+	if !o.AriaLabel.Zero() {
+		name = o.AriaLabel
 	}
-	if !disabled {
-		area = append(area, cm.Trigger())
+	area := func(ctx context.Context, trigger h.Item) h.Node {
+		attrs := []h.Item{contextArea.Sheet(), h.Role("group"), trigger}
+		if !name.Zero() {
+			attrs = append(attrs, name.Attr(ctx, "aria-label"))
+		}
+		attrs = append(attrs, o.Attrs...)
+		return h.Div(append(attrs, content(ctx, o.Target))...)
 	}
-	area = append(area, o.Attrs...)
-	area = append(area, content(ctx, o.Target))
+	target := h.IfElse(o.Disabled, func(ctx context.Context) h.Node {
+		return area(ctx, h.Aria("disabled", "true"))
+	}, func(ctx context.Context) h.Node {
+		return area(ctx, h.Group(h.TabIndex(0), cm.Trigger()))
+	})
+	if o.Disabled != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if o.Disabled(t) {
+				cm.Menu().Close()
+			}
+		})
+	}
 	open := func(t *rx.Track) bool { return cm.IsOpen(t) }
 	popup := anim.If(open, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
 		pin := &h.ElRef{}
-		// The plain menu's attributes, not cm.List(): see FRAMEWORK_ERRORS.md FW-010.
-		attrs := []h.Item{menuStyle.Sheet(), cm.Menu().Menu(), h.Attr("data-size", "md")}
+		attrs := []h.Item{menuStyle.Sheet(), cm.List(), o.SizeAttr()}
 		if o.Mode != nil {
 			attrs = append(attrs, h.BindAttr("data-theme", o.Mode))
 		}
@@ -258,7 +271,7 @@ func contextMenu(ctx context.Context, o ContextMenuOpts) h.Node {
 				css.BindPx("--c-y", func(t *rx.Track) float64 { return cm.Position(t).Y })),
 			h.Ul(append(attrs, menuRows(ctx, commands, before, cm.Item)...)...))
 	})
-	return o.Themed(h.Div(root.Sheet(), h.ID(id), o.SizeAttr(), h.Div(area...), hint(ctx, o.Common, id), popup), true)
+	return o.Themed(h.Div(root.Sheet(), h.ID(id), o.SizeAttr(), target, hint(ctx, o.Common, id), popup), true)
 }
 
 // BarMenu is one menu of a Menubar.

@@ -231,7 +231,7 @@ func (b *browse) index(ctx context.Context) h.Node {
 }
 
 // sections is the column of components, each in a section of its own.
-func (b *browse) sections(ctx context.Context, copy func(string)) h.Node {
+func (b *browse) sections(ctx context.Context, copy copyCode) h.Node {
 	items := []h.Item{controls.Sheet(), b.empty(ctx)}
 	for i, it := range b.items {
 		l := it.lab
@@ -247,7 +247,7 @@ func (b *browse) sections(ctx context.Context, copy func(string)) h.Node {
 	return h.Div(items...)
 }
 
-func (b *browse) preview(ctx context.Context, i int, copy func(string)) h.Node {
+func (b *browse) preview(ctx context.Context, i int, copy copyCode) h.Node {
 	build := func(ctx context.Context) h.Node {
 		return b.items[i].lab.form(ctx, func(*rx.Track) bool { return true }, copy)
 	}

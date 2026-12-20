@@ -287,7 +287,7 @@ var (
 )
 
 // form renders one lab: preview and configuration side by side, then the code.
-func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(string)) h.Node {
+func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy copyCode) h.Node {
 	var fields []h.Item
 	fields = append(fields, labConfig.Sheet(), h.P(labHeading.Sheet(), kit.Msg("lab.config").Node(ctx)))
 	var order []string
@@ -342,12 +342,15 @@ func (l *lab) form(ctx context.Context, visible rx.Getter[bool], copy func(strin
 							return copyLabel(t)
 						}),
 						OnClick: func() {
-							copy(codeText(rx.Untracked()))
-							copied.Set(true)
-							if cancel != nil {
-								cancel()
-							}
-							cancel = rx.After(ctx, ds.Duration("--fw-delay-feedback"), func() { copied.Set(false) })
+							copy(codeText(rx.Untracked()), func(ok bool) {
+								copied.Set(ok)
+								if cancel != nil {
+									cancel()
+								}
+								if ok {
+									cancel = rx.After(ctx, ds.Duration("--fw-delay-feedback"), func() { copied.Set(false) })
+								}
+							})
 						}})),
 				h.Pre(labCode.Sheet(), h.TabIndex(0), h.Text(codeText))),
 			l.apiTable(ctx)))

@@ -142,7 +142,7 @@ func (f *frame) tableNode(ctx context.Context, key rx.Getter[string]) h.Node {
 			if !f.sp.title.Zero() {
 				caption = f.sp.title.Node(ctx)
 			}
-			return h.Table(chTable.Sheet(), h.Elem("caption", chCap.Sheet(), caption), h.Thead(h.Tr(head...)), h.Tbody(body...))
+			return h.Table(chTable.Sheet(), h.Caption(chCap.Sheet(), caption), h.Thead(h.Tr(head...)), h.Tbody(body...))
 		})
 	items := []h.Item{h.Div(chTableWrap.Sheet(), h.ID(id+"-table"),
 		h.BindAttr("data-open", func(t *rx.Track) string { return strconv.FormatBool(f.open.Get(t)) }), table)}

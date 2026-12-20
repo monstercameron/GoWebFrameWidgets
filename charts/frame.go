@@ -134,7 +134,7 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		f.tableNode(ctx, tableKey.Get),
 		hatchDefs(id))
 	items = append(items, sp.c.Attrs...)
-	return sp.c.Themed(h.Elem("figure", items...), true)
+	return sp.c.Themed(h.Figure(items...), true)
 }
 
 // name is the plot's accessible name: the title and the kind of chart.

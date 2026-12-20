@@ -137,7 +137,7 @@ func ControlsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 			h.Div(install.Sheet(),
 				h.Code(installCode.Sheet(), h.Span(installArt.Sheet(), h.Aria("hidden", "true"), h.T("$ ")), h.T(installCmd)),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "copy-install", Size: kit.SizeSm}, Variant: kit.Secondary,
-					Label: kit.Msg("ctl.copy"), OnClick: func() { copy(installCmd) }})),
+					Label: kit.Msg("ctl.copy"), OnClick: func() { copy(installCmd, nil) }})),
 			stats(ctx, len(labs))),
 		h.Div(bench.Sheet(),
 			h.Aside(side.Sheet(), kit.Msg("ctl.side").Attr(ctx, "aria-label"),

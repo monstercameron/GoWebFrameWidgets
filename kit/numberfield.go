@@ -73,7 +73,7 @@ func NumberField(ctx context.Context, o NumberFieldOpts) h.Node {
 		return v
 	}
 
-	// Keep the original spelling during edits (FW-003). A change to the
+	// Keep blank and incomplete edits separate from zero. A change to the
 	// numeric signal from outside the field should still replace the edit.
 	raw := o.RawValue
 	if raw == nil {
