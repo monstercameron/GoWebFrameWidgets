@@ -9,6 +9,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
@@ -79,18 +80,21 @@ func tokenColor(name string) string { return strings.ToLower(ds.Value(name)) }
 // FileFieldOpts parameterises FileField.
 type FileFieldOpts struct {
 	Common
+	Name     string // form field name for multipart submissions
 	Label    Text
 	Prompt   Text   // button text; defaults to a translated "Choose file"
 	Accept   string // for example image/*,.pdf
 	Multiple bool
 	Capture  string // user or environment, to open the camera on phones
 	Required bool
-	OnChange func(count int) // number of files chosen
+	OnChange func(count int)     // number of files chosen
+	OnFiles  func([]device.File) // ordered selection, empty when cleared
 }
 
 // FileField renders the browser's file input as a button with a translated
 // summary of the selection. The real input stays focusable and keyboard
-// operable; the button is its label.
+// operable. OnFiles receives file handles after OnChange. Read file contents
+// outside the event handler, for example in app.Go.
 func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 	if ds.Dev {
 		warn("FileField", o.Common, o.Label, o.problems())
@@ -102,13 +106,21 @@ func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 		prompt = Msg("kit.choosefile")
 	}
 	in := []h.Item{ds.SrOnly, h.ID(id), h.Type("file"), o.SizeAttr(),
-		h.OnChange(func(e h.Event) {
-			n := e.FilesCount()
-			count.Set(n)
+		device.BindFiles(func(files []device.File) {
+			if o.IsDisabled(rx.Untracked()) {
+				return
+			}
+			count.Set(len(files))
 			if o.OnChange != nil {
-				o.OnChange(n)
+				o.OnChange(len(files))
+			}
+			if o.OnFiles != nil {
+				o.OnFiles(files)
 			}
 		})}
+	if o.Name != "" {
+		in = append(in, h.Name(o.Name))
+	}
 	if o.Accept != "" {
 		in = append(in, h.Attr("accept", o.Accept))
 	}
@@ -123,6 +135,8 @@ func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 	}
 	if !o.AriaLabel.Zero() {
 		in = append(in, o.AriaLabel.Attr(ctx, "aria-label"))
+	} else if !o.Label.Zero() {
+		in = append(in, h.Aria("labelledby", id+"-label "+id+"-prompt"))
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.disabledItems()...)
@@ -130,8 +144,8 @@ func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 
 	summary := kit1Plural(ctx, count)
 	picker := h.Label(fileButton.Sheet(), h.HtmlFor(id), o.SizeAttr(), h.BindAttr("data-disabled", boolStr(func(t *rx.Track) bool { return orFalse(o.Disabled, t) })),
-		h.Input(in...), h.Span(cText.Sheet(), prompt.Node(ctx)))
-	return o.Themed(h.Div(cField.Sheet(), h.Span(cLabel.Sheet(), o.Label.Node(ctx), requiredMark(ctx, o.Required)),
+		h.Input(in...), h.Span(h.ID(id+"-prompt"), cText.Sheet(), prompt.Node(ctx)))
+	return o.Themed(h.Div(cField.Sheet(), h.Span(h.ID(id+"-label"), cLabel.Sheet(), o.Label.Node(ctx), requiredMark(ctx, o.Required)),
 		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText.Sheet(), h.Aria("live", "polite"), h.Text(summary))), descNode(ctx, id, o.Common)), true)
 }
 

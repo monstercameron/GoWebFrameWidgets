@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
+import { mkdtemp, rm, rmdir, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { createRequire } from "node:module"
 import { setTimeout as delay } from "node:timers/promises"
 import { chromium } from "playwright"
@@ -41,6 +44,63 @@ async function open(page, path) {
     return duplicates
   })
   assert.deepEqual(repeated, [], path + " duplicate IDs")
+}
+
+// Synthetic drop listeners cannot exercise the native file input default action.
+async function dropFile(page, input) {
+  const dir = await mkdtemp(join(tmpdir(), "widget-drop-"))
+  const fixture = join(dir, "measurement.csv")
+  try {
+    await writeFile(fixture, "a,b")
+    await input.scrollIntoViewIfNeeded()
+    const box = await input.boundingBox()
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    const session = await page.context().newCDPSession(page)
+    try {
+      for (const type of ["dragEnter", "dragOver", "drop"]) {
+        await session.send("Input.dispatchDragEvent", {
+          type, x, y, data: { items: [], files: [fixture], dragOperationsMask: 1 },
+        })
+      }
+    } finally {
+      await session.detach()
+    }
+    await page.locator("#demo-filedrop-sum").getByText("measurement.csv", { exact: true }).waitFor()
+    await input.setInputFiles([])
+  } finally {
+    await rm(fixture, { force: true })
+    await rmdir(dir)
+  }
+}
+
+async function fileSelection(page, inputID, lab, name) {
+  const input = page.locator("#" + inputID)
+  const log = page.locator("#clear-" + lab).locator("xpath=../..").locator("pre")
+  assert.equal(await input.getAttribute("name"), name)
+  if (lab === "filedrop") {
+    await dropFile(page, input)
+    assert.match(await log.innerText(), /OnFiles\("measurement.csv" 3 B/)
+  }
+  const file = { name: "Δ.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") }
+  await input.setInputFiles([file, { ...file, buffer: Buffer.alloc(0) }])
+  const entries = await log.innerText()
+  assert.match(entries, /OnFiles\("Δ.csv" 3 B text\/csv, "Δ.csv" 0 B text\/csv\)/)
+  assert.match(entries, /OnChange\(2\)/)
+  await input.setInputFiles([file])
+  if (lab === "filedrop") {
+    assert.equal(await page.locator("#demo-filedrop-sum").innerText(), "Δ.csv")
+  }
+  await input.setInputFiles([])
+  assert.match(await log.innerText(), /OnFiles\(\)[\s\S]*OnChange\(0\)/)
+  const disabled = page.locator("#param-" + lab + "-disabled")
+  await disabled.click()
+  assert.ok(await input.isDisabled())
+  const before = await log.innerText()
+  await input.dispatchEvent("change")
+  assert.equal(await log.innerText(), before)
+  await disabled.click()
+  assert.ok(await input.isEnabled())
 }
 
 async function interactions(page) {
@@ -97,6 +157,7 @@ async function interactions(page) {
   assert.equal(await range.getAttribute("aria-invalid"), "false")
   await search.fill("")
   await last.waitFor()
+  await fileSelection(page, "demo-filedrop-input", "filedrop", "readings")
   assert.equal(await last.getAttribute("aria-selected"), "true")
   await list.press("Home")
   await $("#demo-virtuallist-option-1").waitFor()
@@ -135,6 +196,7 @@ async function interactions(page) {
   assert.equal(await $("#demo-tabs-limits").getAttribute("aria-selected"), "true")
 
   await open(page, "/controls")
+  await fileSelection(page, "lab-file", "file", "attachments")
   const number = $("#lab-number")
   await number.fill("1.05")
   await number.press("End")

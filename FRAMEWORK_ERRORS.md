@@ -23,6 +23,11 @@ Rechecked on v1.7.0. Retired FW-003 (equivalent numeric edits), FW-007
 FW-018 (semantic HTML builders). NumberField still keeps editable text so
 forms can distinguish blank and incomplete input from zero.
 
+FW-019 was retired after finding `device.BindFiles`. Both file controls use a
+native file input. Its change binding exposes the actual selection, including
+files dropped on that input. [#61](https://github.com/monstercameron/GoWebFrameWerks/issues/61)
+still applies to arbitrary drop targets.
+
 ## FW-001: an event does not say whether a disclosure opened
 
 - **Where:** `kit/toggle_wasm.go`
@@ -153,15 +158,6 @@ forms can distinguish blank and incomplete input from zero.
 - **Fixed by:** a LAN option for `fw dev` that serves the page without the MCP
   endpoint.
 
-## FW-019: a file input or drop gives only a count
-
-- **Where:** `widgets/filedrop.go`
-- **Missing:** `h.Event` exposes `FilesCount()` and `Value()` for files. There
-  is no name, size, type or content for each file.
-- **Workaround:** FileDrop reports a count and shows the browser's fake path
-  for the first file. It cannot list files or read them.
-- **Fixed by:** a typed file list on `h.Event` (name, size, type, and a reader).
-
 ## FW-020: no styling for a range thumb, and no pointer capture
 
 - **Where:** `kit/rangeslider.go`
@@ -230,3 +226,9 @@ The framework's own Wasm vet run includes a native-only navigation test
 tracks the untagged dependency check in v1.7.0. To inspect the release
 client, run `GOOS=js GOARCH=wasm go list -tags production -deps ./cmd/client`.
 The release graph excludes `fmt`, `reflect` and `encoding/json/v2`.
+
+## FW-028 — Native tests cannot select files
+
+[`testkit` issue #73](https://github.com/monstercameron/GoWebFrameWerks/issues/73)
+tracks the missing driver for `device.BindFiles`. The Chromium suite exercises
+both controls with in-memory selections, including clearing and disabled input.

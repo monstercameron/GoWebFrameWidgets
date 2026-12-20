@@ -148,6 +148,29 @@ Filtering and paging retain selected IDs. Removing a row removes its selection.
   `OnInput` receives edits, including clearing. `OnChange` reports valid commits.
 - Set `AppShellOpts.Embedded` inside an existing page to avoid a second main landmark.
 
+### File selection
+
+`kit.FileFieldOpts` and `widgets.FileDropOpts` both support `Name` for
+multipart forms. Use `OnChange` for the count and `OnFiles` for the actual
+selection. Import `github.com/monstercameron/GoWebFrameWerks/web/device`.
+
+```go
+selected := rx.NewEqual([]device.File(nil), nil)
+field := widgets.FileDrop(ctx, widgets.FileDropOpts{
+    Name: "readings", Title: kit.Lit("Attach readings"),
+    Multiple: true, Accept: ".csv,text/csv",
+    OnFiles: func(files []device.File) {
+        // An empty selection clears any previous files.
+        selected.Set(files)
+    },
+})
+```
+
+The browser supplies the name, type, size and last modified time without
+reading file contents. Check size before reading and call `file.Bytes(ctx)`
+outside the event handler, for example in `app.Go`. Validate uploads again
+on the server. `Accept` is a picker hint.
+
 ### Charts
 
 `charts` draws accessible SVG charts from the same tokens: `Line`, `Area`, `Bar`

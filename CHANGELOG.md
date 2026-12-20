@@ -8,6 +8,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 ## [Unreleased]
 
 ### Added
+- `kit.FileField` and `widgets.FileDrop` accept a multipart field `Name` and an `OnFiles` callback with the ordered selection. Existing `OnChange` callbacks still receive the count.
 - `widgets.VirtualList` provides windowed rendering, keyboard navigation, type-ahead, controlled selection and activation. The lab includes a 10,000-item example.
 - `kit.NumberFieldOpts.RawValue` and `OnInput` preserve edits and report clearing and stepping. `kit.SelectOpts.Clearable` adds a reset button. The Select lab now demonstrates reactive options.
 - `widgets.AppShellOpts.Embedded` lets a shell fit inside an existing page without adding another main landmark.

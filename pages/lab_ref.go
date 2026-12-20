@@ -187,6 +187,8 @@ var controlRef = map[string][]refRow{
 		{"OnChange", "func(string)", "nil", "Called when a colour is chosen, in the picker or from a preset.", ""},
 	},
 	"file": {
+		{"Name", "string", `""`, "Field name in a multipart form.", ""},
+		{"OnFiles", "func([]device.File)", "nil", "Selected files in order, with name, type, size and last modified time. Empty on clear.", ""},
 		{"Label", "kit.Text", "none", "Visible label.", ""},
 		{"Prompt", "kit.Text", "Choose file", "Button text; the real input stays focusable and keyboard operable.", ""},
 		{"Accept", "string", `""`, "Accepted types, for example image/* or .pdf.", ""},
