@@ -2,10 +2,10 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"slices"
 	"strconv"
-	"strings"
+
+	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -66,43 +66,13 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	id := o.ElementID(ctx, "dt")
 	rows := o.Rows
 	if rows == nil {
-		rows = rx.NewEqual([]T(nil), func(a, b []T) bool { return len(a) == 0 && len(b) == 0 })
+		rows = rx.NewEqual([]T(nil), nil)
 	}
 	selected := sliceSignal(o.Selected)
 	query := rx.New("")
-	size := rx.New(strconv.Itoa(o.PageSize))
-	sortBy, descending := o.SortBy, o.Descending
-	facets := map[string]*rx.Signal[string]{}
-	var facetColumns []Column[T]
-	for _, c := range o.Columns {
-		if c.Facet && c.Value != nil {
-			facets[c.ID] = rx.New("")
-			facetColumns = append(facetColumns, c)
-		}
-	}
-	// The Table is given the rows that pass the filters; it does the rest.
-	passing := func(t *rx.Track) []T {
-		all := rows.Get(t)
-		if len(facetColumns) == 0 {
-			return all
-		}
-		out := make([]T, 0, len(all))
-	next:
-		for _, row := range all {
-			for _, c := range facetColumns {
-				if v := facets[c.ID].Get(t); v != "" && c.Value(row) != v {
-					continue next
-				}
-			}
-			out = append(out, row)
-		}
-		return out
-	}
-	filtered := rx.NewEqual(passing(rx.Untracked()), func(a, b []T) bool { return false })
-	rx.WatchSync(ctx, func(t *rx.Track) { filtered.Set(passing(t)) })
-
+	var size *rx.Signal[string]
+	var facets []tableFacet[T]
 	total := func(t *rx.Track) int { return len(rows.Get(t)) }
-	matching := func(t *rx.Track) int { return len(view(filtered.Get(t), o.Columns, query.Get(t), "", false)) }
 	locale := i18n.Locale(ctx)
 
 	bar := []h.Item{dtBar.Sheet()}
@@ -110,11 +80,16 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		bar = append(bar, h.Div(dtField.Sheet(), kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
 			Label: kit.Msg("wg.search"), Value: query, Kind: kit.KindSearch, Placeholder: kit.Msg("wg.search"), Clearable: true})))
 	}
-	for _, c := range facetColumns {
-		c := c
-		current := facets[c.ID]
-		// The choices are the values the column holds now.
-		values := func(t *rx.Track) []string {
+	for _, c := range o.Columns {
+		if !c.Facet || c.Value == nil {
+			continue
+		}
+		current := rx.New("")
+		// Rebuild only when the available choices change. The option labels
+		// themselves already track the active locale.
+		type facetChoices struct{ values []string }
+		same := func(a, b *facetChoices) bool { return slices.Equal(a.values, b.values) }
+		values := rx.NewMemoEqual(ctx, same, func(t *rx.Track) *facetChoices {
 			seen := map[string]bool{}
 			var out []string
 			for _, row := range rows.Get(t) {
@@ -124,26 +99,31 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 				}
 			}
 			slices.SortFunc(out, compareText)
-			return out
-		}
-		bar = append(bar, h.Div(dtField.Sheet(), h.ForSlice(func(t *rx.Track) []string {
-			return []string{strings.Join(values(t), "\x00") + "|" + locale(t)}
-		},
-			func(s string) string { return s }, func(a, b string) bool { return a == b },
-			func(ctx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node {
-				opts := []kit.Option{{Value: "", Label: kit.Msg("wg.dt.all")}}
-				for _, v := range values(rx.Untracked()) {
-					opts = append(opts, kit.Option{Value: v, Label: kit.Lit(v)})
-				}
-				return kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-f-" + c.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
-					Label: c.Title, Value: current, Options: opts, OnChange: func(v string) {
-						if o.OnFilter != nil {
-							o.OnFilter(c.ID, v)
-						}
-					}})
-			})))
+			return &facetChoices{values: out}
+		})
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			available := values.Get(t).values
+			if v := current.Peek(); v != "" && !slices.Contains(available, v) {
+				current.Set("")
+			}
+		})
+		facets = append(facets, tableFacet[T]{value: c.Value, current: current})
+		bar = append(bar, h.Div(dtField.Sheet(), h.Key(values.Get, func(ctx context.Context, options *facetChoices) h.Node {
+			opts := make([]kit.Option, 1, len(options.values)+1)
+			opts[0] = kit.Option{Value: "", Label: kit.Msg("wg.dt.all")}
+			for _, v := range options.values {
+				opts = append(opts, kit.Option{Value: v, Label: kit.Lit(v)})
+			}
+			return kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: id + "-f-" + c.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
+				Label: c.Title, Value: current, Options: opts, OnChange: func(v string) {
+					if o.OnFilter != nil && !o.IsDisabled(rx.Untracked()) {
+						o.OnFilter(c.ID, v)
+					}
+				}})
+		})))
 	}
 	if len(o.PageSizes) > 0 {
+		size = rx.New(strconv.Itoa(o.PageSize))
 		opts := make([]kit.Option, 0, len(o.PageSizes)+1)
 		opts = append(opts, kit.Option{Value: "0", Label: kit.Msg("wg.dt.everyrow")})
 		for _, n := range o.PageSizes {
@@ -153,6 +133,10 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 			Label: kit.Msg("wg.dt.perpage"), Value: size, Options: opts})))
 	}
 
+	body, matching := table(ctx, TableOpts[T]{Common: kit.Common{ID: id + "-table", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Title: o.Title, Columns: o.Columns,
+		Rows: rows, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: o.PageSize, SortBy: o.SortBy, Descending: o.Descending,
+		Dense: o.Dense, Striped: o.Striped, Sticky: o.Sticky, Stack: !o.NoStack, Empty: o.Empty, Loading: o.Loading,
+		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, facets, size)
 	chosen := func(t *rx.Track) int { return len(selected.Get(t)) }
 	counts := func(t *rx.Track) string {
 		locale(t)
@@ -166,9 +150,9 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	if len(o.Actions) > 0 && o.Selection != SelectNone {
 		acts := make([]Action, len(o.Actions))
 		for i, a := range o.Actions {
-			a := a
-			if a.Disabled == nil {
-				a.Disabled = func(t *rx.Track) bool { return chosen(t) == 0 }
+			disabled := a.Disabled
+			a.Disabled = func(t *rx.Track) bool {
+				return chosen(t) == 0 || disabled != nil && disabled(t)
 			}
 			a.Keep = true
 			acts[i] = a
@@ -180,23 +164,10 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		})...)...))
 	}
 
-	table := h.ForSlice(func(t *rx.Track) []string { return []string{size.Get(t)} }, func(s string) string { return s }, func(a, b string) bool { return a == b },
-		func(ctx context.Context, n rx.Read[string], _ rx.Read[int]) h.Node {
-			per, _ := strconv.Atoi(n.Peek())
-			return Table(ctx, TableOpts[T]{Common: kit.Common{ID: id + "-table", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Title: o.Title, Columns: o.Columns,
-				Rows: filtered, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: per, SortBy: sortBy, Descending: descending,
-				Dense: o.Dense, Striped: o.Striped, Sticky: o.Sticky, Stack: !o.NoStack, Empty: o.Empty, Loading: o.Loading,
-				OnSort: func(column string, desc bool) {
-					sortBy, descending = column, desc
-					if o.OnSort != nil {
-						o.OnSort(column, desc)
-					}
-				}, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage})
-		})
 	items := box(ctx, o.Common, id, root.Sheet())
 	if len(bar) > 1 {
 		items = append(items, h.Div(bar...))
 	}
-	items = append(items, h.Div(status...), table)
+	items = append(items, h.Div(status...), body, hint(ctx, o.Common, id))
 	return o.Themed(h.Div(items...), true)
 }
