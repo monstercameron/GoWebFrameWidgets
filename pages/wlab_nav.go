@@ -354,7 +354,7 @@ func stepperLab() *lab {
 	return widgetLab("navigation", "stepper", "Stepper", events(params, "OnChange", "OnInvalid", "OnFinish"),
 		func(ctx context.Context, l *lab) h.Node {
 			done := rx.New(false)
-			o := widgets.StepperOpts{Common: demo(l), Label: l.text("label"), Current: rx.New(0), Vertical: l.b("vertical"), NonLinear: l.b("nonLinear"),
+			o := widgets.StepperOpts{Common: demo(l), Label: l.text("label"), Value: rx.New(0), Vertical: l.b("vertical"), NonLinear: l.b("nonLinear"),
 				NoActions: l.b("noActions"), Steps: []widgets.Step{
 					{Title: l.text("first"), Body: para(kit.Lit("Seat the plunger on the reference block and zero the dial."))},
 					{Title: l.text("second"), Text: kit.Lit("Three readings"), Body: func(ctx context.Context) h.Node {
@@ -424,7 +424,7 @@ func treeLab() *lab {
 				return func(id string, on bool) { l.logf(name + "(" + strconv.Quote(id) + ", " + strconv.FormatBool(on) + ")") }
 			}
 			if l.b("onSelect") {
-				o.OnSelect = flag("OnSelect")
+				o.OnSelect = func(ids []string) { l.logf("OnSelect(" + strconv.Quote(strings.Join(ids, ",")) + ")") }
 			}
 			if l.b("onToggle") {
 				o.OnToggle = flag("OnToggle")
@@ -444,7 +444,7 @@ func treeLab() *lab {
 			}
 			g.yes("guides", "Guides")
 			g.yes("multi", "Multi")
-			g.on("OnSelect", "func(id string, selected bool) { /* a node was picked */ }")
+			g.on("OnSelect", "func(ids []string) { /* the selected nodes */ }")
 			g.on("OnToggle", "func(id string, expanded bool) { /* a branch opened or closed */ }")
 			return g.call("Tree", "TreeOpts")
 		})

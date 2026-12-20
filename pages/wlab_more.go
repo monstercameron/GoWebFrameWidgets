@@ -76,14 +76,14 @@ func fileDropLab() *lab {
 		toggle("multiple", "Multiple", true),
 		toggle("required", "Required", false),
 	}
-	return widgetLab("input", "filedrop", "FileDrop", events(params, "OnFiles"),
+	return widgetLab("input", "filedrop", "FileDrop", events(params, "OnChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.FileDropOpts{Common: demo(l), Title: l.text("title"), Accept: l.s("accept"), Icon: l.s("icon"), Multiple: l.b("multiple"), Required: l.b("required")}
 			if l.s("prompt") != "" {
 				o.Prompt = l.text("prompt")
 			}
-			if l.b("onFiles") {
-				o.OnFiles = func(n int) { l.logf("OnFiles(" + strconv.Itoa(n) + ")") }
+			if l.b("onChange") {
+				o.OnChange = func(n int) { l.logf("OnChange(" + strconv.Itoa(n) + ")") }
 			}
 			return wide(widgets.FileDrop(ctx, o))
 		},
@@ -95,7 +95,7 @@ func fileDropLab() *lab {
 			g.plain("icon", "Icon")
 			g.yes("multiple", "Multiple")
 			g.yes("required", "Required")
-			g.on("OnFiles", "func(count int) { /* files were dropped or chosen */ }")
+			g.on("OnChange", "func(count int) { /* files were dropped or chosen */ }")
 			return g.call("FileDrop", "FileDropOpts")
 		})
 }
@@ -248,7 +248,7 @@ func navRailLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Groups", "[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Route: \"/controls\"}},\n\t}}")
+			g.add("Groups", "[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}},\n\t}}")
 			g.add("Value", "current // *rx.Signal[string], the item's ID")
 			g.yes("collapsible", "Collapsible")
 			g.add("Collapsed", "narrow // *rx.Signal[bool]")
@@ -265,7 +265,7 @@ func navRailLab() *lab {
 
 func dataTableLab() *lab {
 	params := []*param{
-		content("caption", "Caption", "Readings"),
+		content("title", "Title", "Readings"),
 		content("empty", "Empty", "No readings"),
 		choose("selection", "Selection", "multiple", "none", "single", "multiple"),
 		choose("pageSize", "PageSize", "5", "0", "5", "10"),
@@ -287,13 +287,13 @@ func dataTableLab() *lab {
 			if l.b("noRows") {
 				rows = nil
 			}
-			o := widgets.DataTableOpts[reading]{Common: demo(l), Caption: l.text("caption"), Empty: l.text("empty"),
+			o := widgets.DataTableOpts[reading]{Common: demo(l), Title: l.text("title"), Empty: l.text("empty"),
 				Rows: rx.NewEqual(rows, func(a, b []reading) bool { return len(a) == 0 && len(b) == 0 }), Key: func(r reading) string { return r.ID },
 				PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), NoStack: l.b("noStack"), Searchable: l.b("searchable"),
 				Descending: l.b("descending"), Loading: l.bFn("loading"), SortBy: "gauge", Columns: []widgets.Column[reading]{
-					{ID: "gauge", Title: kit.Lit("Gauge"), Text: func(r reading) string { return r.Gauge }, Sortable: true, Facet: l.b("facet")},
-					{ID: "value", Title: kit.Lit("mm"), Text: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: true},
-					{ID: "state", Title: kit.Lit("State"), Text: func(r reading) string { return r.State }, Align: widgets.AlignCenter, Facet: l.b("facet")},
+					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: true, Facet: l.b("facet")},
+					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: true},
+					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter, Facet: l.b("facet")},
 				}}
 			if l.b("pageSizes") && o.PageSize > 0 {
 				o.PageSizes = []int{5, 10, 25}
@@ -332,13 +332,13 @@ func dataTableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			g.str("caption", "Caption")
+			g.str("title", "Title")
 			facet := ""
 			if g.has("facet") {
 				facet = ", Facet: true"
 			}
-			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Text: func(r Reading) string { return r.Gauge }, Sortable: true"+facet+
-				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Text: millimetres, Less: byValue, Numeric: true, Sortable: true},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Text: func(r Reading) string { return r.State }"+facet+"},\n\t}")
+			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }, Sortable: true"+facet+
+				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true, Sortable: true},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Value: func(r Reading) string { return r.State }"+facet+"},\n\t}")
 			g.add("Rows", "rows // *rx.Signal[[]Reading]")
 			g.add("Key", "func(r Reading) string { return r.ID }")
 			g.from("selection", "Selection", map[string]string{"single": "widgets.SelectSingle", "multiple": "widgets.SelectMultiple"})

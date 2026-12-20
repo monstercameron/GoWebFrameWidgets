@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -19,8 +20,7 @@ type NavItem struct {
 	ID       string
 	Label    kit.Text
 	Icon     string
-	Route    string // a page of this app; current while the router is exactly there
-	Href     string // a plain address
+	Href     string // a path in this app, current while the router is exactly there, or a full URL
 	Badge    kit.Text
 	Disabled bool
 	OnClick  func()
@@ -115,8 +115,8 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 				return ""
 			}
 			row := []h.Item{railItem.Sheet(), o.SizeAttr()}
-			if it.Route == "" {
-				// A routed link marks its own current page.
+			if !strings.HasPrefix(it.Href, "/") {
+				// A path in this app is a router link, which marks its own current page.
 				row = append(row, h.BindAttr("aria-current", current))
 			}
 			if it.Icon != "" {
@@ -139,10 +139,8 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 			switch {
 			case it.Disabled:
 				node = h.Span(append(row, h.Aria("disabled", "true"))...)
-			case it.Route != "":
-				node = router.Link(it.Route, append(row, click)...)
 			case it.Href != "":
-				node = h.A(append(row, h.Href(it.Href), click)...)
+				node = router.Link(it.Href, append(row, click)...)
 			default:
 				node = h.Button(append(row, h.Type("button"), click)...)
 			}

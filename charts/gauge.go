@@ -22,7 +22,7 @@ type GaugeOpts struct {
 	Style       GaugeStyle // GaugeDial (default, the site's instrument) or GaugeArc
 	Revolution  float64    // dial: the value one turn of the needle covers; zero is 100
 	Digits      int        // dial: digits in the readout; zero is 3
-	Caption     kit.Text   // dial: the engraving under the counter, such as a product name
+	Engraving   kit.Text   // dial: the engraving under the counter, such as a product name
 	Min, Max    float64    // arc: the scale; a Max of zero is 100
 	Unit        kit.Text   // arc: shown beside the value
 	Bands       []Band     // arc: coloured zones with their names
@@ -78,7 +78,7 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 	}
 	value := o.Value
 	if value == nil {
-		value = Const(0.0)
+		value = rx.Const(0.0)
 	}
 	target := func(t *rx.Track) float64 {
 		if v := value(t); finite(v) {
@@ -182,8 +182,8 @@ func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter
 		h.Circle(chBlue.Sheet(), at("cx", "200"), at("cy", "132"), at("r", "3.5")),
 		el("text", chDialSmall.Sheet(), at("x", "200"), at("y", "176"), at("text-anchor", "middle"), h.T("\u00d7"+fg(rev))),
 		el("text", chDialRead.Sheet(), at("x", "200"), at("y", "279"), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.TestID(id+"-reading"), h.Text(readout)))
-	if !o.Caption.Zero() {
-		items = append(items, el("text", chDialSmall.Sheet(), at("x", "200"), at("y", "247"), at("text-anchor", "middle"), o.Caption.Node(ctx)))
+	if !o.Engraving.Zero() {
+		items = append(items, el("text", chDialSmall.Sheet(), at("x", "200"), at("y", "247"), at("text-anchor", "middle"), o.Engraving.Node(ctx)))
 	}
 	items = append(items,
 		h.G(h.BindAttr("transform", func(t *rx.Track) string { return "rotate(" + f2(turns(t)*360) + " 200 200)" }),
@@ -288,8 +288,8 @@ func (o GaugeOpts) problems() []string {
 		if o.Max != 0 && o.Max <= o.Min {
 			p = append(p, "Max is not above Min, so the scale is 0 to 100")
 		}
-		if o.Revolution != 0 || o.Digits != 0 || !o.Caption.Zero() {
-			p = append(p, "Revolution, Digits and Caption are only drawn by GaugeDial")
+		if o.Revolution != 0 || o.Digits != 0 || !o.Engraving.Zero() {
+			p = append(p, "Revolution, Digits and Engraving are only drawn by GaugeDial")
 		}
 		for i, b := range o.Bands {
 			at := "Bands[" + strconv.Itoa(i) + "]"

@@ -4,6 +4,7 @@ package pages
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,8 +15,7 @@ import (
 // The widgets page puts every widget in a section of its own, labelled by an
 // h2 with the widget's name, and filters them by category.
 func TestWidgetsPageShowsEveryWidget(t *testing.T) {
-	filter := NewFilter()
-	dom := testkit.Mount(t, func(ctx context.Context) h.Node { return WidgetsPage(ctx, nil, filter) })
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node { return WidgetsPage(ctx, nil) })
 	labs := widgetLabs()
 	for _, l := range labs {
 		sect := dom.QueryAll("#widget-" + l.id)
@@ -31,7 +31,9 @@ func TestWidgetsPageShowsEveryWidget(t *testing.T) {
 		t.Errorf("got %d h2 headings, want at least one for each of %d widgets", got, len(labs))
 	}
 
-	filter.Type.Set("overlay")
+	// The sidebar's category buttons are in the order of Types.
+	dom.QueryAll("#wb-category button")[slices.Index(Types, "overlay")].Click()
+
 	for _, l := range labs {
 		want := "true"
 		if l.category == "overlay" {

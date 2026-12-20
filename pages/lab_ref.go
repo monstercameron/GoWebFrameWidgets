@@ -314,7 +314,7 @@ var controlRef = map[string][]refRow{
 	},
 	"fieldset": {
 		{"Legend", "kit.Text", "none", "Group heading; the fieldset's accessible name.", ""},
-		{"Body", "[]h.Item", "none", "The controls. Disabling the fieldset disables each of them.", ""},
+		{"Body", bodyFn, "nil", "The controls. Disabling the fieldset disables each of them.", ""},
 		{"Layout", "kit.FieldsetLayout", "FieldsetStack", "FieldsetStack, FieldsetInline (a wrapping row) or FieldsetGrid (columns that fit the width).", ""},
 		{"Required", "bool", "false", "Marks the legend as required.", ""},
 		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
@@ -328,7 +328,7 @@ var controlRef = map[string][]refRow{
 		{"Summary", "kit.Text", "none", "Always-visible line that toggles the body; the browser handles keyboard and screen readers.", ""},
 		{"Open", "bool", "false", "Initially open.", ""},
 		{"Group", "string", `""`, "Disclosures sharing a group name open one at a time.", ""},
-		{"Body", "[]h.Item", "none", "The content revealed.", ""},
+		{"Body", bodyFn, "nil", "The content revealed.", ""},
 		{"OnToggle", "func(bool)", "nil", "Called when the body is shown (true) or hidden (false).", ""},
 	},
 }

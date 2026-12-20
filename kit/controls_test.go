@@ -305,7 +305,7 @@ func TestLinkExternalAndDisabled(t *testing.T) {
 func TestFieldsetDisablesItsControls(t *testing.T) {
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
 		return Fieldset(ctx, FieldsetOpts{Common: Common{ID: "fs", Disabled: func(*rx.Track) bool { return true }}, Legend: Lit("Contact"),
-			Body: []h.Item{TextField(ctx, TextFieldOpts{Label: Lit("Email")})}})
+			Body: func(ctx context.Context) h.Node { return TextField(ctx, TextFieldOpts{Label: Lit("Email")}) }})
 	})
 	if _, ok := dom.QueryAll("fieldset")[0].Attr("disabled"); !ok {
 		t.Error("the fieldset is not disabled")
@@ -400,5 +400,15 @@ func TestNoMatchesKeepsTheListAndTheText(t *testing.T) {
 				t.Errorf("got %q after ArrowDown and Enter, want the typed text kept", got)
 			}
 		})
+	}
+}
+
+func TestLitsMakesOneLiteralEach(t *testing.T) {
+	got := Lits("Mon", "Tue")
+	if len(got) != 2 || got[0].Zero() || got[1].Zero() {
+		t.Fatalf("got %d texts, want 2 literals", len(got))
+	}
+	if got := Lits(); len(got) != 0 {
+		t.Errorf("got %d texts, want none", len(got))
 	}
 }

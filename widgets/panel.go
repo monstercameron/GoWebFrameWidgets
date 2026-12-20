@@ -41,23 +41,23 @@ const (
 // PanelOpts parameterises Panel.
 type PanelOpts struct {
 	kit.Common
-	Title        kit.Text
-	Subtitle     kit.Text
-	Icon         string
-	Badge        kit.Text
-	HeadingLevel int // 2 to 6; 3 when unset
-	Header       []Action
-	Body         func(context.Context) h.Node
-	Footer       []Action
-	Variant      PanelVariant
-	Padding      Padding
-	Tone         Tone // a coloured top edge
-	Collapsible  bool
-	Open         *rx.Signal[bool] // nil starts open
-	Scroll       bool             // cap the body's height and scroll it
-	Busy         rx.Getter[bool]  // shows placeholders over the body
-	OnToggle     func(open bool)
-	OnAction     func(id string)
+	Title         kit.Text
+	Subtitle      kit.Text
+	Icon          string
+	Badge         kit.Text
+	HeadingLevel  int // 2 to 6; 3 when unset
+	HeaderActions []Action
+	Body          func(context.Context) h.Node
+	Actions       []Action
+	Variant       PanelVariant
+	Padding       Padding
+	Tone          Tone // a coloured top edge
+	Collapsible   bool
+	Open          *rx.Signal[bool] // nil starts open
+	Scroll        bool             // cap the body's height and scroll it
+	Busy          rx.Getter[bool]  // shows placeholders over the body
+	OnToggle      func(open bool)
+	OnAction      func(id string)
 }
 
 var (
@@ -99,8 +99,8 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 	if ds.Dev {
 		p := unknownValue("Variant", o.Variant, PanelOutlined, PanelRaised, PanelFilled, PanelPlain)
 		p = append(p, unknownValue("Padding", o.Padding, PaddingMd, PaddingNone, PaddingSm, PaddingLg)...)
-		if o.Title.Zero() && (o.Collapsible || len(o.Header) > 0) {
-			p = append(p, "Collapsible and Header need a Title")
+		if o.Title.Zero() && (o.Collapsible || len(o.HeaderActions) > 0) {
+			p = append(p, "Collapsible and HeaderActions need a Title")
 		}
 		warn("Panel", o.Common, p)
 	}
@@ -151,10 +151,10 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 			title = append(title, h.Span(rowWrap.Sheet(), h.Span(append([]h.Item{rowWrap.Sheet(), grow.Sheet()}, name...)...)))
 		}
 		head := []h.Item{panelHead.Sheet(), ruled.Sheet(), h.BindAttr("data-open", flag(shown)), heading(o.HeadingLevel, title...)}
-		if len(o.Header) > 0 {
+		if len(o.HeaderActions) > 0 {
 			small := o.Common
 			small.Size, small.SizeFn = kit.SizeSm, nil
-			head = append(head, h.Div(append([]h.Item{rowWrap.Sheet()}, actions(ctx, o.Header, small, nil, o.OnAction)...)...))
+			head = append(head, h.Div(append([]h.Item{rowWrap.Sheet()}, actions(ctx, o.HeaderActions, small, nil, o.OnAction)...)...))
 		}
 		items = append(items, h.Div(head...))
 	}
@@ -173,8 +173,8 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 				h.If(func(t *rx.Track) bool { return !o.Busy(t) }, func(ctx context.Context) h.Node { return content(ctx, o.Body) }))
 		}
 		rows := []h.Item{h.Div(part...)}
-		if len(o.Footer) > 0 {
-			rows = append(rows, h.Div(append([]h.Item{panelFoot.Sheet()}, actions(ctx, o.Footer, o.Common, nil, o.OnAction)...)...))
+		if len(o.Actions) > 0 {
+			rows = append(rows, h.Div(append([]h.Item{panelFoot.Sheet()}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
 		}
 		return h.Fragment(rows...)
 	}

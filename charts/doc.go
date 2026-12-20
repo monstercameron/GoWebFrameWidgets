@@ -7,10 +7,10 @@
 //
 //		charts.Line(ctx, charts.LineOpts{
 //			Title:  kit.Lit("Requests"),
-//			Series: charts.Const([]charts.Series{{Name: kit.Lit("api"), Points: points}}),
+//			Series: rx.Const([]charts.Series{{Name: kit.Lit("api"), Points: points}}),
 //		})
 //
-//	  - Data arrives as reactive getters, so a chart follows its signals. Const
+//	  - Data arrives as reactive getters, so a chart follows its signals. rx.Const
 //	    wraps data that never changes.
 //	  - A zero options value with data renders a sensible chart; every other
 //	    option has a safe zero value.

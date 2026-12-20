@@ -27,7 +27,7 @@ func disclosureLab() *lab {
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Group: l.s("group"),
-			Body: []h.Item{h.P(ds.Soft, flush.Sheet(), h.Text(l.sFn("body")))}}
+			Body: func(context.Context) h.Node { return h.P(ds.Soft, flush.Sheet(), h.Text(l.sFn("body"))) }}
 		if l.b("onToggle") {
 			o.OnToggle = l.logBool("OnToggle")
 		}
@@ -36,7 +36,9 @@ func disclosureLab() *lab {
 			return first
 		}
 		other := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure-2"), Summary: kit.Lit("Storage"), Group: l.s("group"),
-			Body: []h.Item{h.P(ds.Soft, flush.Sheet(), h.T("Retract the plunger and store the indicator face up."))}}
+			Body: func(context.Context) h.Node {
+				return h.P(ds.Soft, flush.Sheet(), h.T("Retract the plunger and store the indicator face up."))
+			}}
 		if l.b("onToggle") {
 			other.OnToggle = l.logBool("Storage OnToggle")
 		}
@@ -52,7 +54,7 @@ func disclosureLab() *lab {
 		if s := l.sT(t, "group"); s != "" {
 			g.add("Group", strconv.Quote(s))
 		}
-		g.add("Body", "[]h.Item{h.P(h.T("+strconv.Quote(l.sT(t, "body"))+"))}")
+		g.add("Body", "func(ctx context.Context) h.Node { return h.P(h.T("+strconv.Quote(l.sT(t, "body"))+")) }")
 		l.addCallback(t, g, "onToggle", "OnToggle", "func(open bool) { /* shown or hidden */ }")
 		return g.render("kit.Disclosure(ctx, kit.DisclosureOpts")
 	})

@@ -150,7 +150,7 @@ func (o RadarOpts) build(e *env) *model {
 func (o RadarOpts) problems() []string {
 	p := common(o.Title, o.Common, o.Legend)
 	if o.Series == nil {
-		return append(p, "Series is nil, so there is no data; pass charts.Const(values) or a getter")
+		return append(p, "Series is nil, so there is no data; pass rx.Const(values) or a getter")
 	}
 	data := o.Series(rx.Untracked())
 	n := 0
@@ -269,7 +269,7 @@ func (o FunnelOpts) build(e *env) *model {
 func (o FunnelOpts) problems() []string {
 	p := unnamed(o.Title, o.Common)
 	if o.Values == nil {
-		return append(p, "Values is nil, so there is no data; pass charts.Const(values) or a getter")
+		return append(p, "Values is nil, so there is no data; pass rx.Const(values) or a getter")
 	}
 	vals := o.Values(rx.Untracked())
 	p = append(p, numbers("Values", vals, true)...)

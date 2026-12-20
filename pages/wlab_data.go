@@ -31,7 +31,7 @@ func millimetres(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
 
 func tableLab() *lab {
 	params := []*param{
-		content("caption", "Caption", "Readings"),
+		content("title", "Title", "Readings"),
 		content("empty", "Empty", "No readings"),
 		choose("selection", "Selection", "multiple", "none", "single", "multiple"),
 		choose("pageSize", "PageSize", "5", "0", "5", "10"),
@@ -52,12 +52,12 @@ func tableLab() *lab {
 				rows = nil
 			}
 			sortable := l.b("sortable")
-			o := widgets.TableOpts[reading]{Common: demo(l), Caption: l.text("caption"), Empty: l.text("empty"),
+			o := widgets.TableOpts[reading]{Common: demo(l), Title: l.text("title"), Empty: l.text("empty"),
 				Rows: rx.NewEqual(rows, func(a, b []reading) bool { return len(a) == 0 && len(b) == 0 }), Key: func(r reading) string { return r.ID },
 				PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), Stack: l.b("stack"), Searchable: l.b("searchable"),
 				Descending: l.b("descending"), Loading: l.bFn("loading"), Columns: []widgets.Column[reading]{
-					{ID: "gauge", Title: kit.Lit("Gauge"), Text: func(r reading) string { return r.Gauge }, Sortable: sortable},
-					{ID: "value", Title: kit.Lit("mm"), Text: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: sortable,
+					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: sortable},
+					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: sortable,
 						Less: func(a, b reading) int {
 							switch {
 							case a.Value < b.Value:
@@ -67,7 +67,7 @@ func tableLab() *lab {
 							}
 							return 0
 						}},
-					{ID: "state", Title: kit.Lit("State"), Text: func(r reading) string { return r.State }, Align: widgets.AlignCenter,
+					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter,
 						Cell: func(ctx context.Context, r reading) h.Node {
 							tone := map[string]widgets.Tone{"OK": widgets.ToneSuccess, "High": widgets.ToneWarning, "Stop": widgets.ToneDanger}[r.State]
 							return widgets.Badge(ctx, widgets.BadgeOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Lit(r.State), Tone: tone})
@@ -97,13 +97,13 @@ func tableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			g.str("caption", "Caption")
+			g.str("title", "Title")
 			sorts := ""
 			if g.has("sortable") {
 				sorts = ", Sortable: true"
 			}
-			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Text: func(r Reading) string { return r.Gauge }"+sorts+
-				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Text: millimetres, Less: byValue, Numeric: true"+sorts+"},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Cell: stateBadge, Align: widgets.AlignCenter},\n\t}")
+			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }"+sorts+
+				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true"+sorts+"},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Cell: stateBadge, Align: widgets.AlignCenter},\n\t}")
 			g.add("Rows", "rows // *rx.Signal[[]Reading]")
 			g.add("Key", "func(r Reading) string { return r.ID }")
 			g.from("selection", "Selection", map[string]string{"single": "widgets.SelectSingle", "multiple": "widgets.SelectMultiple"})
@@ -228,8 +228,8 @@ func panelLab() *lab {
 		choose("padding", "Padding", "md", "none", "sm", "md", "lg"),
 		toneParam("neutral"),
 		choose("headingLevel", "HeadingLevel", "3", "2", "3", "4"),
-		toggle("header", "Header actions", true),
-		toggle("footer", "Footer actions", true),
+		toggle("headerActions", "HeaderActions", true),
+		toggle("actions", "Actions", true),
 		toggle("scroll", "Scroll", false),
 		flagParam("collapsible", "Collapsible", true, true).in("behaviour"),
 		flagParam("busy", "Busy", false, false).in("states"),
@@ -247,11 +247,11 @@ func panelLab() *lab {
 			if v := l.s("padding"); v != "md" {
 				o.Padding = widgets.Padding(v)
 			}
-			if l.b("header") {
-				o.Header = []widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}
+			if l.b("headerActions") {
+				o.HeaderActions = []widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}
 			}
-			if l.b("footer") {
-				o.Footer = []widgets.Action{{ID: "record", Label: kit.Lit("Record")}}
+			if l.b("actions") {
+				o.Actions = []widgets.Action{{ID: "record", Label: kit.Lit("Record")}}
 			}
 			if l.b("onToggle") {
 				o.OnToggle = l.logBool("OnToggle")
@@ -268,12 +268,12 @@ func panelLab() *lab {
 			g.plain("icon", "Icon")
 			g.str("badge", "Badge")
 			g.number("headingLevel", "HeadingLevel", "3")
-			if g.has("header") {
-				g.add("Header", `[]widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}`)
+			if g.has("headerActions") {
+				g.add("HeaderActions", `[]widgets.Action{{ID: "zero", Label: kit.Lit("Zero"), Variant: kit.Ghost}}`)
 			}
 			g.add("Body", "func(ctx context.Context) h.Node { return h.P(h.T("+strconv.Quote(g.val("body"))+")) }")
-			if g.has("footer") {
-				g.add("Footer", `[]widgets.Action{{ID: "record", Label: kit.Lit("Record")}}`)
+			if g.has("actions") {
+				g.add("Actions", `[]widgets.Action{{ID: "record", Label: kit.Lit("Record")}}`)
 			}
 			g.from("variant", "Variant", map[string]string{"raised": "widgets.PanelRaised", "filled": "widgets.PanelFilled", "plain": "widgets.PanelPlain"})
 			g.from("padding", "Padding", map[string]string{"none": "widgets.PaddingNone", "sm": "widgets.PaddingSm", "lg": "widgets.PaddingLg"})

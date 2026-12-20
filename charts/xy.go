@@ -398,7 +398,7 @@ func xyRender(ctx context.Context, c kit.Common, title kit.Text, legend LegendPo
 		warn(x.kind.name(), c, problems())
 	}
 	if x.series == nil {
-		x.series = Const[[]Series](nil)
+		x.series = rx.Const[[]Series](nil)
 	}
 	return render(ctx, frameSpec{kind: x.kind.name(), c: c, title: title, legend: legend, toggle: toggle, boxy: x.kind == xyArea,
 		build: x.build, onActive: onActive, onToggle: onToggle})

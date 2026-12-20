@@ -12,6 +12,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -20,7 +21,7 @@ import (
 
 func TestChartIsAFigureWithNameAndTable(t *testing.T) {
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return Line(ctx, LineOpts{Title: kit.Lit("Weekly traffic"), Common: kit.Common{Description: kit.Lit("Requests per day")}, Series: Const(samplePoints())})
+		return Line(ctx, LineOpts{Title: kit.Lit("Weekly traffic"), Common: kit.Common{Description: kit.Lit("Requests per day")}, Series: rx.Const(samplePoints())})
 	})
 	html := dom.HTML()
 	for _, want := range []string{"<figure", `aria-labelledby="`, `aria-describedby="`, "Weekly traffic", "Requests per day", `role="group"`, `tabindex="0"`,
@@ -38,7 +39,7 @@ func TestChartIsAFigureWithNameAndTable(t *testing.T) {
 }
 
 func TestZeroOptionsWithDataRender(t *testing.T) {
-	dom := testkit.Mount(t, func(ctx context.Context) h.Node { return Line(ctx, LineOpts{Series: Const(samplePoints())}) })
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node { return Line(ctx, LineOpts{Series: rx.Const(samplePoints())}) })
 	if !strings.Contains(dom.HTML(), "<svg") {
 		t.Error("zero options with data draw nothing")
 	}
@@ -48,10 +49,10 @@ func TestEmptyDataSaysSo(t *testing.T) {
 	for name, build := range map[string]func(ctx context.Context) h.Node{
 		"line": func(ctx context.Context) h.Node { return Line(ctx, LineOpts{Title: kit.Lit("T")}) },
 		"bar": func(ctx context.Context) h.Node {
-			return Bar(ctx, BarOpts{Title: kit.Lit("T"), Series: Const([]Values{})})
+			return Bar(ctx, BarOpts{Title: kit.Lit("T"), Series: rx.Const([]Values{})})
 		},
 		"pie": func(ctx context.Context) h.Node {
-			return Pie(ctx, PieOpts{Title: kit.Lit("T"), Values: Const([]float64{})})
+			return Pie(ctx, PieOpts{Title: kit.Lit("T"), Values: rx.Const([]float64{})})
 		},
 		"heat":  func(ctx context.Context) h.Node { return Heatmap(ctx, HeatmapOpts{Title: kit.Lit("T")}) },
 		"hist":  func(ctx context.Context) h.Node { return Histogram(ctx, HistogramOpts{Title: kit.Lit("T")}) },
@@ -67,7 +68,7 @@ func TestEmptyDataSaysSo(t *testing.T) {
 
 func TestLegendHidesSeries(t *testing.T) {
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return Line(ctx, LineOpts{Title: kit.Lit("T"), Series: Const(samplePoints())})
+		return Line(ctx, LineOpts{Title: kit.Lit("T"), Series: rx.Const(samplePoints())})
 	})
 	if n := strings.Count(dom.HTML(), `aria-pressed="true"`); n != 2 {
 		t.Fatalf("got %d pressed legend buttons, want 2", n)
@@ -87,7 +88,7 @@ func TestLegendHidesSeries(t *testing.T) {
 func TestRTLMirrorsChart(t *testing.T) {
 	render := func(locale string) string {
 		return testkit.Mount(t, func(ctx context.Context) h.Node {
-			return Line(i18n.WithLocale(ctx, locale), LineOpts{Title: kit.Lit("T"), Series: Const(samplePoints())})
+			return Line(i18n.WithLocale(ctx, locale), LineOpts{Title: kit.Lit("T"), Series: rx.Const(samplePoints())})
 		}).HTML()
 	}
 	ltr, rtl := render("en"), render("ar")
@@ -106,7 +107,7 @@ func TestRTLMirrorsChart(t *testing.T) {
 }
 
 func TestDocumentedMisuse(t *testing.T) {
-	good := Const(samplePoints())
+	good := rx.Const(samplePoints())
 	for _, tc := range []struct {
 		name string
 		got  []string
@@ -116,14 +117,14 @@ func TestDocumentedMisuse(t *testing.T) {
 		{"no series", LineOpts{Title: kit.Lit("T")}.problems(), "Series"},
 		{"bad curve", LineOpts{Title: kit.Lit("T"), Series: good, Curve: Curve(9)}.problems(), "Curve"},
 		{"inverted domain", LineOpts{Title: kit.Lit("T"), Series: good, YDomain: Domain{Min: 5, Max: 1}}.problems(), "Max"},
-		{"nan value", LineOpts{Title: kit.Lit("T"), Series: Const([]Series{{Name: kit.Lit("a"), Points: []Point{{1, math.NaN()}}}})}.problems(), "not a number"},
+		{"nan value", LineOpts{Title: kit.Lit("T"), Series: rx.Const([]Series{{Name: kit.Lit("a"), Points: []Point{{1, math.NaN()}}}})}.problems(), "not a number"},
 		{"unknown axis", LineOpts{Title: kit.Lit("T"), Series: good, Annotations: []Annotation{{Axis: Axis(7), At: 1}}}.problems(), "axis"},
-		{"negative pie", PieOpts{Title: kit.Lit("T"), Values: Const([]float64{1, -2})}.problems(), "negative"},
-		{"ragged heatmap", HeatmapOpts{Title: kit.Lit("T"), Cells: Const([][]float64{{1, 2}, {3}})}.problems(), "ragged"},
+		{"negative pie", PieOpts{Title: kit.Lit("T"), Values: rx.Const([]float64{1, -2})}.problems(), "negative"},
+		{"ragged heatmap", HeatmapOpts{Title: kit.Lit("T"), Cells: rx.Const([][]float64{{1, 2}, {3}})}.problems(), "ragged"},
 		{"no heat data", HeatmapOpts{Title: kit.Lit("T")}.problems(), "Cells"},
-		{"arc band without label", GaugeOpts{Title: kit.Lit("T"), Value: Const(1.0), Style: GaugeArc, Bands: []Band{{From: 0, To: 5, Tone: ToneGood}}}.problems(), "Label"},
-		{"arc option on dial", GaugeOpts{Title: kit.Lit("T"), Value: Const(1.0), Unit: kit.Lit("kPa")}.problems(), "GaugeArc"},
-		{"digits", GaugeOpts{Title: kit.Lit("T"), Value: Const(1.0), Digits: 12}.problems(), "Digits"},
+		{"arc band without label", GaugeOpts{Title: kit.Lit("T"), Value: rx.Const(1.0), Style: GaugeArc, Bands: []Band{{From: 0, To: 5, Tone: ToneGood}}}.problems(), "Label"},
+		{"arc option on dial", GaugeOpts{Title: kit.Lit("T"), Value: rx.Const(1.0), Unit: kit.Lit("kPa")}.problems(), "GaugeArc"},
+		{"digits", GaugeOpts{Title: kit.Lit("T"), Value: rx.Const(1.0), Digits: 12}.problems(), "Digits"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(strings.Join(tc.got, "\n"), tc.want) {

@@ -24,7 +24,7 @@ func surfaceParams(trigger, title string) []*param {
 		content("body", "Body", "Zero the dial against the reference block before you continue."),
 		variantParam("primary"),
 		choose("width", "Width", "md", "sm", "md", "lg", "full"),
-		toggle("footer", "Footer actions", true),
+		toggle("actions", "Actions", true),
 		flagParam("dismissible", "Dismissible", true, true).in("behaviour"),
 		flagParam("closeOnOutside", "CloseOnOutside", false, true).in("behaviour"),
 		flagParam("keepOnEscape", "KeepOnEscape", false, true).in("behaviour"),
@@ -43,8 +43,8 @@ func surfaceOpts(l *lab) widgets.SurfaceOpts {
 	if body := l.text("body"); l.s("body") != "" {
 		o.Body = para(body)
 	}
-	if l.b("footer") {
-		o.Footer = []widgets.Action{
+	if l.b("actions") {
+		o.Actions = []widgets.Action{
 			{ID: "cancel", Label: kit.Lit("Cancel"), Variant: kit.Ghost},
 			{ID: "confirm", Label: kit.Lit("Confirm")},
 		}
@@ -67,8 +67,8 @@ func surfaceSource(t *rx.Track, l *lab) *source {
 	if v := g.val("body"); v != "" {
 		g.add("Body", "func(ctx context.Context) h.Node { return h.P(h.T("+strconv.Quote(v)+")) }")
 	}
-	if g.has("footer") {
-		g.add("Footer", "[]widgets.Action{\n\t\t{ID: \"cancel\", Label: kit.Lit(\"Cancel\"), Variant: kit.Ghost},\n\t\t{ID: \"confirm\", Label: kit.Lit(\"Confirm\")},\n\t}")
+	if g.has("actions") {
+		g.add("Actions", "[]widgets.Action{\n\t\t{ID: \"cancel\", Label: kit.Lit(\"Cancel\"), Variant: kit.Ghost},\n\t\t{ID: \"confirm\", Label: kit.Lit(\"Confirm\")},\n\t}")
 	}
 	g.from("width", "Width", widthCode)
 	g.yes("dismissible", "Dismissible")
@@ -101,16 +101,16 @@ func dialogLab() *lab {
 
 func drawerLab() *lab {
 	params := append(surfaceParams("Open drawer", "Reading details"),
-		choose("side", "Side", "end", "end", "start", "bottom", "top"))
+		choose("edge", "Edge", "end", "end", "start", "bottom", "top"))
 	return widgetLab("overlay", "drawer", "Drawer", events(params, "OnOpenChange", "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
-			sides := map[string]widgets.Side{"end": widgets.SideEnd, "start": widgets.SideStart, "bottom": widgets.SideBottom, "top": widgets.SideTop}
-			return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: surfaceOpts(l), Side: sides[l.s("side")]})
+			edges := map[string]widgets.Edge{"end": widgets.EdgeEnd, "start": widgets.EdgeStart, "bottom": widgets.EdgeBottom, "top": widgets.EdgeTop}
+			return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: surfaceOpts(l), Edge: edges[l.s("edge")]})
 		},
 		func(t *rx.Track, l *lab) string {
 			var own []string
-			if code := map[string]string{"start": "widgets.SideStart", "bottom": "widgets.SideBottom", "top": "widgets.SideTop"}[l.sT(t, "side")]; code != "" {
-				own = append(own, "Side", code)
+			if code := map[string]string{"start": "widgets.EdgeStart", "bottom": "widgets.EdgeBottom", "top": "widgets.EdgeTop"}[l.sT(t, "edge")]; code != "" {
+				own = append(own, "Edge", code)
 			}
 			return surfaceSource(t, l).surface("Drawer", "DrawerOpts", own...)
 		})
@@ -126,15 +126,15 @@ func popoverLab() *lab {
 		placementParam("bottom-start"),
 		variantParam("secondary"),
 		toggle("matchWidth", "MatchWidth", false),
-		toggle("footer", "Footer actions", true),
+		toggle("actions", "Actions", true),
 		flagParam("keepOnOutside", "KeepOnOutside", false, true).in("behaviour"),
 	}
 	return widgetLab("overlay", "popover", "Popover", events(params, "OnOpenChange", "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.PopoverOpts{Common: demo(l), Label: l.text("label"), Title: l.text("title"), Body: para(l.text("body")),
 				Placement: placements[l.s("placement")], Variant: variants[l.s("variant")], MatchWidth: l.b("matchWidth"), KeepOnOutside: l.b("keepOnOutside")}
-			if l.b("footer") {
-				o.Footer = []widgets.Action{{ID: "done", Label: kit.Lit("Done")}}
+			if l.b("actions") {
+				o.Actions = []widgets.Action{{ID: "done", Label: kit.Lit("Done")}}
 			}
 			if l.b("onOpenChange") {
 				o.OnOpenChange = l.logBool("OnOpenChange")
@@ -152,8 +152,8 @@ func popoverLab() *lab {
 			g.from("placement", "Placement", placementCode)
 			g.from("variant", "Variant", variantCode)
 			g.yes("matchWidth", "MatchWidth")
-			if g.has("footer") {
-				g.add("Footer", "[]widgets.Action{{ID: \"done\", Label: kit.Lit(\"Done\")}}")
+			if g.has("actions") {
+				g.add("Actions", "[]widgets.Action{{ID: \"done\", Label: kit.Lit(\"Done\")}}")
 			}
 			g.yes("keepOnOutside", "KeepOnOutside")
 			g.on("OnOpenChange", "func(open bool) { /* shown or hidden */ }")

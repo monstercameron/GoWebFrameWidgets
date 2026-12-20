@@ -75,8 +75,8 @@ func (c *copier) status(ctx context.Context) h.Node {
 type CopyFieldOpts struct {
 	kit.Common
 	Value       string // the text on the line, and what Copy puts on the clipboard
-	Prompt      string // drawn before the text and left out of the copy; "$ " when unset
-	NoPrompt    bool
+	Sigil       string // the shell glyph drawn before the text and left out of the copy; "$ " when unset
+	NoSigil     bool
 	Label       kit.Text // names the line for screen readers
 	CopyLabel   kit.Text // the button; "Copy" when unset
 	CopiedLabel kit.Text // the button after a copy; "Copied" when unset
@@ -113,17 +113,17 @@ func CopyField(ctx context.Context, o CopyFieldOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "copyfield")
 	c := newCopier(o.OnCopy)
-	prompt := o.Prompt
-	if prompt == "" && !o.NoPrompt {
-		prompt = "$ "
+	sigil := o.Sigil
+	if sigil == "" && !o.NoSigil {
+		sigil = "$ "
 	}
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 	}
 	line := []h.Item{installCode.Sheet(), h.ID(id + "-line"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label")}
-	if prompt != "" {
-		line = append(line, h.Span(installArt.Sheet(), h.Aria("hidden", "true"), h.T(prompt)))
+	if sigil != "" {
+		line = append(line, h.Span(installArt.Sheet(), h.Aria("hidden", "true"), h.T(sigil)))
 	}
 	line = append(line, h.T(o.Value))
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-button", Size: kit.SizeSm, Disabled: o.Disabled},

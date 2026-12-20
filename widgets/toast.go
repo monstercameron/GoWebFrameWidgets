@@ -33,7 +33,7 @@ const (
 type Toast struct {
 	ID           string // showing an ID that is already up replaces it
 	Title        kit.Text
-	Message      kit.Text
+	Text         kit.Text
 	Tone         Tone
 	Duration     time.Duration // 0 uses the toaster's; negative stays until dismissed
 	ActionLabel  kit.Text
@@ -120,8 +120,8 @@ func (t *Toaster) Show(toast Toast) string {
 		t.next++
 		toast.ID = t.prefix + "-" + strconv.Itoa(t.next)
 	}
-	if ds.Dev && toast.Title.Zero() && toast.Message.Zero() {
-		ds.Warn("widgets.Toaster: a toast has neither Title nor Message, so it shows nothing.")
+	if ds.Dev && toast.Title.Zero() && toast.Text.Zero() {
+		ds.Warn("widgets.Toaster: a toast has neither Title nor Text, so it shows nothing.")
 	}
 	level := map[Tone]a11y.ToastLevel{ToneSuccess: a11y.ToastSuccess, ToneWarning: a11y.ToastWarning, ToneDanger: a11y.ToastError}[toast.Tone]
 	t.toasts[toast.ID] = toast
@@ -129,8 +129,8 @@ func (t *Toaster) Show(toast Toast) string {
 	if !toast.Title.Zero() {
 		title = toast.Title.Resolve(t.ctx)
 	}
-	if !toast.Message.Zero() {
-		message = toast.Message.Resolve(t.ctx)
+	if !toast.Text.Zero() {
+		message = toast.Text.Resolve(t.ctx)
 	}
 	t.manager.Push(a11y.ToastItem{ID: toast.ID, Title: title, Message: message, Level: level, Duration: toast.Duration})
 	return toast.ID
@@ -173,7 +173,7 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 			toast := t.toasts[item.ID]
 			card := []h.Item{toastCard.Sheet(), t.manager.Toast(item), toast.Tone.attr(),
 				glyph(toast.Tone.glyph(), toneMark.Sheet()),
-				h.Div(colTight.Sheet(), grow.Sheet(), text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Message, "span", ds.Soft),
+				h.Div(colTight.Sheet(), grow.Sheet(), text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Text, "span", ds.Soft),
 					when(!toast.ActionLabel.Zero(), func() h.Node {
 						return h.Span(rowWrap.Sheet(), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: toast.ActionLabel, Variant: kit.Secondary, OnClick: func() {
 							if toast.OnAction != nil {

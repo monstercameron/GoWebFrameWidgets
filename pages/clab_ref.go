@@ -18,7 +18,7 @@ var (
 
 // xyRows are the rows of Line, Area and Scatter around their own.
 func xyRows(own ...refRow) []refRow {
-	rows := []refRow{rTitle, r("Series", "rx.Getter[[]charts.Series]", "required", "Named runs of Points. Use charts.Const(v) for fixed data or signal.Get for live data.", "series")}
+	rows := []refRow{rTitle, r("Series", "rx.Getter[[]charts.Series]", "required", "Named runs of Points. Use rx.Const(v) for fixed data or signal.Get for live data.", "series")}
 	rows = append(rows, own...)
 	return append(rows,
 		r("XScale", "charts.XScale", "XLinear", "XLinear, or XTime when X is seconds since the Unix epoch: the ticks fall on days, months and years.", "xScale"),
@@ -80,7 +80,7 @@ var chartRef = map[string][]refRow{
 		r("Style", "charts.GaugeStyle", "GaugeDial", "GaugeDial is the instrument of the GoWebFrameWerks site; GaugeArc is a flat arc with bands.", "style"),
 		r("Revolution", "float64", "100", "Dial: the value one turn of the red needle covers.", "revolution"),
 		r("Digits", "int", "3", "Dial: digits of the readout counter.", "digits"),
-		r("Caption", "kit.Text", "none", "Dial: the engraving under the counter.", "caption"),
+		r("Engraving", "kit.Text", "none", "Dial: the engraving under the counter.", "engraving"),
 		r("Min", "float64", "0", "Arc: the bottom of the scale.", "min"),
 		r("Max", "float64", "100", "Arc: the top of the scale. Zero reads as 100.", "max"),
 		r("Unit", "kit.Text", "none", "Arc: shown beside the value.", "unit"),

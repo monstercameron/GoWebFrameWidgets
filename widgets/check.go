@@ -54,8 +54,8 @@ func (o SurfaceOpts) problems() []string {
 	if o.TriggerLabel.Zero() && o.Open == nil {
 		p = append(p, "nothing can open it; set TriggerLabel or Open")
 	}
-	if o.KeepOnEscape && !o.Dismissible && len(o.Footer) == 0 && !o.CloseOnOutside {
-		p = append(p, "there is no way to close it; set Dismissible or a Footer action")
+	if o.KeepOnEscape && !o.Dismissible && len(o.Actions) == 0 && !o.CloseOnOutside {
+		p = append(p, "there is no way to close it; set Dismissible or an Actions button")
 	}
 	return p
 }
@@ -198,11 +198,11 @@ func (o TableOpts[T]) problems() []string {
 		if c.Title.Zero() {
 			p = append(p, "Columns["+strconv.Itoa(i)+"] has no Title")
 		}
-		if c.Text == nil && c.Cell == nil {
-			p = append(p, "Columns["+strconv.Itoa(i)+"] has neither Text nor Cell")
+		if c.Value == nil && c.Cell == nil {
+			p = append(p, "Columns["+strconv.Itoa(i)+"] has neither Value nor Cell")
 		}
-		if c.Sortable && c.Text == nil && c.Less == nil {
-			p = append(p, "Columns["+strconv.Itoa(i)+"] is Sortable but has no Text or Less to sort by")
+		if c.Sortable && c.Value == nil && c.Less == nil {
+			p = append(p, "Columns["+strconv.Itoa(i)+"] is Sortable but has no Value or Less to sort by")
 		}
 	}
 	p = append(p, duplicated("Column", ids)...)
@@ -215,8 +215,8 @@ func (o TableOpts[T]) problems() []string {
 	if o.SortBy != "" && !slices.Contains(ids, o.SortBy) {
 		p = append(p, "SortBy names no column")
 	}
-	if o.Caption.Zero() && o.AriaLabel.Zero() {
-		p = append(p, "has no accessible name; set Caption or AriaLabel")
+	if o.Title.Zero() && o.AriaLabel.Zero() {
+		p = append(p, "has no accessible name; set Title or AriaLabel")
 	}
 	return p
 }
@@ -363,10 +363,10 @@ func (o DateRangePickerOpts) problems() []string {
 }
 
 func (o DataTableOpts[T]) problems() []string {
-	p := TableOpts[T]{Columns: o.Columns, Rows: o.Rows, Key: o.Key, Selection: o.Selection, SortBy: o.SortBy, Caption: o.Caption, Common: o.Common}.problems()
+	p := TableOpts[T]{Columns: o.Columns, Rows: o.Rows, Key: o.Key, Selection: o.Selection, SortBy: o.SortBy, Title: o.Title, Common: o.Common}.problems()
 	for i, c := range o.Columns {
-		if c.Facet && c.Text == nil {
-			p = append(p, "Columns["+strconv.Itoa(i)+"] is a Facet but has no Text to filter by")
+		if c.Facet && c.Value == nil {
+			p = append(p, "Columns["+strconv.Itoa(i)+"] is a Facet but has no Value to filter by")
 		}
 	}
 	if len(o.Actions) > 0 && o.Selection == SelectNone {

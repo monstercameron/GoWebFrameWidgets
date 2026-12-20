@@ -156,7 +156,7 @@ v1.6.27) are gone with their workarounds.
 
 ## FW-015: nothing can set an attribute on `<html>` or `<body>`
 
-- **Where:** `ui/app.go`, `ui/mode.go`, `public/base.css`
+- **Where:** `ui/app.go`, `widgets/mode.go`, `public/base.css`
 - **Problem:** `head` and `app` have no API for attributes on the document
   element, and `app.WithDocument` affects the server render only. The colour
   mode cannot go on `<html>`, where the browser reads `color-scheme` for the

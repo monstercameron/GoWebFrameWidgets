@@ -402,7 +402,7 @@ func (o HistogramOpts) build(e *env) *model {
 	b := &barChart{kind: "hist", flush: true, domain: o.Domain, annots: o.Annotations, heads: heads,
 		valueTitle: kit.Msg("ch.count"), catTitle: o.ValueTitle}
 	if len(counts) > 0 {
-		b.series = Const([]Values{{Name: kit.Msg("ch.count"), Values: counts}})
+		b.series = rx.Const([]Values{{Name: kit.Msg("ch.count"), Values: counts}})
 	}
 	m := b.build(e)
 	for _, row := range m.grid {

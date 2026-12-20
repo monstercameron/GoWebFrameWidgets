@@ -26,7 +26,7 @@ func navBarLab() *lab {
 		content("label", "Label", "Primary"),
 		toggle("noMark", "NoMark", false),
 		toggle("sticky", "Sticky", false),
-		toggle("actions", "Actions", true),
+		toggle("trailing", "Trailing", true),
 		choose("links", "Links", "5", "0", "2", "5"),
 	}
 	return widgetLab("navigation", "navbar", "NavBar", events(params),
@@ -35,15 +35,15 @@ func navBarLab() *lab {
 			var links []widgets.NavLink
 			for i := range min(l.num("links"), len(siteLinks)) {
 				name := siteLinks[i]
-				links = append(links, widgets.NavLink{ID: lowerFirst(name), Label: kit.Lit(name), Href: "#lab-navbar", Current: func(t *rx.Track) bool { return current.Get(t) == i },
+				links = append(links, widgets.NavLink{ID: lowerFirst(name), Label: kit.Lit(name), Href: "/widgets", Current: func(t *rx.Track) bool { return current.Get(t) == i },
 					OnClick: func() {
 						current.Set(i)
 						l.logf("Links.OnClick " + strconv.Quote(name))
 					}})
 			}
 			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), Links: links}
-			if l.b("actions") {
-				o.Actions = func(ctx context.Context) h.Node {
+			if l.b("trailing") {
+				o.Trailing = func(ctx context.Context) h.Node {
 					return widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Common: kit.Common{ID: "demo-navbar-mode", Size: kit.SizeSm}, StorageKey: "gwfw.lab.navbar", IconOnly: true}).Node(ctx)
 				}
 			}
@@ -57,10 +57,10 @@ func navBarLab() *lab {
 			g.yes("noMark", "NoMark")
 			g.yes("sticky", "Sticky")
 			if n, _ := strconv.Atoi(g.val("links")); n > 0 {
-				g.add("Links", "[]widgets.NavLink{\n\t\t{ID: \"overview\", Label: kit.Lit(\"Overview\"), Route: \"/\"},\n\t\t{ID: \"widgets\", Label: kit.Lit(\"Widgets\"), Route: \"/widgets\"},\n\t}")
+				g.add("Links", "[]widgets.NavLink{\n\t\t{ID: \"overview\", Label: kit.Lit(\"Overview\"), Href: \"/\"},\n\t\t{ID: \"widgets\", Label: kit.Lit(\"Widgets\"), Href: \"/widgets\"},\n\t}")
 			}
-			if g.has("actions") {
-				g.add("Actions", "func(ctx context.Context) h.Node { return modeToggle.Node(ctx) }")
+			if g.has("trailing") {
+				g.add("Trailing", "func(ctx context.Context) h.Node { return modeToggle.Node(ctx) }")
 			}
 			return g.call("NavBar", "NavBarOpts")
 		})
@@ -178,15 +178,15 @@ func appShellLab() *lab {
 func copyFieldLab() *lab {
 	params := []*param{
 		content("value", "Value", "go get github.com/monstercameron/GoWebFrameWerks"),
-		content("prompt", "Prompt", "$ "),
+		content("sigil", "Sigil", "$ "),
 		content("label", "Label", "Install command"),
 		content("copyLabel", "CopyLabel", ""),
 		content("copiedLabel", "CopiedLabel", ""),
-		toggle("noPrompt", "NoPrompt", false),
+		toggle("noSigil", "NoSigil", false),
 	}
 	return widgetLab("input", "copyfield", "CopyField", events(params, "OnCopy"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.CopyFieldOpts{Common: demo(l), Value: l.s("value"), Prompt: l.s("prompt"), Label: l.text("label"), NoPrompt: l.b("noPrompt")}
+			o := widgets.CopyFieldOpts{Common: demo(l), Value: l.s("value"), Sigil: l.s("sigil"), Label: l.text("label"), NoSigil: l.b("noSigil")}
 			if l.s("copyLabel") != "" {
 				o.CopyLabel = l.text("copyLabel")
 			}
@@ -201,11 +201,11 @@ func copyFieldLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.plain("value", "Value")
-			g.plain("prompt", "Prompt")
+			g.plain("sigil", "Sigil")
 			g.str("label", "Label")
 			g.str("copyLabel", "CopyLabel")
 			g.str("copiedLabel", "CopiedLabel")
-			g.yes("noPrompt", "NoPrompt")
+			g.yes("noSigil", "NoSigil")
 			g.on("OnCopy", "func(ok bool) { /* false when the browser blocked the copy */ }")
 			return g.call("CopyField", "CopyFieldOpts")
 		})
@@ -253,13 +253,13 @@ func heroLab() *lab {
 		content("title", "Title", "Build the interface in Go"),
 		content("lead", "Lead", "Typed widgets, tokens and one small Wasm bundle."),
 		content("copy", "Copy", "Every control follows the design tokens and every colour mode."),
-		choose("level", "Level", "1", "1", "2"),
+		choose("headingLevel", "HeadingLevel", "1", "1", "2"),
 		toggle("controls", "Controls", true),
 		toggle("visual", "Visual", true),
 	}
 	return widgetLab("layout", "hero", "Hero", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.HeroOpts{Common: demo(l), Title: l.text("title"), Lead: l.text("lead"), Level: l.num("level")}
+			o := widgets.HeroOpts{Common: demo(l), Title: l.text("title"), Lead: l.text("lead"), HeadingLevel: l.num("headingLevel")}
 			if l.s("copy") != "" {
 				o.Copy = func(ctx context.Context) h.Node { return h.P(ds.Soft, l.text("copy").Node(ctx)) }
 			}
@@ -280,7 +280,7 @@ func heroLab() *lab {
 			g := sourceFor(t, l)
 			g.str("title", "Title")
 			g.str("lead", "Lead")
-			g.number("level", "Level", "1")
+			g.number("headingLevel", "HeadingLevel", "1")
 			if g.val("copy") != "" {
 				g.add("Copy", "func(ctx context.Context) h.Node { return h.P(h.T("+strconv.Quote(g.val("copy"))+")) }")
 			}
@@ -299,14 +299,14 @@ func pageHeaderLab() *lab {
 		content("title", "Title", "Widgets"),
 		content("lead", "Lead", "Whole pieces of an interface."),
 		content("eyebrow", "Eyebrow", "GoWebFrame Widgets"),
-		choose("level", "Level", "1", "1", "2", "3"),
-		toggle("actions", "Actions", true),
+		choose("headingLevel", "HeadingLevel", "1", "1", "2", "3"),
+		toggle("trailing", "Trailing", true),
 	}
 	return widgetLab("layout", "pageheader", "PageHeader", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.PageHeaderOpts{Common: demo(l), Title: l.text("title"), Lead: l.text("lead"), Eyebrow: l.text("eyebrow"), Level: l.num("level")}
-			if l.b("actions") {
-				o.Actions = func(ctx context.Context) h.Node {
+			o := widgets.PageHeaderOpts{Common: demo(l), Title: l.text("title"), Lead: l.text("lead"), Eyebrow: l.text("eyebrow"), HeadingLevel: l.num("headingLevel")}
+			if l.b("trailing") {
+				o.Trailing = func(ctx context.Context) h.Node {
 					return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-header-act", Size: kit.SizeSm}, Variant: kit.Secondary, Label: kit.Lit("Export")})
 				}
 			}
@@ -317,9 +317,9 @@ func pageHeaderLab() *lab {
 			g.str("title", "Title")
 			g.str("lead", "Lead")
 			g.str("eyebrow", "Eyebrow")
-			g.number("level", "Level", "1")
-			if g.has("actions") {
-				g.add("Actions", "func(ctx context.Context) h.Node { return buttons(ctx) }")
+			g.number("headingLevel", "HeadingLevel", "1")
+			if g.has("trailing") {
+				g.add("Trailing", "func(ctx context.Context) h.Node { return buttons(ctx) }")
 			}
 			return g.call("PageHeader", "PageHeaderOpts")
 		})
@@ -329,13 +329,13 @@ func specSectionLab() *lab {
 	params := []*param{
 		content("title", "Title", "Install"),
 		content("note", "Note", "One line, and you are running."),
-		choose("level", "Level", "2", "2", "3"),
+		choose("headingLevel", "HeadingLevel", "2", "2", "3"),
 		toggle("full", "Full", false),
 		toggle("plain", "Plain", false),
 	}
 	return widgetLab("layout", "specsection", "SpecSection", events(params),
 		func(ctx context.Context, l *lab) h.Node {
-			return wide(widgets.SpecSection(ctx, widgets.SpecSectionOpts{Common: demo(l), Title: l.text("title"), Note: l.text("note"), Level: l.num("level"), Full: l.b("full"), Plain: l.b("plain"),
+			return wide(widgets.SpecSection(ctx, widgets.SpecSectionOpts{Common: demo(l), Title: l.text("title"), Note: l.text("note"), HeadingLevel: l.num("headingLevel"), Full: l.b("full"), Plain: l.b("plain"),
 				Body: func(ctx context.Context) h.Node {
 					return widgets.CopyField(ctx, widgets.CopyFieldOpts{Common: kit.Common{ID: "demo-spec-copy"}, Value: "go get example.com/x", Label: kit.Lit("Install")})
 				}}))
@@ -344,7 +344,7 @@ func specSectionLab() *lab {
 			g := sourceFor(t, l)
 			g.str("title", "Title")
 			g.str("note", "Note")
-			g.number("level", "Level", "2")
+			g.number("headingLevel", "HeadingLevel", "2")
 			g.yes("full", "Full")
 			g.yes("plain", "Plain")
 			g.add("Body", "func(ctx context.Context) h.Node { return content(ctx) }")

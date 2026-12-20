@@ -24,7 +24,7 @@ func toasterLab() *lab {
 	durationCode := map[string]string{"short": `ds.Duration("--fw-delay-feedback")`, "stay": "-1"}
 	params := []*param{
 		content("title", "Title", "Reading saved"),
-		content("message", "Message", "12.34 mm was added to the log."),
+		content("text", "Text", "12.34 mm was added to the log."),
 		toneParam("success"),
 		choose("position", "Position", "bottom-end", "bottom-end", "bottom-start", "bottom", "top-end", "top-start", "top"),
 		choose("max", "Max", "3", "1", "3", "5"),
@@ -43,7 +43,7 @@ func toasterLab() *lab {
 			count := 0
 			show := func() {
 				count++
-				toast := widgets.Toast{Title: kit.Lit(l.s("title") + " " + strconv.Itoa(count)), Message: l.text("message"), Tone: tones[l.s("tone")], Duration: durations[l.s("duration")]}
+				toast := widgets.Toast{Title: kit.Lit(l.s("title") + " " + strconv.Itoa(count)), Text: l.text("text"), Tone: tones[l.s("tone")], Duration: durations[l.s("duration")]}
 				if l.b("actionLabel") {
 					toast.ActionLabel = kit.Lit("Undo")
 					if l.b("onAction") {
@@ -68,8 +68,8 @@ func toasterLab() *lab {
 			if v := g.val("title"); v != "" {
 				toast.add("Title", quote(v))
 			}
-			if v := g.val("message"); v != "" {
-				toast.add("Message", quote(v))
+			if v := g.val("text"); v != "" {
+				toast.add("Text", quote(v))
 			}
 			if v := toneCode[g.val("tone")]; v != "" {
 				toast.add("Tone", v)

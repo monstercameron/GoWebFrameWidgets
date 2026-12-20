@@ -26,6 +26,16 @@ func Msg(key string, args ...i18n.Arg) Text { return Text{key: key, args: args} 
 // Lit is a literal, untranslated string.
 func Lit(s string) Text { return Text{lit: s} }
 
+// Lits is a literal for each of the strings, for the label lists that charts
+// and lists take.
+func Lits(s ...string) []Text {
+	out := make([]Text, len(s))
+	for i, v := range s {
+		out[i] = Lit(v)
+	}
+	return out
+}
+
 // Fn is a reactive string computed from signals; it is not translated.
 func Fn(get rx.Getter[string]) Text { return Text{fn: get} }
 

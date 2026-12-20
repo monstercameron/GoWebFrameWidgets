@@ -201,12 +201,12 @@ func Divider(ctx context.Context, o DividerOpts) h.Node {
 // SpecSectionOpts parameterises SpecSection.
 type SpecSectionOpts struct {
 	kit.Common
-	Title kit.Text
-	Note  kit.Text // a short line under the title
-	Level int      // heading level, 2 when unset
-	Full  bool     // the content runs the full width under the title
-	Plain bool     // no rule above
-	Body  func(context.Context) h.Node
+	Title        kit.Text
+	Note         kit.Text // a short line under the title
+	HeadingLevel int      // heading level, 2 when unset
+	Full         bool     // the content runs the full width under the title
+	Plain        bool     // no rule above
+	Body         func(context.Context) h.Node
 }
 
 var (
@@ -244,7 +244,7 @@ func SpecSection(ctx context.Context, o SpecSectionOpts) h.Node {
 	}
 	items = append(items, h.Div(colTight.Sheet(),
 		when(!o.Title.Zero(), func() h.Node {
-			return heading(headLevel(o.Level, 2), specTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx))
+			return heading(headLevel(o.HeadingLevel, 2), specTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx))
 		}),
 		text(ctx, o.Note, "p", specNote.Sheet())),
 		h.Div(specBody.Sheet(), content(ctx, o.Body)))
@@ -264,11 +264,11 @@ func headLevel(level, def int) int {
 // PageHeaderOpts parameterises PageHeader.
 type PageHeaderOpts struct {
 	kit.Common
-	Title   kit.Text
-	Lead    kit.Text
-	Eyebrow kit.Text
-	Level   int // heading level, 1 when unset
-	Actions func(context.Context) h.Node
+	Title        kit.Text
+	Lead         kit.Text
+	Eyebrow      kit.Text
+	HeadingLevel int // heading level, 1 when unset
+	Trailing     func(context.Context) h.Node
 }
 
 var (
@@ -298,9 +298,9 @@ func PageHeader(ctx context.Context, o PageHeaderOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "pagehead")
 	items := append(box(ctx, o.Common, id, pageHead.Sheet()), text(ctx, o.Eyebrow, "p", pageKick.Sheet()),
-		heading(headLevel(o.Level, 1), pageTitle.Sheet(), o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead.Sheet()))
-	if o.Actions != nil {
-		items = append(items, h.Div(rowWrap.Sheet(), o.Actions(ctx)))
+		heading(headLevel(o.HeadingLevel, 1), pageTitle.Sheet(), o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead.Sheet()))
+	if o.Trailing != nil {
+		items = append(items, h.Div(rowWrap.Sheet(), o.Trailing(ctx)))
 	}
 	return o.Themed(h.Header(items...), true)
 }
@@ -310,12 +310,12 @@ func PageHeader(ctx context.Context, o PageHeaderOpts) h.Node {
 // HeroOpts parameterises Hero.
 type HeroOpts struct {
 	kit.Common
-	Title    kit.Text
-	Lead     kit.Text
-	Level    int                          // heading level, 1 when unset
-	Copy     func(context.Context) h.Node // more words under the lead
-	Controls func(context.Context) h.Node // the controls and links under the copy
-	Visual   func(context.Context) h.Node // the picture or instrument beside the copy
+	Title        kit.Text
+	Lead         kit.Text
+	HeadingLevel int                          // heading level, 1 when unset
+	Copy         func(context.Context) h.Node // more words under the lead
+	Controls     func(context.Context) h.Node // the controls and links under the copy
+	Visual       func(context.Context) h.Node // the picture or instrument beside the copy
 }
 
 var (
@@ -351,7 +351,7 @@ func Hero(ctx context.Context, o HeroOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "hero")
 	items := append(box(ctx, o.Common, id, heroStyle.Sheet()),
-		h.Div(heroCopy.Sheet(), heading(headLevel(o.Level, 1), heroTitle.Sheet(), o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead.Sheet()), content(ctx, o.Copy)))
+		h.Div(heroCopy.Sheet(), heading(headLevel(o.HeadingLevel, 1), heroTitle.Sheet(), o.Title.Node(ctx)), text(ctx, o.Lead, "p", pageLead.Sheet()), content(ctx, o.Copy)))
 	if o.Controls != nil {
 		items = append(items, h.Div(heroCtrl.Sheet(), o.Controls(ctx)))
 	}

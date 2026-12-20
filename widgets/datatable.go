@@ -21,7 +21,7 @@ import (
 // and buttons for the chosen rows.
 type DataTableOpts[T any] struct {
 	kit.Common
-	Caption    kit.Text
+	Title      kit.Text // the table's name, drawn as its caption
 	Columns    []Column[T]
 	Rows       *rx.Signal[[]T]
 	Key        func(row T) string // unique for each row
@@ -75,7 +75,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	facets := map[string]*rx.Signal[string]{}
 	var facetColumns []Column[T]
 	for _, c := range o.Columns {
-		if c.Facet && c.Text != nil {
+		if c.Facet && c.Value != nil {
 			facets[c.ID] = rx.New("")
 			facetColumns = append(facetColumns, c)
 		}
@@ -90,7 +90,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	next:
 		for _, row := range all {
 			for _, c := range facetColumns {
-				if v := facets[c.ID].Get(t); v != "" && c.Text(row) != v {
+				if v := facets[c.ID].Get(t); v != "" && c.Value(row) != v {
 					continue next
 				}
 			}
@@ -118,7 +118,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 			seen := map[string]bool{}
 			var out []string
 			for _, row := range rows.Get(t) {
-				if v := c.Text(row); v != "" && !seen[v] {
+				if v := c.Value(row); v != "" && !seen[v] {
 					seen[v] = true
 					out = append(out, v)
 				}
@@ -183,7 +183,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	table := h.ForSlice(func(t *rx.Track) []string { return []string{size.Get(t)} }, func(s string) string { return s }, func(a, b string) bool { return a == b },
 		func(ctx context.Context, n rx.Read[string], _ rx.Read[int]) h.Node {
 			per, _ := strconv.Atoi(n.Peek())
-			return Table(ctx, TableOpts[T]{Common: kit.Common{ID: id + "-table", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Caption: o.Caption, Columns: o.Columns,
+			return Table(ctx, TableOpts[T]{Common: kit.Common{ID: id + "-table", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Title: o.Title, Columns: o.Columns,
 				Rows: filtered, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: per, SortBy: sortBy, Descending: descending,
 				Dense: o.Dense, Striped: o.Striped, Sticky: o.Sticky, Stack: !o.NoStack, Empty: o.Empty, Loading: o.Loading,
 				OnSort: func(column string, desc bool) {

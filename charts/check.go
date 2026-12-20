@@ -75,7 +75,7 @@ func annotationProblems(list []Annotation, axes ...Axis) []string {
 
 func seriesProblems(get rx.Getter[[]Series], stacked bool) []string {
 	if get == nil {
-		return []string{"Series is nil, so there is no data; pass charts.Const(series) or a getter"}
+		return []string{"Series is nil, so there is no data; pass rx.Const(series) or a getter"}
 	}
 	data := get(rx.Untracked())
 	var p []string
@@ -148,7 +148,7 @@ func numbers(field string, v []float64, nonNegative bool) []string {
 func (o BarOpts) problems() []string {
 	p := common(o.Title, o.Common, o.Legend)
 	if o.Series == nil {
-		p = append(p, "Series is nil, so there is no data; pass charts.Const(values) or a getter")
+		p = append(p, "Series is nil, so there is no data; pass rx.Const(values) or a getter")
 	} else {
 		data := o.Series(rx.Untracked())
 		if len(data) > 8 {
@@ -176,7 +176,7 @@ func (o BarOpts) problems() []string {
 func (o HistogramOpts) problems() []string {
 	p := unnamed(o.Title, o.Common)
 	if o.Samples == nil {
-		p = append(p, "Samples is nil, so there is no data; pass charts.Const(samples) or a getter")
+		p = append(p, "Samples is nil, so there is no data; pass rx.Const(samples) or a getter")
 	} else {
 		p = append(p, numbers("Samples", o.Samples(rx.Untracked()), false)...)
 	}

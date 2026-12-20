@@ -28,10 +28,10 @@ type StepperOpts struct {
 	kit.Common
 	Label       kit.Text // accessible name of the list of steps
 	Steps       []Step
-	Current     *rx.Signal[int] // index of the open step
+	Value       *rx.Signal[int] // index of the open step
 	NonLinear   bool            // any step can be opened at any time
 	Vertical    bool
-	NoActions   bool // you provide the buttons and set Current
+	NoActions   bool // you provide the buttons and set Value
 	BackLabel   kit.Text
 	NextLabel   kit.Text
 	FinishLabel kit.Text
@@ -62,7 +62,7 @@ var (
 // Stepper walks through stages in order, one panel at a time.
 func Stepper(ctx context.Context, o StepperOpts) h.Node {
 	o.ID = o.ElementID(ctx, "steps")
-	o.Current = signal(o.Current, 0)
+	o.Value = signal(o.Value, 0)
 	return perLocale(ctx, func(ctx context.Context) h.Node { return stepper(ctx, o) })
 }
 
@@ -71,7 +71,7 @@ func stepper(ctx context.Context, o StepperOpts) h.Node {
 		warn("Stepper", o.Common, o.problems())
 	}
 	id := o.ElementID(ctx, "steps")
-	current := signal(o.Current, 0)
+	current := signal(o.Value, 0)
 	defs := make([]a11y.StepDef, len(o.Steps))
 	for i, s := range o.Steps {
 		defs[i] = a11y.StepDef{ID: id + "-" + strconv.Itoa(i), Label: s.Title.Resolve(ctx), Optional: s.Optional}
@@ -82,7 +82,7 @@ func stepper(ctx context.Context, o StepperOpts) h.Node {
 			o.OnChange(i)
 		}
 	}})
-	// Code can move between steps by setting Current.
+	// Code can move between steps by setting Value.
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		if i := current.Get(t); i >= 0 && i < len(defs) && steps.ActiveIndexSignal().Peek() != i {
 			steps.ActiveIndexSignal().Set(i)

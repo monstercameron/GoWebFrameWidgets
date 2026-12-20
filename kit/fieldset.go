@@ -24,7 +24,7 @@ const (
 type FieldsetOpts struct {
 	Common
 	Legend   Text
-	Body     []h.Item // the controls
+	Body     func(context.Context) h.Node // the controls
 	Layout   FieldsetLayout
 	Required bool // marks the legend as required
 	Invalid  rx.Getter[bool]
@@ -47,7 +47,7 @@ func Fieldset(ctx context.Context, o FieldsetOpts) h.Node {
 	case FieldsetGrid:
 		body = append(body, h.Attr("data-layout", "grid"))
 	}
-	body = append(body, o.Body...)
+	body = append(body, slot(ctx, o.Body))
 	fs := []h.Item{cFieldset.Sheet(), h.ID(id), o.SizeAttr(), legendNode(ctx, o.Legend, o.Required)}
 	if !o.AriaLabel.Zero() {
 		fs = append(fs, o.AriaLabel.Attr(ctx, "aria-label"))
