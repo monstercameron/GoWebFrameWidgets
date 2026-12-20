@@ -7,6 +7,12 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-19
+
+The GoWebFrameWerks showcase site is now built from this library, and looks
+exactly as it did. Everything it needed is a new option here, so any
+application can have the same instrument-panel look.
+
 ### Added
 - `kit.ButtonOpts.Flat` and `kit.Outline`: the flat instrument-panel button, with no shadow and a hover that recolours the fill, and an outline-only variant.
 - `kit.LinkOpts.Inherit` (a link takes the size of the text around it) and `NoMark` (an external link without the drawn arrow).
