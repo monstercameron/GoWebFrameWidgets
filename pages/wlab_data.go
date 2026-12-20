@@ -154,11 +154,13 @@ func tableLab() *lab {
 			}
 			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }, Width: "+widthCode+noWrap+rowHeader+sorts+
 				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true, Width: widgets.ColumnWidthCompact"+sorts+", FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span(h.T(\"Reading totals\")) }},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Value: func(r Reading) string { return r.State }, Cell: stateBadge, Align: widgets.AlignCenter, Width: widgets.ColumnWidthStandard},\n\t}")
-			g.add("Rows", "rows // *rx.Signal[[]Reading]")
+			if g.val("source") != "keyed" {
+				g.add("Rows", "rows // *rx.Signal[[]Reading]")
+			}
 			if g.val("source") == "keyed" {
 				g.add("Source", "widgets.KeyedTableRows(bills, func(r Reading) string { return r.ID }, func(id string) string { return id })")
 			}
-			g.number("windowRows", "WindowRows", "12")
+			g.number("windowRows", "WindowRows", "0")
 			g.number("rowHeight", "RowHeight", "0")
 			g.number("overscan", "Overscan", "0")
 			g.from("stickyHeight", "StickyHeight", map[string]string{"compact": "widgets.StickyHeightCompact", "tall": "widgets.StickyHeightTall"})

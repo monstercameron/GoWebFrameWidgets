@@ -440,7 +440,7 @@ func dataTableLab() *lab {
 				WindowRows: l.num("windowRows"), RowHeight: float64(l.num("rowHeight")), Overscan: l.num("overscan"),
 				Query: query, PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), StickyHeight: stickyHeight, NoStack: l.b("noStack"), Searchable: l.b("searchable"), ToolbarGap: &gap,
 				Descending: l.b("descending"), Loading: l.bFn("loading"), Busy: l.bFn("busy"), TotalsScope: widgets.TotalsScope(l.s("totalsScope")), Columns: []widgets.Column[reading]{
-					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: true, Facet: l.b("facet"), Width: columnWidth},
+					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: true, Facet: l.b("facet") && l.s("source") != "keyed", Width: columnWidth},
 					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node {
 						return h.Span(h.T("Reading totals: " + string(scope)))
 					}},
@@ -512,14 +512,21 @@ func dataTableLab() *lab {
 			if g.has("facet") {
 				facet = ", Facet: true"
 			}
-			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }, Sortable: true, Width: "+widthCode+facet+
+			gaugeFacet := facet
+			if g.val("source") == "keyed" {
+				// Bill IDs are unique. Avoid creating 10,000 filter options.
+				gaugeFacet = ""
+			}
+			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: kit.Lit(\"Gauge\"), Value: func(r Reading) string { return r.Gauge }, Sortable: true, Width: "+widthCode+gaugeFacet+
 				"},\n\t\t{ID: \"value\", Title: kit.Lit(\"mm\"), Value: millimetres, Less: byValue, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span(h.T(\"Reading totals\")) }},\n\t\t{ID: \"state\", Title: kit.Lit(\"State\"), Value: func(r Reading) string { return r.State }"+facet+", Width: widgets.ColumnWidthStandard},\n\t}")
-			g.add("Rows", "rows // *rx.Signal[[]Reading]")
+			if g.val("source") != "keyed" {
+				g.add("Rows", "rows // *rx.Signal[[]Reading]")
+			}
 			g.add("Query", "query // *rx.Signal[string]")
 			if g.val("source") == "keyed" {
 				g.add("Source", "widgets.KeyedTableRows(bills, func(r Reading) string { return r.ID }, func(id string) string { return id })")
 			}
-			g.number("windowRows", "WindowRows", "12")
+			g.number("windowRows", "WindowRows", "0")
 			g.number("rowHeight", "RowHeight", "0")
 			g.number("overscan", "Overscan", "0")
 			g.from("stickyHeight", "StickyHeight", map[string]string{"compact": "widgets.StickyHeightCompact", "tall": "widgets.StickyHeightTall"})
