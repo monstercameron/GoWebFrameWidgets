@@ -20,7 +20,7 @@ on:
         description: Last released Widgets tag to compare against
         required: true
         type: string
-        default: v0.15.1
+        default: v0.15.2
 
 permissions:
   contents: read
