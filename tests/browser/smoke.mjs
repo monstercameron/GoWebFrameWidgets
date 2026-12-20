@@ -5,6 +5,8 @@ import { board } from "./board.mjs"
 import { editors } from "./editors.mjs"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
+import { once } from "node:events"
+import { createServer } from "node:net"
 import { mkdtemp, rm, rmdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -13,7 +15,18 @@ import { setTimeout as delay } from "node:timers/promises"
 import { chromium } from "playwright"
 
 const require = createRequire(import.meta.url)
-const baseURL = process.env.WIDGET_URL || "http://127.0.0.1:34781"
+// Concurrent runs must never accept another build's readiness response.
+async function localURL() {
+  const probe = createServer()
+  probe.listen(0, "127.0.0.1")
+  await once(probe, "listening")
+  const { port } = probe.address()
+  const closed = once(probe, "close")
+  probe.close()
+  await closed
+  return `http://127.0.0.1:${port}`
+}
+const baseURL = process.env.WIDGET_URL || await localURL()
 const routes = ["/widgets", "/controls", "/charts", "/layouts", "/"]
 const errors = []
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
@@ -228,6 +241,40 @@ async function uploadQueue(page) {
   await page.locator("#param-uploadqueue-disabled").click()
 }
 
+async function filterRemoval(page) {
+  const filter = page.locator("#demo-filterbar")
+  const search = filter.getByRole("searchbox")
+  await filter.getByRole("button", {name:"Maya", exact:true}).press("Enter")
+  assert.match(await filter.innerText(), /2 active filters/)
+  await page.locator("header").getByText("ES",{exact:true}).click()
+  assert.match(await filter.innerText(), /2 filtros activos/)
+  await filter.getByRole("button",{name:"Quitar filtro: Maya"}).press("Enter")
+  assert.ok(await search.evaluate(el=>el===document.activeElement))
+  await page.locator("header").getByText("EN",{exact:true}).click()
+  await filter.getByRole("button",{name:"Remove filter: This month"}).press("Space")
+  assert.ok(await search.evaluate(el=>el===document.activeElement))
+  await search.fill("late")
+  await page.locator("#clear-filterbar").click()
+  await search.press("Escape")
+  const log=page.locator("#clear-filterbar").locator("xpath=../..").locator("pre")
+  assert.equal(((await log.innerText()).match(/OnChange\(/g)||[]).length,1)
+  await filter.getByRole("button",{name:"Needs review"}).press("Enter")
+  await filter.getByRole("button",{name:"Clear filters"}).press("Enter")
+  assert.ok(await search.evaluate(el=>el===document.activeElement))
+  assert.equal(await search.inputValue(),"")
+  await page.locator("#param-filterbar-preset").getByText("compact",{exact:true}).click()
+  await page.locator("#clear-filterbar").click()
+  await filter.getByRole("button",{name:"Remove filter: This month"}).press("Enter")
+  const panel = page.getByRole("dialog",{name:"Transaction filters"})
+  assert.equal(await panel.getByRole("button",{name:"This month",exact:true}).getAttribute("aria-pressed"),"false")
+  await panel.getByRole("button",{name:"Discard changes"}).click()
+  await filter.getByRole("button",{name:"Open filters"}).press("Enter")
+  await panel.getByRole("button",{name:"Maya",exact:true}).press("Enter")
+  await panel.getByRole("button",{name:"Apply filters"}).press("Enter")
+  assert.match(await log.innerText(),/OnApply\(2 choices\)/)
+  assert.equal(((await log.innerText()).match(/OnCancel\(/g)||[]).length,1)
+}
+
 async function interactions(page) {
   const $ = selector => page.locator(selector)
   await open(page, "/widgets?q=VirtualList")
@@ -426,6 +473,7 @@ async function interactions(page) {
   await $("#param-contextmenu-disabled").click()
   assert.equal(await target.getAttribute("aria-haspopup"), "menu")
   await dates(page)
+  await filterRemoval(page)
   const tree = $("#demo-tree [role=treeitem]")
   await tree.first().press("g")
   assert.ok(await tree.nth(2).evaluate(el => document.activeElement === el))

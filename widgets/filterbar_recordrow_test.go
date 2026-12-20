@@ -80,9 +80,10 @@ func TestFilterBarResetPreservesScopeAndSavedViewRestoresTypedState(t *testing.T
 func TestFilterBarCompactCancelAndApply(t *testing.T) {
 	state := NewFilterBarState(FilterBarState{Scope: "account-3"})
 	var applied FilterBarState
+	cancels := 0
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
 		return FilterBar(ctx, FilterBarOpts{State: state, Preset: FilterBarCompact, Facets: []FilterFacet{{ID: "period", Label: kit.Lit("Period"), Options: []FilterOption{{ID: "month", Label: kit.Lit("This month")}}}},
-			OnApply: func(s FilterBarState) { applied = s }})
+			OnCancel: func() { cancels++ }, OnApply: func(s FilterBarState) { applied = s }})
 	})
 	clickRecordFilterButton(t, dom, "Open filters")
 	clickRecordFilterButton(t, dom, "This month")
@@ -98,6 +99,17 @@ func TestFilterBarCompactCancelAndApply(t *testing.T) {
 	clickRecordFilterButton(t, dom, "Apply filters")
 	if got := state.Peek(); got.Scope != "account-3" || len(got.Choices) != 1 || applied.Scope != got.Scope || len(applied.Choices) != 1 {
 		t.Fatalf("state %#v and apply %#v, want one committed choice with preserved scope", got, applied)
+	}
+	dom.Flush()
+	if cancels != 1 {
+		t.Fatalf("got %d cancellations after discard and apply, want one", cancels)
+	}
+	clickRecordFilterButton(t, dom, "Remove filter: This month")
+	dom.Flush()
+	clickRecordFilterButton(t, dom, "Apply filters")
+	dom.Flush()
+	if got := state.Peek(); len(got.Choices) != 0 || cancels != 1 {
+		t.Fatalf("got %+v and %d cancellations after removing chip, want no choices and one cancellation", got, cancels)
 	}
 }
 
@@ -120,5 +132,25 @@ func TestRecordRowKeepsIndependentActionsAndEditErrors(t *testing.T) {
 	dom.Flush()
 	if !open.Peek() || !strings.Contains(dom.Text(), "secure scheme") {
 		t.Fatalf("edit state %t or text %q missing preserved error", open.Peek(), dom.Text())
+	}
+}
+
+func TestFilterBarQueryClearEmitsOnceAndProtectsState(t *testing.T) {
+	state := NewFilterBarState(FilterBarState{Query: "late", Choices: []FilterChoice{{Facet: "owner", Value: "maya"}}})
+	changes := 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return FilterBar(ctx, FilterBarOpts{State: state, Label: kit.Lit("Bills"),
+			OnChange: func(next FilterBarState) {
+				changes++
+				if len(next.Choices) > 0 {
+					next.Choices[0].Value = "edited by callback"
+				}
+			},
+		})
+	})
+	dom.QueryAll("[role=searchbox]")[0].KeyDown("Escape")
+	got := state.Peek()
+	if changes != 1 || got.Query != "" || len(got.Choices) != 1 || got.Choices[0].Value != "maya" {
+		t.Fatalf("got %d changes and %+v, want one clear and original owner", changes, got)
 	}
 }

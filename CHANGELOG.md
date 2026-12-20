@@ -17,6 +17,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- FilterBar returns focus to search after removing a filter or resetting. Clearing the query emits one change. Active counts and removal labels follow the current language. Compact mode preserves pending edits and emits exactly one apply or cancel event.
 - FileDrop clears stale application selections on rejected replacements, keeps keyboard focus and isolates local clears from other pickers.
 - UploadQueue accepts drops, validates once, enforces retained file limits and protects retries from late transfer callbacks. In the unreleased API, pass the started `UploadItem` to `SetProgress` and `Finish` and use `Items(t)` for a reactive snapshot.
 - FileField announces rejected files and restores keyboard focus. Clearing a picker leaves other pickers sharing its reset signal alone. The lab includes a CSV validator.

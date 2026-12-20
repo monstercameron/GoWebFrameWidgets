@@ -87,6 +87,7 @@ when changing a contract.
 | RadioGroup and Select refresh | `TestDynamicOptionsRefreshSameKey`, `TestDynamicSearchableSelectRefreshAndMissingPolicy` | Remove the selected plan, check validity and form data, then restore the option without changing a new selection. |
 | RangeSlider gap and step constraints | `TestRangeSliderBoundaries` | Drag a decimal interval and count commits. Move both thumbs to their limits by keyboard in Arabic and check focus. |
 | FileField selection | `TestFileFieldSelectionAndSharedReset` | Check required validity, multipart files, focus, rejection text and same-file reselection. |
+| FilterBar | `TestFilterBarQueryClearEmitsOnceAndProtectsState` | Remove multiple chips, change language, clear the query and reset a saved view. Check focus after each removal. |
 | Upload queue | `TestUploadQueueConcurrentStartsAndResults`, `TestUploadPickerValidatesOnce` | Check limits, cancellation, retry focus and removal with the keyboard. |
 | FileDrop rejection | `TestFileDropReplacementAndSharedReset`, `TestValidateFilesRejectsWholeBatchByMetadata` | Drop and pick the same invalid batch, then check position, reason and native validity. |
 | CurrencyField draft and precision | `TestCurrencyParseExact`, `TestCurrencyFieldLocalizedDraft` | Reject excess precision, preserve a value above 2^53 and enter Arabic digits on a touch screen. |

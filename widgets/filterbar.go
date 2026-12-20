@@ -199,17 +199,21 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		}
 		return state.Peek()
 	}
+	// An external chip or saved view may prepare a draft before opening
+	// the drawer. Only a normal trigger press starts from committed state.
+	prepared := false
 	change := func(next FilterBarState) {
 		if compact {
 			draft.Set(cloneFilterBarState(next))
 			if !open.Peek() {
+				prepared = true
 				open.Set(true)
 			}
 			return
 		}
 		state.Set(next)
 		if o.OnChange != nil {
-			o.OnChange(next)
+			o.OnChange(cloneFilterBarState(next))
 		}
 	}
 	label := o.Label
@@ -226,6 +230,12 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 	querySignal := rx.New(statePeek().Query)
 	queryRef := &h.ElRef{}
 	focusOnSearch := false
+	focusSearch := func() {
+		focusOnSearch = !queryRef.IsConnected()
+		if !focusOnSearch {
+			queryRef.Focus()
+		}
+	}
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		query := stateGet(t).Query
 		if querySignal.Peek() != query {
@@ -242,15 +252,6 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 	body = append(body, kit.SearchField(ctx, kit.SearchFieldOpts{
 		Common: searchCommon, Label: kit.Msg("wg.filterbar.query"), Value: querySignal, Clearable: true,
 		OnInput: func(v string) {
-			querySignal.Set(v)
-			next := statePeek()
-			next.Query = v
-			change(next)
-		},
-		OnSearchReason: func(v string, reason kit.SearchTrigger) {
-			if reason != kit.SearchClear {
-				return
-			}
 			querySignal.Set(v)
 			next := statePeek()
 			next.Query = v
@@ -297,14 +298,12 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 			views = append(views, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: view.Label, Variant: kit.Ghost, OnClick: func() {
 				next := cloneFilterBarState(view.State)
 				if compact {
-					draft.Set(next)
-					querySignal.Set(next.Query)
-					open.Set(true)
+					change(next)
 				} else {
 					state.Set(next)
 					querySignal.Set(next.Query)
 					if o.OnChange != nil {
-						o.OnChange(next)
+						o.OnChange(cloneFilterBarState(next))
 					}
 				}
 				if o.OnSavedView != nil {
@@ -324,7 +323,7 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		if n == 1 {
 			key = "wg.filterbar.active.one"
 		}
-		return i18n.T(ctx, key, i18n.Str("n", strconv.Itoa(n)))
+		return kit.Msg(key, i18n.Str("n", strconv.Itoa(n))).Getter(ctx)(t)
 	}))))
 	for _, facet := range o.Facets {
 		for _, option := range facet.Options {
@@ -334,20 +333,14 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 				if removeLabel.Zero() {
 					optionLabel := option.Label.Getter(ctx)
 					removeLabel = kit.Fn(func(t *rx.Track) string {
-						return i18n.T(ctx, "wg.filterbar.remove", i18n.Str("label", optionLabel(t)))
+						return kit.Msg("wg.filterbar.remove", i18n.Str("label", optionLabel(t))).Getter(ctx)(t)
 					})
 				}
 				return kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: removeLabel, Variant: kit.Secondary, OnClick: func() {
 					next := statePeek()
 					next.Choices = filterBarWithout(next.Choices, facet.ID, option.ID)
 					change(next)
-					if len(next.Choices) == 0 {
-						focusOnSearch = true
-						if queryRef.IsConnected() {
-							queryRef.Focus()
-							focusOnSearch = false
-						}
-					}
+					focusSearch()
 				}})
 			}))
 		}
@@ -366,6 +359,7 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 			next.Choices = nil
 			querySignal.Set("")
 			change(next)
+			focusSearch()
 		}})
 	}))
 	if compact {
@@ -377,22 +371,16 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		if cancel.Zero() {
 			cancel = kit.Msg("wg.filterbar.cancel")
 		}
+		applied := false
 		body = append(body, h.Div(filterBarRow.Sheet(),
-			kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: cancel, Variant: kit.Ghost, OnClick: func() {
-				draft.Set(cloneFilterBarState(state.Peek()))
-				querySignal.Set(state.Peek().Query)
-				open.Set(false)
-				if o.OnCancel != nil {
-					o.OnCancel()
-				}
-			}}),
+			kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: cancel, Variant: kit.Ghost, OnClick: func() { open.Set(false) }}),
 			kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: apply, OnClick: func() {
 				next := cloneFilterBarState(draft.Peek())
+				applied = true
 				state.Set(next)
-				querySignal.Set(next.Query)
 				open.Set(false)
 				if o.OnApply != nil {
-					o.OnApply(next)
+					o.OnApply(cloneFilterBarState(next))
 				}
 			}}),
 		))
@@ -404,11 +392,18 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 			Body: func(context.Context) h.Node { return h.Div(body...) },
 			OnOpenChange: func(isOpen bool) {
 				if isOpen {
-					draft.Set(cloneFilterBarState(state.Peek()))
+					if !prepared {
+						draft.Set(cloneFilterBarState(state.Peek()))
+					}
+					prepared = false
+					return
+				}
+				// Close, Escape and Discard all reach this same callback.
+				if applied {
+					applied = false
 					return
 				}
 				draft.Set(cloneFilterBarState(state.Peek()))
-				querySignal.Set(state.Peek().Query)
 				if o.OnCancel != nil {
 					o.OnCancel()
 				}
