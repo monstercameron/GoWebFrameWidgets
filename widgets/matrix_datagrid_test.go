@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
+
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -118,6 +119,27 @@ func TestDataGridRendersSameKeyValueUpdates(t *testing.T) {
 	rows.Set([]row{{ID: "row-a", Value: "new value"}})
 	if got := input.Value(); got != "new value" {
 		t.Fatalf("same-key DataGrid input = %q, want updated value", got)
+	}
+}
+
+func TestDataGridSortFeedbackTracksColumnAction(t *testing.T) {
+	type row struct{ ID, Name string }
+	sortBy := rx.New("")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return DataGrid(ctx, DataGridOpts[row]{Label: kit.Lit("Parts"), Rows: rx.NewEqual([]row{{ID: "a", Name: "Gauge"}}, nil), Key: func(r row) string { return r.ID }, SortBy: sortBy,
+			Columns: []DataGridColumn[row]{{ID: "name", Label: kit.Lit("Name"), Value: func(r row) string { return r.Name }}}})
+	})
+	mark := dom.QueryAll(`[role="columnheader"] [aria-hidden="true"]`)[0]
+	header := dom.QueryAll(`[role="columnheader"]`)[0]
+	if got, _ := mark.Attr("data-active"); got != "false" {
+		t.Fatalf("initial sort marker active = %q, want false", got)
+	}
+	dom.QueryAll(`[role="columnheader"] button`)[0].Click()
+	if got, _ := mark.Attr("data-active"); got != "true" {
+		t.Fatalf("sort marker active after click = %q, want true", got)
+	}
+	if got, _ := header.Attr("aria-sort"); got != "ascending" {
+		t.Fatalf("aria-sort after click = %q, want ascending", got)
 	}
 }
 

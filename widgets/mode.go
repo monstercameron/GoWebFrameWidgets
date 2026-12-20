@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/storage"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -169,7 +170,8 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 		if !o.AriaLabel.Zero() {
 			label = o.AriaLabel
 		}
-		return o.Themed(kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs},
+		attrs := append([]h.Item{feedback.Change(o.Common, m.Mode(), "fade")}, o.Attrs...)
+		return o.Themed(kit.Segmented(ctx, kit.SegmentedOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: attrs},
 			Label: label, Value: current, Options: opts, OnChange: m.Set}), false)
 	}
 	locale := i18n.Locale(ctx)
@@ -187,7 +189,7 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 	if o.IconOnly {
 		label = kit.Fn(switchTo)
 	}
-	attrs := append([]h.Item{h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
+	attrs := append([]h.Item{feedback.Change(o.Common, m.Mode(), "fade"), h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
 	if o.Bar {
 		barItems := []h.Item{modeBar.Sheet(), h.ID(id), h.Type("button"), h.DisabledIf(o.Disabled), kit.Fn(switchTo).Attr(ctx, "aria-label"), h.Click(func() {
 			if !o.IsDisabled(rx.Untracked()) {

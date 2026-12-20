@@ -45,6 +45,10 @@ func toasterLab() *lab {
 			if l.b("onDismiss") {
 				o.OnDismiss = l.logValue("OnDismiss")
 			}
+			// Empty regions have nothing to animate. Use the first replay to
+			// insert a sample, then replay the stack while it is visible.
+			stackReplay := rx.New(0)
+			o.Motion.Replay = stackReplay.Get
 			toaster := widgets.NewToaster(ctx, o)
 			count := 0
 			show := func() {
@@ -66,6 +70,19 @@ func toasterLab() *lab {
 				}
 				l.logf("Show() = " + strconv.Quote(toaster.Show(toast)))
 			}
+			last := l.replay.Peek()
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				key := l.replay.Get(t)
+				if key == last {
+					return
+				}
+				last = key
+				if toaster.Count(rx.Untracked()) == 0 {
+					show()
+					return
+				}
+				stackReplay.Set(key)
+			})
 			return h.Div(ds.ColTight,
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-toaster-show", Size: demo(l).Size, SizeFn: l.sFn("size"), Disabled: l.bFn("disabled")}, Label: kit.Lit("Show toast"), OnClick: show}),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-toaster-clear", SizeFn: l.sFn("size")}, Variant: kit.Ghost, Label: kit.Lit("Clear all"), OnClick: toaster.Clear}),

@@ -6,6 +6,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 func fractionalRating(ctx context.Context, o RatingOpts) h.Node {
@@ -65,6 +67,9 @@ func fractionalRating(ctx context.Context, o RatingOpts) h.Node {
 		if o.RenderSymbol != nil {
 			content = o.RenderSymbol(i, current(rx.Untracked()) >= v)
 		}
+		if count <= 12 {
+			content = h.Span(content, feedback.Change(o.Common, func(t *rx.Track) bool { return current(t) >= v }, "scale"))
+		}
 		button := []h.Item{cStar.Sheet(), h.ID(id + "-" + strconv.Itoa(i)), h.Type("button"), h.Role("radio"), o.SizeAttr(), h.Ref(&refs[i-1]), name.Attr(ctx, "aria-label"),
 			h.BindAttr("aria-checked", func(t *rx.Track) string { return cbState(current(t) == v) }),
 			h.BindAttr("tabindex", func(t *rx.Track) string {
@@ -109,5 +114,5 @@ func fractionalRating(ctx context.Context, o RatingOpts) h.Node {
 		group = append(group, h.Button(button...))
 	}
 	label := h.Span(cLabel.Sheet(), h.ID(labelID), o.Label.Node(ctx))
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), label, h.Div(group...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), label, h.Div(group...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), false)
 }

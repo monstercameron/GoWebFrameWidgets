@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -49,7 +50,7 @@ var (
 				css.AttrSel(`[data-edge="true"]`, css.Decls("border-inline-start: var(--fw-border-width-accent) solid var(--w-tone)")))...)
 	}}
 	statValue = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-display); font-variant-numeric: tabular-nums"),
+		return css.Style(css.Decls("display: inline-block; max-width: 100%; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-display); line-height: var(--fw-leading-display); font-variant-numeric: tabular-nums"),
 			css.AttrSel(`[data-value-size="compact"]`, css.Decls("font-size: var(--fw-text-lg); line-height: var(--fw-leading-display)")),
 			css.AttrSel(`[data-value-size="normal"]`, css.Decls("font-size: var(--fw-text-2xl); line-height: var(--fw-leading-display)")),
 			css.Media(ds.BelowMD, css.Decls("font-size: var(--fw-text-2xl)")))
@@ -97,7 +98,7 @@ func Stat(ctx context.Context, o StatOpts) h.Node {
 		label = append(label, glyph(o.Icon))
 	}
 	items = append(items, h.Span(append(label, h.Span(h.ID(id+"-label"), o.Label.Node(ctx)))...),
-		h.Span(h.Span(statValue.Sheet(), h.Attr("data-value-size", string(o.ValueSize)), o.Value.Node(ctx)), h.T(" "), text(ctx, o.Unit, "span", statUnit.Sheet())))
+		h.Span(h.Span(append([]h.Item{statValue.Sheet()}, feedback.Change(o.Common, o.Value.Getter(ctx), "fade"), h.Attr("data-value-size", string(o.ValueSize)), o.Value.Node(ctx))...), h.T(" "), text(ctx, o.Unit, "span", statUnit.Sheet())))
 	if o.Delta != nil || !o.Note.Zero() {
 		line := []h.Item{rowWrap.Sheet(), subStyle.Sheet()}
 		if o.Delta != nil {

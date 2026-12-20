@@ -8,6 +8,8 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // MaskedInputOpts configures an input whose display is formatted from a raw value.
@@ -93,6 +95,7 @@ func MaskedInput(ctx context.Context, o MaskedInputOpts) h.Node {
 	parts := []h.Item{cField.Sheet(), h.Label(label...)}
 	parts = append(parts, field...)
 	parts = append(parts, descNode(ctx, id, o.Common))
+	parts = append(parts, feedback.Enter(o.Common, func(t *rx.Track) bool { return maskComplete(o.Mask, o.Value.Get(t)) }, "scale"))
 	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Div(parts...), true)
 }

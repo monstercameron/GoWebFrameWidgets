@@ -8,6 +8,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Slider -----------------------------------------------------------------
@@ -69,9 +70,16 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 	}
 	in = append(in, describedBy(id, o.Common, false))
 	in = append(in, o.disabledItems()...)
-	in = append(in, valueEvents(floatFunc(o.OnInput), floatFunc(o.OnChange))...)
+	// Keep the thumb tracking the pointer. Only the committed readout moves.
+	committed := rx.New(o.Value.Peek())
+	in = append(in, valueEvents(floatFunc(o.OnInput), floatFunc(func(v float64) {
+		committed.Set(o.Value.Peek())
+		if o.OnChange != nil {
+			o.OnChange(v)
+		}
+	}))...)
 	in = append(in, o.Attrs...)
-	readout := h.Span(ds.TNum, cText.Sheet(), h.Text(shown))
+	readout := h.Span(ds.TNum, feedback.Change(o.Common, committed.Get, "scale"), cText.Sheet(), h.Text(shown))
 	var head h.Node = h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)), readout)
 	if o.ValuePosition == SliderValueHidden {
 		head = h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx))

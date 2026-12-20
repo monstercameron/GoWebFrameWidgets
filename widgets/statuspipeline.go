@@ -9,6 +9,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -143,7 +144,7 @@ func StatusPipeline(ctx context.Context, o StatusPipelineOpts) h.Node {
 		if state == nil {
 			state = func(*rx.Track) StatusStageState { return StatusStageUnknown }
 		}
-		row := []h.Item{statusPipelineStage.Sheet(), h.Attr("data-stage", stage.ID), h.BindAttr("data-state", func(t *rx.Track) string {
+		row := []h.Item{statusPipelineStage.Sheet(), feedback.Change(o.Common, func(t *rx.Track) StatusStageState { return state(t) }, "fade"), h.Attr("data-stage", stage.ID), h.BindAttr("data-state", func(t *rx.Track) string {
 			return string(state(t))
 		})}
 		if stage.Tone != ToneNeutral {

@@ -89,7 +89,7 @@ func Fieldset(ctx context.Context, o FieldsetOpts) h.Node {
 	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
-	fs = append(fs, descNode(ctx, id, o.Common), h.Div(body...), errorRegion(ctx, id, o.Invalid, o.Error))
+	fs = append(fs, descNode(ctx, id, o.Common), h.Div(body...), errorRegion(ctx, id, o.Invalid, o.Error, o.Common))
 	fs = append(fs, o.MotionItems()...)
 	return o.Themed(h.Fieldset(fs...), true)
 }

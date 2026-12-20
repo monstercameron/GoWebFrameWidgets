@@ -30,13 +30,22 @@ var (
 // MotionTransition builds a short, token-based entrance and its reverse.
 // Unknown presets produce an empty transition.
 func MotionTransition(preset string, duration time.Duration) anim.Transition {
-	opts := []anim.PresetOption{anim.WithDuration(duration), anim.WithEasing(Value("--fw-ease-out"))}
+	opts := []anim.PresetOption{anim.WithDuration(duration), anim.WithEasing(Value("--fw-ease"))}
 	var dir anim.SlideDirection
 	switch preset {
 	case "fade":
 		return anim.Fade(opts...)
 	case "scale":
-		return anim.Scale(opts...)
+		tr := anim.Scale(opts...)
+		// The framework's subtle 5% change is hard to see on short labels.
+		from := Value("--fw-scale-flat")
+		if _, ok := tr.Enter[0]["scale"]; ok {
+			tr.Enter[0]["scale"], tr.Exit[1]["scale"] = from, from
+		} else {
+			scale := "scale(" + from + ")"
+			tr.Enter[0]["transform"], tr.Exit[1]["transform"] = scale, scale
+		}
+		return tr
 	case "rise":
 		dir = anim.SlideUp
 	case "drop":

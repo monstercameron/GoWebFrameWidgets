@@ -53,9 +53,9 @@ func TestControlStateMotion(t *testing.T) {
 	}
 }
 
-func TestBusyAndPopupMotion(t *testing.T) {
+func TestBusyMotion(t *testing.T) {
 	for name, sheet := range map[string]*ds.Lazy{
-		"spinner": &btnRing, "first dot": &btnDot1, "second dot": &btnDot2, "third dot": &btnDot3, "popup": &cMenuPanel,
+		"spinner": &btnRing, "first dot": &btnDot1, "second dot": &btnDot2, "third dot": &btnDot3,
 	} {
 		t.Run(name, func(t *testing.T) {
 			var animated, calm bool
@@ -75,19 +75,31 @@ func TestBusyAndPopupMotion(t *testing.T) {
 
 func TestMotionPresets(t *testing.T) {
 	for _, tc := range []struct {
-		preset    MotionPreset
-		transform string
+		preset                      MotionPreset
+		transform, translate, scale string
 	}{
-		{MotionFade, ""}, {MotionScale, "scale(0.95)"}, {MotionRise, "translateY(14px)"}, {MotionDrop, "translateY(-14px)"}, {MotionLeft, "translateX(14px)"}, {MotionRight, "translateX(-14px)"},
+		{MotionFade, "", "", ""},
+		{MotionScale, "scale(0.88)", "", "0.88"},
+		{MotionRise, "translateY(14px)", "0px 14px", ""},
+		{MotionDrop, "translateY(-14px)", "0px -14px", ""},
+		{MotionLeft, "translateX(14px)", "14px 0px", ""},
+		{MotionRight, "translateX(-14px)", "-14px 0px", ""},
 	} {
 		t.Run(string(tc.preset), func(t *testing.T) {
 			c := Common{Motion: Motion{Preset: tc.preset, Speed: MotionFast}}
 			tr := c.Transition(ds.FadeTrans)
-			if tr.Duration != ds.Duration("--fw-duration-fast") || tr.Easing != ds.Value("--fw-ease-out") || len(tr.Enter) != 2 || len(tr.Exit) != 2 {
+			if tr.Duration != ds.Duration("--fw-duration-fast") || tr.Easing != ds.Value("--fw-ease") || len(tr.Enter) != 2 || len(tr.Exit) != 2 {
 				t.Fatalf("got %+v, want a fast two-frame transition", tr)
 			}
-			if tr.Enter[0]["transform"] != tc.transform || tr.Exit[1]["transform"] != tc.transform || tr.Enter[0]["opacity"] != "0" || tr.Exit[1]["opacity"] != "0" {
-				t.Errorf("got %+v, want fade with %q", tr, tc.transform)
+			for _, frame := range []anim.Keyframe{tr.Enter[0], tr.Exit[1]} {
+				// Werks 1.14 composes translate and scale with the element's transform.
+				matches := frame["transform"] == tc.transform && frame["translate"] == "" && frame["scale"] == ""
+				if tc.preset != MotionFade && frame["transform"] == "" {
+					matches = frame["translate"] == tc.translate && frame["scale"] == tc.scale
+				}
+				if !matches || frame["opacity"] != "0" {
+					t.Errorf("got %v, want faded %s frame", frame, tc.preset)
+				}
 			}
 			if len(c.MotionItems()) == 0 {
 				t.Error("no mounted effect")

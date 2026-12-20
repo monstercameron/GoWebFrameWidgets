@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -239,7 +240,7 @@ func fileDrop(ctx context.Context, o FileDropOpts, enqueue func([]device.File) [
 	if o.Compact {
 		items = append(items, h.Attr("data-compact", "true"))
 	}
-	items = append(items, h.BindAttr("data-over", flag(over.Get)))
+	items = append(items, feedback.Enter(o.Common, over.Get, "scale"), h.BindAttr("data-over", flag(over.Get)))
 	if o.Icon != "" {
 		items = append(items, glyph(o.Icon, dropIcon.Sheet()))
 	}

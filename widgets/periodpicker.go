@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -227,7 +228,7 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 	if !o.Label.Zero() {
 		parts = append(parts, o.Label.Attr(ctx, "aria-label"), h.Span(ds.Strong, o.Label.Node(ctx)))
 	}
-	parts = append(parts, h.Div(append([]h.Item{ds.RowWrap}, buttons...)...), h.Div(ds.RowWrap, previous, next), h.P(ds.Muted, h.Role("status"), h.Text(periodLabel)))
+	parts = append(parts, h.Div(append([]h.Item{ds.RowWrap}, buttons...)...), h.Div(ds.RowWrap, previous, next), h.P(ds.Muted, h.Role("status"), h.Text(periodLabel), feedback.Change(o.Common, func(t *rx.Track) string { p := value.Get(t); return p.Start + ":" + p.End }, "scale")))
 	if o.Custom {
 		parts = append(parts, dateRangePicker(ctx, DateRangePickerOpts{
 			Common: inner(o.Common), Label: kit.Msg("wg.period.custom"), Start: draftStart, End: draftEnd, Min: o.Min, Max: o.Max,

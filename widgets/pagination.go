@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -162,7 +163,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 	}
 	if o.Compact {
 		locale := i18n.Locale(ctx)
-		list = append(list, h.Li(pageNow.Sheet(), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string {
+		list = append(list, h.Li(pageNow.Sheet(), feedback.Change(o.Common, current, "fade"), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string {
 			locale(t)
 			return kit.Msg("wg.pageof", i18n.Str("page", strconv.Itoa(current(t))), i18n.Str("pages", strconv.Itoa(total(t)))).Resolve(ctx)
 		})))
@@ -186,7 +187,7 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 				return h.Li(kit.Button(ctx, kit.ButtonOpts{
 					Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled,
 						AriaLabel: kit.Msg("wg.page", i18n.Str("n", strconv.Itoa(n))),
-						Attrs: []h.Item{h.BindAttr("aria-current", func(t *rx.Track) string {
+						Attrs: []h.Item{feedback.Enter(o.Common, here, "scale"), h.BindAttr("aria-current", func(t *rx.Track) string {
 							if here(t) {
 								return "page"
 							}

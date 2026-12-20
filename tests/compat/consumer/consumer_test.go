@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/charts"
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -34,5 +35,23 @@ func TestPublicSurfaceCompile(t *testing.T) {
 	indexed := map[widgets.TableSortState]struct{}{rows[0]: {}}
 	if _, ok := indexed[rows[0]]; !ok {
 		t.Fatal("comparable table state was not usable as a map key")
+	}
+}
+
+// TestSharedMotionAPI compiles the same configuration across the three
+// public packages, including a live update without wiring replay to input.
+func TestSharedMotionAPI(t *testing.T) {
+	replay := rx.New(0)
+	common := kit.Common{Motion: kit.Motion{Preset: kit.MotionRise, Speed: kit.MotionSlow, Replay: replay.Get}}
+	amount := rx.New(kit.Amount{Minor: 125, Scale: 2, Currency: "USD"})
+	money := kit.MoneyOpts{Common: common, ValueFn: amount.Get}
+	disclosure := kit.DisclosureOpts{Common: common, State: rx.New(false)}
+	tabs := widgets.TabsOpts{Common: common}
+	gauge := charts.GaugeOpts{Common: common}
+	replay.Set(1)
+	for _, motion := range []kit.Motion{money.Motion, disclosure.Motion, tabs.Motion, gauge.Motion} {
+		if motion.Preset != kit.MotionRise || motion.Speed != kit.MotionSlow || motion.Replay(rx.Untracked()) != 1 {
+			t.Fatalf("motion options did not round-trip: %+v", motion)
+		}
 	}
 }

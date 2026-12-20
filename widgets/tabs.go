@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -199,7 +200,7 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 		active := func(t *rx.Track) bool { return tabs.ActiveIndex(t) == i }
 		panel := []h.Item{tabPanel.Sheet(), tabs.Panel(i), h.TabIndex(0), h.Attr("data-inset", string(o.PanelInset)), h.BindAttr("data-active", flag(active))}
 		if o.KeepMounted {
-			panel = append(panel, content(ctx, tab.Body))
+			panel = append(panel, feedback.Enter(o.Common, func(t *rx.Track) bool { return active(t) }, "fade"), content(ctx, tab.Body))
 		} else {
 			panel = append(panel, anim.If(active, o.Transition(trans), func(ctx context.Context) h.Node { return content(ctx, tab.Body) }))
 		}

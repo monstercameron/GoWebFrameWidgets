@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // SignaturePoint is one point in a signature stroke, in the pad's 1000 by 667
@@ -124,17 +125,20 @@ func SignaturePad(ctx context.Context, o SignaturePadOpts) h.Node {
 	}
 	canvas := h.Svg(append(canvasItems,
 		h.Path(h.BindAttr("d", path), h.Attr("fill", "none"), h.Attr("stroke", "currentColor"), h.Attr("stroke-width", "3"), h.Attr("stroke-linecap", "round"), h.Attr("stroke-linejoin", "round")))...)
+	edits := rx.New(0)
 	undo := Button(ctx, ButtonOpts{Common: Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || len(o.Value.Get(t)) == 0 }}, Label: Msg("kit.signature.undo"), Variant: Secondary, OnClick: func() {
 		strokes := cloneSignatureStrokes(o.Value.Peek())
 		if len(strokes) == 0 {
 			return
 		}
 		o.Value.Set(strokes[:len(strokes)-1])
+		edits.Set(edits.Peek() + 1)
 		changed()
 	}})
 	clear := Button(ctx, ButtonOpts{Common: Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || len(o.Value.Get(t)) == 0 && o.Name.Get(t) == "" }}, Label: Msg("kit.signature.clear"), Variant: Ghost, OnClick: func() {
 		o.Value.Set([]SignatureStroke(nil))
 		o.Name.Set("")
+		edits.Set(edits.Peek() + 1)
 		changed()
 		emit(o.OnNameChange, "")
 	}})
@@ -149,7 +153,7 @@ func SignaturePad(ctx context.Context, o SignaturePadOpts) h.Node {
 	name := TextField(ctx, TextFieldOpts{Common: Common{ID: id + "-name", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Label: o.NameLabel, Value: o.Name, OnInput: o.OnNameChange})
 	root := []h.Item{signaturePadSheet.Sheet(), h.ID(id)}
 	root = append(root, o.Attrs...)
-	root = append(root, fieldLabel(ctx, canvasID, o.Label, false), canvas, h.P(ds.Muted, h.ID(id+"-hint"), Msg("kit.signature.hint").Node(ctx)), descNode(ctx, id, o.Common), h.Div(fieldRow.Sheet(), undo, clear, export), name)
+	root = append(root, fieldLabel(ctx, canvasID, o.Label, false), canvas, h.P(ds.Muted, feedback.Change(o.Common, edits.Get, "fade"), h.ID(id+"-hint"), Msg("kit.signature.hint").Node(ctx)), descNode(ctx, id, o.Common), h.Div(fieldRow.Sheet(), undo, clear, export), name)
 	root = append(root, o.MotionItems()...)
 	return o.Themed(h.Div(root...), true)
 }

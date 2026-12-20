@@ -9,6 +9,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
@@ -220,7 +222,8 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 	if o.Required {
 		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
+	complete := func(t *rx.Track) bool { return len(clean(o.Value.Get(t))) >= n }
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(cells...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common), feedback.Enter(o.Common, complete, "scale")}, o.MotionItems()...)...), false)
 }
 
 var (

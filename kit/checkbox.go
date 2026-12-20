@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Checkbox ---------------------------------------------------------------
@@ -80,7 +81,7 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 			o.OnChange(next)
 		}
 	}
-	boxItems := []h.Item{cCheckBox.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Span(cMark.Sheet(), h.Text(checkGlyph(state)))}
+	boxItems := []h.Item{cCheckBox.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-state", state), h.Span(cMark.Sheet(), h.Text(checkGlyph(state)), feedback.Change(o.Common, state, "scale"))}
 	if o.Invalid != nil {
 		boxItems = append(boxItems, h.BindAttr("data-invalid", boolStr(o.Invalid)))
 	}
@@ -108,7 +109,7 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 	if o.Name != "" || o.Required {
 		field = h.Fragment(field, toggleInput(o.Common, o.Name, o.Value, o.Form, o.Checked, o.Mixed, o.Required))
 	}
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), false)
 }
 
 // toggleInput participates in native validation and FormData while the

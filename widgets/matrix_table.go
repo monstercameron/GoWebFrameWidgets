@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -175,7 +176,7 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 				groupRef = &h.ElRef{}
 				groupRefs[rowID] = groupRef
 			}
-			label = append(label, h.Ref(groupRef), h.BindAttr("aria-expanded", func(t *rx.Track) string { return strconv.FormatBool(!slices.Contains(o.Collapsed.Get(t), rowID)) }), h.OnKeyDown(func(e h.Event) {
+			label = append(label, h.Ref(groupRef), feedback.Change(o.Common, func(t *rx.Track) bool { return slices.Contains(o.Collapsed.Get(t), rowID) }, "fade"), h.BindAttr("aria-expanded", func(t *rx.Track) string { return strconv.FormatBool(!slices.Contains(o.Collapsed.Get(t), rowID)) }), h.OnKeyDown(func(e h.Event) {
 				if e.Key() == "Enter" || e.Key() == " " {
 					e.PreventDefault()
 					toggleMatrixGroup(o.Collapsed, rowID, groupRef)

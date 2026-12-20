@@ -109,3 +109,22 @@ func TestCurrencyFieldLocalizedDraft(t *testing.T) {
 		}
 	}
 }
+
+func TestMoneyLiveAmount(t *testing.T) {
+	value := rx.New(Amount{Minor: -123456, Currency: "USD", Scale: 2})
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Money(ctx, MoneyOpts{
+			Common: Common{Motion: Motion{Preset: MotionRise}},
+			Value:  Amount{Minor: 3}, ValueFn: value.Get, Accounting: true,
+		})
+	})
+	node := dom.QueryAll("[data-motion]")[0]
+	if got := node.Text(); got != "(1,234.56 USD)" {
+		t.Fatalf("initial amount = %q", got)
+	}
+	value.Set(Amount{Minor: 98765001, Currency: "KWD", Scale: 3})
+	dom.Flush()
+	if got := node.Text(); got != "98,765.001 KWD" {
+		t.Fatalf("updated amount = %q", got)
+	}
+}

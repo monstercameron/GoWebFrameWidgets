@@ -2,9 +2,11 @@ package kit
 
 import (
 	"context"
+	"runtime"
 	"slices"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -20,6 +22,7 @@ import (
 
 // comboList is the popup of one type-ahead control.
 type comboList struct {
+	common        Common
 	cb            *a11y.Combobox
 	field         h.ElRef // the box the popup hangs from
 	popup         h.ElRef
@@ -205,14 +208,25 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 		}
 		return h.Li(append(li, body...)...)
 	}
-	list := h.If(cb.OpenSignal().Get, func(context.Context) h.Node {
-		items := []h.Item{cMenuPanel.Sheet(), cb.Listbox(), h.Ref(&l.popup), place.Style(), css.BindPx("--c-pop-w", width.Get),
+	tr := l.common.Transition(ds.FadeTrans)
+	// Native rendering has no visual exit. A closed popup must disappear
+	// synchronously for headless consumers.
+	if runtime.GOOS != "js" {
+		tr = anim.Transition{}
+	}
+	list := anim.Presence(cb.OpenSignal().Get, tr, func(_ context.Context, phase rx.Read[anim.Phase]) h.Node {
+		items := []h.Item{cMenuPanel.Sheet(), cb.Listbox(), h.Ref(&l.popup), css.BindPx("--c-pop-x", place.X), css.BindPx("--c-pop-y", place.Y), css.BindPx("--c-pop-w", width.Get),
 			// A press in the list must not move focus, or the field would close it
 			// before the click lands.
 			h.On("mousedown", func(h.Event) {}, h.Prevent()),
-			h.OnMount(func(context.Context, *h.ElRef) {
+			h.OnMount(func(mountCtx context.Context, _ *h.ElRef) {
 				width.Set(l.field.BoundingRect().Width)
 				place.Update()
+				rx.WatchSync(mountCtx, func(t *rx.Track) {
+					if phase.Get(t) == anim.PhaseEntered {
+						place.Update()
+					}
+				})
 			})}
 		if l.multi {
 			items = append(items, h.Aria("multiselectable", "true"))
@@ -226,7 +240,12 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 			h.If(empty, func(context.Context) h.Node {
 				return h.Li(cOptNone.Sheet(), h.Role("presentation"), l.noResults.Node(ctx))
 			}))
-		return h.Ul(items...)
+		return h.Ul(append(items, h.BindBoolAttr("inert", func(t *rx.Track) bool { return phase.Get(t) == anim.PhaseExiting }), h.BindAttr("aria-hidden", func(t *rx.Track) string {
+			if phase.Get(t) == anim.PhaseExiting {
+				return "true"
+			}
+			return ""
+		}))...)
 	})
 	return h.Fragment(list, h.Div(ds.SrOnly, h.Aria("live", "polite"), h.If(empty, func(context.Context) h.Node { return l.noResults.Node(ctx) })))
 }

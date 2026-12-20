@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Radio group ------------------------------------------------------------
@@ -74,6 +75,9 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 					set(opt.Value)
 				}
 			})}
+		if o.OptionsFn == nil && len(o.Options) <= 12 {
+			in = append(in, feedback.Enter(o.Common, checked, "scale"))
+		}
 		if o.Required {
 			in = append(in, h.Required(true))
 		}
@@ -95,7 +99,7 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 	}
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
-	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...), errorRegion(ctx, id, o.Invalid, o.Error))
+	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...), errorRegion(ctx, id, o.Invalid, o.Error, o.Common))
 	fs = append(fs, o.MotionItems()...)
 	return o.Themed(h.Fieldset(fs...), true)
 }

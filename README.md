@@ -111,7 +111,8 @@ func NewApp() *app.App {
 
 ### Motion
 
-Every control, widget and chart accepts `kit.Common.Motion`. Choose
+Every control, widget and chart accepts `kit.Common.Motion`. The same options
+configure interactions and the optional entrance. Choose
 `MotionFade`, `MotionScale`, `MotionRise`, `MotionDrop`, `MotionLeft` or
 `MotionRight`. Directions describe physical movement. Try **Motion.Preset**
 and **Motion.Speed** in a lab, then use **Replay animation** to see the
@@ -135,20 +136,39 @@ func saveFeedback(ctx context.Context) h.Node {
 }
 ```
 
-An explicit preset plays once on mount and whenever the optional replay
-key changes. It also selects the transition for built-in panels and list
-insertions and removals. A closed popup animates its trigger on replay.
-Opening it plays the panel transition. Changing a lab setting rebuilds the
-preview. Replay preserves live input and focus.
+For a live amount, set `ValueFn` and update the signal. The displayed text
+changes immediately. Feedback plays only when the formatted amount changes.
 
-The zero value keeps each component's existing behavior. `MotionNormal`
-uses the base duration for explicit effects. `MotionFast` and `MotionSlow`
-select the corresponding design tokens. `MotionNone` skips these effects,
-presence transitions and animated list reordering. CSS hover and focus
-feedback is independent. Reduced motion suppresses new effects
-and cancels replay. An already running Werks presence transition may
-finish after the preference changes ([Werks #119](https://github.com/monstercameron/GoWebFrameWerks/issues/119)).
-Menus use a fade on exit so nested popups can extend outside a scrolling menu.
+```go
+balance := rx.New(kit.Amount{Minor: 1250, Currency: "USD", Scale: 2})
+amount := kit.Money(ctx, kit.MoneyOpts{
+    Common: kit.Common{Motion: kit.Motion{Preset: kit.MotionRise}},
+    ValueFn: balance.Get,
+})
+```
+
+| Interaction | What moves |
+| --- | --- |
+| Disclosure, Accordion, Panel, Tree | The body expands to its content height and collapses on close. Disclosure keeps native details and summary behavior. Browsers without `::details-content` use native toggling. |
+| Buttons, toolbar actions, split menus | An accepted action moves its label or icon when a preset is selected. Explicit `ClickFX` takes precedence. Toolbar toggles respond to selection and split menus inherit the preset. |
+| Checks, switches, segmented controls, ratings | The changed mark, knob or selected option responds. Large or dynamic groups use CSS state feedback to keep observer counts down. |
+| Editing and validation | Error messages, reveal buttons, completed codes and committed slider readouts respond. Dragging and typing stay immediate. |
+| Popups, menus, tabs, steps, galleries | The opened surface or newly selected content transitions. Nested menus fade on exit to preserve placement. |
+| Sorting, paging, transfers, uploads | Feedback targets sort indicators, the selected page, transfer status or the changed upload. |
+| Charts | The active overlay responds to pointer and keyboard entry. Legend switches affect their swatches. Gauge uses spring motion for live values. |
+
+An explicit preset also plays on mount. Change `Replay` to repeat the entrance
+without replacing the element, losing input or resetting focus. No replay signal
+is needed for ordinary interactions. Static layout and content components have
+no state changes of their own. Their children handle interactions.
+
+The zero value uses component defaults. `MotionNormal` uses the base duration
+for explicit effects. `MotionFast` and `MotionSlow` use the corresponding
+tokens. `MotionNone` skips configured interaction effects, entrances, presence
+transitions and list reordering. CSS hover, focus and other state cues remain
+independent. Reduced motion suppresses new effects and cancels active feedback.
+An already running Werks presence transition may finish after the preference
+changes ([Werks #119](https://github.com/monstercameron/GoWebFrameWerks/issues/119)).
 
 ### Widgets
 

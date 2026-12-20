@@ -7,6 +7,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
@@ -169,7 +171,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		wrap = append(wrap, h.Span(cText.Sheet(), o.Prefix.Node(ctx)))
 	}
 	if clearable {
-		field = h.Div(cWrapRel.Sheet(), cSearchGrow.Sheet(), field, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
+		field = h.Div(cWrapRel.Sheet(), cSearchGrow.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == "" }, "fade"), field, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
 			o.Value.Set("")
 			emit(o.OnInput, "")
 			emit(o.OnChange, "")
@@ -196,7 +198,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 					return hideLabel(t)
 				}
 				return showLabel(t)
-			})}
+			}), feedback.Change(o.Common, shown.Get, "scale")}
 		wrap = append(wrap, h.Button(append(toggle, o.disabledItems()...)...))
 	}
 	for _, a := range o.TrailingActions {
@@ -214,7 +216,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 			parts = append(parts, h.P(cCount.Sheet(), h.ID(countID(id)), o.counterNode(ctx)))
 		}
 	}
-	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error))
+	parts = append(parts, errorRegion(ctx, id, o.Invalid, o.Error, o.Common))
 	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Div(parts...), true)
 }

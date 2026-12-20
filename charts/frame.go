@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -151,6 +152,13 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		})),
 		f.tableNode(ctx, tableKey.Get),
 		hatchDefs(id))
+	if sp.c.Motion.Preset != kit.MotionNone {
+		speed := string(sp.c.Motion.Speed)
+		if speed == "" {
+			speed = "normal"
+		}
+		items = append(items, h.Attr("data-chart-motion", speed))
+	}
 	items = append(items, sp.c.MotionItems()...)
 	items = append(items, sp.c.Attrs...)
 	return sp.c.Themed(h.Figure(items...), true)
@@ -328,7 +336,7 @@ func (f *frame) pointer(e h.Event) {
 // svg draws one model.
 func (f *frame) svg(m *model, first bool) h.Node {
 	items := []h.Item{chSvg.Sheet(), at("viewBox", "0 0 "+num(m.w)+" "+num(m.h)), at("focusable", "false"), h.Aria("hidden", "true")}
-	if first {
+	if first && f.sp.c.Motion.Preset == kit.MotionDefault {
 		items = append(items, at("data-enter", "true"))
 	}
 	items = append(items, m.body...)
@@ -355,7 +363,8 @@ func (f *frame) activeLayer(m *model) h.Node {
 			return ""
 		}
 	}
-	items := []h.Item{chLayer.Sheet(), h.BindAttr("data-on", func(t *rx.Track) string { _, ok := cur(t); return strconv.FormatBool(ok) })}
+	items := []h.Item{chLayer.Sheet(), h.BindAttr("data-on", func(t *rx.Track) string { _, ok := cur(t); return strconv.FormatBool(ok) }),
+		feedback.Enter(f.sp.c, func(t *rx.Track) bool { _, ok := cur(t); return ok }, "scale")}
 	if m.cross {
 		items = append(items, h.Line(chCross.Sheet(), atf("y1", m.plot[1]), atf("y2", m.plot[3]),
 			h.BindAttr("x1", val(func(c cell) string { return num(c.x) })), h.BindAttr("x2", val(func(c cell) string { return num(c.x) }))))

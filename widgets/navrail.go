@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -136,7 +137,7 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.nav.side")
 	}
-	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs}, id, railStyle.Sheet()),
+	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: append([]h.Item{feedback.Change(o.Common, collapsed.Get, "scale")}, o.Attrs...)}, id, railStyle.Sheet()),
 		name.Attr(ctx, "aria-label"), h.Attr("data-position", string(o.Position)), h.Attr("data-sticky-offset", string(o.StickyOffset)), h.Attr("data-label-mode", string(o.CollapsedLabelMode)), h.BindAttr("data-collapsed", flag(collapsed.Get)))
 	if o.Header != nil {
 		items = append(items, o.Header(ctx))

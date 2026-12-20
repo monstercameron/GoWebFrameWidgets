@@ -9,6 +9,21 @@ import (
 // it to app.WithGlobalCSS. Config.Globals is the same for a tuned design.
 func Globals() []css.GlobalRule { return Config{}.Globals() }
 
+// disclosureRules target the native content box, the only part of details
+// that can stay visible during close without overriding the summary's click,
+// keyboard and group behavior. A fractional track follows the real body size.
+func disclosureRules() []css.GlobalRule {
+	const media = "(prefers-reduced-motion: no-preference)"
+	const timing = " var(--c-reveal-time) var(--fw-ease)"
+	return []css.GlobalRule{
+		css.GlobalMedia(css.LayerBase, media, "details[data-disclosure]::details-content",
+			css.Decls("display: grid; grid-template-rows: 0fr; opacity: 0; transform: var(--c-reveal-from); transform-origin: top center"),
+			css.Transition("grid-template-rows"+timing+", opacity"+timing+", transform"+timing+", content-visibility var(--c-reveal-time) allow-discrete")),
+		css.GlobalMedia(css.LayerBase, media, "details[data-disclosure][open]::details-content",
+			css.Decls("grid-template-rows: 1fr; opacity: 1; transform: none")),
+	}
+}
+
 // lamp is the flash of a StatGrid lamp: lit and enlarged, then settling dark.
 func lamp(name string) css.GlobalRule {
 	return css.Keyframes(name,

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/app"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -389,7 +390,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		items = append(items, h.Aria("labelledby", id+"-title"), h.H3(titleStyle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)))
 	}
 	items = append(items, text(ctx, o.Text, "p", subStyle.Sheet()), hint(ctx, o.Common, id))
-	items = append(items, h.If(func(t *rx.Track) bool { return !state.formError.Get(t).Zero() }, func(ctx context.Context) h.Node {
+	items = append(items, anim.IfInOut(func(t *rx.Track) bool { return !state.formError.Get(t).Zero() }, o.Transition(ds.FadeTrans), anim.Transition{}, func(ctx context.Context) h.Node {
 		return h.P(formSummary.Sheet(), h.Role("alert"), h.Text(state.formError.Get(rx.Untracked()).Getter(ctx)))
 	}))
 	if o.ErrorSummary {
@@ -402,7 +403,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			}
 			return names
 		})
-		items = append(items, h.If(func(t *rx.Track) bool { return len(errors.Get(t)) > 0 }, func(ctx context.Context) h.Node {
+		items = append(items, anim.IfInOut(func(t *rx.Track) bool { return len(errors.Get(t)) > 0 }, o.Transition(ds.FadeTrans), anim.Transition{}, func(ctx context.Context) h.Node {
 			count := h.Text(func(t *rx.Track) string {
 				n := strconv.Itoa(len(errors.Get(t)))
 				return kit.Msg("wg.err.summary", i18n.Str("n", n)).Getter(ctx)(t)

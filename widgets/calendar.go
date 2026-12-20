@@ -13,6 +13,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -235,7 +236,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		}
 	}
 	body := func(context.Context) h.Node {
-		head := h.Div(calHead.Sheet(), nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle.Sheet(), h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title)), nav("wg.nextmonth", next, picker.NextMonth))
+		head := h.Div(calHead.Sheet(), nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle.Sheet(), h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title), feedback.Change(o.Common, func(t *rx.Track) string { return picker.ViewMonth(t).ISO() }, "scale")), nav("wg.nextmonth", next, picker.NextMonth))
 		days := []h.Item{}
 		for i := range 7 {
 			n := (int(first) + i) % 7

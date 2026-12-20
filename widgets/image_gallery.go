@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -235,7 +236,7 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 		},
 		Body: func(ctx context.Context) h.Node {
 			closeCommon := kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: []h.Item{h.OnKeyDown(keyDown)}}
-			return h.Div(kit.Button(ctx, kit.ButtonOpts{Common: closeCommon, Label: kit.Msg("wg.gallery.close"), Variant: kit.Ghost, OnClick: func() { open.Set(false) }}),
+			return h.Div(feedback.Change(o.Common, selected.Get, "fade"), kit.Button(ctx, kit.ButtonOpts{Common: closeCommon, Label: kit.Msg("wg.gallery.close"), Variant: kit.Ghost, OnClick: func() { open.Set(false) }}),
 				h.ForSlice(func(t *rx.Track) []int { return []int{selected.Get(t)} }, func(i int) int { return i }, func(a, b int) bool { return a == b }, func(ctx context.Context, read rx.Read[int], _ rx.Read[int]) h.Node {
 					i := read.Get(rx.Untracked())
 					if i < 0 || i >= count {

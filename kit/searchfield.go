@@ -10,6 +10,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
@@ -132,7 +134,7 @@ func SearchField(ctx context.Context, o SearchFieldOpts) h.Node {
 	in = append(in, o.Attrs...)
 
 	loading := func(t *rx.Track) bool { return orFalse(o.Loading, t) }
-	wrap := []h.Item{cWrapRel.Sheet(), cSearchGrow.Sheet(), h.Input(in...)}
+	wrap := []h.Item{cWrapRel.Sheet(), cSearchGrow.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == "" }, "fade"), h.Input(in...)}
 	if o.Loading != nil {
 		wrap = append(wrap, h.If(loading, func(context.Context) h.Node {
 			return h.Span(cSearchBusy.Sheet(), h.Aria("hidden", "true"), spinnerNode(SpinnerRing))
@@ -165,6 +167,7 @@ func SearchField(ctx context.Context, o SearchFieldOpts) h.Node {
 		// The spinner is silent, so the wait is announced politely.
 		parts = append(parts, h.Div(ds.SrOnly, h.Aria("live", "polite"), h.If(loading, func(context.Context) h.Node { return Msg("kit.searching").Node(ctx) })))
 	}
+	parts = append(parts, feedback.Enter(o.Common, loading, "fade"))
 	parts = append(parts, o.MotionItems()...)
 	return o.Themed(h.Div(parts...), true)
 }

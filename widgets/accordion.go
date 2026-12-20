@@ -181,7 +181,7 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 		items = append(items, h.Div(accItem.Sheet(), h.Attr("data-first", first),
 			heading(o.HeadingLevel, accHead.Sheet(), h.Button(button...)),
 			h.Div(h.ID(acc.PanelID(i)), h.Role("region"), h.Aria("labelledby", acc.TriggerID(i)),
-				anim.If(open, o.Transition(anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse"))))), func(ctx context.Context) h.Node {
+				reveal(open, o.Common, func(ctx context.Context) h.Node {
 					part := []h.Item{accContent.Sheet()}
 					if o.ContentPadding != nil {
 						part = append(part, h.Attr("data-pad", string(*o.ContentPadding)))
@@ -215,3 +215,29 @@ func accordionNormalize(open []int, count int, multiple, keepOne bool, disabled 
 	}
 	return out
 }
+
+// reveal expands an intrinsic-height track. A large fixed max-height lets
+// short panels snap open and delays the start of their closing animation.
+// Only clip during motion, so focus rings and popups can escape an open panel.
+func reveal(open rx.Getter[bool], c kit.Common, render func(context.Context) h.Node) h.Node {
+	if c.Motion.Preset == kit.MotionNone {
+		return h.If(open, render)
+	}
+	tr := c.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-moderate")), anim.WithEasing(ds.Value("--fw-ease"))))
+	tr.Enter[0]["gridTemplateRows"] = "0fr"
+	tr.Enter[1]["gridTemplateRows"] = "1fr"
+	tr.Exit[0]["gridTemplateRows"] = "1fr"
+	tr.Exit[1]["gridTemplateRows"] = "0fr"
+	return anim.Presence(open, tr, func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
+		return h.Div(revealGrid.Sheet(),
+			h.BindBoolAttr("inert", func(t *rx.Track) bool { return phase.Get(t) == anim.PhaseExiting }),
+			h.Div(revealTrack.Sheet(), h.BindAttr("data-clipped", flag(func(t *rx.Track) bool { return phase.Get(t) != anim.PhaseEntered })), render(ctx)))
+	})
+}
+
+var (
+	revealGrid  = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: grid; grid-template-rows: 1fr; min-width: 0")) }}
+	revealTrack = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("min-width: 0; min-height: 0"), css.AttrSel(`[data-clipped="true"]`, css.Decls("overflow: clip")))
+	}}
+)

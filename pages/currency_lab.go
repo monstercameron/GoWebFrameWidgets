@@ -6,6 +6,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
@@ -62,6 +63,7 @@ func currencyLab() *lab {
 // moneyLab exposes the inline formatter, accounting and transfer-neutral modes.
 func moneyLab() *lab {
 	return newLab("money", "Money display", []*param{
+		choiceParam("minor", "ValueFn (minor units)", "-123456", false, "-123456", "0", "543210").in("content"),
 		choiceParam("currency", "Value (currency)", "USD", true, "USD", "EUR", "JPY", "KWD").in("content"),
 		choiceParam("locale", "Locale", "en-US", true, "en-US", "de-DE", "fr-FR", "ar").in("content"),
 		choiceParam("scale", "Value (scale)", "2", true, "0", "2", "3").in("content"),
@@ -70,11 +72,14 @@ func moneyLab() *lab {
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		scale, _ := strconv.ParseUint(l.s("scale"), 10, 8)
-		return kit.Money(ctx, kit.MoneyOpts{Common: l.common(), Value: kit.Amount{Minor: -123456, Currency: l.s("currency"), Scale: uint8(scale)}, Locale: l.s("locale"), Accounting: l.b("accounting"), Neutral: l.b("neutral")})
+		return kit.Money(ctx, kit.MoneyOpts{Common: l.common(), ValueFn: func(t *rx.Track) kit.Amount {
+			minor, _ := strconv.ParseInt(l.sT(t, "minor"), 10, 64)
+			return kit.Amount{Minor: minor, Currency: l.s("currency"), Scale: uint8(scale)}
+		}, Locale: l.s("locale"), Accounting: l.b("accounting"), Neutral: l.b("neutral")})
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
-		g.add("Value", "kit.Amount{Minor: -123456, Currency: "+strconv.Quote(l.sT(t, "currency"))+", Scale: "+l.sT(t, "scale")+"}")
+		g.add("ValueFn", "amount.Get")
 		g.add("Locale", strconv.Quote(l.sT(t, "locale")))
 		if l.bT(t, "accounting") {
 			g.add("Accounting", "true")
@@ -82,7 +87,7 @@ func moneyLab() *lab {
 		if l.bT(t, "neutral") {
 			g.add("Neutral", "true")
 		}
-		return g.render("kit.Money(ctx, kit.MoneyOpts")
+		return "amount := rx.New(kit.Amount{Minor: " + l.sT(t, "minor") + ", Currency: " + strconv.Quote(l.sT(t, "currency")) + ", Scale: " + l.sT(t, "scale") + "})\n" + g.render("kit.Money(ctx, kit.MoneyOpts")
 	})
 }
 
@@ -104,7 +109,8 @@ func currencyReferenceRows() map[string][]refRow {
 			{"OnChange", "func(int64)", "nil", "Valid exact minor units only.", ""},
 		},
 		"money": {
-			{"Value", "kit.Amount", "required", "Exact minor units with ISO currency code and decimal scale.", ""},
+			{"ValueFn", "rx.Getter[kit.Amount]", "nil", "Live amount. Overrides Value and animates changes to the displayed text.", "minor"},
+			{"Value", "kit.Amount", "zero", "Exact minor units with ISO currency code and decimal scale.", ""},
 			{"Locale", "string", `""`, "Locale used by the fallback decimal and grouping formatter.", ""},
 			{"Format", "kit.MoneyFormat", "nil", "Host formatter for currency symbols, placement and complete locale rules.", ""},
 			{"Accounting", "bool", "false", "Wraps negative values in parentheses.", ""},

@@ -119,7 +119,7 @@ var dashboardGridStyle = ds.Lazy{Build: func() css.Sheet {
 }}
 
 var dashboardTileStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("position: relative; min-width: 0; min-height: var(--fw-touch-target); grid-row: var(--w-dg-row) / span var(--w-dg-rspan); grid-column: var(--w-dg-col) / span var(--w-dg-cspan); overflow-wrap: anywhere; border: var(--fw-line-default); border-radius: var(--fw-radius-md); background: var(--fw-surface); color: var(--fw-fg)"),
+	return css.Style(css.Decls("position: relative; min-width: 0; min-height: var(--fw-touch-target); grid-row: var(--w-dg-row) / span var(--w-dg-rspan); grid-column: var(--w-dg-col) / span var(--w-dg-cspan); overflow-wrap: anywhere; border: var(--fw-line-default); border-radius: var(--fw-radius-md); background: var(--fw-surface); color: var(--fw-fg)"), motion(css.Transition("var(--fw-transition-fill)")),
 		css.AttrSel(`[data-selected="true"]`, css.Decls("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")),
 		css.Media(ds.BelowMD, css.Decls("grid-row: auto; grid-column: auto")))
 }}

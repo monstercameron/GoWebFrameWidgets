@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Segmented button group -----------------------------------------------
@@ -121,6 +122,9 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 			}),
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
 			optionContent(ctx, opt)}
+		if len(o.Options) <= 12 {
+			b = append(b, feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }, "scale"))
+		}
 		if !opt.Description.Zero() {
 			b = append(b, opt.Description.Attr(ctx, "aria-description"))
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // FileFieldOpts parameterises FileField.
@@ -154,7 +155,7 @@ func FileField(ctx context.Context, o FileFieldOpts) h.Node {
 		return Button(ctx, ButtonOpts{Common: Common{Disabled: o.Disabled}, Label: Msg("kit.clear"), OnClick: func() { clear(nil, true) }})
 	})
 	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(h.ID(id+"-label"), cLabel.Sheet(), o.Label.Node(ctx), requiredMark(ctx, o.Required)),
-		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText.Sheet(), h.Aria("live", "polite"), h.Text(summary)), clearButton), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, message)}, o.MotionItems()...)...), true)
+		h.Div(ds.RowWrap, picker, h.Span(ds.Muted, cText.Sheet(), h.Aria("live", "polite"), h.Text(summary), feedback.Change(o.Common, count.Get, "scale")), clearButton), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, message, o.Common)}, o.MotionItems()...)...), true)
 }
 
 // fileSummary is the translated "no file chosen" or "n files chosen" text.

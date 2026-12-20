@@ -8,7 +8,9 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // Amount is an exact monetary amount. Minor is an integer in units of 10^-Scale;
@@ -27,6 +29,7 @@ type MoneyFormat func(minor int64, currency string, scale uint8, locale string) 
 type MoneyOpts struct {
 	Common
 	Value      Amount
+	ValueFn    rx.Getter[Amount] // Live amount. Takes precedence over Value.
 	Locale     string
 	Format     MoneyFormat
 	Accounting bool
@@ -38,20 +41,29 @@ type MoneyOpts struct {
 // decimal and grouping separators; applications can provide full currency
 // placement and symbol rules through Format.
 func Money(ctx context.Context, o MoneyOpts) h.Node {
-	if o.Value.Scale > 9 {
-		o.Value.Scale = 2
+	format := func(amount Amount) string {
+		if amount.Scale > 9 {
+			amount.Scale = 2
+		}
+		value := formatMoney(amount, o.Locale, o.Format, o.Accounting)
+		if o.Neutral {
+			value = strings.TrimPrefix(strings.TrimPrefix(value, "-"), "−")
+			value = strings.TrimPrefix(strings.TrimSuffix(value, ")"), "(")
+		}
+		return value
 	}
-	value := formatMoney(o.Value, o.Locale, o.Format, o.Accounting)
-	if o.Neutral {
-		value = strings.TrimPrefix(strings.TrimPrefix(value, "-"), "−")
-		value = strings.TrimPrefix(strings.TrimSuffix(value, ")"), "(")
+	items := []h.Item{ds.TNum}
+	if o.ValueFn == nil {
+		items = append(items, h.T(format(o.Value)))
+	} else {
+		text := rx.NewMemo(ctx, func(t *rx.Track) string { return format(o.ValueFn(t)) })
+		items = append(items, h.Text(text.Get), feedback.Change(o.Common, text.Get, "fade"))
 	}
-	items := []h.Item{ds.TNum, h.T(value)}
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	items = append(items, o.Attrs...)
-	items = append(items, o.MotionItems()...)
+	items = append(items, o.inlineMotionItems()...)
 	return o.Themed(h.Span(items...), false)
 }
 
@@ -127,8 +139,7 @@ func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
 		}
 	})...)
 	in = append(in, o.Attrs...)
-	in = append(in, o.MotionItems()...)
-	return o.Themed(h.Div(cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Input(in...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, o.Error)), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Input(in...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
 }
 
 func formatMinor(v int64, scale uint8) string {

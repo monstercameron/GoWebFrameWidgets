@@ -9,6 +9,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Breaking
 
+- Use keyed `kit.MoneyOpts` literals. Positional literals need updating for the optional live amount getter.
+
 - Pass a framework `css.Rule` to `kit.SizedSheet`. Use `css.Decls` for a declaration list. The kit and widgets now use the same rule API for sizing, hover and narrow layouts.
 - The minimum framework and CLI version is v1.11.0. Menus use native radio roles and trigger IDs. Text selection now uses the portable framework API.
 - `widgets.Form[T]` requires a `validate.TypedForm[T]` model. Bind controls with `FormField[T]`. The public `FormState` map and its constructor have been removed. `OnSubmit` now receives a cancellable context and the whole record, including hidden and disabled values.
@@ -16,6 +18,10 @@ breaking change is a minor bump and is listed under **Breaking**.
 - Use keyed option literals. Additional render callbacks on `widgets.ListItem` and `widgets.Description` require comparing IDs or application data instead of entire values.
 
 ### Fixed
+
+- Disclosure now transitions the native body on open and close. Accordion, Tree and Panel follow intrinsic content height. Searchable popup exits are inert, and menu positioning stays separate from movement.
+
+- Money and Link now visibly scale and slide when a motion preset is selected. Moving entrances reveal their content earlier, and replaying an empty Toaster preview shows a sample notification.
 
 - Spinner and Skeleton keep a localized loading message when their label becomes blank. StatusPipeline falls back to the supplied accessible name or a translated group name.
 - Menubar skips disabled triggers, restores a single enabled tab stop and follows the reading direction for horizontal navigation. Toolbar and Menubar now set their container ID only once.
@@ -68,6 +74,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 - Lab snippets now compile as consumer Go across more than 2,800 configurations, with typed menu callbacks, correct field values and self-contained chart data.
 
 ### Added
+
+- State-driven motion for selections, validation, panels, transfers, sorting, charts and other interactive content through `kit.Common.Motion`. Use `kit.MoneyOpts.ValueFn` for exact reactive amounts. Use keyed option literals when upgrading.
 
 - All control, widget and chart labs expose six motion presets, speed selection and replay. Use `kit.Common.Motion` to configure the same behavior in Go, including popup transitions and keyed lists.
 - Exact minor-unit `CurrencyField` and `Money`, plus `DurationField`, `MaskedInput`, `SignaturePad` and `TimeZoneSelect`.

@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -81,7 +82,8 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 		palette = at("data-s", strconv.Itoa(it.markerStyle.Palette))
 	}
 	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), palette, at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
-		h.BindAttr("data-off", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) })}
+		h.BindAttr("data-off", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
+		feedback.Change(f.sp.c, visible, "fade")}
 	if f.sp.boxy {
 		sw = append(sw, h.SVGRect(chSolid.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14")),
 			h.SVGRect(chHatch.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, paletteSlot(i, it.key))+")")))

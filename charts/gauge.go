@@ -95,7 +95,19 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 	}
 	var needle rx.Getter[float64] = target
 	if !o.Still && o.Motion.Preset != kit.MotionNone {
-		needle = anim.NewSpringSignal(ctx, needleSpring, target).Get
+		spring := needleSpring
+		// Changing natural frequency while preserving damping ratio keeps
+		// the needle's overshoot consistent at each configured speed.
+		speed := 1.0
+		switch o.Motion.Speed {
+		case kit.MotionFast:
+			speed = float64(ds.Duration("--fw-duration-base")) / float64(ds.Duration("--fw-duration-fast"))
+		case kit.MotionSlow:
+			speed = float64(ds.Duration("--fw-duration-base")) / float64(ds.Duration("--fw-duration-slow"))
+		}
+		spring.Stiffness *= speed * speed
+		spring.Damping *= speed
+		needle = anim.NewSpringSignal(ctx, spring, target).Get
 	}
 	id := o.ElementID(ctx, "gauge")
 	var plot h.Node

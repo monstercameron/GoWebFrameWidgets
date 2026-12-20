@@ -9,6 +9,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -144,7 +145,7 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 		)
 		return h.Div(items...)
 	}
-	items := []h.Item{editableRoot.Sheet(), h.ID(id), o.SizeAttr(), h.If(func(t *rx.Track) bool { return !editing.Get(t) || o.Compact == nil || !o.Compact(t) }, func(ctx context.Context) h.Node {
+	items := []h.Item{editableRoot.Sheet(), feedback.Enter(o.Common, confirm.Get, "fade"), h.ID(id), o.SizeAttr(), h.If(func(t *rx.Track) bool { return !editing.Get(t) || o.Compact == nil || !o.Compact(t) }, func(ctx context.Context) h.Node {
 		return h.H2(editableTitle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx))
 	})}
 	items = append(items, o.MotionItems()...)

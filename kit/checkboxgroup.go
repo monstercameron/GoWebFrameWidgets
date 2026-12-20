@@ -8,6 +8,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // CheckboxGroupOpts parameterises CheckboxGroup.
@@ -110,6 +111,9 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 					e.PreventDefault()
 				}
 			})}
+		if o.OptionsFn == nil && len(o.Options) <= 12 {
+			in = append(in, feedback.Change(o.Common, checked, "scale"))
+		}
 		if o.Invalid != nil {
 			in = append(in, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
 		}
@@ -132,7 +136,7 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 	if !o.CountHint.Zero() {
 		fs = append(fs, h.Span(cHint.Sheet(), h.Aria("live", "polite"), o.CountHint.Node(ctx)))
 	}
-	fs = append(fs, errorRegion(ctx, id, o.Invalid, o.Error))
+	fs = append(fs, errorRegion(ctx, id, o.Invalid, o.Error, o.Common))
 	fs = append(fs, o.MotionItems()...)
 	return o.Themed(h.Fieldset(fs...), true)
 }

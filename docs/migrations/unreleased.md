@@ -12,7 +12,12 @@ Use keyed literals for `kit.Common`. Its new `Motion` field is optional.
 Omitting it preserves the component defaults. For example, use
 `kit.Common{Motion: kit.Motion{Preset: kit.MotionFade, Speed: kit.MotionFast}}`
 for a quick entrance. Use `kit.MotionNone` to skip the preset and built-in
-presence and list transitions. The replay key is optional.
+presence and list transitions. The replay key is optional. Component state
+changes now animate the relevant part automatically.
+
+Use keyed `kit.MoneyOpts` literals. The optional `ValueFn rx.Getter[kit.Amount]`
+overrides `Value` for live amounts. Static `Value` callers using keyed literals
+need no edits. A positional struct literal must be converted to keyed fields.
 
 ## Staged imports
 
@@ -126,6 +131,7 @@ The following entries identify the affected surface for the compatibility job.
 - api:kit.ChipOpts
 - api:kit.ColorFieldOpts
 - api:kit.Common
+- api:kit.MoneyOpts
 - api:kit.ComboboxOpts
 - api:kit.DateFieldOpts
 - api:kit.DisclosureOpts

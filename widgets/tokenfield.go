@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -130,7 +131,7 @@ func TokenField(ctx context.Context, o TokenFieldOpts) h.Node {
 	if !o.Label.Zero() {
 		items = append(items, h.Label(h.HtmlFor(id+"-input"), o.Label.Node(ctx)))
 	}
-	rows := h.For(entries, func(_ context.Context, row rx.Read[tokenFieldEntry], _ rx.Read[int]) h.Node {
+	renderRow := func(_ context.Context, row rx.Read[tokenFieldEntry], _ rx.Read[int]) h.Node {
 		entry := row.Peek()
 		i, part := entry.index, entry.part
 		if part.Token == nil {
@@ -140,7 +141,9 @@ func TokenField(ctx context.Context, o TokenFieldOpts) h.Node {
 		chip := []h.Item{tokenFieldChip.Sheet(), h.T(token.Label)}
 		chip = append(chip, h.Button(tokenFieldAction.Sheet(), h.Type("button"), h.Aria("label", removeLabel.Resolve(ctx)+" "+token.Label), h.DisabledIf(o.IsDisabled), h.On("click", func(h.Event) { remove(index) }), h.T("×")))
 		return h.Span(chip...)
-	})
+	}
+	transition := anim.Scale(anim.WithDuration(ds.Duration("--fw-duration-moderate")))
+	rows := motionRows(o.Common, entries, anim.FLIPOpts{Duration: ds.Duration("--fw-duration-slow"), Easing: ds.Value("--fw-ease"), Enter: &transition, Exit: &transition, PopLayout: true}, renderRow)
 	items = append(items, rows)
 	field := []h.Item{tokenFieldInput.Sheet(), h.ID(id + "-input"), h.BindValue(draft), o.Placeholder.Attr(ctx, "placeholder"), h.DisabledIf(o.IsDisabled), h.OnInput(func(e h.Event) {
 		if o.IsDisabled(rx.Untracked()) {

@@ -5,7 +5,6 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -207,7 +206,7 @@ func Panel(ctx context.Context, o PanelOpts) h.Node {
 		return h.Fragment(rows...)
 	}
 	if o.Collapsible {
-		items = append(items, h.Div(h.ID(id+"-body"), anim.If(shown, o.Transition(anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse"))))), func(ctx context.Context) h.Node {
+		items = append(items, h.Div(h.ID(id+"-body"), reveal(shown, o.Common, func(ctx context.Context) h.Node {
 			return h.Div(body(ctx))
 		})))
 	} else {

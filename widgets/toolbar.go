@@ -9,6 +9,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -132,6 +133,11 @@ func Toolbar(ctx context.Context, o ToolbarOpts) h.Node {
 			opts.Pressed = func(t *rx.Track) bool { return choice.Get(t) == id }
 		} else if it.Pressed != nil {
 			opts.Pressed = it.Pressed.Get
+		}
+		if it.Choice != nil {
+			opts.Attrs = append(opts.Attrs, feedback.Enter(o.Common, opts.Pressed, "scale"))
+		} else if it.Pressed != nil {
+			opts.Attrs = append(opts.Attrs, feedback.Change(o.Common, opts.Pressed, "scale"))
 		}
 		items = append(items, kit.Button(ctx, opts))
 	}

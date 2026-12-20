@@ -9,6 +9,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -304,7 +305,7 @@ func ImportWizard(ctx context.Context, o ImportWizardOpts) h.Node {
 			return importReviewPanel(ctx, o, summary)
 		}},
 	}
-	items := append(o.MotionItems(), importWizardStyle.Sheet(), h.ID(id), h.Role("group"), o.SizeAttr(), o.Label.Attr(ctx, "aria-label"))
+	items := append(o.MotionItems(), importWizardStyle.Sheet(), feedback.Change(o.Common, o.State.Step.Get, "left"), h.ID(id), h.Role("group"), o.SizeAttr(), o.Label.Attr(ctx, "aria-label"))
 	items = append(items, o.Attrs...)
 	items = append(items,
 		Stepper(ctx, StepperOpts{Common: inner(o.Common), AdvanceDisabled: blocked, Label: o.Label, Steps: steps, Value: o.State.Step,

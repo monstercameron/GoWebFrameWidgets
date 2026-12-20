@@ -1,3 +1,4 @@
+import { chartMotion, interactionMotion, widgetMotion } from "./motion.mjs"
 import { reviewQueue } from "./review.mjs"
 import { importReview, touchImport } from "./import.mjs"
 import { dates } from "./dates.mjs"
@@ -319,6 +320,40 @@ async function filterRemoval(page) {
   assert.equal(((await log.innerText()).match(/OnCancel\(/g)||[]).length,1)
 }
 
+// A normal inline span or anchor accepts transform keyframes but the browser
+// ignores them. Seek the actual replay and check its box while text is visible.
+async function inlineMotion(page) {
+  for (const id of ["money", "link"]) {
+    const choose = value => page.locator("#param-" + id + "-motion").getByRole("button", { name: value, exact: true }).click()
+    for (const preset of ["fade", "scale", "rise", "drop", "left", "right"]) {
+      await choose(preset)
+      const result = await page.locator("#replay-" + id).evaluate((play, preset) => {
+        const el = play.closest("section").querySelector('[data-motion="' + preset + '"]')
+        play.click()
+        const animation = el.getAnimations().find(a => a.constructor.name === "Animation")
+        animation.pause()
+        const duration = animation.effect.getTiming().duration
+        animation.currentTime = duration / 4
+        const start = el.getBoundingClientRect()
+        const opacity = Number(getComputedStyle(el).opacity)
+        animation.finish()
+        const end = el.getBoundingClientRect()
+        return { dx: start.x - end.x, dy: start.y - end.y, scale: start.width / end.width, opacity }
+      }, preset)
+      const { dx, dy, scale, opacity } = result
+      const label = id + " " + preset + " " + JSON.stringify(result)
+      assert.ok(opacity > 0 && opacity <= 1, label)
+      if (preset === "fade") assert.ok(opacity < 1 && !dx && !dy && scale === 1, label)
+      if (preset === "scale") assert.ok(scale < 0.98 && scale > 0.8, label)
+      if (preset === "rise") assert.ok(dy > 3 && !dx, label)
+      if (preset === "drop") assert.ok(dy < -3 && !dx, label)
+      if (preset === "left") assert.ok(dx > 3 && !dy, label)
+      if (preset === "right") assert.ok(dx < -3 && !dy, label)
+    }
+    await choose("Default")
+  }
+}
+
 async function motionPresets(page) {
   const choose = (key, value) => page.locator("#param-button-" + key).getByRole("button", { name: value, exact: true }).click()
   const button = page.locator("#lab-button")
@@ -330,10 +365,8 @@ async function motionPresets(page) {
   const effects = () => button.evaluate(el => el.getAnimations().filter(a => a.constructor.name === "Animation").length)
   assert.equal(await effects(), 0)
   await page.emulateMedia({ reducedMotion: "no-preference" })
-  for (const [preset, transform] of [
-    ["fade", null], ["scale", "scale(0.95)"], ["rise", "translateY(14px)"],
-    ["drop", "translateY(-14px)"], ["left", "translateX(14px)"], ["right", "translateX(-14px)"],
-  ]) {
+  await inlineMotion(page)
+  for (const preset of ["fade", "scale", "rise", "drop", "left", "right"]) {
     await choose("motion", preset)
     await page.locator('#lab-button[data-motion="' + preset + '"]').waitFor()
     const result = await replay.evaluate(async play => {
@@ -345,9 +378,13 @@ async function motionPresets(page) {
       const runs = target.getAnimations().filter(a => a.constructor.name === "Animation")
       const effect = runs[0]?.effect
       const first = effect?.getKeyframes()[0]
-      return [runs.length, target === document.activeElement, effect?.getTiming().duration, first?.opacity, first?.transform ?? null]
+      return [runs.length, target === document.activeElement, effect?.getTiming().duration, first?.opacity,
+        first?.transform ?? first?.translate ?? first?.scale ?? null]
     })
-    assert.deepEqual(result, [1, true, 240, "0", transform], preset)
+    const movement = result.pop()
+    assert.deepEqual(result, [1, true, 240, "0"], preset)
+    if (preset === "fade") assert.equal(movement, null)
+    else assert.ok(movement, preset)
   }
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.waitForFunction(() => !document.querySelector("#lab-button").getAnimations().some(a => a.constructor.name === "Animation"))
@@ -579,6 +616,12 @@ async function interactions(page) {
   await $("#demo-datatable-search").fill("")
   await billTable.waitFor()
   await $("#param-datatable-source").getByText("slice", { exact: true }).click()
+  await $("#param-toaster-motion").getByRole("button", { name: "rise", exact: true }).click()
+  await $("#replay-toaster").click()
+  await $("#demo-toaster [data-toast-level]").waitFor()
+  await $("#replay-toaster").click()
+  assert.equal(await $("#demo-toaster [data-toast-level]").count(), 1)
+  await $("#param-toaster-motion").getByRole("button", { name: "Default", exact: true }).click()
   await $("#demo-toaster-show").click()
   const previewToast = $('#modal-root [id^="demo-toaster-"][data-toast-level]')
   await previewToast.waitFor()
@@ -1144,6 +1187,14 @@ try {
   page.on("response", response => {
     if (response.status() >= 400) errors.push(response.status() + " " + response.url())
   })
+  await open(page, "/controls")
+  await interactionMotion(page)
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await open(page, "/widgets")
+  await widgetMotion(page)
+  await open(page, "/charts")
+  await chartMotion(page)
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await interactions(page)
   await layoutRecipes(page)
   console.log("Interactions passed")

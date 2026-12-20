@@ -2,7 +2,9 @@ package kit
 
 import (
 	"context"
+	"runtime"
 
+	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -48,6 +50,13 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "dc")
 	items := []h.Item{discBox.Sheet(), h.ID(id), o.SizeAttr()}
+	if o.Motion.Preset != MotionNone {
+		speed := string(o.Motion.Speed)
+		if speed == "" {
+			speed = "normal"
+		}
+		items = append(items, h.Attr("data-disclosure", speed))
+	}
 	open := o.Open
 	if o.State != nil {
 		open = o.State.Peek()
@@ -100,6 +109,9 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 		items = append(items, h.Attr("data-indicator", "end"))
 	}
 	items = append(items, o.Attrs...)
+	render := func(bodyCtx context.Context) h.Node {
+		return h.Div(discBody.Sheet(), slot(bodyCtx, o.Body))
+	}
 	var body h.Node
 	switch o.Mount {
 	case DisclosureLazyOnce, DisclosureDisposeOnClose:
@@ -124,18 +136,37 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 				}
 			}))
 		}
-		body = h.If(func(t *rx.Track) bool { return mounted.Get(t) }, func(context.Context) h.Node { return h.Div(discBody.Sheet(), slot(ctx, o.Body)) })
+		if runtime.GOOS == "js" && o.Mount == DisclosureDisposeOnClose && o.Motion.Preset != MotionNone {
+			// Keep the slot alive through the native close transition. Presence
+			// cancels disposal if the disclosure is immediately reopened.
+			exit := anim.Fade(anim.WithDuration(o.Motion.duration(ds.Duration("--fw-duration-moderate"))))
+			body = anim.IfInOut(mounted.Get, anim.Transition{}, exit, render)
+		} else {
+			body = h.If(mounted.Get, render)
+		}
 	default:
-		body = h.Div(discBody.Sheet(), slot(ctx, o.Body))
+		body = render(ctx)
 	}
-	items = append(items, h.Summary(summary...), body)
+	items = append(items, h.Summary(summary...), h.Div(discTrack.Sheet(), body))
 	items = append(items, o.MotionItems()...)
 	return o.Themed(h.Details(items...), true)
 }
 
 var (
+	// Put the padding inside the shrinking track so it can reach zero.
+	discTrack = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("min-height: 0; min-width: 0; overflow: clip"))
+	}}
 	discBox = ds.Lazy{Build: func() css.Sheet {
 		return SizedSheet(css.Decls("min-width: 0; overflow-wrap: break-word; background: var(--fw-surface-elev); color: var(--fw-fg); font-size: var(--c-text); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"),
+			css.Decls("--c-reveal-time: var(--fw-duration-moderate); --c-reveal-from: none"),
+			css.AttrSel(`[data-disclosure="fast"]`, css.Decls("--c-reveal-time: var(--fw-duration-fast)")),
+			css.AttrSel(`[data-disclosure="slow"]`, css.Decls("--c-reveal-time: var(--fw-duration-slow)")),
+			css.AttrSel(`[data-motion="scale"]`, css.Decls("--c-reveal-from: scale(var(--fw-scale-flat))")),
+			css.AttrSel(`[data-motion="rise"]`, css.Decls("--c-reveal-from: translateY(var(--fw-motion-slide-sm))")),
+			css.AttrSel(`[data-motion="drop"]`, css.Decls("--c-reveal-from: translateY(calc(-1 * var(--fw-motion-slide-sm)))")),
+			css.AttrSel(`[data-motion="left"]`, css.Decls("--c-reveal-from: translateX(var(--fw-motion-slide-sm))")),
+			css.AttrSel(`[data-motion="right"]`, css.Decls("--c-reveal-from: translateX(calc(-1 * var(--fw-motion-slide-sm)))")),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			css.AttrSel(`[open]`, css.Decls("border-color: var(--fw-fg); --c-summary-fill: var(--fw-surface)")),
 			css.AttrSel(`[data-disabled="true"]`, css.Decls("transition: none; --c-summary-fill: transparent; --c-summary-hover: transparent")))

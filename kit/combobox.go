@@ -85,7 +85,7 @@ func (o ComboboxOpts) static(ctx context.Context, draft *rx.Signal[selectDraft],
 	common = append(common, o.disabledItems()...)
 	common = append(common, o.Attrs...)
 	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, common, draft, selected) })
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
 }
 
 // build is the field and popup in the current language.
@@ -122,7 +122,7 @@ func (o ComboboxOpts) build(ctx context.Context, common []h.Item, draft *rx.Sign
 	}
 	cb := a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: opts, InitialValue: o.Value.Peek(), InitialQuery: shown(o.Value.Peek()), Filter: filter.Filter,
 		OnSelect: func(opt a11y.ComboboxOption) { commit(opt.Value) }})
-	list := &comboList{cb: cb, noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options, optionLabel: o.OptionLabel, optionContent: o.OptionContent,
+	list := &comboList{common: o.Common, cb: cb, noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options, optionLabel: o.OptionLabel, optionContent: o.OptionContent,
 		retry: func() { emit(o.OnInput, cb.QuerySignal().Peek()) }}
 	query := cb.QuerySignal()
 

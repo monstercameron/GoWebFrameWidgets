@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // RangeSliderOpts parameterises RangeSlider.
@@ -78,6 +79,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 		return true
 	}
 
+	committed := rx.New([2]float64{o.Low.Peek(), o.High.Peek()})
 	label := o.Label.Getter(ctx)
 	thumb := func(suffix string, name Text, get func(*rx.Track) float64, lower bool) h.Node {
 		// A native thumb can move past a constraint without either signal
@@ -94,6 +96,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 		})
 		changed := h.OnChange(func(h.Event) {
 			if dirty && !o.IsDisabled(rx.Untracked()) {
+				committed.Set([2]float64{o.Low.Peek(), o.High.Peek()})
 				emit2(o.OnChange, o.Low.Peek(), o.High.Peek())
 			}
 			dirty = false
@@ -119,7 +122,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 		}
 		return h.Input(items...)
 	}
-	readout := h.Span(ds.TNum, cText.Sheet(), h.Text(filled(ctx, "kit.range.value", []string{"low", "high"}, func(t *rx.Track) []string {
+	readout := h.Span(ds.TNum, feedback.Change(o.Common, committed.Get, "scale"), cText.Sheet(), h.Text(filled(ctx, "kit.range.value", []string{"low", "high"}, func(t *rx.Track) []string {
 		return []string{format(o.Low.Get(t)), format(o.High.Get(t))}
 	})))
 	bar := h.Span(cRangeBar.Sheet(), h.Aria("hidden", "true"),

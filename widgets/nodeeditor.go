@@ -103,7 +103,7 @@ var nodeEditorCanvas = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: grid; gap: var(--fw-space-sm); align-content: start; min-width: 0; overflow: auto; padding: var(--fw-space-sm); border: var(--fw-line-default); border-radius: var(--fw-radius-md); background: var(--fw-surface)"))
 }}
 var nodeEditorNode = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: grid; grid-column: var(--w-ne-col); grid-row: var(--w-ne-row); gap: var(--fw-space-xs); min-width: 0; padding: var(--fw-space-sm); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); background: var(--fw-bg); overflow-wrap: anywhere"),
+	return css.Style(css.Decls("display: grid; grid-column: var(--w-ne-col); grid-row: var(--w-ne-row); gap: var(--fw-space-xs); min-width: 0; padding: var(--fw-space-sm); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); background: var(--fw-bg); overflow-wrap: anywhere"), motion(css.Transition("var(--fw-transition-fill)")),
 		css.AttrSel(`[data-selected="true"]`, css.Decls("border-color: var(--fw-focus); background: var(--fw-accent-tint)")), ds.FocusRing)
 }}
 var nodeEditorNodeList = ds.Lazy{Build: func() css.Sheet {

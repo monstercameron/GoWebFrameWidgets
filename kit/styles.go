@@ -273,10 +273,10 @@ func orFalse(g rx.Getter[bool], t *rx.Track) bool { return g != nil && g(t) }
 
 // cMenuPanel is the popup list of the searchable select. a11y.PositionOverlay
 // places it, fixed to the viewport so a scrolling or clipping parent cannot cut
-// it off; --c-pop-w is the width of its field. It fades rather than rises,
-// because the position is a transform.
+// it off. Bind insets instead of a positioning transform so the entrance
+// and exit can use transforms independently (Werks #118).
 var cMenuPanel = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("box-sizing: border-box; width: var(--c-pop-w); z-index: var(--fw-z-overlay); margin: 0; padding: var(--fw-space-2xs); max-height: var(--fw-size-popup); overflow-y: auto; list-style: none; background: var(--fw-bg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-sm); box-shadow: var(--fw-shadow-float); animation: var(--fw-anim-fade)"), ds.Calm())
+	return css.Style(css.Decls("position: fixed; top: var(--c-pop-y, 0); left: var(--c-pop-x, 0); box-sizing: border-box; width: var(--c-pop-w); z-index: var(--fw-z-overlay); margin: 0; padding: var(--fw-space-2xs); max-height: var(--fw-size-popup); overflow-y: auto; list-style: none; background: var(--fw-bg); border: var(--fw-border-width) solid var(--fw-fg); border-radius: var(--fw-radius-sm); box-shadow: var(--fw-shadow-float)"))
 }}
 
 // Per-control colour mode stages. The backdrop only appears when a mode is set.

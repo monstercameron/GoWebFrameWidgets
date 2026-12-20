@@ -13,6 +13,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -179,7 +180,7 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.nav.primary")
 	}
-	links := []h.Item{navBarLinks.Sheet(), h.ID(id + "-links"), name.Attr(ctx, "aria-label"), h.Attr("data-narrow-mode", string(mode)), h.Attr("data-link-gap", siteGapValue(o.LinkGap)), h.BindAttr("data-menu-open", flag(menuOpen.Get))}
+	links := []h.Item{navBarLinks.Sheet(), feedback.Enter(o.Common, menuOpen.Get, "fade"), h.ID(id + "-links"), name.Attr(ctx, "aria-label"), h.Attr("data-narrow-mode", string(mode)), h.Attr("data-link-gap", siteGapValue(o.LinkGap)), h.BindAttr("data-menu-open", flag(menuOpen.Get))}
 	for _, l := range o.Links {
 		style := navBarLink.Sheet()
 		if l.Href == "" && l.OnClick != nil {

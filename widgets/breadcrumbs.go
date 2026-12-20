@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -242,6 +243,6 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 		})
 	nav := append([]h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}, o.MotionItems()...)
 	nav = append(nav, o.Attrs...)
-	nav = append(nav, h.Ol(crumbList.Sheet(), h.Attr("data-gap", string(o.Gap)), list), hint(ctx, o.Common, id))
+	nav = append(nav, h.Ol(crumbList.Sheet(), feedback.Enter(o.Common, all.Get, "fade"), h.Attr("data-gap", string(o.Gap)), list), hint(ctx, o.Common, id))
 	return o.Themed(h.Nav(nav...), true)
 }

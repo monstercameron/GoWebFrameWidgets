@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Switch -----------------------------------------------------------------
@@ -52,7 +53,7 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 				o.OnChange(next)
 			}
 		}),
-		h.Span(cSwTrack.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-on", st), h.Span(cSwKnob.Sheet(), h.BindAttr("data-on", st))),
+		h.Span(cSwTrack.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-on", st), h.Span(cSwKnob.Sheet(), h.BindAttr("data-on", st), feedback.Change(o.Common, st, "scale"))),
 		h.Span(cText.Sheet(), o.Label.Node(ctx))}
 	if o.LabelPos == CheckLabelEnd {
 		track, label := len(items)-2, len(items)-1
@@ -80,5 +81,5 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 	if o.Name != "" {
 		field = h.Fragment(field, toggleInput(o.Common, o.Name, o.Value, o.Form, o.On, nil, false))
 	}
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), false)
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -129,7 +130,7 @@ func uploadRow(ctx context.Context, o UploadQueueOpts, item rx.Read[UploadItem],
 	remove := inner(o.Common)
 	remove.AriaLabel = kit.Msg("kit.remove", i18n.Str("label", row.File.Name))
 	return h.Div(uploadQueueRow.Sheet(), h.Role("listitem"),
-		h.Span(h.Role("status"), h.Text(func(t *rx.Track) string {
+		h.Span(h.Role("status"), feedback.Change(o.Common, func(t *rx.Track) UploadStatus { return item.Get(t).Status }, "fade"), h.Text(func(t *rx.Track) string {
 			current := item.Get(t)
 			text := row.File.Name + " \u00b7 " + uploadStatusText(current.Status).Getter(ctx)(t)
 			if !current.Error.Zero() {

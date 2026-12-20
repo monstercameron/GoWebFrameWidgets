@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Color ------------------------------------------------------------------
@@ -84,7 +85,7 @@ func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
 		row = append(row, h.Input(textItems...))
 	}
 	if o.ShowHex {
-		row = append(row, h.Span(colorHex.Sheet(), cText.Sheet(), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return strings.ToUpper(o.Value.Get(t)) })))
+		row = append(row, h.Span(colorHex.Sheet(), cText.Sheet(), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return strings.ToUpper(o.Value.Get(t)) }), feedback.Change(o.Common, o.Value.Get, "scale")))
 	}
 	parts := []h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, false), h.Div(row...)}
 	if o.Alpha != nil {
@@ -250,6 +251,8 @@ func Progress(ctx context.Context, o ProgressOpts) h.Node {
 		})))
 	}
 	status := progressStatusText(ctx, o)
+	// Continuous progress must stay readable. Only signal completion.
+	in = append(in, feedback.Enter(o.Common, func(t *rx.Track) bool { return !indeterminate(t) && value(t) >= max }, "fade"))
 	bar := h.Progress(in...)
 	if o.Buffer != nil {
 		bufferItems := []h.Item{bufferedBar.Sheet(), h.Aria("hidden", "true"), h.Attr("max", formatNum(max)), h.BindAttr("value", func(t *rx.Track) string {
@@ -333,7 +336,7 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	band := func(t *rx.Track) Text { return meterBand(ctx, o, reading(t), max) }
 	in = append(in, h.BindAttr("aria-valuetext", format))
 	head := h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText.Sheet(), h.Text(format)))
-	state := h.Span(ds.Muted, cText.Sheet(), h.Text(func(t *rx.Track) string { return band(t).Getter(ctx)(t) }))
+	state := h.Span(ds.Muted, cText.Sheet(), h.Text(func(t *rx.Track) string { return band(t).Getter(ctx)(t) }), feedback.Change(o.Common, func(t *rx.Track) string { return band(t).Getter(ctx)(t) }, "scale"))
 	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), head, h.Meter(in...), state, descNode(ctx, id, o.Common)}, o.MotionItems()...)...), true)
 }
 

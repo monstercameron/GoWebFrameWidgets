@@ -8,6 +8,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ToggleGroupOpts parameterises ToggleGroup.
@@ -109,6 +110,9 @@ func ToggleGroup(ctx context.Context, o ToggleGroupOpts) h.Node {
 			}),
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(pressed(t)) }),
 			optionContent(ctx, opt)}
+		if len(o.Options) <= 12 {
+			b = append(b, feedback.Enter(o.Common, pressed, "scale"))
+		}
 		b = append(b, o.disabledItems()...)
 		b = append(b, rovingItems(o.Options, o.Orientation, o.RightToLeft, refs, focus, focused, i)...)
 		b = append(b, opt.Attrs...)

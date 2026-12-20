@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // RatingOpts parameterises Rating.
@@ -161,12 +162,17 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 				}
 				e.PreventDefault()
 			}),
-			h.Span(cStarGlyph.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
-				if lit(t) {
-					return "\u2605"
-				}
-				return "\u2606"
-			}))}
+		}
+		glyphItems := []h.Item{cStarGlyph.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+			if lit(t) {
+				return "\u2605"
+			}
+			return "\u2606"
+		})}
+		if n <= 12 {
+			glyphItems = append(glyphItems, feedback.Change(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) >= i }, "scale"))
+		}
+		star = append(star, h.Span(glyphItems...))
 		star = append(star, o.disabledItems()...)
 		stars = append(stars, h.Button(star...))
 	}
@@ -181,7 +187,7 @@ func Rating(ctx context.Context, o RatingOpts) h.Node {
 			h.BindBoolAttr("hidden", func(t *rx.Track) bool { return o.Value.Get(t) == 0 || locked(t) }),
 			h.T("\u00d7")))
 	}
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), false)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Span(label...), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), false)
 }
 
 var (

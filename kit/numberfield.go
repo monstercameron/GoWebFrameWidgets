@@ -261,7 +261,7 @@ func NumberField(ctx context.Context, o NumberFieldOpts) h.Node {
 	if !o.Unit.Zero() {
 		row = append(row, h.Span(ds.Muted, cText.Sheet(), o.Unit.Node(ctx)))
 	}
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(row...), descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
 }
 
 func roundNumber(v float64, precision int, mode NumberRounding) float64 {

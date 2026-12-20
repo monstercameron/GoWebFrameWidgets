@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -152,6 +153,6 @@ func TransferList(ctx context.Context, o TransferListOpts) h.Node {
 	buttons := h.Div(kit.Button(ctx, kit.ButtonOpts{Common: leftCommon, Label: o.MoveRight, Variant: kit.Secondary, OnClick: func() { move(true) }}),
 		kit.Button(ctx, kit.ButtonOpts{Common: rightCommon, Label: o.MoveLeft, Variant: kit.Secondary, OnClick: func() { move(false) }}))
 	items := box(ctx, o.Common, id, transferListSheet.Sheet())
-	items = append(items, left, buttons, right, h.Span(h.Role("status"), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return status.Get(t) })), hint(ctx, o.Common, id))
+	items = append(items, left, buttons, right, h.Span(feedback.Change(o.Common, func(t *rx.Track) int { return len(o.Value.Get(t)) }, "fade"), h.Role("status"), h.Aria("live", "polite"), h.Text(func(t *rx.Track) string { return status.Get(t) })), hint(ctx, o.Common, id))
 	return o.Themed(h.Div(items...), true)
 }

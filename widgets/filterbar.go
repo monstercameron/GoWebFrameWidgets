@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/internal/query"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
@@ -313,7 +314,10 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		}
 		root = append(root, h.Div(views...))
 	}
-	root = append(root, h.Div(filterBarRow.Sheet(), h.Span(ds.Muted, h.Text(func(t *rx.Track) string {
+	root = append(root, h.Div(filterBarRow.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool {
+		s := stateGet(t)
+		return s.Query != "" || len(s.Choices) > 0
+	}, "fade"), h.Span(ds.Muted, h.Text(func(t *rx.Track) string {
 		s := stateGet(t)
 		n := len(s.Choices)
 		if s.Query != "" {

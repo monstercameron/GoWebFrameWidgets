@@ -9,6 +9,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ChipOpts parameterises Chip.
@@ -87,7 +88,7 @@ func Chip(ctx context.Context, o ChipOpts) h.Node {
 	wrap := append([]h.Item{cChip.Sheet(), h.ID(id), o.SizeAttr()}, o.disabledItems()...)
 	if o.Selected != nil {
 		sel := o.Selected
-		wrap = append(wrap, h.BindAttr("data-selected", func(t *rx.Track) string { return cbState(sel.Get(t)) }))
+		wrap = append(wrap, feedback.Change(o.Common, sel.Get, "scale"), h.BindAttr("data-selected", func(t *rx.Track) string { return cbState(sel.Get(t)) }))
 	}
 	if o.Tone != "" {
 		wrap = append(wrap, h.Attr("data-tone", string(o.Tone)))

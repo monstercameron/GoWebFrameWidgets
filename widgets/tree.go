@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
-	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -250,7 +249,7 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 			}
 			li := []h.Item{h.Role("none"), h.Div(append(row, h.Ref(ref), h.Span(grow.Sheet(), n.Label.Node(ctx)))...)}
 			if len(n.Children) > 0 {
-				li = append(li, anim.If(open, o.Transition(anim.Collapse(anim.WithDistance(int(ds.Pixels("--fw-motion-collapse-sm"))))), func(ctx context.Context) h.Node {
+				li = append(li, reveal(open, o.Common, func(ctx context.Context) h.Node {
 					group := []h.Item{treeGroup.Sheet(), h.Role("group"), h.Attr("data-guides", guides)}
 					if o.Indent != TreeIndentDefault {
 						group = append(group, h.Attr("data-indent", strconv.Itoa(int(o.Indent))))

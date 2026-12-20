@@ -126,7 +126,7 @@ func (o MultiSelectOpts) static(ctx context.Context, state *multiState) h.Node {
 	common = append(common, o.disabledItems()...)
 	common = append(common, o.Attrs...)
 	control := rebuildOnLocale(ctx, func(ctx context.Context) h.Node { return o.build(ctx, common, state) })
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)}, o.MotionItems()...)...), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
 }
 
 func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, state *multiState) h.Node {
@@ -205,7 +205,7 @@ func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, state *mult
 		}
 		return set
 	})
-	list := &comboList{cb: cb, multi: true, noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options,
+	list := &comboList{common: o.Common, cb: cb, multi: true, noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options,
 		retry:  func() { emit(o.OnInput, cb.QuerySignal().Peek()) },
 		chosen: func(t *rx.Track, v string) bool { return selected.Get(t)[v] }}
 	query := cb.QuerySignal()

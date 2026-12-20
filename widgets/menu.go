@@ -177,7 +177,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 	// even when its computed transform is none (Werks #118). Play movement
 	// with backwards fill and let Presence own a non-transforming exit.
 	var entrance anim.Transition
-	if len(tr.Enter) > 0 && tr.Enter[0]["transform"] != "" {
+	if len(tr.Enter) > 0 && (tr.Enter[0]["transform"] != "" || tr.Enter[0]["translate"] != "" || tr.Enter[0]["scale"] != "") {
 		entrance = tr
 		tr.Enter = nil
 		tr.Exit = ds.FadeTrans.Exit
@@ -327,10 +327,10 @@ func submenuPlacement() a11y.Placement {
 // arrows, Home, End, type-ahead and Escape.
 func Menu(ctx context.Context, o MenuOpts) h.Node {
 	o.ID = o.ElementID(ctx, "menu")
-	return perLocale(ctx, func(ctx context.Context) h.Node { return menu(ctx, o) })
+	return perLocale(ctx, func(ctx context.Context) h.Node { return menu(ctx, o, o.Motion) })
 }
 
-func menu(ctx context.Context, o MenuOpts) h.Node {
+func menu(ctx context.Context, o MenuOpts, triggerMotion kit.Motion) h.Node {
 	if ds.Dev {
 		p := entryProblems(o.Items)
 		if o.Label.Zero() && o.AriaLabel.Zero() {
@@ -344,7 +344,7 @@ func menu(ctx context.Context, o MenuOpts) h.Node {
 	menu := a11y.NewMenu(ctx, a11y.MenuOptions{TriggerID: o.TriggerID, Items: items, Loop: &loop, OnOpenChange: o.OnOpenChange})
 	anchor := &h.ElRef{}
 	opts := kit.ButtonOpts{
-		Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: o.Motion, Attrs: append([]h.Item{menu.Trigger(), h.Data("menu", id)}, o.Attrs...)},
+		Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: triggerMotion, Attrs: append([]h.Item{menu.Trigger(), h.Data("menu", id)}, o.Attrs...)},
 		Label:  o.Label, Icon: o.Icon, Leading: o.Leading, IconOnly: o.IconOnly, Variant: o.Variant,
 	}
 	if o.Icon == "" && o.Leading == nil && !o.NoCaret && !o.IconOnly {

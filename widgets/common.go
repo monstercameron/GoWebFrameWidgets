@@ -114,12 +114,18 @@ func actions(ctx context.Context, list []Action, c kit.Common, close func(), rep
 
 // inner is what the controls inside a widget inherit from it.
 func inner(c kit.Common) kit.Common {
-	return kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: c.Disabled}
+	motion := kit.Motion{Speed: c.Motion.Speed}
+	// Nested controls inherit timing and opt-out, never the parent's
+	// entrance or replay trigger.
+	if c.Motion.Preset == kit.MotionNone {
+		motion.Preset = kit.MotionNone
+	}
+	return kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: c.Disabled, Motion: motion}
 }
 
 // smaller is inner for the secondary buttons of a surface, such as close.
 func smaller(c kit.Common) kit.Common {
-	return kit.Common{Size: kit.SizeSm, Disabled: c.Disabled}
+	return kit.Common{Size: kit.SizeSm, Disabled: c.Disabled, Motion: inner(c).Motion}
 }
 
 // box is the attributes every widget's outer element carries.

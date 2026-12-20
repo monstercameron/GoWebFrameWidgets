@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
@@ -38,7 +39,7 @@ const (
 	MotionSlow   MotionSpeed = "slow"
 )
 
-// Motion configures a component's appearance and built-in transitions.
+// Motion configures a component's state changes, entrance and built-in transitions.
 // With an explicit effect, changing Replay plays it again on the mounted
 // element without replacing it or resetting form, focus or selection state.
 type Motion struct {
@@ -106,6 +107,20 @@ func (c Common) MotionItems() []h.Item {
 	}
 }
 
+// Non-replaced inline boxes ignore transforms. Keep normal text wrapping
+// unless the selected effect actually needs a transformable box.
+var inlineMotion = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.AttrSel("[data-motion]", css.Decls("display: inline-block; max-width: 100%")))
+}}
+
+func (c Common) inlineMotionItems() []h.Item {
+	items := c.MotionItems()
+	if len(items) != 0 && c.Motion.Preset != MotionFade {
+		items = append(items, inlineMotion.Sheet())
+	}
+	return items
+}
+
 func (m Motion) mount(ctx context.Context, el *h.ElRef) {
 	reduced := anim.MotionPreference(ctx)
 	var current *graphics.AnimationHandle
@@ -133,6 +148,12 @@ func (m Motion) mount(ctx context.Context, el *h.ElRef) {
 		}
 		stop()
 		tr := ds.MotionTransition(string(m.Preset), m.duration(ds.Duration("--fw-duration-base")))
-		current = graphics.Animate(el, tr.Enter, graphics.AnimOptions{Duration: tr.Duration, Easing: tr.Easing, Fill: "backwards"})
+		// Reveal the content early enough to see its travel. The middle
+		// keyframe only affects opacity so the transform stays continuous.
+		frames := tr.Enter
+		if m.Preset != MotionFade {
+			frames = []graphics.Keyframe{tr.Enter[0], {"opacity": "1"}, tr.Enter[1]}
+		}
+		current = graphics.Animate(el, frames, graphics.AnimOptions{Duration: tr.Duration, Easing: tr.Easing, Fill: "backwards"})
 	})
 }

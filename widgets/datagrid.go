@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -42,6 +43,11 @@ var dataGridCell = ds.Lazy{Build: func() css.Sheet {
 }}
 var dataGridInput = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("width: 100%; min-width: var(--fw-size-col-cell); padding: var(--fw-space-xs); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); color: var(--fw-fg); background: var(--fw-bg)"), ds.FocusRing, css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red); background: var(--fw-surface-alt)")))
+}}
+var dataGridSort = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: inline-block; padding-inline-start: var(--fw-space-2xs); color: var(--fw-muted); transform: rotate(var(--w-sort-turn, 0deg))"),
+		motion(css.Transition("var(--fw-transition-transform), var(--fw-transition-color)")),
+		css.AttrSel(`[data-active="true"]`, css.Decls("color: var(--fw-blue); --w-sort-turn: calc(4 * var(--fw-motion-turn))")))
 }}
 
 // DataGrid edits keyed records, preserving drafts and validation through sorting.
@@ -79,7 +85,8 @@ func DataGrid[T any](ctx context.Context, o DataGridOpts[T]) h.Node {
 			} else {
 				o.SortBy.Set(c.ID)
 			}
-		}), c.Label.Node(ctx))))
+		}), c.Label.Node(ctx), h.Span(dataGridSort.Sheet(), feedback.Change(o.Common, func(t *rx.Track) bool { return o.SortBy.Get(t) == c.ID }, "fade"), h.Aria("hidden", "true"),
+			h.BindAttr("data-active", flag(func(t *rx.Track) bool { return o.SortBy.Get(t) == c.ID })), h.T("↓")))))
 	}
 	gridItems = append(gridItems, h.Div(h.Attr("role", "rowgroup"), h.Div(head...)), h.Div(h.Attr("role", "rowgroup"), h.ForSlice(rows, func(row T) string { return o.Key(row) }, func(a, b T) bool { return o.Key(a) == o.Key(b) }, func(ctx context.Context, item rx.Read[T], _ rx.Read[int]) h.Node {
 		row := item.Peek()

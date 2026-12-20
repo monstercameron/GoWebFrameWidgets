@@ -173,7 +173,7 @@ func DurationField(ctx context.Context, o DurationFieldOpts) h.Node {
 	if o.Error.Zero() {
 		err = Msg("kit.duration.invalid")
 	}
-	children = append(children, descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, err))
+	children = append(children, descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, err, o.Common))
 	children = append(children, o.MotionItems()...)
 	return o.Themed(h.Div(children...), true)
 }

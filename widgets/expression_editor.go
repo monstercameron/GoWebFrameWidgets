@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -283,7 +284,7 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 			}
 			return out
 		}
-		items = append(items, h.Div(h.Role("group"), diagnosticsLabel.Attr(ctx, "aria-label"), h.ForSlice(rows, func(d diagnosticRow) int { return d.index }, func(a, b diagnosticRow) bool { return false }, func(ctx context.Context, row rx.Read[diagnosticRow], _ rx.Read[int]) h.Node {
+		items = append(items, h.Div(feedback.Enter(o.Common, func(t *rx.Track) bool { return len(o.Diagnostics(t)) > 0 }, "fade"), h.Role("group"), diagnosticsLabel.Attr(ctx, "aria-label"), h.ForSlice(rows, func(d diagnosticRow) int { return d.index }, func(a, b diagnosticRow) bool { return false }, func(ctx context.Context, row rx.Read[diagnosticRow], _ rx.Read[int]) h.Node {
 			return h.Button(expressionDiag.Sheet(), h.Type("button"), h.DisabledIf(o.IsDisabled), h.Click(func() {
 				if o.IsDisabled(rx.Untracked()) {
 					return

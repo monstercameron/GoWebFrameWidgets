@@ -12,7 +12,7 @@ var commonRef = []refRow{
 	{"Size", "kit.Size", "SizeMd", "SizeSm, SizeMd or SizeLg.", "size"},
 	{"SizeFn", "rx.Getter[string]", "nil", "Reactive size; overrides Size.", ""},
 	{"Disabled", "rx.Getter[bool]", "nil (enabled)", "Reactive disabled state.", ""},
-	{"Motion", "kit.Motion", "kit.Motion{}", "Configure entrance and built-in transitions. The zero value preserves the usual behavior.", "motion"},
+	{"Motion", "kit.Motion", "kit.Motion{}", "Configure interaction feedback and optional entrance effects. Use the control to see state changes. Replay repeats the entrance.", "motion"},
 	{"Motion.Preset", "kit.MotionPreset", "kit.MotionDefault", "MotionDefault, MotionNone, MotionFade, MotionScale, MotionRise, MotionDrop, MotionLeft or MotionRight.", "motion"},
 	{"Motion.Replay", "rx.Getter[int]", "nil", "Change this value to replay an explicit preset on a mounted element without rebuilding it.", ""},
 	{"Motion.Speed", "kit.MotionSpeed", "kit.MotionNormal", "MotionNormal, MotionFast or MotionSlow.", "motionSpeed"},

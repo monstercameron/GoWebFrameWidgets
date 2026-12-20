@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -291,7 +292,7 @@ func RuleBuilder(ctx context.Context, o RuleBuilderOpts) h.Node {
 			o.OnCancel()
 		}
 	}})
-	root := append(o.MotionItems(), ruleBuilderStyle.Sheet(), o.SizeAttr(), h.ID(o.ElementID(ctx, "rule")), h.Role("group"))
+	root := append(o.MotionItems(), ruleBuilderStyle.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return len(issues.Get(t)) > 0 }, "fade"), o.SizeAttr(), h.ID(o.ElementID(ctx, "rule")), h.Role("group"))
 	root = append(root, o.Attrs...)
 	if !o.Label.Zero() {
 		root = append(root, o.Label.Attr(ctx, "aria-label"))

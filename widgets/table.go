@@ -13,6 +13,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/virtual"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -468,7 +469,7 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 				st := order.State(rx.Untracked())
 				o.OnSort(st.Column, st.Dir == virtual.SortDesc)
 			}
-		}), c.Title.Node(ctx), h.Span(sortMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+		}), c.Title.Node(ctx), h.Span(sortMark.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return order.State(t).Column == c.ID }, "fade"), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 			if order.State(t).Column != c.ID {
 				return "\u2195"
 			}

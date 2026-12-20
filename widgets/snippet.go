@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -80,7 +81,7 @@ func (c *copier) status(ctx context.Context, common kit.Common, note, failureNot
 			failureNote = kit.Msg("wg.copyfail")
 		}
 		success, failure := note.Getter(ctx), failureNote.Getter(ctx)
-		return h.P(hintStyle.Sheet(), h.Role("status"), h.Text(func(t *rx.Track) string {
+		return h.P(hintStyle.Sheet(), feedback.Change(common, c.state.Get, "fade"), h.Role("status"), h.Text(func(t *rx.Track) string {
 			if c.state.Get(t) == "failed" {
 				return failure(t)
 			}

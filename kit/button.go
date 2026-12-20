@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
 // ---- Button ----------------------------------------------------------------
@@ -264,6 +265,12 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	}
 
 	// Activation: debounce, the confirm step, long-press suppression, effect, handler.
+	// Preserve explicit ClickFX. A configured preset otherwise acknowledges
+	// accepted actions on the label, keeping the hit area stationary.
+	var activation *rx.Signal[int]
+	if o.ClickFX == ClickNone && o.Motion.Preset != MotionDefault && o.Motion.Preset != MotionNone && o.OnClick != nil {
+		activation = rx.New(0)
+	}
 	var lastClick time.Time
 	longFired := false
 	var cancelConfirm, cancelLong func()
@@ -297,7 +304,11 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 		}
 		confirming.Set(false)
 		if o.Motion.Preset != MotionNone && !reduced(rx.Untracked()) {
-			playClick(o.ClickFX, &ref)
+			if activation != nil {
+				activation.Set(activation.Peek() + 1)
+			} else {
+				playClick(o.ClickFX, &ref)
+			}
 		}
 		if o.OnClick != nil {
 			o.OnClick()
@@ -350,11 +361,19 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	// Content: indicator or icon, label, badge, shortcut.
 	var lead, trail []h.Item
 	hasIcon := o.Icon != "" || o.Leading != nil
+	var actionEffect h.Item
+	if activation != nil {
+		actionEffect = feedback.Change(o.Common, activation.Get, "scale")
+	}
 	icon := func() h.Node {
-		if o.Leading != nil {
-			return h.Span(h.Aria("hidden", "true"), o.Leading(ctx))
+		var iconEffect h.Item
+		if o.IconOnly {
+			iconEffect = actionEffect
 		}
-		return h.Span(h.Aria("hidden", "true"), h.T(o.Icon))
+		if o.Leading != nil {
+			return h.Span(iconEffect, h.Aria("hidden", "true"), o.Leading(ctx))
+		}
+		return h.Span(iconEffect, h.Aria("hidden", "true"), h.T(o.Icon))
 	}
 	busy := o.Busy
 	if busy != nil && o.Spinner != SpinnerNone {
@@ -381,7 +400,19 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 		label, confirm := o.Label.Getter(ctx), o.ConfirmLabel.Getter(ctx)
 		busyLabel := o.BusyLabel.Getter(ctx)
 		hasBusy, hasConfirm := busy != nil && !o.BusyLabel.Zero(), !o.ConfirmLabel.Zero()
-		items = append(items, h.Span(cText.Sheet(), h.Text(func(t *rx.Track) string {
+		labelItems := []h.Item{cText.Sheet(), actionEffect}
+		if hasBusy || hasConfirm {
+			labelItems = append(labelItems, feedback.Change(o.Common, func(t *rx.Track) int {
+				if hasBusy && busy(t) {
+					return 2
+				}
+				if hasConfirm && confirming.Get(t) {
+					return 1
+				}
+				return 0
+			}, "fade"))
+		}
+		items = append(items, h.Span(append(labelItems, h.Text(func(t *rx.Track) string {
 			if hasBusy && busy(t) {
 				return busyLabel(t)
 			}
@@ -389,7 +420,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				return confirm(t)
 			}
 			return label(t)
-		})))
+		}))...))
 		if !o.Badge.Zero() {
 			items = append(items, h.Span(btnBadge.Sheet(), o.Badge.Node(ctx)))
 		}

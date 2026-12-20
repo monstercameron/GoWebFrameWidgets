@@ -6,11 +6,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -261,7 +263,7 @@ func TreeSelect(ctx context.Context, o TreeSelectOpts) h.Node {
 			}, func(context.Context) h.Node { return h.Span() })
 			entry := []h.Item{row}
 			if hasChildren {
-				entry = append(entry, h.Button(h.Type("button"), h.Aria("label", item.Label.Resolve(ctx)), h.BindAttr("aria-expanded", func(t *rx.Track) string { return flag(rx.Const(isExpanded(t)))(t) }), h.On("click", func(e h.Event) {
+				entry = append(entry, h.Button(h.Type("button"), feedback.Change(o.Common, isExpanded, "scale"), h.Aria("label", item.Label.Resolve(ctx)), h.BindAttr("aria-expanded", func(t *rx.Track) string { return flag(rx.Const(isExpanded(t)))(t) }), h.On("click", func(e h.Event) {
 					e.StopPropagation()
 					toggleBranch(item.ID)
 				}), h.T("⌄")), h.IfElse(func(t *rx.Track) bool {
@@ -283,8 +285,8 @@ func TreeSelect(ctx context.Context, o TreeSelectOpts) h.Node {
 		}
 		return out
 	}
-	panel := h.IfElse(open.Get, func(context.Context) h.Node {
-		search := kit.SearchField(ctx, kit.SearchFieldOpts{Common: o.Common, Label: o.Label, Value: query, OnInput: func(string) { createError.Set(false) }})
+	panel := anim.Presence(open.Get, o.Transition(ds.FadeTrans), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
+		search := kit.SearchField(ctx, kit.SearchFieldOpts{Common: kit.Common{ID: id + "-search", Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Mode: o.Mode}, Label: o.Label, Value: query, OnInput: func(string) { createError.Set(false) }})
 		content := []h.Item{search, h.Div(append([]h.Item{h.Role("tree")}, rows(o.Nodes, nil, false)...)...)}
 		if o.OnCreate != nil && !o.CreateLabel.Zero() {
 			content = append(content, h.Button(h.Type("button"), o.CreateLabel.Attr(ctx, "aria-label"), h.On("click", func(h.Event) {
@@ -334,24 +336,25 @@ func TreeSelect(ctx context.Context, o TreeSelectOpts) h.Node {
 				trigger.Focus()
 			}), o.CreateLabel.Node(ctx)))
 			if !o.DuplicateLabel.Zero() {
-				content = append(content, h.IfElse(createError.Get, func(context.Context) h.Node { return h.P(h.Role("alert"), o.DuplicateLabel.Node(ctx)) }, func(context.Context) h.Node { return h.Span() }))
+				content = append(content, anim.IfInOut(createError.Get, o.Transition(ds.FadeTrans), anim.Transition{}, func(context.Context) h.Node { return h.P(h.Role("alert"), o.DuplicateLabel.Node(ctx)) }))
 			}
 		}
 		if !o.ClearLabel.Zero() {
 			content = append(content, h.Button(h.Type("button"), h.On("click", func(h.Event) { change([]string{}) }), o.ClearLabel.Node(ctx)))
 		}
-		return h.Div(append([]h.Item{treeSelectPanel.Sheet(), h.ID(panelID), h.OnKeyDown(func(e h.Event) {
+		return h.Div(append([]h.Item{treeSelectPanel.Sheet(), h.ID(panelID), h.BindBoolAttr("inert", func(t *rx.Track) bool { return phase.Get(t) == anim.PhaseExiting }), h.OnKeyDown(func(e h.Event) {
 			if e.Key() == "Escape" {
 				e.PreventDefault()
 				open.Set(false)
 				trigger.Focus()
 			}
 		})}, content...)...)
-	}, func(context.Context) h.Node { return h.Span() })
+	})
+	summary := rx.NewMemo(ctx, selectedText)
 	triggerCommon := o.Common
 	triggerCommon.ID = ""
-	triggerCommon.Attrs = append(triggerCommon.Attrs, h.Ref(trigger), o.Label.Attr(ctx, "aria-label"), h.Aria("haspopup", "tree"), h.ID(id), h.Attr("aria-controls", panelID), h.BindAttr("aria-expanded", flag(open.Get)))
-	triggerButton := kit.Button(ctx, kit.ButtonOpts{Common: triggerCommon, Label: kit.Fn(selectedText), Variant: kit.Outline, OnClick: func() { open.Set(!open.Peek()) }, Events: kit.ButtonEvents{OnKeyDown: func(e h.Event) {
+	triggerCommon.Attrs = append(triggerCommon.Attrs, feedback.Change(o.Common, summary.Get, "fade"), h.Ref(trigger), o.Label.Attr(ctx, "aria-label"), h.Aria("haspopup", "tree"), h.ID(id), h.Attr("aria-controls", panelID), h.BindAttr("aria-expanded", flag(open.Get)))
+	triggerButton := kit.Button(ctx, kit.ButtonOpts{Common: triggerCommon, Label: kit.Fn(summary.Get), Variant: kit.Outline, OnClick: func() { open.Set(!open.Peek()) }, Events: kit.ButtonEvents{OnKeyDown: func(e h.Event) {
 		if e.Key() == "Escape" {
 			open.Set(false)
 			trigger.Focus()

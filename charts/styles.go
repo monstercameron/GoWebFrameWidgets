@@ -24,7 +24,11 @@ func seriesRules() []css.Rule {
 
 var (
 	chFigure = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; margin: 0; font-family: var(--fw-font-body); color: var(--fw-fg)"))
+		return css.Style(css.Decls("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; margin: 0; font-family: var(--fw-font-body); color: var(--fw-fg); --ch-time: 0s"),
+			css.Media("(prefers-reduced-motion: no-preference)",
+				css.AttrSel(`[data-chart-motion="normal"]`, css.Decls("--ch-time: var(--fw-duration-base)")),
+				css.AttrSel(`[data-chart-motion="fast"]`, css.Decls("--ch-time: var(--fw-duration-fast)")),
+				css.AttrSel(`[data-chart-motion="slow"]`, css.Decls("--ch-time: var(--fw-duration-slow)"))))
 	}}
 	chCaption = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"))
@@ -50,7 +54,7 @@ var (
 		return css.Style(css.Decls("display: block; width: 100%; height: auto; max-width: 100%; user-select: none; direction: ltr; font-family: var(--fw-font-body)"), css.AttrSel(`[data-enter="true"]`, css.Decls("animation: var(--fw-anim-fade)")), ds.Calm())
 	}}
 	chSwatch = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("order: -1; flex: none; width: var(--fw-space-md); height: var(--fw-space-md); overflow: visible"),
+		return css.Style(css.Decls("order: -1; flex: none; width: var(--fw-space-md); height: var(--fw-space-md); overflow: visible; transition: opacity var(--ch-time) var(--fw-ease)"),
 			css.AttrSel(`[data-off="true"]`, css.Decls("opacity: var(--fw-opacity-hint)")))
 	}}
 	chDefs = ds.Lazy{Build: func() css.Sheet {
@@ -90,7 +94,7 @@ var (
 			css.AttrSel(`[data-fill="2"]`, css.Decls("fill-opacity: var(--fw-chart-fill-strong)")))
 	}}
 	chSolid = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--s); stroke: var(--fw-bg); stroke-width: var(--fw-border-width); stroke-linejoin: round"),
+		return css.Style(css.Decls("fill: var(--s); stroke: var(--fw-bg); stroke-width: var(--fw-border-width); stroke-linejoin: round; transition: stroke var(--ch-time) var(--fw-ease), stroke-width var(--ch-time) var(--fw-ease)"),
 			css.AttrSel(`[data-selected="true"]`, css.Decls("stroke: var(--fw-focus); stroke-width: var(--fw-border-width-strong)")))
 	}}
 	chPoly = ds.Lazy{Build: func() css.Sheet {
@@ -100,7 +104,7 @@ var (
 		return css.Style(css.Decls("stroke: none; opacity: var(--fw-chart-hatch); pointer-events: none"))
 	}}
 	chMark = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--s); stroke: var(--fw-bg); stroke-width: var(--fw-border-width); opacity: var(--fw-chart-marker)"), css.AttrSel(`[data-on="true"]`, css.Decls("opacity: 1")))
+		return css.Style(css.Decls("fill: var(--s); stroke: var(--fw-bg); stroke-width: var(--fw-border-width); opacity: var(--fw-chart-marker); transition: opacity var(--ch-time) var(--fw-ease)"), css.AttrSel(`[data-on="true"]`, css.Decls("opacity: 1")))
 	}}
 	chRef = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("stroke: var(--fw-chart-ref); stroke-width: var(--fw-border-width-strong); stroke-dasharray: var(--fw-chart-ref-dash); fill: none"))
@@ -111,7 +115,7 @@ var (
 	}}
 
 	chLayer = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("pointer-events: none; visibility: hidden"), css.AttrSel(`[data-on="true"]`, css.Decls("visibility: visible")))
+		return css.Style(css.Decls("pointer-events: none; opacity: 0; transform-box: fill-box; transform-origin: center"), css.AttrSel(`[data-on="true"]`, css.Decls("opacity: 1")))
 	}}
 	chCross = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("stroke: var(--fw-chart-axis); stroke-width: var(--fw-border-width); fill: none"))

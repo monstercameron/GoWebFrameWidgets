@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -369,7 +370,7 @@ func ReviewQueue(ctx context.Context, o ReviewQueueOpts) h.Node {
 		rows = append(rows, h.Li(h.Role("presentation"), kit.Msg("wg.nodata").Node(ctx)))
 	}
 
-	detail := h.Div(reviewQueueCard.Sheet(), h.Key(active.Get, func(ctx context.Context, key string) h.Node {
+	detail := h.Div(reviewQueueCard.Sheet(), feedback.Change(o.Common, active.Get, "fade"), h.Key(active.Get, func(ctx context.Context, key string) h.Node {
 		i, ok := byID[key]
 		if !ok {
 			return h.Fragment()
