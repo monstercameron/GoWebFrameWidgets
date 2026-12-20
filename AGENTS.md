@@ -581,14 +581,14 @@ GOOS=js GOARCH=wasm GOEXPERIMENT=nojsonv2 go build -tags production -trimpath "-
 - **Client WebAssembly:** at most **7.5 MiB raw and 2.0 MiB gzipped**
   (7.14 MiB and 1.84 MiB at v0.10.0). A change that grows it by more than
   100 KB says why in its commit message.
-- **Over budget now:** the demo app renders every control, widget and chart
-  with its lab, so at v0.11.0 the client is 12.77 MiB raw and 3.03 MiB gzipped
-  (9.18 and 2.28 at v0.10.0, before the new controls, widgets and charts).
-  Raising the limit or trimming the showcase is not yet decided.
+- **Over budget now.** The complete development catalogue built for release
+  with Go 1.27 weighs 13.97 MiB raw and 3.27 MiB gzip. Filtered links defer
+  unmatched previews. That reduces HTML and startup work but leaves the
+  binary unchanged.
 - **What an application pays:** every component sheet is a `ds.Lazy`, so the
   linker drops the style of any component an application does not render.
   Adding the tokens, a `kit.Button` and a `widgets.Tabs` to an existing app
-  costs about 151 KB. Keep it that way: a package-level sheet must stay lazy
+  added about 210 KB gzip in a minimal Go 1.27 sample. A package-level sheet must stay lazy
   (`lazy_test.go`), and a `ds` table or catalogue entry costs every
   application, so keep them short.
 - **Runtime:** no work per animation frame outside `anim`; lists are keyed;
@@ -610,6 +610,8 @@ go vet ./...                                 # host (the server renders natively
 GOOS=js GOARCH=wasm go vet ./...
 GOOS=js GOARCH=wasm go build ./...
 go test ./...
+go test -race ./...                          # on race-supported platforms
+go test -tags production ./...
 fw vet                                       # only the audited FW-VET-RAW-CSS findings
 fw doclint                                   # prints nothing
 ```
@@ -625,6 +627,9 @@ Then, for anything visible, in a real browser (`fw dev`):
 
 Check the size budget ([section 14](#14-performance-budgets)) when the change adds
 code or a dependency.
+
+The browser suite in `tests/browser` uses isolated Node dependencies. See
+the README for installation, server selection and the Chromium checks.
 
 CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the commands
 above and publishes `main` to GitHub Pages. That build is static and routes in

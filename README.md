@@ -244,10 +244,11 @@ and languages. A separate mobile axe scan checks WCAG 2.1 A/AA rules.
 Manual assistive technology testing remains necessary.
 
 The full showcase currently exceeds its 7.5 MiB raw and 2 MiB gzip targets
-(about 13.9 MiB raw and 3.25 MiB gzip with Go 1.27). Filtered URLs defer
+(about 13.97 MiB raw and 3.27 MiB gzip with Go 1.27). Filtered URLs defer
 unmatched previews until they first become visible. The full demo binary
-still downloads on every route. Apps that import individual components can
-omit the lab code entirely.
+still downloads on first visit to any route. A separate Go 1.27 test app
+with the design tokens, a Button and two Tabs measured 4.69 MiB raw and
+1.29 MiB gzip, including the framework.
 
 The full definition of done, including the browser checks, is in
 [AGENTS.md](AGENTS.md#15-definition-of-done).
