@@ -36,6 +36,10 @@ func place(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth b
 }
 
 func placeOffset(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string) []h.Item {
+	return positionPopup(ctx, anchor, at, matchWidth, offset, false)
+}
+
+func positionPopup(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string, menu bool) []h.Item {
 	if !validOverlayOffset(offset) {
 		offset = "--fw-space-2xs"
 	}
@@ -44,7 +48,13 @@ func placeOffset(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchW
 		Placement: mirrored(ctx, at), Offset: ds.Pixels(offset), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true,
 	})
 	width := rx.New(0.0)
-	items := []h.Item{h.Ref(popup), pos.Style(), h.OnMount(func(context.Context, *h.ElRef) {
+	style := pos.Style()
+	if menu {
+		// A transform makes a scrolling menu the containing block for its
+		// fixed submenus and clips them. Keep the viewport as their origin.
+		style = h.Items(css.BindPx("--w-menu-x", pos.X), css.BindPx("--w-menu-y", pos.Y))
+	}
+	items := []h.Item{h.Ref(popup), style, h.OnMount(func(context.Context, *h.ElRef) {
 		if matchWidth {
 			width.Set(anchor.BoundingRect().Width)
 		}

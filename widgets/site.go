@@ -475,11 +475,6 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	items := append(box(ctx, o.Common, id, shellStyle.Sheet()),
 		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-skip", Attrs: []h.Item{shellSkip.Sheet()}}, Label: skip, OnClick: func() { main.Focus() }}))
 	header := content(ctx, o.Header)
-	if o.Side != nil && o.NarrowSide == NarrowSideDrawer {
-		items = append(items, h.Div(header, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-side-trigger", AriaLabel: sideLabel, Attrs: []h.Item{shellSideTrigger.Sheet(), h.Ref(&sideTrigger), h.Attr("aria-controls", id+"-side-drawer"), h.BindAttr("aria-expanded", flag(sideOpen.Get))}}, Label: sideLabel, OnClick: func() { sideOpen.Set(!sideOpen.Peek()) }})))
-	} else {
-		items = append(items, header)
-	}
 	body := []h.Item{shellBody.Sheet(), h.Attr("data-narrow-side", string(o.NarrowSide)), h.Attr("data-side-position", string(o.SidePosition))}
 	if o.Side != nil {
 		if o.NarrowSide == NarrowSideDrawer {
@@ -495,7 +490,13 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 				isOpen := sideOpen.Get(t)
 				if lastOpen && !isOpen {
 					if wide(t) {
-						main.Focus()
+						// The modal trap restores its previous focus on close.
+						// Wait until it releases the rest of the page.
+						rx.AfterCommit(ctx, func() {
+							if !sideOpen.Peek() {
+								main.Focus()
+							}
+						})
 					} else {
 						sideTrigger.Focus()
 					}
@@ -506,11 +507,20 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 			if o.SidePosition == SideEnd {
 				edge = EdgeEnd
 			}
-			body = append(body, Drawer(ctx, DrawerOpts{SurfaceOpts: SurfaceOpts{Common: kit.Common{ID: id + "-side-drawer", Mode: o.Common.Mode, AriaLabel: sideLabel}, Open: sideOpen, Title: sideLabel, Body: o.Side}, Edge: edge}))
+			panel, panelID := drawer(ctx, DrawerOpts{SurfaceOpts: SurfaceOpts{Common: kit.Common{ID: id + "-side-drawer", Mode: o.Common.Mode, AriaLabel: sideLabel}, Open: sideOpen, Title: sideLabel, Body: o.Side}, Edge: edge})
+			body = append(body, panel)
+			header = h.Div(header, kit.Button(ctx, kit.ButtonOpts{
+				Common: kit.Common{ID: id + "-side-trigger", AriaLabel: sideLabel, Attrs: []h.Item{
+					shellSideTrigger.Sheet(), h.Ref(&sideTrigger), h.Aria("controls", panelID), h.Aria("haspopup", "dialog"),
+					h.BindAttr("aria-expanded", flag(sideOpen.Get)),
+				}},
+				Label: sideLabel, OnClick: func() { sideOpen.Set(!sideOpen.Peek()) },
+			}))
 		} else {
 			body = append(body, h.Div(shellSide.Sheet(), h.Attr("data-side-position", string(o.SidePosition)), o.Side(ctx)))
 		}
 	}
+	items = append(items, header)
 	tag := "main"
 	if o.Embedded {
 		tag = "div"

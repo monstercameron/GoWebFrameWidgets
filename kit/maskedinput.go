@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -29,33 +30,55 @@ func MaskedInput(ctx context.Context, o MaskedInputOpts) h.Node {
 		o.Value = rx.New("")
 	}
 	id := o.ElementID(ctx, "masked")
-	raw := func(s string) string {
-		var b strings.Builder
-		for _, r := range s {
-			if unicode.IsDigit(r) || unicode.IsLetter(r) {
-				b.WriteRune(r)
-			}
-		}
-		return b.String()
-	}
-	format := func(s string) string {
-		return maskedFormat(o.Mask, raw(s))
-	}
 	label := []h.Item{cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)}
-	completed := maskComplete(o.Mask, o.Value.Peek())
-	items := []h.Item{cInput.Sheet(), h.ID(id), o.SizeAttr(), h.Type("text"), h.BindValueFn(func(t *rx.Track) string { return format(o.Value.Get(t)) }, func(s string) {
-		v := maskedValue(o.Mask, raw(s))
-		o.Value.Set(v)
-		emit(o.OnInput, v)
-		full := maskComplete(o.Mask, v)
-		if full && !completed {
-			emit(o.OnComplete, v)
+	ref := &h.ElRef{}
+	// Reapply formatting even when a rejected keystroke leaves the raw
+	// signal unchanged. During IME composition the browser owns the draft.
+	display := rx.NewEqual("", func(a, b string) bool { return false })
+	rx.WatchSync(ctx, func(t *rx.Track) { display.Set(maskedFormat(o.Mask, o.Value.Get(t))) })
+	composing := false
+	edit := func(e h.Event) {
+		if composing || e.IsComposing() {
+			return
 		}
-		completed = full
-	}), h.Attr("inputmode", maskInputMode(o.Mask)), h.Attr("dir", "ltr"), h.AutoComplete("off"), h.Attr("spellcheck", "false"), h.Name(o.Name)}
-	if o.Name == "" {
-		items = items[:len(items)-1]
+		value := e.Value()
+		sel, ok := ref.Selection()
+		raw := maskedValue(o.Mask, value)
+		old := o.Value.Peek()
+		if raw != old {
+			o.Value.Set(raw)
+			emit(o.OnInput, raw)
+			if !maskComplete(o.Mask, old) && maskComplete(o.Mask, raw) {
+				emit(o.OnComplete, raw)
+			}
+		} else if value != display.Peek() {
+			display.Set(maskedFormat(o.Mask, raw))
+		}
+		if ok {
+			// Selection offsets use UTF-16, even for non-BMP letters.
+			pos := maskedCaret(o.Mask, value, sel.Start)
+			rx.AfterCommit(ctx, func() {
+				if o.Value.Peek() == raw {
+					ref.SetSelection(h.TextSelection{Start: pos, End: pos})
+				}
+			})
+		}
 	}
+	items := []h.Item{cInput.Sheet(), h.ID(id), h.Ref(ref), o.SizeAttr(), h.Type("text"),
+		h.BindValueFn(display.Get, nil), h.OnInput(edit),
+		h.On("compositionstart", func(h.Event) { composing = true }),
+		h.On("compositionend", func(e h.Event) { composing = false; edit(e) }),
+		h.OnKeyDown(func(e h.Event) {
+			if composing || e.IsComposing() || e.CtrlKey() || e.MetaKey() || e.AltKey() || (e.Key() != "Backspace" && e.Key() != "Delete") {
+				return
+			}
+			if sel, ok := ref.Selection(); ok && sel.Start == sel.End {
+				if next := maskDeletion(o.Mask, display.Peek(), sel.Start, e.Key() == "Backspace"); next != sel {
+					ref.SetSelection(next)
+				}
+			}
+		}),
+		h.Attr("inputmode", maskInputMode(o.Mask)), h.Attr("dir", "ltr"), h.AutoComplete("off"), h.Attr("spellcheck", "false")}
 	if !o.Placeholder.Zero() {
 		items = append(items, o.Placeholder.Attr(ctx, "placeholder"))
 	}
@@ -63,7 +86,14 @@ func MaskedInput(ctx context.Context, o MaskedInputOpts) h.Node {
 		items = append(items, h.Required(true))
 	}
 	items = append(items, o.disabledItems()...)
-	return o.Themed(h.Div(cField.Sheet(), h.Label(label...), h.Input(items...), descNode(ctx, id, o.Common)), true)
+	field := []h.Item{h.Input(items...)}
+	if o.Name != "" {
+		field = append(field, h.Input(h.Type("hidden"), h.Name(o.Name), h.BindValueFn(o.Value.Get, nil), h.DisabledIf(o.IsDisabled)))
+	}
+	parts := []h.Item{cField.Sheet(), h.Label(label...)}
+	parts = append(parts, field...)
+	parts = append(parts, descNode(ctx, id, o.Common))
+	return o.Themed(h.Div(parts...), true)
 }
 
 func maskedFormat(mask, value string) string {
@@ -131,4 +161,48 @@ func maskComplete(mask, value string) bool {
 		}
 	}
 	return n > 0 && len([]rune(value)) >= n
+}
+
+// maskedCaret counts accepted slots before the caret and then counts the
+// formatted code units. A middle edit must not jump to the end of the field.
+func maskedCaret(mask, text string, offset int) int {
+	prefix := text
+	for i, r := range text {
+		offset -= utf16.RuneLen(r)
+		if offset < 0 {
+			prefix = text[:i]
+			break
+		}
+	}
+	return len(utf16.Encode([]rune(maskedFormat(mask, maskedValue(mask, prefix)))))
+}
+
+// maskDeletion extends a native deletion across a separator so the browser
+// deletes one editable character and keeps its own undo history.
+func maskDeletion(mask, display string, caret int, backward bool) h.TextSelection {
+	sel := h.TextSelection{Start: caret, End: caret}
+	pattern := []rune(mask)
+	offset, lastSlot := 0, 0
+	for i, r := range []rune(display) {
+		if i >= len(pattern) {
+			break
+		}
+		next := offset + utf16.RuneLen(r)
+		slot := pattern[i] == '9' || pattern[i] == 'A'
+		if backward && next == caret && !slot {
+			sel.Start = lastSlot
+			break
+		}
+		if !backward && offset >= caret && slot {
+			if offset > caret {
+				sel.End = next
+			}
+			break
+		}
+		if slot {
+			lastSlot = offset
+		}
+		offset = next
+	}
+	return sel
 }

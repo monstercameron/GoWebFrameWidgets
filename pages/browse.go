@@ -165,17 +165,8 @@ func (b *browse) reset(ctx context.Context) {
 func (b *browse) searchBlock(ctx context.Context) h.Node {
 	p := b.spec.prefix
 
-	// A "/" focuses the search unless a field already has the focus. The
-	// selector matches the page's body only while no editable element is focused.
-	h.DelegateDocument(ctx, "keydown", "body:not(:has(input:focus, textarea:focus, select:focus, [contenteditable]:focus))", func(e h.Event) {
-		if e.Key() != "/" || e.CtrlKey() || e.MetaKey() || e.AltKey() || e.IsComposing() {
-			return
-		}
-		e.PreventDefault()
-		b.search.Focus()
-	})
-
 	return h.Div(browseSticky.Sheet(), h.ID(p+"-browse"),
+		h.Shortcut("/", func(h.Event) { b.search.Focus() }, h.SkipEditable()),
 		kit.SearchField(ctx, kit.SearchFieldOpts{
 			Common:      kit.Common{ID: p + "-search", Size: kit.SizeSm, Description: kit.Msg("browse.hint"), Attrs: []h.Item{h.Ref(&b.search)}},
 			Label:       kit.Msg(p + ".search"),

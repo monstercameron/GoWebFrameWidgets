@@ -83,6 +83,7 @@ func SignaturePad(ctx context.Context, o SignaturePadOpts) h.Node {
 			return
 		}
 		active, activePointer = true, e.PointerID()
+		ref.SetPointerCapture(activePointer)
 		strokes := cloneSignatureStrokes(o.Value.Peek())
 		strokes = append(strokes, SignatureStroke{point(e)})
 		o.Value.Set(strokes)
@@ -117,7 +118,7 @@ func SignaturePad(ctx context.Context, o SignaturePadOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		ariaLabel = o.AriaLabel.Getter(ctx)
 	}
-	canvasItems := []h.Item{signaturePadCanvas.Sheet(), h.ID(canvasID), o.SizeAttr(), h.Attr("viewBox", "0 0 1000 667"), h.Attr("preserveAspectRatio", "none"), h.Attr("role", "img"), h.BindAttr("aria-label", ariaLabel), describedBy(id, o.Common, false, id+"-hint"), h.OnMount(func(_ context.Context, el *h.ElRef) { ref = el }), h.OnPointerDown(start), h.OnPointerMove(move), h.OnPointerUp(finish), h.OnPointerLeave(finish), h.OnPointerCancel(finish)}
+	canvasItems := []h.Item{signaturePadCanvas.Sheet(), h.ID(canvasID), o.SizeAttr(), h.Attr("viewBox", "0 0 1000 667"), h.Attr("preserveAspectRatio", "none"), h.Attr("role", "img"), h.BindAttr("aria-label", ariaLabel), describedBy(id, o.Common, false, id+"-hint"), h.OnMount(func(_ context.Context, el *h.ElRef) { ref = el }), h.OnPointerDown(start), h.OnPointerMove(move), h.OnPointerUp(finish), h.OnLostPointerCapture(finish), h.OnPointerCancel(finish)}
 	if o.Disabled != nil {
 		canvasItems = append(canvasItems, h.BindAttr("aria-disabled", boolStr(o.Disabled)))
 	}

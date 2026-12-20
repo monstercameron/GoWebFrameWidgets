@@ -315,10 +315,10 @@ func SplitPane(ctx context.Context, o SplitOpts) h.Node {
 		}
 	}
 	area, handle := &h.ElRef{}, &h.ElRef{}
-	dragging := false
-	reversed := !o.Vertical && rtl(ctx)
+	pointer := -1
+	reversed := func() bool { return !o.Vertical && rtl(ctx) }
 	drag := func(e h.Event) {
-		if !dragging {
+		if pointer < 0 || pointer != e.PointerID() {
 			return
 		}
 		r := area.BoundingRect()
@@ -330,16 +330,17 @@ func SplitPane(ctx context.Context, o SplitOpts) h.Node {
 			return
 		}
 		pct := at / length * 100
-		if reversed {
+		if reversed() {
 			pct = 100 - pct
 		}
 		set(pct)
 	}
-	stop := func(h.Event) { dragging = false }
-	less, more := "ArrowLeft", "ArrowRight"
-	if reversed {
-		less, more = more, less
+	stop := func(e h.Event) {
+		if pointer == e.PointerID() {
+			pointer = -1
+		}
 	}
+	less, more := "ArrowLeft", "ArrowRight"
 	orientation := "vertical" // the divider of side-by-side panes stands upright
 	if o.Vertical {
 		less, more, orientation = "ArrowUp", "ArrowDown", "horizontal"
@@ -355,27 +356,32 @@ func SplitPane(ctx context.Context, o SplitOpts) h.Node {
 
 	items := []h.Item{splitStyle.Sheet(), h.Ref(area), h.Attr("data-height", string(o.Height)), h.Attr("data-start-pad", string(o.StartPadding)), h.Attr("data-end-pad", string(o.EndPadding)), h.BindAttr("data-vertical", flag(func(*rx.Track) bool { return o.Vertical })),
 		css.BindPercent("--w-split", func(t *rx.Track) float64 { return clamp(size.Get(t)) }),
-		h.OnWindow("pointermove", drag), h.OnWindow("pointerup", stop), h.OnWindow("pointercancel", stop),
+
 		h.Div(splitPane.Sheet(), h.Attr("data-pane", "start"), h.ID(id+"-start"), h.TabIndex(0), content(ctx, o.Start)),
-		h.Button(splitHandle.Sheet(), h.Ref(handle), h.Type("button"), h.ID(id+"-handle"), h.Role("separator"), name.Attr(ctx, "aria-label"),
+		h.Button(splitHandle.Sheet(), h.Ref(handle), h.OnPointerMove(drag), h.OnPointerUp(stop), h.OnPointerCancel(stop), h.OnLostPointerCapture(stop), h.Type("button"), h.ID(id+"-handle"), h.Role("separator"), name.Attr(ctx, "aria-label"),
 			h.Aria("orientation", orientation), h.Aria("controls", id+"-start"),
 			h.Aria("valuemin", strconv.Itoa(int(o.Min))), h.Aria("valuemax", strconv.Itoa(int(o.Max))), h.BindAttr("aria-valuenow", value),
 			h.On("pointerdown", func(e h.Event) {
-				if e.IsPrimaryButton() {
+				if e.IsPrimaryButton() && pointer < 0 && !o.IsDisabled(rx.Untracked()) {
 					// Stops the drag from selecting text, which also stops the
 					// press from focusing the divider for the arrow keys.
 					e.PreventDefault()
 					handle.Focus()
-					dragging = true
+					pointer = e.PointerID()
+					handle.SetPointerCapture(pointer)
 				}
 			}),
 			h.OnKeyDown(func(e h.Event) {
 				var v float64
+				step := o.Step
+				if reversed() {
+					step = -step
+				}
 				switch e.Key() {
 				case less:
-					v = size.Peek() - o.Step
+					v = size.Peek() - step
 				case more:
-					v = size.Peek() + o.Step
+					v = size.Peek() + step
 				case "Home":
 					v = o.Min
 				case "End":

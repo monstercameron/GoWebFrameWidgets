@@ -153,7 +153,13 @@ func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
 	if desktopID == "" || drawerID == "" || desktopID == drawerID {
 		t.Fatalf("desktop and drawer IDs are %q and %q, want unique generated IDs", desktopID, drawerID)
 	}
-	dom.QueryAll("aside")[0].KeyDown("Escape")
+	panel := dom.QueryAll("aside")[0]
+	controlled, _ := trigger.Attr("aria-controls")
+	actual, _ := panel.Attr("id")
+	if controlled == "" || controlled != actual {
+		t.Fatalf("trigger controls %q, want dialog %q", controlled, actual)
+	}
+	panel.KeyDown("Escape")
 	dom.Flush()
 	triggerID, _ := trigger.Attr("id")
 	if open.Peek() || dom.FocusedID() != triggerID {

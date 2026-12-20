@@ -134,6 +134,11 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 		o.Draft.Set(source)
 	}
 	var fieldRef h.ElRef
+	updateQuery := func() {
+		source := o.Draft.Peek()
+		start, _ := expressionSelection(&fieldRef, expressionByteToUTF16(source, len(source)))
+		query.Set(expressionQuery(source[:expressionUTF16ToByte(source, start)]))
+	}
 	fieldItems := []h.Item{expressionArea.Sheet(), h.ID(id + "-draft"), h.Attr("rows", "5"), h.BindValue(o.Draft), o.Placeholder.Attr(ctx, "placeholder")}
 	if !o.AriaLabel.Zero() {
 		fieldItems = append(fieldItems, o.AriaLabel.Attr(ctx, "aria-label"))
@@ -150,8 +155,8 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 		}),
 		h.DisabledIf(o.IsDisabled), h.OnInput(func(e h.Event) {
 			updateDraft(e.Value(), true)
-			query.Set(expressionQuery(e.Value()))
-		}), h.OnKeyDown(func(e h.Event) {
+			updateQuery()
+		}), h.On("keyup", func(h.Event) { updateQuery() }), h.On("click", func(h.Event) { updateQuery() }), h.OnKeyDown(func(e h.Event) {
 			if (e.CtrlKey() || e.MetaKey()) && !e.IsComposing() && !e.ShiftKey() && strings.EqualFold(e.Key(), "z") && len(history.undo) > 0 {
 				e.PreventDefault()
 				if previous, ok := history.previous(o.Draft.Peek()); ok {
@@ -197,7 +202,11 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 				next, caret := InsertExpressionIdentifier(o.Draft.Peek(), start, end, item)
 				updateDraft(next, true)
 				fieldRef.Focus()
-				setExpressionSelection(&fieldRef, expressionByteToUTF16(next, caret))
+				rx.AfterCommit(ctx, func() {
+					if o.Draft.Peek() == next {
+						setExpressionSelection(&fieldRef, expressionByteToUTF16(next, caret))
+					}
+				})
 				query.Set("")
 				if o.OnInsert != nil {
 					o.OnInsert(item)
@@ -227,7 +236,7 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 			if p.Pending || p.Revision < revision.Get(t) {
 				return ""
 			}
-			return p.Result.Resolve(ctx)
+			return p.Result.Getter(ctx)(t)
 		})))
 	}
 	if !o.Description.Zero() {
@@ -341,4 +350,15 @@ func expressionByteToUTF16(s string, offset int) int {
 		}
 	}
 	return units
+}
+
+func expressionSelection(ref *h.ElRef, fallback int) (int, int) {
+	if sel, ok := ref.Selection(); ok {
+		return sel.Start, sel.End
+	}
+	return fallback, fallback
+}
+
+func setExpressionSelection(ref *h.ElRef, offset int) {
+	ref.SetSelection(h.TextSelection{Start: offset, End: offset})
 }

@@ -69,7 +69,7 @@ const (
 
 var (
 	menuStyle = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(floating.Sheet(), css.Decls("min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none"))
+		return css.Style(floating.Sheet(), css.Decls("position: fixed; top: var(--w-menu-y, 0); left: var(--w-menu-x, 0); min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none"))
 	}}
 	menuRow = ds.Lazy{Build: func() css.Sheet {
 		return sized("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; white-space: nowrap",
@@ -102,7 +102,7 @@ func menuModel(ctx context.Context, entries []MenuEntry, report func(id string))
 			pending = append(pending, e)
 			continue
 		}
-		items = append(items, a11y.MenuItem{Label: e.Label.Resolve(ctx), DisabledFn: e.Disabled, CheckedFn: e.Checked, OnSelect: func() {
+		items = append(items, a11y.MenuItem{Label: e.Label.Resolve(ctx), DisabledFn: e.Disabled, CheckedFn: e.Checked, Radio: e.Radio, OnSelect: func() {
 			if len(e.Children) != 0 {
 				return
 			}
@@ -136,11 +136,6 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 			}
 		}
 		row := []h.Item{menuRow.Sheet(), item(i), h.Attr("data-size", "md")}
-		if e.Radio && e.Checked != nil {
-			// The framework's menu only knows the checkbox role (FW-024); this role comes
-			// after its attributes, so it is the one that stays.
-			row = append(row, h.Role("menuitemradio"))
-		}
 		if e.Tone != ToneNeutral {
 			row = append(row, e.Tone.attr())
 		}
@@ -181,6 +176,10 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 		if size == nil {
 			size = h.Attr("data-size", "md")
 		}
+		forward, back := "ArrowRight", "ArrowLeft"
+		if rtl(ctx) {
+			forward, back = back, forward
+		}
 		attrs := []h.Item{menuStyle.Sheet(), menu.Menu(), size}
 		if triggerID != "" {
 			attrs = append(attrs, h.Aria("labelledby", triggerID))
@@ -188,16 +187,21 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 		if mode != nil {
 			attrs = append(attrs, h.BindAttr("data-theme", mode))
 		}
-		attrs = append(attrs, placeOffset(ctx, anchor, at, match, offset)...)
+		attrs = append(attrs, positionPopup(ctx, anchor, at, match, offset, true)...)
 		if parent != nil {
-			attrs = append(attrs, h.OnKeyDown(func(e h.Event) {
-				if e.Key() == "Escape" || e.Key() == "ArrowLeft" {
+			// Handle Escape before the framework menu and keep navigation
+			// from bubbling to ancestor menus.
+			attrs = append(attrs, h.On("keydown", func(e h.Event) {
+				if e.CtrlKey() || e.MetaKey() || e.AltKey() {
+					return
+				}
+				if e.Key() == "Escape" || e.Key() == back {
 					e.PreventDefault()
 					e.StopPropagation()
 					menu.Close()
 					parent.Focus()
 				}
-			}))
+			}, h.Capture()), h.OnKeyDown(func(e h.Event) { e.StopPropagation() }), h.OnClick(func(e h.Event) { e.StopPropagation() }))
 		}
 		rows := menuRows(ctx, commands, before, menu.Item)
 		nestedRefs := make([]*h.ElRef, len(commands))
@@ -219,7 +223,9 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 			if e.Shortcut != "" {
 				shortcut = h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(e.Shortcut))
 			}
-			rows[rowIndex] = h.Li(menuRow.Sheet(), h.ID(child.TriggerID()), h.Role("menuitem"), h.Ref(ref), h.OnMount(func(_ context.Context, el *h.ElRef) {
+			// Keep the popup outside its trigger's event path. Selecting a
+			// leaf can synchronously unmount the popup before bubbling ends.
+			rows[rowIndex] = h.Li(h.Role("presentation"), h.Div(menuRow.Sheet(), h.ID(child.TriggerID()), h.Role("menuitem"), h.Ref(ref), h.OnMount(func(_ context.Context, el *h.ElRef) {
 				if menu.OpenSignal().Peek() && menu.ActiveIndexSignal().Peek() == i {
 					el.Focus()
 				}
@@ -246,7 +252,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 						child.Show()
 					}
 				}), h.OnKeyDown(func(ev h.Event) {
-					if ev.Key() == "ArrowRight" || ev.Key() == "Enter" || ev.Key() == " " {
+					if ev.Key() == forward || ev.Key() == "Enter" || ev.Key() == " " {
 						if e.Disabled == nil || !e.Disabled(rx.Untracked()) {
 							ev.PreventDefault()
 							ev.StopPropagation()
@@ -259,14 +265,14 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 						child.Close()
 						ref.Focus()
 					}
-					if ev.Key() == "ArrowLeft" && child.OpenSignal().Peek() {
+					if ev.Key() == back && child.OpenSignal().Peek() {
 						ev.PreventDefault()
 						ev.StopPropagation()
 						child.Close()
 						ref.Focus()
 					}
 				}),
-				glyph(e.Icon, menuLead.Sheet()), h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow)), submenuPanel(ctx, child, e.Children, ref, mode, gap, report))
+				glyph(e.Icon, menuLead.Sheet()), h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report))
 			rowIndex++
 		}
 		attrs = append(attrs, h.OnKeyDown(func(e h.Event) {
@@ -325,7 +331,7 @@ func menu(ctx context.Context, o MenuOpts) h.Node {
 	id := o.ElementID(ctx, "menu")
 	items, commands, before := menuModel(ctx, o.Items, o.OnSelect)
 	loop := !o.NoLoop
-	menu := a11y.NewMenu(ctx, a11y.MenuOptions{Items: items, Loop: &loop, OnOpenChange: o.OnOpenChange})
+	menu := a11y.NewMenu(ctx, a11y.MenuOptions{TriggerID: o.TriggerID, Items: items, Loop: &loop, OnOpenChange: o.OnOpenChange})
 	anchor := &h.ElRef{}
 	opts := kit.ButtonOpts{
 		Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Attrs: append([]h.Item{menu.Trigger(), h.Data("menu", id)}, o.Attrs...)},
@@ -333,9 +339,6 @@ func menu(ctx context.Context, o MenuOpts) h.Node {
 	}
 	if o.Icon == "" && o.Leading == nil && !o.NoCaret && !o.IconOnly {
 		opts.Icon, opts.IconPos = "\u25be", kit.IconEnd
-	}
-	if o.TriggerID != "" {
-		opts.Common.Attrs = append(opts.Common.Attrs, h.ID(o.TriggerID))
 	}
 	return o.Themed(h.Span(fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr(),
 		kit.Button(ctx, opts),
@@ -510,7 +513,7 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 				o.OnSelect(m.ID, item)
 			}
 		})
-		menus[i] = a11y.NewMenu(ctx, a11y.MenuOptions{Items: items, OnOpenChange: func(open bool) {
+		menus[i] = a11y.NewMenu(ctx, a11y.MenuOptions{TriggerID: m.TriggerID, Items: items, OnOpenChange: func(open bool) {
 			if o.OnOpenChange != nil {
 				o.OnOpenChange(m.ID, open)
 			}
@@ -536,9 +539,6 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 	for i, m := range o.Menus {
 		anchor := &h.ElRef{}
 		button := []h.Item{barItem.Sheet(), h.Type("button"), o.SizeAttr(), bar.TriggerWrap(i), menus[i].Trigger(), m.Label.Node(ctx)}
-		if m.TriggerID != "" {
-			button = append(button, h.ID(m.TriggerID))
-		}
 		if m.Disabled != nil || o.Disabled != nil {
 			locked := func(t *rx.Track) bool {
 				return o.Disabled != nil && o.Disabled(t) || m.Disabled != nil && m.Disabled(t)

@@ -154,7 +154,7 @@ func Dialog(ctx context.Context, o DialogOpts) h.Node {
 		role, o.CloseOnOutside = "alertdialog", false
 	}
 	trans := anim.Scale(anim.WithDuration(ds.Duration("--fw-duration-moderate")))
-	return o.render(ctx, "dlg", o.InitialFocusActionID, func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
+	node, _ := o.render(ctx, "dlg", o.InitialFocusActionID, func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
 		panel := append([]h.Item{modalBox.Sheet(), h.Attr("data-width", string(o.Width))}, attrs...)
 		panel = append(panel, h.Role(role))
 		top := h.Attr("data-top", "false")
@@ -163,10 +163,17 @@ func Dialog(ctx context.Context, o DialogOpts) h.Node {
 		}
 		return h.Div(layer.Sheet(), top, anim.If(open, trans, func(ctx context.Context) h.Node { return h.Div(append(panel, body(ctx)...)...) }))
 	})
+	return node
 }
 
 // Drawer is a modal panel that slides in from an edge.
 func Drawer(ctx context.Context, o DrawerOpts) h.Node {
+	node, _ := drawer(ctx, o)
+	return node
+}
+
+// drawer returns the framework-owned dialog ID for an external trigger.
+func drawer(ctx context.Context, o DrawerOpts) (h.Node, string) {
 	if ds.Dev {
 		p := append(o.SurfaceOpts.problems(), unknownValue("Edge", o.Edge, EdgeEnd, EdgeStart, EdgeBottom, EdgeTop)...)
 		p = append(p, unknownValue("Height", o.Height, SheetHeightDefault, SheetHeightCompact, SheetHeightTall, SheetHeightFull)...)
@@ -200,7 +207,7 @@ func Drawer(ctx context.Context, o DrawerOpts) h.Node {
 
 // render is the shared behaviour: the trigger, the state, the backdrop and the
 // contents. frame places the surface.
-func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID string, frame func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node) h.Node {
+func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID string, frame func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node) (h.Node, string) {
 	id := o.ElementID(ctx, prefix)
 	open := signal(o.Open, false)
 	portal := o.Portal
@@ -283,7 +290,7 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 			anim.If(dlg.IsOpen, ds.FadeTrans, func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
 			frame(ctx, attrs, body, dlg.IsOpen))
 	})
-	return h.Fragment(trigger, overlay)
+	return h.Fragment(trigger, overlay), dlg.ID()
 }
 
 func surfaceFocusRef(ok bool, ref *h.ElRef) *h.ElRef {

@@ -244,9 +244,7 @@ var (
 	labStage = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--fw-space-sm); min-height: var(--fw-size-stage); padding: var(--fw-space-lg); background: var(--fw-surface-alt); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)"),
 			mediaNarrow("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-md)"),
-			css.Media(ds.Short, css.Decls("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-sm)")),
-			// Only tall phones can spare the room for a pinned preview.
-			css.Media(ds.TallPhone, css.Decls("position: sticky; top: var(--fw-size-browse); z-index: var(--fw-z-raised)")))
+			css.Media(ds.Short, css.Decls("min-height: var(--fw-size-stage-compact); padding: var(--fw-space-sm)")))
 	}}
 	labConfig = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); padding: var(--fw-space-md); background: var(--fw-surface); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)"), css.Media(ds.At2XL, css.Decls("display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--fw-size-col-form), 1fr)); align-items: start")))
