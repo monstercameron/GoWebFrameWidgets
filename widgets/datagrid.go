@@ -133,7 +133,7 @@ func DataGrid[T any](ctx context.Context, o DataGridOpts[T]) h.Node {
 					o.OnEdit(key, col.ID, value)
 				}
 			}
-			input := []h.Item{dataGridInput.Sheet(), h.Ref(ref), h.Type("text"), col.Label.Attr(ctx, "aria-label"), h.Attr("data-column-key", col.ID), h.BindValueFn(func(t *rx.Track) string {
+			input := []h.Item{dataGridInput.Sheet(), h.ID(gridID + "-" + key + "-" + col.ID), h.Ref(ref), h.Type("text"), col.Label.Attr(ctx, "aria-label"), h.Attr("data-column-key", col.ID), h.BindValueFn(func(t *rx.Track) string {
 				if dirty.Get(t) {
 					return draft.Get(t)
 				}
@@ -166,7 +166,16 @@ func DataGrid[T any](ctx context.Context, o DataGridOpts[T]) h.Node {
 				switch e.Key() {
 				case "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight":
 					e.PreventDefault()
-					focusDataGridCell(refs, sortedDataGridRows(o.Rows.Peek(), o.Columns, o.SortBy.Peek()), o.Key, o.Columns, key, col.ID, e.Key())
+					direction := e.Key()
+					if rtl(ctx) {
+						switch direction {
+						case "ArrowLeft":
+							direction = "ArrowRight"
+						case "ArrowRight":
+							direction = "ArrowLeft"
+						}
+					}
+					focusDataGridCell(refs, rows(rx.Untracked()), o.Key, o.Columns, key, col.ID, direction)
 				}
 			}), h.BindAttr("aria-invalid", func(t *rx.Track) string {
 				if errState.Get(t) != "" {

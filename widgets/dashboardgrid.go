@@ -263,6 +263,9 @@ func (g *dashboardGrid) handle(ctx context.Context, id string) h.Node {
 			return
 		}
 		e.PreventDefault()
+		if rtl(ctx) {
+			dc = -dc
+		}
 		if e.ShiftKey() {
 			if dr != 0 {
 				g.Ref.Resize(id, dr, 0)

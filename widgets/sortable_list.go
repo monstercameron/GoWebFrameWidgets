@@ -56,11 +56,17 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 	}
 	announce := rx.New("")
 	id := o.ElementID(ctx, "sortable-list")
+	cancel := func(from int) {
+		active.Set(-1)
+		target.Set(-1)
+		pointer.Set(-1)
+		if from >= 0 && from < len(refs) {
+			refs[from].Focus()
+		}
+	}
 	commit := func(from, to int) {
 		if from < 0 || from >= len(o.Items) || to < 0 || to >= len(o.Items) || from == to {
-			active.Set(-1)
-			target.Set(-1)
-			pointer.Set(-1)
+			cancel(from)
 			return
 		}
 		if o.OnMove != nil {
@@ -74,13 +80,8 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 		active.Set(-1)
 		target.Set(-1)
 		pointer.Set(-1)
-		pointer.Set(-1)
-	}
-	cancel := func(from int) {
-		active.Set(-1)
-		target.Set(-1)
-		if from >= 0 && from < len(refs) {
-			refs[from].Focus()
+		if to >= 0 && to < len(refs) {
+			refs[to].Focus()
 		}
 	}
 	list := []h.Item{sortableListStyle.Sheet(), h.Role("list"), o.Label.Attr(ctx, "aria-label")}
@@ -102,7 +103,7 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 		if o.HandleLabel != nil {
 			label = o.HandleLabel(item)
 		}
-		handle := []h.Item{sortableHandleStyle.Sheet(), h.Type("button"), h.ID(id + "-item-" + strconv.Itoa(i) + "-move"), h.Ref(refs[i]), label.Attr(ctx, "aria-label"), h.Attr("aria-pressed", "false"),
+		handle := []h.Item{sortableHandleStyle.Sheet(), h.Type("button"), h.ID(id + "-item-" + strconv.Itoa(i) + "-move"), h.Ref(refs[i]), label.Attr(ctx, "aria-label"), h.DisabledIf(o.IsDisabled),
 			h.OnPointerDown(func(e h.Event) {
 				if o.IsDisabled(rx.Untracked()) || e.Button() != 0 {
 					return
@@ -111,6 +112,7 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 				active.Set(i)
 				target.Set(i)
 				pointer.Set(e.PointerID())
+				refs[i].SetPointerCapture(e.PointerID())
 			}), h.T("⠿"),
 			h.OnPointerMove(func(e h.Event) {
 				if active.Peek() < 0 || pointer.Peek() != e.PointerID() {
@@ -126,13 +128,16 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 				}
 				target.Set(at)
 			}),
-			h.OnPointerUp(func(h.Event) {
-				if active.Peek() >= 0 {
+			h.OnPointerUp(func(e h.Event) {
+				if active.Peek() >= 0 && pointer.Peek() == e.PointerID() {
 					commit(active.Peek(), target.Peek())
 				}
 			}),
 			h.OnPointerCancel(func(h.Event) { cancel(active.Peek()) }),
 			h.OnKeyDown(func(e h.Event) {
+				if o.IsDisabled(rx.Untracked()) {
+					return
+				}
 				from := active.Peek()
 				if from < 0 && (e.Key() == " " || e.Key() == "Spacebar") {
 					e.PreventDefault()
@@ -158,7 +163,7 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 					cancel(from)
 				}
 			}),
-			h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(active.Get(t) >= 0) }),
+			h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(active.Get(t) == i) }),
 		}
 		card := h.Fragment()
 		if o.Card != nil {

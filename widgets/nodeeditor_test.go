@@ -46,10 +46,21 @@ func TestNodeEditorConnectMoveUndoAndRestore(t *testing.T) {
 
 	snapshot := ref.Snapshot()
 	reopened := &NodeEditorRef{}
-	NodeEditor(context.Background(), NodeEditorOpts{Ref: reopened})
+	var restoredNodes []EditorNode
+	var restoredEdges []EditorEdge
+	NodeEditor(context.Background(), NodeEditorOpts{Ref: reopened, OnChange: func(nodes []EditorNode, edges []EditorEdge) {
+		restoredNodes, restoredEdges = nodes, edges
+	}})
 	reopened.Restore(snapshot)
 	if got := reopened.Edges(); len(got) != 2 || got[0].ID == "" || got[1].ID == "" {
 		t.Fatalf("got restored edges %#v, want two inspectable edges", got)
+	}
+	if len(restoredNodes) != len(reopened.Nodes()) || len(restoredEdges) != len(reopened.Edges()) {
+		t.Fatalf("restore callback got %d nodes and %d edges, want restored snapshot", len(restoredNodes), len(restoredEdges))
+	}
+	restoredNodes[0].ID = "mutated callback copy"
+	if got := reopened.Nodes()[0].ID; got == "mutated callback copy" {
+		t.Fatal("restore callback received mutable editor state")
 	}
 	for _, edge := range reopened.Edges() {
 		if !reopened.Remove(edge.ID) {

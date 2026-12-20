@@ -94,14 +94,28 @@ func tableFooter[T any](ctx context.Context, c Column[T], widths *rx.Signal[map[
 	return h.Td(items...)
 }
 
-func columnResizeHandle[T any](ctx context.Context, c Column[T], widths *rx.Signal[map[string]ColumnWidth], onChange func(map[string]ColumnWidth)) h.Item {
+func columnResizeHandle[T any](ctx context.Context, c Column[T], widths *rx.Signal[map[string]ColumnWidth], onChange func(map[string]ColumnWidth), disabled rx.Getter[bool]) h.Item {
 	if widths == nil {
 		return h.Fragment()
 	}
-	start := 0.0
 	last := 0.0
-	dragging := false
-	resize := func(direction int) { ResizeColumn(widths, c.ID, direction, onChange) }
+	handle := &h.ElRef{}
+	pointer := -1
+	stop := func(e h.Event) {
+		if e.PointerID() == pointer {
+			pointer = -1
+		}
+	}
+	resize := func(direction int) {
+		if disabled(rx.Untracked()) {
+			return
+		}
+		if rtl(ctx) {
+			direction = -direction
+		}
+		// A sparse controlled map inherits each declared column width.
+		resizeColumn(widths, c.ID, c.Width, direction, onChange)
+	}
 	reset := func() {
 		current := cloneColumnWidths(widths.Peek())
 		if c.Width == "" {
@@ -115,7 +129,7 @@ func columnResizeHandle[T any](ctx context.Context, c Column[T], widths *rx.Sign
 		}
 	}
 	name := func(t *rx.Track) string { return c.Title.Getter(ctx)(t) }
-	return h.Span(tableResizeHandle.Sheet(), h.Role("separator"), h.TabIndex(0), h.Aria("orientation", "vertical"),
+	return h.Span(tableResizeHandle.Sheet(), h.Ref(handle), h.Role("separator"), h.TabIndex(0), h.Aria("orientation", "vertical"),
 		h.Attr("aria-valuemin", "1"), h.Attr("aria-valuemax", "3"),
 		h.BindAttr("aria-valuenow", func(t *rx.Track) string {
 			choice := ColumnWidthStandard
@@ -132,7 +146,11 @@ func columnResizeHandle[T any](ctx context.Context, c Column[T], widths *rx.Sign
 		h.BindAttr("aria-label", func(t *rx.Track) string {
 			return kit.Msg("wg.table.resize", i18n.Str("column", name(t))).Getter(ctx)(t)
 		}),
+		h.BindAttr("aria-disabled", flag(disabled)),
 		h.OnKeyDown(func(e h.Event) {
+			if disabled(rx.Untracked()) {
+				return
+			}
 			switch e.Key() {
 			case "ArrowRight":
 				resize(1)
@@ -140,27 +158,35 @@ func columnResizeHandle[T any](ctx context.Context, c Column[T], widths *rx.Sign
 				resize(-1)
 			case "Home":
 				reset()
+			default:
+				return
 			}
+			e.PreventDefault()
+			e.StopPropagation()
 		}),
 		h.OnPointerDown(func(e h.Event) {
-			dragging, start, last = true, e.ClientX(), e.ClientX()
+			if pointer >= 0 || !e.IsPrimaryButton() || disabled(rx.Untracked()) {
+				return
+			}
+			pointer, last = e.PointerID(), e.ClientX()
+			handle.SetPointerCapture(pointer)
 			e.PreventDefault()
 		}),
 		h.OnPointerMove(func(e h.Event) {
-			if !dragging {
+			if pointer < 0 || e.PointerID() != pointer {
 				return
 			}
-			delta := e.ClientX() - start
-			if delta >= 24 && e.ClientX()-last >= 24 {
+			delta := e.ClientX() - last
+			if delta >= 24 {
 				resize(1)
-				last = e.ClientX()
-			} else if delta <= -24 && e.ClientX()-last <= -24 {
+			} else if delta <= -24 {
 				resize(-1)
-				last = e.ClientX()
+			} else {
+				return
 			}
+			last = e.ClientX()
 		}),
-		h.OnPointerUp(func(h.Event) { dragging = false }),
-		h.OnPointerCancel(func(h.Event) { dragging = false }))
+		h.OnPointerUp(stop), h.OnPointerCancel(stop), h.OnLostPointerCapture(stop))
 }
 
 // ResizeColumn changes one controlled column width by one stock measure.
@@ -169,16 +195,19 @@ func ResizeColumn(widths *rx.Signal[map[string]ColumnWidth], id string, directio
 	if widths == nil || id == "" || direction == 0 {
 		return
 	}
-	current := widths.Peek()
-	if _, ok := current[id]; !ok {
+	if _, ok := widths.Peek()[id]; !ok {
 		return
 	}
-	next := make(map[string]ColumnWidth, len(current)+1)
-	for key, value := range current {
-		next[key] = value
+	resizeColumn(widths, id, "", direction, onChange)
+}
+
+func resizeColumn(widths *rx.Signal[map[string]ColumnWidth], id string, initial ColumnWidth, direction int, onChange func(map[string]ColumnWidth)) {
+	current := widths.Peek()
+	if value, ok := current[id]; ok {
+		initial = value
 	}
 	choices := []ColumnWidth{ColumnWidthCompact, ColumnWidthStandard, ColumnWidthWide}
-	index := slices.Index(choices, current[id])
+	index := slices.Index(choices, initial)
 	if index < 0 {
 		index = 1
 	}
@@ -189,6 +218,10 @@ func ResizeColumn(widths *rx.Signal[map[string]ColumnWidth], id string, directio
 	if index >= len(choices) {
 		index = len(choices) - 1
 	}
+	if choices[index] == initial {
+		return
+	}
+	next := cloneColumnWidths(current)
 	next[id] = choices[index]
 	widths.Set(next)
 	if onChange != nil {

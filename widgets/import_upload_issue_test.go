@@ -124,6 +124,30 @@ func TestImportWizardDraftControlsAndOneShotCommit(t *testing.T) {
 	}
 }
 
+func TestImportWizardMappingErrorsIgnoreInvalidAndUnknownMappings(t *testing.T) {
+	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{
+		"source":       "unknown-destination",
+		"stale-source": "date",
+	}, nil)}
+	columns := []ImportColumn{{ID: "source", Destinations: []ImportDestination{{ID: "date", Required: true}}}}
+	if got := state.MappingErrors(columns); len(got) != 1 || got["source"].Zero() {
+		t.Fatalf("errors for invalid mapping and missing required destination = %#v, want a source error", got)
+	}
+
+	state.SetMapping("source", "date")
+	if got := state.MappingErrors(columns); len(got) != 0 {
+		t.Fatalf("errors with a valid mapping and stale extra mapping = %#v, want none", got)
+	}
+}
+
+func TestImportWizardRequiredDestinationCannotBeSatisfiedByInvalidMapping(t *testing.T) {
+	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "not-date"}, nil)}
+	columns := []ImportColumn{{ID: "source", Destinations: []ImportDestination{{ID: "date", Required: true}}}}
+	if got := state.MappingErrors(columns); got["source"].Zero() {
+		t.Fatalf("errors = %#v, want invalid mapping error while required date is unmapped", got)
+	}
+}
+
 func TestImportWizardAndUploadQueueHydration(t *testing.T) {
 	queue := &UploadQueueState{}
 	queue.Add([]device.File{device.NewMemoryFile("sample.csv", "text/csv", []byte("date,amount"))}, 0, 0, 0, nil)

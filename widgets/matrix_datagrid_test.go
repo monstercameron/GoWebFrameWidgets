@@ -2,10 +2,12 @@
 
 package widgets
 
-import "testing"
-
 import (
 	"context"
+	"strconv"
+	"strings"
+	"testing"
+
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
@@ -71,6 +73,38 @@ func TestMatrixTableRendersSameKeyValueUpdates(t *testing.T) {
 	rows.Set([]MatrixRow{{ID: "row-a", Label: kit.Lit("New label"), Values: []string{"new value"}}})
 	if got := row.Text(); got != "New labelnew value" {
 		t.Fatalf("same-key MatrixTable row = %q, want updated label and value", got)
+	}
+}
+
+func TestMatrixTablePeriodKeyboardNavigationAndCellNames(t *testing.T) {
+	periods := make([]MatrixPeriod, 12)
+	for i := range periods {
+		periods[i] = MatrixPeriod{ID: strconv.Itoa(i), Label: kit.Lit("Period " + strconv.Itoa(i+1))}
+	}
+	active := rx.New("0")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return MatrixTable(ctx, MatrixTableOpts{Label: kit.Lit("Comparison"), Rows: rx.NewEqual([]MatrixRow{{ID: "row", Label: kit.Lit("Budget"), Values: []string{"100"}}}, nil), Periods: periods, ActivePeriod: active})
+	})
+	buttons := dom.QueryAll(`[role="columnheader"] button`)
+	first := buttons[0]
+	first.KeyDown("End")
+	if got := active.Peek(); got != "11" {
+		t.Fatalf("active period after End = %q, want 11", got)
+	}
+	last := buttons[11]
+	last.KeyDown("ArrowLeft")
+	if got := active.Peek(); got != "10" {
+		t.Fatalf("active period after ArrowLeft = %q, want 10", got)
+	}
+	cell := dom.QueryAll(`[role="gridcell"]`)[10]
+	if got, _ := cell.Attr("aria-labelledby"); got == "" || len(strings.Fields(got)) != 3 {
+		t.Fatalf("grid cell aria-labelledby = %q, want row, period, and value IDs", got)
+	}
+	if got, _ := cell.Attr("data-mobile-hidden"); got != "false" {
+		t.Fatalf("selected grid cell hidden state = %q, want false", got)
+	}
+	if got, _ := dom.QueryAll(`[role="columnheader"][data-period-key="0"]`)[0].Attr("data-mobile-hidden"); got != "true" {
+		t.Fatalf("inactive period header hidden state = %q, want true", got)
 	}
 }
 

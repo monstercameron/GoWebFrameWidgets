@@ -178,7 +178,7 @@ func RuleBuilder(ctx context.Context, o RuleBuilderOpts) h.Node {
 	trigger := rx.New(draft.Peek().Trigger)
 	triggerSelect := kit.Select(ctx, kit.SelectOpts{Common: smaller(o.Common), Label: kit.Msg("wg.rule.trigger"), Value: trigger, Options: o.Triggers,
 		OnChange: func(s string) { d := cloneRuleDraft(draft.Peek()); d.Trigger = s; set(d) }})
-	conditionNode := func(_ context.Context, row rx.Read[ruleConditionRow], _ rx.Read[int]) h.Node {
+	conditionNode := func(ctx context.Context, row rx.Read[ruleConditionRow], _ rx.Read[int]) h.Node {
 		item := row.Peek()
 		i, cond := item.index, item.condition
 		field := ruleField(o.Fields, cond.Field)
@@ -186,6 +186,11 @@ func RuleBuilder(ctx context.Context, o RuleBuilderOpts) h.Node {
 		fval := rx.New(cond.Field)
 		opval := rx.New(string(cond.Operator))
 		vval := rx.New(cond.Value)
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			next := row.Get(t).condition
+			opval.Set(string(next.Operator))
+			vval.Set(next.Value)
+		})
 		fieldSelect := kit.Select(ctx, kit.SelectOpts{Common: smaller(o.Common), Label: kit.Msg("wg.rule.field"), Value: fval, Options: fieldOptions,
 			OnChange: func(s string) {
 				nextField := ruleField(o.Fields, s)
@@ -217,7 +222,9 @@ func RuleBuilder(ctx context.Context, o RuleBuilderOpts) h.Node {
 		}})
 		return h.Div(ruleBuilderRow.Sheet(), fieldSelect, operatorSelect, operand, remove)
 	}
-	conditionNodes := h.ForSlice(func(t *rx.Track) []ruleConditionRow { return ruleConditionRows(draft.Get(t).Conditions) }, func(item ruleConditionRow) int { return item.index }, func(a, b ruleConditionRow) bool { return a == b }, conditionNode)
+	// A new field can change the operand widget and valid operators.
+	// Keep keystrokes on the same field in the existing control.
+	conditionNodes := h.ForSlice(func(t *rx.Track) []ruleConditionRow { return ruleConditionRows(draft.Get(t).Conditions) }, func(item ruleConditionRow) string { return strconv.Itoa(item.index) + ":" + item.condition.Field }, func(a, b ruleConditionRow) bool { return a == b }, conditionNode)
 	addCondition := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Secondary, Label: kit.Msg("wg.rule.addcondition"), OnClick: func() {
 		d := cloneRuleDraft(draft.Peek())
 		f := RuleField{}
@@ -240,6 +247,11 @@ func RuleBuilder(ctx context.Context, o RuleBuilderOpts) h.Node {
 		i, action := row.index, row.action
 		selected := rx.New(action.Type)
 		text := rx.New(action.Value)
+		rx.WatchSync(rowCtx, func(t *rx.Track) {
+			next := current.Get(t).action
+			selected.Set(next.Type)
+			text.Set(next.Value)
+		})
 		selectNode := kit.Select(rowCtx, kit.SelectOpts{Common: smaller(o.Common), Label: kit.Msg("wg.rule.action"), Value: selected, Options: ruleActionOptions(o.ActionTypes), OnChange: func(s string) { n := cloneRuleDraft(draft.Peek()); n.Effects[i].Type = s; set(n) }})
 		valueNode := kit.TextField(rowCtx, kit.TextFieldOpts{Common: smaller(o.Common), Label: kit.Msg("wg.rule.actionvalue"), Value: text, OnChange: func(s string) { n := cloneRuleDraft(draft.Peek()); n.Effects[i].Value = s; set(n) }})
 		up := kit.Button(rowCtx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.rule.moveup"), OnClick: func() { moveRuleAction(draft, set, i, -1) }})
@@ -271,6 +283,7 @@ func RuleBuilder(ctx context.Context, o RuleBuilderOpts) h.Node {
 		}
 	}})
 	cancelButton := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: cancelLabel, OnClick: func() {
+		issues.Set(nil)
 		set(restoreRuleDraft(initial))
 		trigger.Set(initial.Trigger)
 		join.Set(strconv.Itoa(int(initial.Join)))

@@ -177,9 +177,18 @@ func (s *ImportWizardState) MappingErrors(columns []ImportColumn) map[string]kit
 			}
 		}
 	}
-	for _, destination := range mappings {
-		if destination != "" {
-			used[destination]++
+	validMappings := make(map[string]string, len(columns))
+	for _, column := range columns {
+		destination := mappings[column.ID]
+		if destination == "" {
+			continue
+		}
+		for _, option := range column.Destinations {
+			if option.ID == destination {
+				validMappings[column.ID] = destination
+				used[destination]++
+				break
+			}
 		}
 	}
 	errors := make(map[string]kit.Text)
@@ -188,14 +197,7 @@ func (s *ImportWizardState) MappingErrors(columns []ImportColumn) map[string]kit
 		if destination == "" {
 			continue
 		}
-		valid := false
-		for _, option := range column.Destinations {
-			if option.ID == destination {
-				valid = true
-				break
-			}
-		}
-		if !valid {
+		if _, valid := validMappings[column.ID]; !valid {
 			errors[column.ID] = kit.Msg("wg.import.required")
 		} else if used[destination] > 1 {
 			errors[column.ID] = kit.Msg("wg.import.duplicate")

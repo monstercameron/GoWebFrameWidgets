@@ -4,6 +4,7 @@ package pages
 
 import (
 	"context"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -106,7 +107,7 @@ func tableLab() *lab {
 				o.Sort = rx.New(widgets.TableSortState{Column: "gauge", Descending: l.b("descending")})
 			}
 			if l.b("controlledWidths") {
-				o.Widths = rx.NewEqual(map[string]widgets.ColumnWidth{"gauge": width}, func(a, b map[string]widgets.ColumnWidth) bool { return a["gauge"] == b["gauge"] })
+				o.Widths = rx.NewEqual(map[string]widgets.ColumnWidth{"gauge": width}, maps.Equal[map[string]widgets.ColumnWidth, map[string]widgets.ColumnWidth])
 			}
 			if l.b("onWidthsChange") {
 				o.OnWidthsChange = func(widths map[string]widgets.ColumnWidth) {

@@ -513,7 +513,7 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 		th := []h.Item{tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
 		th = append(th, columnSizingItems(c, o.Widths)...)
 		if !c.Sortable {
-			th = append(th, c.Title.Node(ctx), columnResizeHandle(ctx, c, o.Widths, o.OnWidthsChange))
+			th = append(th, c.Title.Node(ctx), columnResizeHandle(ctx, c, o.Widths, o.OnWidthsChange, o.IsDisabled))
 			head = append(head, h.Th(th...))
 			continue
 		}
@@ -542,7 +542,7 @@ func table[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T], s
 			}
 			return "\u2191"
 		})))
-		th = append(th, sortButtonNode, columnResizeHandle(ctx, c, o.Widths, o.OnWidthsChange))
+		th = append(th, sortButtonNode, columnResizeHandle(ctx, c, o.Widths, o.OnWidthsChange, o.IsDisabled))
 		head = append(head, h.Th(th...))
 	}
 

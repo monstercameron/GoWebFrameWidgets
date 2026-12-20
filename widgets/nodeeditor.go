@@ -439,6 +439,10 @@ func (r *NodeEditorRef) Restore(snapshot EditorSnapshot) {
 	r.editor.nodeRows.SetAll(nodes)
 	r.editor.edgeRows.SetAll(edges)
 	r.editor.undo.Set(nil)
+	r.editor.connectFrom.Set(nodeEditorPortKey{})
+	if r.editor.OnChange != nil {
+		r.editor.OnChange(cloneEditorNodes(nodes), cloneEditorEdges(edges))
+	}
 }
 
 func (e *nodeEditor) connect(a EditorNode, p NodePort, b EditorNode, q NodePort) bool {

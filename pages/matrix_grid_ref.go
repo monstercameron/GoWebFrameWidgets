@@ -5,7 +5,7 @@ func MatrixTableRef() []refRow {
 	return []refRow{
 		{"Label", "kit.Text", "required", "Accessible grid name.", "label"},
 		{"Rows", "*rx.Signal[[]widgets.MatrixRow]", "nil (empty)", "Stable row IDs, optional ParentID, group state, label and period values.", ""},
-		{"Periods", "[]widgets.MatrixPeriod", "none", "Stable period IDs, visible labels and optional band names.", ""},
+		{"Periods", "[]widgets.MatrixPeriod", "none", "Stable period IDs, visible labels and optional band names. Up to 12 periods are supported; Left/Right, Home and End move focus and select a period on narrow screens.", ""},
 		{"Collapsed", "*rx.Signal[[]string]", "nil (expanded)", "IDs of collapsed group rows.", ""},
 		{"SortBy", "*rx.Signal[string]", "nil (unsorted)", "Period ID used to sort visible values.", ""},
 		{"ActivePeriod", "*rx.Signal[string]", "first period", "On narrow screens, selects the single visible period.", ""},

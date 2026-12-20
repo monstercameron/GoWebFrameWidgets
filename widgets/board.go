@@ -123,7 +123,7 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 			cardID = o.Key(o.Lanes[fromLane].Items[fromIndex])
 		}
 		move := BoardMove{CardID: cardID, FromLane: o.Lanes[fromLane].ID, FromIndex: fromIndex, ToLane: o.Lanes[toLane].ID, ToIndex: toIndex}
-		if fromLane == toLane && (fromIndex == toIndex || fromIndex+1 == toIndex) {
+		if fromLane == toLane && fromIndex == toIndex {
 			clear(true)
 			return
 		}
