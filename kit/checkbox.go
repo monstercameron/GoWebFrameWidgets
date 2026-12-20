@@ -64,6 +64,9 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 		return cbState(o.Checked.Get(t))
 	}
 	toggle := func() {
+		if o.IsDisabled(rx.Untracked()) {
+			return
+		}
 		wasMixed := o.Mixed != nil && o.Mixed(rx.Untracked())
 		next := !o.Checked.Peek()
 		if wasMixed {
@@ -102,17 +105,34 @@ func Checkbox(ctx context.Context, o CheckboxOpts) h.Node {
 	btn = append(btn, o.disabledItems()...)
 	btn = append(btn, o.Attrs...)
 	field := h.Button(btn...)
-	if o.Name != "" {
-		value := o.Value
-		if value == "" {
-			value = "on"
-		}
-		in := []h.Item{h.Type("checkbox"), h.Name(o.Name), h.Value(value), h.BindCheckedFn(func(t *rx.Track) bool { return o.Checked.Get(t) && !orFalse(o.Mixed, t) }, o.Checked.Set), h.Aria("hidden", "true"), h.Attr("tabindex", "-1"), h.Required(o.Required)}
-		if o.Form != "" {
-			in = append(in, h.Attr("form", o.Form))
-		}
-		in = append(in, o.disabledItems()...)
-		field = h.Fragment(field, h.Input(in...))
+	if o.Name != "" || o.Required {
+		field = h.Fragment(field, toggleInput(o.Common, o.Name, o.Value, o.Form, o.Checked, o.Mixed, o.Required))
 	}
 	return o.Themed(h.Div(cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
+}
+
+// toggleInput participates in native validation and FormData while the
+// labelled button remains the single interactive control.
+func toggleInput(c Common, name, value, form string, checked *rx.Signal[bool], mixed rx.Getter[bool], required bool) h.Node {
+	if value == "" {
+		value = "on"
+	}
+	ref := &h.ElRef{}
+	initial := checked.Peek()
+	current := func(t *rx.Track) bool { return checked.Get(t) && !orFalse(mixed, t) }
+	items := []h.Item{ds.SrOnly, h.Ref(ref), h.Type("checkbox"), h.Value(value), h.Checked(current(rx.Untracked())),
+		h.BindCheckedFn(current, nil), h.Aria("hidden", "true"), h.TabIndex(-1), h.Required(required),
+		h.OnDocument("reset", func(e h.Event) {
+			if resetsInput(e, ref) {
+				checked.Set(initial)
+			}
+		}),
+	}
+	if name != "" {
+		items = append(items, h.Name(name))
+	}
+	if form != "" {
+		items = append(items, h.Attr("form", form))
+	}
+	return h.Input(append(items, c.disabledItems()...)...)
 }

@@ -112,7 +112,8 @@ var controlRef = map[string][]refRow{
 	},
 	"switch": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
-		{"On", "*rx.Signal[bool]", "required", "On state; written on click.", ""},
+		{"On", "*rx.Signal[bool]", "required", "On state. Form reset restores the initial value without a change event.", ""},
+		{"LabelPos", "kit.CheckLabelPos", "CheckLabelStart", "Place the label before or after the track in reading order.", "labelPos"},
 		{"Name", "string", `""`, "Native form field name; empty omits submission.", "name"},
 		{"Value", "string", `"on"`, "Submitted when on.", "value"},
 		{"Form", "string", `""`, "ID of the owning form, including when rendered outside it.", "form"},

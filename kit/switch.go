@@ -15,6 +15,7 @@ import (
 type SwitchOpts struct {
 	Common
 	Label    Text
+	LabelPos CheckLabelPos // CheckLabelEnd places the label before the track
 	On       *rx.Signal[bool]
 	Name     string          // form field name; empty omits the native form value
 	Value    string          // submitted when on; empty defaults to "on"
@@ -53,6 +54,10 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 		}),
 		h.Span(cSwTrack.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-on", st), h.Span(cSwKnob.Sheet(), h.BindAttr("data-on", st))),
 		h.Span(cText.Sheet(), o.Label.Node(ctx))}
+	if o.LabelPos == CheckLabelEnd {
+		track, label := len(items)-2, len(items)-1
+		items[track], items[label] = items[label], items[track]
+	}
 	if !o.OnText.Zero() || !o.OffText.Zero() {
 		on, off := o.OnText.Getter(ctx), o.OffText.Getter(ctx)
 		items = append(items, h.Span(cHint.Sheet(), h.Text(func(t *rx.Track) string {
@@ -73,16 +78,7 @@ func Switch(ctx context.Context, o SwitchOpts) h.Node {
 	items = append(items, o.Attrs...)
 	field := h.Button(items...)
 	if o.Name != "" {
-		value := o.Value
-		if value == "" {
-			value = "on"
-		}
-		in := []h.Item{h.Type("checkbox"), h.Name(o.Name), h.Value(value), h.BindChecked(o.On), h.Aria("hidden", "true"), h.Attr("tabindex", "-1")}
-		if o.Form != "" {
-			in = append(in, h.Attr("form", o.Form))
-		}
-		in = append(in, o.disabledItems()...)
-		field = h.Fragment(field, h.Input(in...))
+		field = h.Fragment(field, toggleInput(o.Common, o.Name, o.Value, o.Form, o.On, nil, false))
 	}
 	return o.Themed(h.Div(cField.Sheet(), field, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error)), false)
 }

@@ -52,8 +52,11 @@ func checkboxLab() *lab {
 		}
 		o := kit.CheckboxOpts{Common: l.common(), Label: l.text("label"), Checked: rx.New(false), Name: l.s("name"), Value: l.s("value"), Form: l.s("form"), LabelPos: pos, Required: l.b("required"),
 			Mixed: l.bFn("mixed"), Invalid: l.bFn("invalid"), Error: l.text("error")}
-		if l.b("onMixedChange") {
-			o.OnMixedChange = func() { l.logf("OnMixedChange: mixed state cleared") }
+		o.OnMixedChange = func() {
+			l.byKey["mixed"].on.Set(false)
+			if l.b("onMixedChange") {
+				l.logf("OnMixedChange: mixed state cleared")
+			}
 		}
 		if l.b("onChange") {
 			o.OnChange = l.logBool("OnChange")
@@ -100,6 +103,7 @@ func switchLab() *lab {
 		textParam("name", "Name", "autosave", true),
 		textParam("value", "Value", "yes", true),
 		textParam("form", "Form", "", true),
+		choiceParam("labelPos", "LabelPos", "start", true, "start", "end"),
 		flagParam("pending", "Pending", false, false),
 		flagParam("readOnly", "ReadOnly", false, false),
 		flagParam("invalid", "Invalid", false, false),
@@ -108,6 +112,9 @@ func switchLab() *lab {
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.SwitchOpts{Common: l.common(), Label: l.text("label"), On: rx.New(true), Name: l.s("name"), Value: l.s("value"), Form: l.s("form"), Pending: l.bFn("pending"), ReadOnly: l.bFn("readOnly"), Invalid: l.bFn("invalid"), Error: l.text("error")}
+		if l.s("labelPos") == "end" {
+			o.LabelPos = kit.CheckLabelEnd
+		}
 		if s := l.s("onText"); s != "" {
 			o.OnText = kit.Lit(s)
 		}
@@ -123,6 +130,9 @@ func switchLab() *lab {
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
 		g.add("On", "on // *rx.Signal[bool]")
+		if l.sT(t, "labelPos") == "end" {
+			g.add("LabelPos", "kit.CheckLabelEnd")
+		}
 		if l.sT(t, "name") != "" {
 			g.add("Name", strconv.Quote(l.sT(t, "name")))
 		}

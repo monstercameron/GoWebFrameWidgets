@@ -263,3 +263,10 @@ an incomplete number but retains the previous error on v1.7.0 and v1.9.0.
 an error is present, so the adapter refreshes validation. The browser suite
 covers entering a minus sign, correcting it, saving the typed record and
 resetting all three controls.
+
+## FW-032 — Native form ownership on reset
+
+`kit/toggle_wasm.go` compares a reset event's target with the native input's
+`form` property using `Event.Raw()` and `ElRef.JS()`. This covers both a
+surrounding form and an explicit form ID. The framework does not expose a
+typed form owner or a way to match it to a document reset event.
