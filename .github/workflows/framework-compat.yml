@@ -103,7 +103,11 @@ jobs:
             echo "## Framework compatibility"
             echo "- Framework tag: \`$TAG\`"
             echo "- Widgets lane: \`$LANE\`"
-            if [[ "$LANE" == release ]]; then echo "- Widgets tag: `$WIDGETS`"; else echo "- Widgets commit: `$(git rev-parse HEAD)`"; fi
+            if [[ "$LANE" == release ]]; then
+              printf -- '- Widgets tag: `%s`\n' "$WIDGETS"
+            else
+              printf -- '- Widgets commit: `%s`\n' "$(git rev-parse HEAD)"
+            fi
             echo "- Result: \`$RESULT\`"
             if [[ "$RESULT" != success ]]; then
               echo "- Review this job's failing command and logs. No credentials or write permissions are available to the tested source."
