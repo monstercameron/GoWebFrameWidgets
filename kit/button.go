@@ -271,15 +271,18 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if window == 0 {
 		window = ds.Duration("--fw-delay-confirm")
 	}
-	activate := func() {
+	activate := func(event h.Event) {
 		if orFalse(dis, rx.Untracked()) {
+			event.PreventDefault()
 			return
 		}
 		if longFired {
 			longFired = false
+			event.PreventDefault()
 			return
 		}
 		if o.Debounce > 0 && time.Since(lastClick) < o.Debounce {
+			event.PreventDefault()
 			return
 		}
 		lastClick = time.Now()
@@ -289,6 +292,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				cancelConfirm()
 			}
 			cancelConfirm = rx.After(ctx, window, func() { confirming.Set(false) })
+			event.PreventDefault()
 			return
 		}
 		confirming.Set(false)
@@ -299,7 +303,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			o.OnClick()
 		}
 	}
-	items = append(items, h.Click(activate))
+	items = append(items, h.On("click", activate))
 	if o.OnDoubleClick != nil {
 		items = append(items, h.On("dblclick", func(h.Event) {
 			if !orFalse(dis, rx.Untracked()) {

@@ -132,3 +132,34 @@ func TestPieClickAndKeyboardActivateStableSlice(t *testing.T) {
 		t.Fatalf("got pointer activations %+v, want one activation at the test event coordinates", activated)
 	}
 }
+
+func TestSankeyLiveFlowActivation(t *testing.T) {
+	links := rx.New(&[]SankeyLink{{"a", "b", 75}, {"a", "c", 25}})
+	var activated []SankeyLink
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Sankey(ctx, SankeyOpts{
+			Common: kit.Common{ID: "flows"}, Title: kit.Lit("Flows"),
+			Nodes:      rx.Const([]SankeyNode{{ID: "a"}, {ID: "b"}, {ID: "c"}}),
+			Links:      func(t *rx.Track) []SankeyLink { return *links.Get(t) },
+			OnActivate: func(link SankeyLink) { activated = append(activated, link) },
+		})
+	})
+	plot := one(t, dom, "#flows-plot")
+	plot.KeyDown("End")
+	if len(activated) != 0 {
+		t.Fatal("inspection fired an activation")
+	}
+	plot.KeyDown("Enter")
+	if len(activated) != 1 || activated[0].Target != "c" {
+		t.Fatalf("got %v, want one activation of c", activated)
+	}
+	links.Set(&[]SankeyLink{{"a", "b", 11}})
+	dom.Flush()
+	if got := len(dom.QueryAll("#flows-table tbody tr")); got != 1 {
+		t.Fatalf("got %d updated rows, want 1", got)
+	}
+	one(t, dom, "#flows-activate-0-2").Click()
+	if len(activated) != 2 || activated[1].Value != 11 {
+		t.Fatalf("got %v, want updated table activation of 11", activated)
+	}
+}

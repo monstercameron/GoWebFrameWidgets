@@ -34,16 +34,23 @@ Add a focused regression test and its browser case when a component gains a
 contract in one of these areas. A demo alone does not count as regression
 coverage.
 
-| Contract | Native test evidence | Browser evidence |
-| --- | --- | --- |
-| Controlled values and dynamic options | Component package tests for getter changes, invalid values and disabled state | Controlled input edits and option refresh in Chromium |
-| Dynamic rows and keyed identity | Table, DataTable and list tests for insertion, deletion, reorder and duplicate keys | Focus and selection remain on the same row after mutation |
-| Overlay ID ownership | Dialog, Drawer, Menu, Popover and Tooltip tests for unique IDs and ownership | Open, close, remount and nested overlay checks |
-| Error focus and announcement | Form and field tests for invalid values and error association | Submit invalid form; verify focus and live-region announcement |
-| Callback ordering | Input, form and action tests for input/change/submit ordering and rejected actions | Observe real browser events and ensure busy state suppresses stale actions |
-| Disposal and remounting | Owner and component lifecycle tests for cleanup and fresh state | Remove and remount controls, then verify no stale listeners or IDs |
-| Hydration and SSR parity | Render/hydration round-trip tests where available | Compare hydrated interactions with client-rendered controls |
-| Keyboard, RTL and reduced motion | State and generated-markup assertions | Chromium keyboard paths in Arabic RTL and reduced-motion context |
+The native column names Go tests. The browser column describes assertions in
+[the Chromium suite](../tests/browser/smoke.mjs). Keep both columns current
+when changing a contract.
 
-The workflow does not infer browser coverage from statement coverage. Browser
-interaction results remain in the browser suite's own run output.
+| Component and contract | Native regression | Chromium check |
+| --- | --- | --- |
+| RadioGroup and Select refresh | `TestDynamicOptionsRefreshSameKey`, `TestDynamicSearchableSelectRefreshAndMissingPolicy` | Remove the selected plan, check validity and form data, then restore the option without changing a new selection. |
+| CurrencyField draft and precision | `TestCurrencyParseExact`, `TestCurrencyFieldLocalizedDraft` | Reject excess precision, preserve a value above 2^53 and enter Arabic digits on a touch screen. |
+| Repeater and table identity | `TestRepeaterKeepsKeyedRowsAndBlocksSubmission`, `TestTableWindowEndKeyMountsAndFocusesLastRow` | Move an edited allocation twice. Navigate to bill 10,000 and check the bounded row count and focus. |
+| Menu and Popover ownership | `TestMenuTriggerIDKeepsARIAReferencesUnique`, `TestPopoverCustomTriggerForwardsStateAndEscape` | Resolve controls and labels to unique elements. Check focus after Escape. |
+| TypedForm validation | `TestTypedFormBindingPreservesModelDuringIncompleteEdit` | Submit an incomplete number, verify error focus, correct the record and reset. |
+| Button and checkbox events | `TestButtonDisabledNamedSubmitDoesNotActivate`, `TestButtonNamedFormActionAndSlots` | Disable a named action, submit by keyboard and inspect native form entries. Reset the enclosing form. |
+| EditablePanel remount | `TestEditablePanelPreservesFailedDraftAndReturnsFocus` | Discard an edit, check trigger focus, reopen the editor and save a second draft. |
+| Charts and activation | `TestBarStableKeysSelectionAndActivation`, `TestSankeyLiveFlowActivation` | Count tap and Enter activations separately from arrow inspection. Activate a flow in the table, then change its dataset. |
+| Lab source and hydration | `TestGeneratedExamplesCompile`, `TestLabConstructorsMatchGeneratedCalls` | Wait for Wasm readiness, check duplicate IDs, interact with previews and inspect generated source. |
+
+Run `go test -count=1 ./...` for the native suite. Browser coverage uses the
+release showcase and includes Arabic RTL, reduced motion and contrast mode.
+The async reset, duplicate-submit and stale-error tests use controlled Go
+callbacks. They do not measure IndexedDB transaction behavior.

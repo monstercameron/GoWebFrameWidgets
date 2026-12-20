@@ -2,12 +2,9 @@ package charts
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
-	"math"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
-	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -59,10 +56,11 @@ func SankeyTotals(nodes []SankeyNode, links []SankeyLink) (map[string]float64, m
 // SankeyOpts configures an accessible weighted flow diagram.
 type SankeyOpts struct {
 	kit.Common
-	Title    kit.Text
-	Nodes    rx.Getter[[]SankeyNode]
-	Links    rx.Getter[[]SankeyLink]
-	OnActive func(SankeyLink)
+	Title      kit.Text
+	Nodes      rx.Getter[[]SankeyNode]
+	Links      rx.Getter[[]SankeyLink]
+	OnActive   func(SankeyLink)
+	OnActivate func(SankeyLink) // explicit click, tap, Enter, Space or data-table action
 }
 
 // ValidateSankey checks endpoint integrity, positive finite weights and cycles.
@@ -117,95 +115,146 @@ func ValidateSankey(nodes []SankeyNode, links []SankeyLink) []SankeyIssue {
 	return out
 }
 
-// Sankey renders weighted flows with a keyboard-traversable SVG and a visible
-// data table, so flow values remain available without interpreting the drawing.
+// Sankey renders a weighted flow diagram with keyboard navigation and a data table.
 func Sankey(ctx context.Context, o SankeyOpts) h.Node {
-	nodes, links := []SankeyNode(nil), []SankeyLink(nil)
+	handler := func(fn func(SankeyLink)) func(Active) {
+		if fn == nil || o.Links == nil {
+			return nil
+		}
+		return func(a Active) {
+			links := o.Links(rx.Untracked())
+			if a.Index >= 0 && a.Index < len(links) {
+				fn(links[a.Index])
+			}
+		}
+	}
+	return render(ctx, frameSpec{kind: "sankey", c: o.Common, title: o.Title, legend: LegendNone, toggle: true,
+		onActive: handler(o.OnActive), onActivate: handler(o.OnActivate), build: o.build})
+}
+
+func (o SankeyOpts) build(e *env) *model {
+	var nodes []SankeyNode
+	var links []SankeyLink
 	if o.Nodes != nil {
-		nodes = o.Nodes(rx.Untracked())
+		nodes = o.Nodes(e.t)
 	}
 	if o.Links != nil {
-		links = o.Links(rx.Untracked())
+		links = o.Links(e.t)
 	}
 	issues := ValidateSankey(nodes, links)
-	idx := make(map[string]int, len(nodes))
 	labels := make(map[string]string, len(nodes))
-	for i, n := range nodes {
-		idx[n.ID] = i
+	for _, n := range nodes {
 		labels[n.ID] = n.ID
 		if !n.Label.Zero() {
-			labels[n.ID] = n.Label.Getter(ctx)(rx.Untracked())
+			labels[n.ID] = e.tx(n.Label)
 		}
 	}
-	cols := make([]int, len(nodes))
-	depth := make([]int, len(nodes))
-	for pass := 0; pass < len(nodes); pass++ {
-		changed := false
-		for _, e := range links {
-			a, aok := idx[e.Source]
-			b, bok := idx[e.Target]
-			if aok && bok && depth[b] < depth[a]+1 && depth[b] < len(nodes) {
-				depth[b] = depth[a] + 1
-				changed = true
-			}
+	m := &model{w: e.w, h: e.height(), flip: e.rtl}
+	m.table = tableData{corner: e.msg("ch.sankey.source"), head: []string{e.msg("ch.sankey.target"), e.msg("ch.value.col")}}
+	// Invalid graphs have no consistent layout. Keep their diagnostics visible.
+	if len(issues) > 0 || len(links) == 0 {
+		m.desc = e.msg("ch.empty")
+		if len(issues) > 0 {
+			m.desc = e.msg("ch.sankey.issues", "n", strconv.Itoa(len(issues)))
 		}
-		if !changed {
-			break
-		}
+		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", m.desc)}
+		m.empty = true
+		m.table.seal()
+		return m
 	}
-	maxCol := 1
+
+	cols := sankeyColumns(nodes, links)
+	counts := make(map[int]int)
+	last, rows := 1, 1
+	for _, n := range nodes {
+		col := cols[n.ID]
+		counts[col]++
+		rows = max(rows, counts[col])
+		last = max(last, col)
+	}
+	pad := mt.pad
+	step := (m.w - 2*pad) / float64(last)
+	m.h = max(m.h, float64(rows)*(mt.label*3+2*pad))
+	type point struct{ x, y float64 }
+	points := make(map[string]point, len(nodes))
+	next := make(map[int]int)
+	for _, n := range nodes {
+		col := cols[n.ID]
+		x := pad + float64(col)*step
+		if e.rtl {
+			x = m.w - x
+		}
+		y := (float64(next[col]) + 0.5) * m.h / float64(counts[col])
+		points[n.ID] = point{x, y}
+		next[col]++
+	}
+	peak := 0.0
+	for _, link := range links {
+		peak = max(peak, link.Value)
+	}
+	row := make([]cell, 0, len(links))
+	for i, link := range links {
+		a, b := points[link.Source], points[link.Target]
+		mid := (a.x + b.x) / 2
+		d := "M " + num(a.x) + " " + num(a.y) + " C " + num(mid) + " " + num(a.y) + " " + num(mid) + " " + num(b.y) + " " + num(b.x) + " " + num(b.y)
+		thick := max(2, mt.label*1.5*link.Value/peak)
+		m.body = append(m.body, h.G(chSeries.Sheet(), keyedSeriesAttr(i, link.Source),
+			h.Path(at("d", d), at("fill", "none"), at("stroke", "var(--s)"), atf("stroke-width", thick), at("stroke-opacity", "var(--fw-opacity-pulse)"))))
+		from, to, value := labels[link.Source], labels[link.Target], e.value(link.Value)
+		say := e.msg("ch.sankey.link", "source", from, "target", to, "value", value)
+		c := cell{x: mid, y: (a.y + b.y) / 2, hl: d, head: from, line: to + " " + value, say: say, index: i, val: link.Value, valid: true, key: strconv.Itoa(i)}
+		row = append(row, c)
+		m.table.rows = append(m.table.rows, []string{from, to, value})
+		m.table.cells = append(m.table.cells, []cell{{}, c})
+	}
 	for i, n := range nodes {
-		cols[i] = depth[i]
-		if n.Column > 0 {
-			cols[i] = n.Column
+		p := points[n.ID]
+		anchor := "middle"
+		if cols[n.ID] == 0 {
+			anchor = "start"
 		}
-		maxCol = max(maxCol, cols[i])
+		if cols[n.ID] == last {
+			anchor = "end"
+		}
+		label := truncate(labels[n.ID], max(mt.label, step-mt.gap), mt.tick)
+		m.body = append(m.body, h.G(chSeries.Sheet(), keyedSeriesAttr(i, n.ID),
+			h.SVGRect(chSolid.Sheet(), atf("x", p.x-mt.tight), atf("y", p.y-mt.label), atf("width", 2*mt.tight), atf("height", 2*mt.label))),
+			txt(chTick.Sheet(), p.x, p.y-mt.label-mt.gap, anchor, label))
 	}
-	width, height := 640.0, max(150.0, float64(len(nodes))*46)
-	x := func(i int) float64 { return 35 + float64(cols[i])*570/float64(maxCol) }
-	y := func(i int) float64 { return 28 + float64(i)*min(42, (height-40)/float64(max(1, len(nodes)-1))) }
-	items := []h.Item{h.Attr("role", "group"), kit.Msg("ch.kind.sankey").Attr(ctx, "aria-label")}
-	items = append(items, h.Svg(h.Attr("viewBox", "0 0 "+num(width)+" "+num(height)), h.Attr("preserveAspectRatio", "xMidYMid meet"), h.Attr("width", "100%"),
-		func() h.Node {
-			var children []h.Item
-			for i, e := range links {
-				a, aok := idx[e.Source]
-				b, bok := idx[e.Target]
-				if !aok || !bok || !finite(e.Value) || e.Value <= 0 {
-					continue
-				}
-				thick := math.Max(2, math.Sqrt(e.Value)*3)
-				mid := (x(a) + x(b)) / 2
-				d := "M " + num(x(a)) + " " + num(y(a)) + " C " + num(mid) + " " + num(y(a)) + " " + num(mid) + " " + num(y(b)) + " " + num(x(b)) + " " + num(y(b))
-				children = append(children, h.Path(css.Style(css.Decls("fill: none; stroke: var(--fw-chart-1); stroke-opacity: var(--fw-opacity-pulse); stroke-width: "+num(thick))), h.Attr("d", d), h.Attr("tabindex", "0"), h.Attr("role", "graphics-symbol"), kit.Msg("ch.sankey.link", i18n.Str("source", labels[e.Source]), i18n.Str("target", labels[e.Target]), i18n.Str("value", strconv.FormatFloat(e.Value, 'f', -1, 64))).Attr(ctx, "aria-label"), h.OnFocus(func(h.Event) {
-					if o.OnActive != nil {
-						o.OnActive(links[i])
-					}
-				})))
+	m.grid = [][]cell{row}
+	m.table.seal()
+	m.desc = e.msg("ch.sankey.table")
+	return m
+}
+
+// sankeyColumns assigns each node after all its predecessors in a validated DAG.
+func sankeyColumns(nodes []SankeyNode, links []SankeyLink) map[string]int {
+	columns := make(map[string]int, len(nodes))
+	pending := make(map[string]int, len(nodes))
+	edges := make(map[string][]string, len(nodes))
+	for _, link := range links {
+		pending[link.Target]++
+		edges[link.Source] = append(edges[link.Source], link.Target)
+	}
+	queue := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		columns[n.ID] = min(len(nodes), max(0, n.Column))
+		if pending[n.ID] == 0 {
+			queue = append(queue, n.ID)
+		}
+	}
+	for len(queue) > 0 {
+		src := queue[0]
+		queue = queue[1:]
+		for _, dst := range edges[src] {
+			columns[dst] = max(columns[dst], columns[src]+1)
+			pending[dst]--
+			if pending[dst] == 0 {
+				queue = append(queue, dst)
 			}
-			for i, n := range nodes {
-				children = append(children, h.SVGRect(css.Style(css.Decls("fill: var(--fw-chart-2); stroke: var(--fw-border-strong); stroke-width: var(--fw-border-width)")), h.Attr("x", num(x(i)-4)), h.Attr("y", num(y(i)-10)), h.Attr("width", "8"), h.Attr("height", "20")), txt(css.Style(css.Decls("fill: var(--fw-fg); font-size: var(--fw-text-sm)")), x(i)+8, y(i), "start", labels[n.ID]))
-			}
-			return h.G(children...)
-		}()))
-	rows := []h.Item{h.Tr(h.Th(kit.Msg("ch.sankey.source").Node(ctx)), h.Th(kit.Msg("ch.sankey.target").Node(ctx)), h.Th(kit.Msg("ch.value.col").Node(ctx)))}
-	for _, e := range links {
-		if _, a := idx[e.Source]; !a {
-			continue
 		}
-		if _, b := idx[e.Target]; !b {
-			continue
-		}
-		rows = append(rows, h.Tr(h.Td(h.T(labels[e.Source])), h.Td(h.T(labels[e.Target])), h.Td(h.T(strconv.FormatFloat(e.Value, 'f', -1, 64)))))
 	}
-	items = append(items, h.Table(css.Style(css.Decls("width: 100%; border-collapse: collapse")), h.Caption(kit.Msg("ch.sankey.table").Node(ctx)), h.Thead(rows[0]), h.Tbody(rows[1:]...)))
-	if len(issues) > 0 {
-		items = append(items, h.P(h.Attr("role", "status"), kit.Msg("ch.sankey.issues", i18n.Str("n", strconv.Itoa(len(issues)))).Node(ctx)))
-	}
-	if !o.Title.Zero() {
-		items = append([]h.Item{o.Title.Node(ctx)}, items...)
-	}
-	return o.Themed(h.Figure(items...), true)
+	return columns
 }
 
 // SankeyCatalog returns the additional flow-chart strings for a locale.

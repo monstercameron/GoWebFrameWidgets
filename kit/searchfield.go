@@ -58,6 +58,9 @@ func SearchField(ctx context.Context, o SearchFieldOpts) h.Node {
 	// that follows an Enter does not search the same words twice.
 	dirty, composing := false, false
 	search := func(reason SearchTrigger) {
+		if composing || o.IsDisabled(rx.Untracked()) {
+			return
+		}
 		dirty = false
 		q := o.Value.Peek()
 		if reason != SearchClear && len([]rune(q)) < o.MinLength {
@@ -100,8 +103,11 @@ func SearchField(ctx context.Context, o SearchFieldOpts) h.Node {
 			}
 		}),
 		h.OnKeyDown(func(e h.Event) {
+			if composing || e.IsComposing() || o.IsDisabled(rx.Untracked()) {
+				return
+			}
 			switch {
-			case e.Key() == "Enter" && !e.IsComposing():
+			case e.Key() == "Enter":
 				if pause != nil {
 					pause()
 				}

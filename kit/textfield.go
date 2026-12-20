@@ -88,12 +88,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	shown := rx.New(false)
 	reveal := o.Revealable && kind == KindPassword && !o.Multiline
 	clearable := o.Clearable && !o.Multiline
-	switch {
-	case reveal && clearable:
-		in = append(in, h.Attr("data-trail", "reveal-clear"))
-	case reveal:
-		in = append(in, h.Attr("data-trail", "reveal"))
-	case clearable:
+	if clearable {
 		in = append(in, h.Attr("data-trail", "clear"))
 	}
 	switch {
@@ -166,12 +161,19 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	} else {
 		field = h.Input(in...)
 	}
-	wrap := []h.Item{cWrapRel.Sheet()}
+	wrap := []h.Item{cFieldRow.Sheet()}
 	for _, a := range o.LeadingActions {
 		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
 	if !o.Prefix.Zero() {
 		wrap = append(wrap, h.Span(cText.Sheet(), o.Prefix.Node(ctx)))
+	}
+	if clearable {
+		field = h.Div(cWrapRel.Sheet(), cSearchGrow.Sheet(), field, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
+			o.Value.Set("")
+			emit(o.OnInput, "")
+			emit(o.OnChange, "")
+		}))
 	}
 	wrap = append(wrap, field)
 	if !o.Suffix.Zero() {
@@ -197,13 +199,6 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 			})}
 		wrap = append(wrap, h.Button(append(toggle, o.disabledItems()...)...))
 	}
-	if clearable {
-		wrap = append(wrap, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
-			o.Value.Set("")
-			emit(o.OnInput, "")
-			emit(o.OnChange, "")
-		}))
-	}
 	for _, a := range o.TrailingActions {
 		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
@@ -224,7 +219,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 }
 
 func textFieldAction(ctx context.Context, o TextFieldOpts, a TextFieldAction) h.Node {
-	return h.Button(cReveal.Sheet(), h.Type("button"), a.Label.Attr(ctx, "aria-label"), h.DisabledIf(o.Disabled), h.Click(func() {
+	return h.Button(cReveal.Sheet(), h.Type("button"), a.Label.Attr(ctx, "aria-label"), h.DisabledIf(o.IsDisabled), h.Click(func() {
 		if !o.IsDisabled(rx.Untracked()) && a.OnClick != nil {
 			a.OnClick()
 		}
@@ -232,5 +227,5 @@ func textFieldAction(ctx context.Context, o TextFieldOpts, a TextFieldAction) h.
 }
 
 func (o TextFieldOpts) counterNode(ctx context.Context) h.Node {
-	return h.Text(func(t *rx.Track) string { return o.Counter(len([]rune(o.Value.Get(t))), o.MaxLength).Resolve(ctx) })
+	return h.Text(func(t *rx.Track) string { return o.Counter(len([]rune(o.Value.Get(t))), o.MaxLength).Getter(ctx)(t) })
 }

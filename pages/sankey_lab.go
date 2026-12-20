@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -10,13 +11,12 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-// SankeyLab is the standalone chart lab. Merge it into chartLabs when the
-// shared lab registry is ready for this component.
+// SankeyLab demonstrates inspection and activation of weighted flows.
 func SankeyLab() *lab {
 	return newLab("sankey", "Sankey", chartEvents([]*param{
 		cText("title", "Title", "Annual money flow"),
 		cChoice("links", "Example", "budget", "budget", "simple"),
-	}, "OnActive"), func(ctx context.Context, l *lab) h.Node {
+	}, "OnActive", "OnActivate"), func(ctx context.Context, l *lab) h.Node {
 		nodes, links := sankeyLabData(l.s("links"))
 		o := charts.SankeyOpts{Common: cdemo(l), Title: l.txt("title"), Nodes: rx.Const(nodes), Links: rx.Const(links)}
 		if l.b("onActive") {
@@ -24,13 +24,26 @@ func SankeyLab() *lab {
 				l.logf("OnActive(" + e.Source + " → " + e.Target + ", " + strconv.FormatFloat(e.Value, 'f', -1, 64) + ")")
 			}
 		}
+		if l.b("onActivate") {
+			o.OnActivate = func(link charts.SankeyLink) { l.logf("OnActivate(" + link.Source + ", " + link.Target + ")") }
+		}
 		return cwide(charts.Sankey(ctx, o))
 	}, func(t *rx.Track, l *lab) string {
 		g := chartSource(t, l)
 		g.str("title", "Title")
-		g.add("Nodes", `rx.Const([]charts.SankeyNode{{ID:"income",Label:kit.Lit("Income")},{ID:"needs",Label:kit.Lit("Needs")},{ID:"savings",Label:kit.Lit("Savings")}})`)
-		g.add("Links", `rx.Const([]charts.SankeyLink{{Source:"income",Target:"needs",Value:68},{Source:"income",Target:"savings",Value:32}})`)
+		nodes, links := sankeyLabData(l.sT(t, "links"))
+		ns := make([]string, len(nodes))
+		for i, n := range nodes {
+			ns[i] = "{ID:" + strconv.Quote(n.ID) + ",Label:kit.Lit(" + strconv.Quote(n.Label.Resolve(context.Background())) + ")}"
+		}
+		ls := make([]string, len(links))
+		for i, link := range links {
+			ls[i] = "{Source:" + strconv.Quote(link.Source) + ",Target:" + strconv.Quote(link.Target) + ",Value:" + strconv.FormatFloat(link.Value, 'f', -1, 64) + "}"
+		}
+		g.add("Nodes", "rx.Const([]charts.SankeyNode{"+strings.Join(ns, ",")+"})")
+		g.add("Links", "rx.Const([]charts.SankeyLink{"+strings.Join(ls, ",")+"})")
 		g.on("OnActive", "func(e charts.SankeyLink) { /* selected flow */ }")
+		g.on("OnActivate", "func(e charts.SankeyLink) { /* open the selected flow */ }")
 		return g.call("Sankey")
 	})
 }
@@ -56,5 +69,5 @@ func SankeyCatalog(locale string) map[string]string {
 
 // SankeyReference documents every public Sankey option for catalogue merging.
 func SankeyReference() []refRow {
-	return []refRow{r("Title", "kit.Text", "none", "Visible title and accessible flow context.", "title"), r("Nodes", "rx.Getter[[]charts.SankeyNode]", "required", "Keyed stages with translated labels and optional column hints.", ""), r("Links", "rx.Getter[[]charts.SankeyLink]", "required", "Weighted directed flows between node IDs.", ""), r("OnActive", "func(charts.SankeyLink)", "nil", "Called when keyboard focus reaches a valid flow.", "onActive")}
+	return []refRow{r("Title", "kit.Text", "none", "Visible title and accessible flow context.", "title"), r("Nodes", "rx.Getter[[]charts.SankeyNode]", "required", "Keyed stages with translated labels and optional column hints.", ""), r("Links", "rx.Getter[[]charts.SankeyLink]", "required", "Weighted directed flows between node IDs.", ""), r("OnActive", "func(charts.SankeyLink)", "nil", "Called when keyboard focus reaches a valid flow.", "onActive"), r("OnActivate", "func(charts.SankeyLink)", "nil", "Called on click, tap, Enter, Space or table activation.", "onActivate")}
 }

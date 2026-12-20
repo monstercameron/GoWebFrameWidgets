@@ -210,7 +210,6 @@ var (
 			css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")),
 			// Room for the button that sits over the end of the field.
 			css.AttrSel(`[data-trail="clear"]`, css.Decls("padding-inline-end: calc(var(--fw-control-icon-sm) + var(--fw-space-md))")),
-			css.AttrSel(`[data-trail="reveal"]`, css.Decls("padding-inline-end: var(--fw-size-reveal)")),
 			css.AttrSel(`[readonly]`, css.Decls("background: var(--fw-surface-alt)")),
 			// Phones zoom the page when a focused field's text is under 16px.
 			css.Media(ds.Coarse, css.Decls("font-size: var(--fw-text-lg)")))
@@ -225,6 +224,9 @@ var (
 			css.Active(css.Decls("box-shadow: var(--fw-focus-halo)")),
 			css.FocusVisible(css.Decls("box-shadow: var(--fw-focus-halo)")),
 			css.Disabled(css.Decls(ctlDisabled+"; box-shadow: none")))
+	}}
+	cFieldRow = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; align-items: center; min-width: 0; gap: var(--fw-space-2xs)"))
 	}}
 	cWrapRel = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: relative; display: flex; align-items: center"))
@@ -295,7 +297,7 @@ func stageModes() []css.Rule {
 }
 
 var cReveal = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("position: absolute; inset-inline-end: var(--fw-space-2xs); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
+	return css.Style(css.Decls("flex: 0 1 auto; overflow-wrap: anywhere; min-height: var(--fw-control-icon-sm); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
 		pointerHover("color: var(--fw-fg); background: var(--fw-subtle-hover)"), ds.FocusRing, pressFeedback(),
 		css.AttrSel(`[aria-pressed="true"]`, css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), css.Disabled(css.Decls(ctlDisabled)))
 }}

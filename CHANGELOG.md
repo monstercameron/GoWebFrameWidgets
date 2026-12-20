@@ -14,6 +14,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Reveal, clear and custom text actions have separate hit areas in both reading directions. Search ignores Enter and Escape during composition. Rejected button activations suppress native submission and link navigation.
+- Sankey now uses the shared reactive chart renderer, keyboard navigation and accessible table. `OnActivate` distinguishes explicit actions from focus changes.
 - Currency fields scale fractional digits correctly, reject misplaced grouping and accept Arabic decimal and grouping marks. The preview follows the exact minor-unit value.
 - The reporting period follows live language changes. Discarding a memo restores the last saved text in the editor lab.
 - Named checkboxes and switches participate in native form submission and reset. Switch labels can appear on either side of the track.
