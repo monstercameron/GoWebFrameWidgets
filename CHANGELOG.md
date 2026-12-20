@@ -14,6 +14,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 - Chromium checks exercise the release build in all three themes and languages, with keyboard interactions, mobile accessibility scans and four viewport widths.
 
 ### Changed
+- Showcase builds report artifact sizes without enforcing size or startup targets.
 - Filtered links defer unmatched previews until first use. Later searches preserve preview state. The lab index derives constructor names without generating sample code for every entry.
 - Tables cache filtering, sorting and pagination. Selection changes no longer rescan the dataset. Bulk actions preserve off-page selections and removed keys are pruned.
 - Form submission includes only declared, visible, enabled fields. Reset restores initial values and field defaults. Optional numbers distinguish incomplete edits from clearing.

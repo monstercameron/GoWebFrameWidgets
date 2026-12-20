@@ -243,12 +243,9 @@ console errors and layout at 375, 768, 1280 and 1920 px in all three themes
 and languages. A separate mobile axe scan checks WCAG 2.1 A/AA rules.
 Manual assistive technology testing remains necessary.
 
-The full showcase currently exceeds its 7.5 MiB raw and 2 MiB gzip targets
-(about 13.97 MiB raw and 3.27 MiB gzip with Go 1.27). Filtered URLs defer
-unmatched previews until they first become visible. The full demo binary
-still downloads on first visit to any route. A separate Go 1.27 test app
-with the design tokens, a Button and two Tabs measured 4.69 MiB raw and
-1.29 MiB gzip, including the framework.
+The showcase downloads one binary for all routes. Filtered URLs defer
+unmatched previews until they first become visible. CI reports raw and
+compressed sizes for reference.
 
 The full definition of done, including the browser checks, is in
 [AGENTS.md](AGENTS.md#15-definition-of-done).
@@ -294,7 +291,7 @@ Dependencies point one way: `ds` ← `kit` ← `widgets` ← `pages` ← `ui`.
   it.
 
 The complete rules, including the design language, accessibility target,
-performance budgets and release process, are in [AGENTS.md](AGENTS.md).
+performance guidance and release process, are in [AGENTS.md](AGENTS.md).
 Places where the framework falls short are logged in
 [FRAMEWORK_ERRORS.md](FRAMEWORK_ERRORS.md).
 

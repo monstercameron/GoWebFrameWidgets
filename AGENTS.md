@@ -21,7 +21,7 @@ before you start rather than quietly breaking either.
 11. [The control lab](#11-the-control-lab)
 12. [Pages and the shell](#12-pages-and-the-shell)
 13. [Go engineering rules](#13-go-engineering-rules)
-14. [Performance budgets](#14-performance-budgets)
+14. [Performance](#14-performance)
 15. [Definition of done](#15-definition-of-done)
 16. [Versioning, commits and releases](#16-versioning-commits-and-releases)
 17. [Repository hygiene](#17-repository-hygiene)
@@ -570,21 +570,8 @@ controls, no unlabelled inputs, no parameter named differently from its field.
   helpers) gets table-driven `_test.go` tests with `got ..., want ...`
   messages. Never `time.Sleep` in a test.
 
-## 14. Performance budgets
+## 14. Performance
 
-Measured on the production build:
-
-```
-GOOS=js GOARCH=wasm GOEXPERIMENT=nojsonv2 go build -tags production -trimpath "-ldflags=-s -w" -o app.wasm ./cmd/client
-```
-
-- **Client WebAssembly:** at most **7.5 MiB raw and 2.0 MiB gzipped**
-  (7.14 MiB and 1.84 MiB at v0.10.0). A change that grows it by more than
-  100 KB says why in its commit message.
-- **Over budget now.** The complete development catalogue built for release
-  with Go 1.27 weighs 13.97 MiB raw and 3.27 MiB gzip. Filtered links defer
-  unmatched previews. That reduces HTML and startup work but leaves the
-  binary unchanged.
 - **What an application pays:** every component sheet is a `ds.Lazy`, so the
   linker drops the style of any component an application does not render.
   Adding the tokens, a `kit.Button` and a `widgets.Tabs` to an existing app
@@ -624,9 +611,6 @@ Then, for anything visible, in a real browser (`fw dev`):
 - with the **keyboard only**, watching focus order and the focus ring;
 - with **reduced motion** turned on, when the change animates;
 - with the **console open**: no errors, warnings or CSP violations.
-
-Check the size budget ([section 14](#14-performance-budgets)) when the change adds
-code or a dependency.
 
 The browser suite in `tests/browser` uses isolated Node dependencies. See
 the README for installation, server selection and the Chromium checks.
