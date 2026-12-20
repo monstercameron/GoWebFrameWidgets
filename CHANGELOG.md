@@ -17,6 +17,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- FileField announces rejected files and restores keyboard focus. Clearing a picker leaves other pickers sharing its reset signal alone. The lab includes a CSV validator.
 - DateField now checks fractional seconds, equivalent time bounds and ISO week steps around the epoch. Validation runs once per commit.
 - Calendar jumps directly to a controlled month, updates the month after keyboard navigation and translates mounted agenda items. Read-only dates cannot be cleared.
 - DateRangePicker exposes only accepted dates as selected and translates pending errors. PeriodPicker steps rolling windows from their reference day, restores the editor on cancellation and announces the committed interval once.

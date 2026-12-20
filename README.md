@@ -345,6 +345,14 @@ field := widgets.FileDrop(ctx, widgets.FileDropOpts{
 })
 ```
 
+For `kit.FileField`, set `MaxFiles`, `MaxFileBytes`, `MaxTotalBytes` or a
+`ValidateFile` callback to check metadata. One failure rejects the entire
+batch. The picker announces the file number, name and reason, clears its
+native selection, and calls `OnChange(0)` and `OnFiles(nil)` before
+`OnReject`. Rejection positions are zero-based. Increment `Reset` to clear
+all pickers sharing that signal. A local rejection or Clear action
+affects only the current picker.
+
 The browser supplies the name, type, size and last modified time without
 reading file contents. Check size before reading and call `file.Bytes(ctx)`
 outside the event handler, for example in `app.Go`. Validate uploads again

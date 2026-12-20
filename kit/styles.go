@@ -201,7 +201,7 @@ var (
 		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)"))
 	}}
 	cError = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red)"))
+		return css.Style(css.Decls("margin: 0; overflow-wrap: anywhere; white-space: pre-line; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red)"))
 	}}
 	cInput = ds.Lazy{Build: func() css.Sheet {
 		return touchSheet(css.Decls("width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none"),

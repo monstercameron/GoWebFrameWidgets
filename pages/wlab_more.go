@@ -12,7 +12,6 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
-	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
@@ -115,12 +114,7 @@ func fileDropLab() *lab {
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.FileDropOpts{Common: demo(l), Name: l.s("name"), Title: l.text("title"), Accept: l.s("accept"), Icon: l.s("icon"), Multiple: l.b("multiple"), Required: l.b("required"), Compact: l.b("compact"), MaxFiles: l.num("maxFiles"), MaxFileBytes: int64(l.num("maxFileBytes")), MaxTotalBytes: int64(l.num("maxTotalBytes"))}
 			if l.b("validateFile") {
-				o.ValidateFile = func(file device.File) kit.Text {
-					if !strings.HasSuffix(strings.ToLower(file.Name), ".csv") {
-						return kit.Msg("lab.drop.csv")
-					}
-					return kit.Text{}
-				}
+				o.ValidateFile = validateCSV
 			}
 			if l.b("onFiles") {
 				o.OnFiles = l.logFiles
@@ -156,7 +150,7 @@ func fileDropLab() *lab {
 				}
 			}
 			if g.has("validateFile") {
-				g.add("ValidateFile", `func(file device.File) kit.Text { if !strings.HasSuffix(strings.ToLower(file.Name), ".csv") { return kit.Lit("Choose a CSV file.") }; return kit.Text{} }`)
+				g.add("ValidateFile", csvValidatorCode)
 			}
 			g.on("OnChange", "func(count int) { /* files were dropped or chosen */ }")
 			g.on("OnFiles", "func(files []device.File) { /* inspect metadata here, read bytes outside the handler */ }")

@@ -310,6 +310,15 @@ func (l *lab) logFiles(files []device.File) {
 	l.logf("OnFiles(" + strings.Join(names, ", ") + ")")
 }
 
+const csvValidatorCode = `func(file device.File) kit.Text { if !strings.HasSuffix(strings.ToLower(file.Name), ".csv") { return kit.Lit("Choose a CSV file.") }; return kit.Text{} }`
+
+func validateCSV(file device.File) kit.Text {
+	if !strings.HasSuffix(strings.ToLower(file.Name), ".csv") {
+		return kit.Msg("lab.drop.csv")
+	}
+	return kit.Text{}
+}
+
 func fileLab() *lab {
 	return newLab("file", "File", []*param{
 		textParam("name", "Name", "attachments", true).in("content"),
@@ -322,12 +331,16 @@ func fileLab() *lab {
 		textParam("maxFiles", "MaxFiles", "0", true).in("rules"),
 		textParam("maxFileBytes", "MaxFileBytes", "0", true).in("rules"),
 		textParam("maxTotalBytes", "MaxTotalBytes", "0", true).in("rules"),
+		flagParam("validateFile", "ValidateFile", false, true).in("rules"),
 		callback("onChange", "OnChange"),
 		callback("onFiles", "OnFiles"),
 		callback("onReject", "OnReject"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false),
 	}, func(ctx context.Context, l *lab) h.Node {
 		o := kit.FileFieldOpts{Common: l.common(), Name: l.s("name"), Label: l.text("label"), Multiple: l.b("multiple"), Required: l.b("required"), MaxFiles: l.num("maxFiles"), MaxFileBytes: int64(l.num("maxFileBytes")), MaxTotalBytes: int64(l.num("maxTotalBytes"))}
+		if l.b("validateFile") {
+			o.ValidateFile = validateCSV
+		}
 		if l.b("onFiles") {
 			o.OnFiles = l.logFiles
 		}
@@ -375,6 +388,9 @@ func fileLab() *lab {
 			}
 		}
 		l.addCallback(t, g, "onChange", "OnChange", "func(count int) { /* files chosen */ }")
+		if l.bT(t, "validateFile") {
+			g.add("ValidateFile", csvValidatorCode)
+		}
 		l.addCallback(t, g, "onFiles", "OnFiles", "func(files []device.File) { /* inspect metadata here, read bytes outside the handler */ }")
 		l.addCallback(t, g, "onReject", "OnReject", "func(rejected []kit.FileRejection) { /* inspect position and reason */ }")
 		return g.render("kit.FileField(ctx, kit.FileFieldOpts")

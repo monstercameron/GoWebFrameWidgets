@@ -115,6 +115,48 @@ async function fileSelection(page, inputID, lab, name) {
   assert.ok(await input.isEnabled())
 }
 
+async function fileFieldRejection(page) {
+  const $ = selector => page.locator(selector)
+  const input = $("#lab-file")
+  const error = $("#lab-file-err")
+  if (!await input.evaluate(el => el.required)) await $("#param-file-required").click()
+  await $("#param-file-maxFileBytes").fill("2")
+  const files = () => input.evaluate(el => {
+    const form = document.createElement("form")
+    form.id = "attachment-test"
+    document.body.append(form)
+    el.setAttribute("form", form.id)
+    try {
+      return new FormData(form).getAll("attachments").map(f => [f.name, f.size])
+    } finally {
+      el.removeAttribute("form")
+      form.remove()
+    }
+  })
+  const valid = {name: "one.csv", mimeType: "text/csv", buffer: Buffer.from("1")}
+  await input.setInputFiles([valid, {...valid, name:"two.csv", buffer: Buffer.from("123")}])
+  assert.match(await error.innerText(), /File 2.*two\.csv.*size limit/)
+  assert.equal(await input.getAttribute("aria-invalid"), "true")
+  assert.ok((await input.getAttribute("aria-describedby")).split(" ").includes("lab-file-err"))
+  assert.ok(await input.evaluate(el => el.validity.valueMissing && el === document.activeElement))
+  assert.deepEqual(await files(), [["", 0]])
+  await input.setInputFiles(valid)
+  assert.equal(await error.innerText(), "")
+  assert.deepEqual(await files(), [["one.csv", 1]])
+  await input.dispatchEvent("cancel")
+  assert.deepEqual(await files(), [["one.csv", 1]])
+  await input.locator("xpath=../..").getByRole("button", {name:"Clear", exact:true}).press("Enter")
+  assert.ok(await input.evaluate(el => el.validity.valueMissing && el === document.activeElement))
+  await input.setInputFiles(valid)
+  assert.deepEqual(await files(), [["one.csv", 1]])
+  await $("#param-file-validateFile").click()
+  await input.setInputFiles({...valid, name:"wrong.txt"})
+  assert.match(await error.innerText(), /wrong\.txt.*CSV/i)
+  await input.setInputFiles({...valid, name:"ONE.CSV"})
+  assert.equal(await input.getAttribute("aria-invalid"), "false")
+  assert.deepEqual(await files(), [["ONE.CSV", 1]])
+}
+
 async function fileRejection(page) {
   const input = page.locator("#demo-filedrop-input")
   const alert = page.locator("#demo-filedrop [role=alert]")
@@ -437,6 +479,7 @@ async function interactions(page) {
   await summary.press("Space")
   assert.notEqual(await $("#lab-disclosure").getAttribute("open"), null)
   await fileSelection(page, "lab-file", "file", "attachments")
+  await fileFieldRejection(page)
   const number = $("#lab-number")
   await number.fill("1.05")
   await number.press("End")

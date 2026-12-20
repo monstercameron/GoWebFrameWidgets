@@ -278,7 +278,7 @@ var controlRef = map[string][]refRow{
 		{"MaxFiles", "int", "0", "Maximum accepted file count; zero is unlimited.", "maxFiles"},
 		{"MaxFileBytes", "int64", "0", "Maximum bytes per file; zero is unlimited.", "maxFileBytes"},
 		{"MaxTotalBytes", "int64", "0", "Maximum combined bytes; zero is unlimited.", "maxTotalBytes"},
-		{"ValidateFile", "func(device.File) kit.Text", "nil", "Rejects a file from metadata without reading its contents.", ""},
+		{"ValidateFile", "func(device.File) kit.Text", "nil", "Rejects a file from metadata before reading it. The lab checks for CSV names.", "validateFile"},
 		{"OnReject", "func([]kit.FileRejection)", "nil", "Receives every rejected file and original position; the whole batch is discarded.", ""},
 		{"Reset", "*rx.Signal[uint64]", "nil", "Increment to clear the native selection and allow selecting the same file again.", ""},
 		{"OnChange", "func(int)", "nil", "Called with the number of files chosen.", ""},
