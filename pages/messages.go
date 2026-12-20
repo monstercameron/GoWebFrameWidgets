@@ -21,6 +21,7 @@ func Catalog(locale string) map[string]string {
 }
 
 var messagesEN = map[string]string{
+	"lab.drop.csv":     "Choose a CSV file.",
 	"lab.bills.title":  "Bill history",
 	"lab.bills.id":     "Bill",
 	"lab.bills.amount": "Amount",
@@ -82,6 +83,7 @@ var messagesEN = map[string]string{
 }
 
 var messagesES = map[string]string{
+	"lab.drop.csv":     "Elige un archivo CSV.",
 	"lab.bills.title":  "Historial de facturas",
 	"lab.bills.id":     "Factura",
 	"lab.bills.amount": "Importe",
@@ -143,6 +145,7 @@ var messagesES = map[string]string{
 }
 
 var messagesAR = map[string]string{
+	"lab.drop.csv":     "اختر ملف CSV.",
 	"lab.bills.title":  "سجل الفواتير",
 	"lab.bills.id":     "فاتورة",
 	"lab.bills.amount": "المبلغ",

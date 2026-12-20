@@ -12,6 +12,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
@@ -108,15 +109,28 @@ func fileDropLab() *lab {
 		content("maxFiles", "MaxFiles", "0"),
 		content("maxFileBytes", "MaxFileBytes", "0"),
 		content("maxTotalBytes", "MaxTotalBytes", "0"),
+		toggle("validateFile", "ValidateFile", false),
 	}
 	return widgetLab("input", "filedrop", "FileDrop", events(params, "OnChange", "OnFiles", "OnReject"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.FileDropOpts{Common: demo(l), Name: l.s("name"), Title: l.text("title"), Accept: l.s("accept"), Icon: l.s("icon"), Multiple: l.b("multiple"), Required: l.b("required"), Compact: l.b("compact"), MaxFiles: l.num("maxFiles"), MaxFileBytes: int64(l.num("maxFileBytes")), MaxTotalBytes: int64(l.num("maxTotalBytes"))}
+			if l.b("validateFile") {
+				o.ValidateFile = func(file device.File) kit.Text {
+					if !strings.HasSuffix(strings.ToLower(file.Name), ".csv") {
+						return kit.Msg("lab.drop.csv")
+					}
+					return kit.Text{}
+				}
+			}
 			if l.b("onFiles") {
 				o.OnFiles = l.logFiles
 			}
 			if l.b("onReject") {
-				o.OnReject = func(rejected []kit.FileRejection) { l.logf("OnReject(" + strconv.Itoa(len(rejected)) + ")") }
+				o.OnReject = func(rejected []kit.FileRejection) {
+					for _, item := range rejected {
+						l.logf("OnReject: file " + strconv.Itoa(item.Position+1) + " (" + item.File.Name + "): " + item.Reason.Resolve(ctx))
+					}
+				}
 			}
 			if l.s("prompt") != "" {
 				o.Prompt = l.text("prompt")
@@ -140,6 +154,9 @@ func fileDropLab() *lab {
 				if n, err := strconv.ParseInt(g.val(field.key), 10, 64); err == nil && n > 0 {
 					g.add(field.name, strconv.FormatInt(n, 10))
 				}
+			}
+			if g.has("validateFile") {
+				g.add("ValidateFile", `func(file device.File) kit.Text { if !strings.HasSuffix(strings.ToLower(file.Name), ".csv") { return kit.Lit("Choose a CSV file.") }; return kit.Text{} }`)
 			}
 			g.on("OnChange", "func(count int) { /* files were dropped or chosen */ }")
 			g.on("OnFiles", "func(files []device.File) { /* inspect metadata here, read bytes outside the handler */ }")
@@ -436,9 +453,7 @@ func dataTableLab() *lab {
 				Query: query, PageSize: l.num("pageSize"), Dense: l.b("dense"), Striped: l.b("striped"), Sticky: l.b("sticky"), StickyHeight: stickyHeight, NoStack: l.b("noStack"), Searchable: l.b("searchable"), ToolbarGap: &gap,
 				Descending: l.b("descending"), Loading: l.bFn("loading"), Busy: l.bFn("busy"), TotalsScope: widgets.TotalsScope(l.s("totalsScope")), Columns: []widgets.Column[reading]{
 					{ID: "gauge", Title: kit.Lit("Gauge"), Value: func(r reading) string { return r.Gauge }, Sortable: true, Facet: l.b("facet") && l.s("source") != "keyed", Width: columnWidth},
-					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node {
-						return h.Span(h.T("Reading totals: " + string(scope)))
-					}},
+					{ID: "value", Title: kit.Lit("mm"), Value: func(r reading) string { return millimetres(r.Value) }, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: readingTotal},
 					{ID: "state", Title: kit.Lit("State"), Value: func(r reading) string { return r.State }, Align: widgets.AlignCenter, Facet: l.b("facet"), Width: widgets.ColumnWidthStandard},
 				}}
 			if l.s("source") == "keyed" {
@@ -502,7 +517,7 @@ func dataTableLab() *lab {
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
-			idTitle, amountTitle, stateTitle, formatValue, totals := tableLabLabels(g)
+			idTitle, amountTitle, stateTitle, formatValue := tableLabLabels(g)
 			widthCode := map[string]string{"auto": "widgets.ColumnWidthAuto", "compact": "widgets.ColumnWidthCompact", "standard": "widgets.ColumnWidthStandard", "wide": "widgets.ColumnWidthWide"}[g.val("columnWidth")]
 			facet := ""
 			if g.has("facet") {
@@ -514,7 +529,7 @@ func dataTableLab() *lab {
 				gaugeFacet = ""
 			}
 			g.add("Columns", "[]widgets.Column[Reading]{\n\t\t{ID: \"gauge\", Title: "+idTitle+", Value: "+tableNameValue(g)+", Sortable: true, Width: "+widthCode+gaugeFacet+
-				"},\n\t\t{ID: \"value\", Title: "+amountTitle+", Value: "+formatValue+", Less: byValue, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: func(ctx context.Context, scope widgets.TotalsScope) h.Node { return h.Span("+totals+") }},\n\t\t{ID: \"state\", Title: "+stateTitle+", Value: func(r Reading) string { return r.State }"+facet+", Width: widgets.ColumnWidthStandard},\n\t}")
+				"},\n\t\t{ID: \"value\", Title: "+amountTitle+", Value: "+formatValue+", Less: byValue, Numeric: true, Sortable: true, Width: widgets.ColumnWidthCompact, FooterCell: "+readingTotalCode+"},\n\t\t{ID: \"state\", Title: "+stateTitle+", Value: func(r Reading) string { return r.State }"+facet+", Width: widgets.ColumnWidthStandard},\n\t}")
 			if g.val("source") != "keyed" {
 				g.add("Rows", "rows // *rx.Signal[[]Reading]")
 			}

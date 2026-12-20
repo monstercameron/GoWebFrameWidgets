@@ -62,6 +62,9 @@ var (
 	dropSum = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted); overflow-wrap: anywhere"))
 	}}
+	dropReject = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("margin: 0; color: var(--fw-red); text-align: start; font-size: var(--fw-text-sm); white-space: pre-line; overflow-wrap: anywhere"))
+	}}
 )
 
 // FileDrop is a zone that takes files dropped on it or chosen from the picker.
@@ -82,6 +85,16 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	over := rx.New(false)
 	count := rx.New(0)
 	first := rx.New("")
+	// Replacing a rejected native input must not trigger the callbacks for
+	// a user clear. Keep only metadata needed to translate pending errors.
+	type fileError struct {
+		position int
+		name     string
+		reason   kit.Text
+	}
+	rejectedFiles := rx.NewEqual([]fileError(nil), nil)
+	invalid := func(t *rx.Track) bool { return len(rejectedFiles.Get(t)) > 0 }
+	generation := rx.New(uint64(0))
 	reset := o.Reset
 	if reset == nil {
 		reset = rx.New(uint64(0))
@@ -93,8 +106,10 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 			return
 		}
 		lastReset = current
+		generation.Set(generation.Peek() + 1)
 		count.Set(0)
 		first.Set("")
+		rejectedFiles.Set(nil)
 		if o.OnChange != nil {
 			o.OnChange(0)
 		}
@@ -110,7 +125,13 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 	}
-	in := []h.Item{dropInput.Sheet(), h.ID(id + "-input"), h.Type("file"), name.Attr(ctx, "aria-label"), h.Aria("describedby", id+"-prompt "+id+"-sum"),
+	in := []h.Item{dropInput.Sheet(), h.ID(id + "-input"), h.Type("file"), name.Attr(ctx, "aria-label"), h.BindAttr("aria-invalid", flag(invalid)), h.BindAttr("aria-describedby", func(t *rx.Track) string {
+		ids := id + "-prompt " + id + "-sum"
+		if invalid(t) {
+			ids += " " + id + "-errors"
+		}
+		return ids
+	}),
 		device.BindFiles(func(files []device.File) {
 			over.Set(false)
 			if o.IsDisabled(rx.Untracked()) {
@@ -119,12 +140,18 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 			if rejected := kit.ValidateFiles(files, o.MaxFiles, o.MaxFileBytes, o.MaxTotalBytes, o.ValidateFile); len(rejected) > 0 {
 				count.Set(0)
 				first.Set("")
-				reset.Set(reset.Peek() + 1)
+				generation.Set(generation.Peek() + 1)
+				errors := make([]fileError, 0, len(rejected))
+				for _, r := range rejected {
+					errors = append(errors, fileError{r.Position + 1, r.File.Name, r.Reason})
+				}
+				rejectedFiles.Set(errors)
 				if o.OnReject != nil {
 					o.OnReject(rejected)
 				}
 				return
 			}
+			rejectedFiles.Set(nil)
 			names := make([]string, len(files))
 			for i, file := range files {
 				names[i] = file.Name
@@ -192,9 +219,18 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	if o.Icon != "" {
 		items = append(items, glyph(o.Icon, dropIcon.Sheet()))
 	}
-	input := h.Key(func(t *rx.Track) uint64 { return reset.Get(t) }, func(context.Context, uint64) h.Node { return h.Input(in...) })
+	input := h.Key(generation.Get, func(context.Context, uint64) h.Node { return h.Input(in...) })
 	items = append(items, text(ctx, o.Title, "p", dropTitle.Sheet()), h.P(bodyStyle.Sheet(), h.ID(id+"-prompt"), prompt.Node(ctx)),
 		h.P(dropSum.Sheet(), h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), input)
+	items = append(items, h.P(dropReject.Sheet(), h.ID(id+"-errors"), h.Role("alert"), h.HiddenIf(func(t *rx.Track) bool { return !invalid(t) }), h.Text(func(t *rx.Track) string {
+		locale(t)
+		var lines []string
+		for _, item := range rejectedFiles.Get(t) {
+			position := kit.Msg("wg.drop.position", i18n.Str("n", strconv.Itoa(item.position))).Resolve(ctx)
+			lines = append(lines, position+": "+item.name+" \u2014 "+item.reason.Getter(ctx)(t))
+		}
+		return strings.Join(lines, "\n")
+	})))
 	clear := h.If(func(t *rx.Track) bool { return count.Get(t) > 0 }, func(ctx context.Context) h.Node {
 		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: kit.Msg("kit.clear"), OnClick: func() { reset.Set(reset.Peek() + 1) }})
 	})
