@@ -7,14 +7,14 @@ download that includes every lab, code generator and catalogue)
 
 ![The widget lab: a table preview beside its parameters](docs/widgets.png)
 
-Build GoWebFrameWerks applications with styled Go components. The development
-branch has **33 controls, 83 widgets and 18 charts**. Each example pairs a live
+Build GoWebFrameWerks applications with styled Go components. Release v0.15.0
+includes **33 controls, 83 widgets and 18 charts**. Each example pairs a live
 preview with its options and copyable Go. Configure spacing, type and colours
 with `ds.Config`. Built-in transitions follow the user's motion preference.
 
 The [live demo](https://monstercameron.github.io/GoWebFrameWidgets/) follows
-`main`. The [development pull request](https://github.com/monstercameron/GoWebFrameWidgets/pull/135)
-includes additions beyond the published v0.14.0 module. See the
+`main`. For the examples in this release, run the [local showcase](#getting-started)
+from tag `v0.15.0`. See the
 [component roadmap](docs/component-roadmap.md) for the original audit and the
 [CashFlux coverage map](docs/cashflux-coverage.md) for application workflows.
 
@@ -41,7 +41,7 @@ styled components, typed forms, keyed data and large lists.
 
 ### Migrating existing applications
 
-The development branch removes the `ds.SX`, `ds.Decl`, `ds.Attr` and
+Version 0.15.0 removes the `ds.SX`, `ds.Decl`, `ds.Attr` and
 `ds.Hover` helpers. Component users can keep using the built-in tokens
 and options. For custom sheets, use `css.Style(css.Decls("display: grid"))`.
 For controls that follow the kit size tokens, pass a framework rule to
@@ -49,19 +49,16 @@ For controls that follow the kit size tokens, pass a framework rule to
 
 Forms now accept a `validate.TypedForm[T]` and submit a record. Remove
 `FormState` and initialize the record with your defaults. See the
-[invoice example](#widgets) and [migration guide](docs/migrations/unreleased.md) for variant rules,
+[invoice example](#widgets) and [migration guide](docs/migrations/v0.15.0.md) for variant rules,
 base-sheet order and changes to option structs.
 
 ## Use it in your app
 
-Install the latest tagged module in a GoWebFrameWerks project.
+Install this release in a GoWebFrameWerks project with Go 1.25 or newer.
 
 ```sh
-go get github.com/monstercameron/GoWebFrameWidgets@latest
+go get github.com/monstercameron/GoWebFrameWidgets@v0.15.0
 ```
-
-For the unreleased examples, check out the development branch and run the
-[local showcase](#getting-started). The module requires Go 1.25 or newer.
 
 Register the global design tokens and the kit message catalogue when creating the app.
 
@@ -107,7 +104,7 @@ func NewApp() *app.App {
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.
 - Build with `-tags production` to leave the development warnings out.
-- The development branch requires GoWebFrameWerks v1.11.0 or newer.
+- Version 0.15.0 requires GoWebFrameWerks v1.11.0 or newer.
 
 ### Motion
 
@@ -607,7 +604,7 @@ The full definition of done, including the browser checks, is in
 | [`widgets`](widgets) | The widget library: overlays, menus, navigation, feedback, data, layout and forms, built from `kit` and the framework's `a11y` models, animated through `anim`. |
 | [`pages`](pages) | Design tokens, component labs, layout examples and translations. |
 | [`ui`](ui) | The application: routes, the top bar (built from `kit`), the news ledger and the merged i18n bundle. |
-| [`version`](version) | The semantic version, `0.14.0`. |
+| [`version`](version) | The semantic version, `0.15.0`. |
 | `cmd/`, `assets.go` | The client and server entry points, the static-hosting client (`cmd/pages`) and the embedded `dist`. |
 
 Dependencies point one way: `ds` ← `kit` ← `widgets` ← `pages` ← `ui`.
