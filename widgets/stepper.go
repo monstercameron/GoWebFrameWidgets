@@ -26,22 +26,23 @@ type Step struct {
 // StepperOpts parameterises Stepper.
 type StepperOpts struct {
 	kit.Common
-	Label        kit.Text // accessible name of the list of steps
-	Steps        []Step
-	Value        *rx.Signal[int] // index of the open step
-	NonLinear    bool            // any step can be opened at any time
-	Vertical     bool
-	NoActions    bool // you provide the buttons and set Value
-	BackLabel    kit.Text
-	NextLabel    kit.Text
-	FinishLabel  kit.Text
-	AllowSkip    bool
-	SkipLabel    kit.Text
-	ActionLayout StepActionLayout
-	OnChange     func(step int)
-	OnInvalid    func(step int) // Continue was pressed while Valid was false
-	OnSkip       func(step int)
-	OnFinish     func()
+	Label           kit.Text // accessible name of the list of steps
+	Steps           []Step
+	Value           *rx.Signal[int] // index of the open step
+	NonLinear       bool            // any step can be opened at any time
+	Vertical        bool
+	AdvanceDisabled rx.Getter[bool] // disables Continue or Finish while keeping Back available
+	NoActions       bool            // you provide the buttons and set Value
+	BackLabel       kit.Text
+	NextLabel       kit.Text
+	FinishLabel     kit.Text
+	AllowSkip       bool
+	SkipLabel       kit.Text
+	ActionLayout    StepActionLayout
+	OnChange        func(step int)
+	OnInvalid       func(step int) // Continue was pressed while Valid was false
+	OnSkip          func(step int)
+	OnFinish        func()
 }
 
 // StepActionLayout controls the arrangement of built-in step navigation actions.
@@ -170,6 +171,8 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 		}
 		last := func(t *rx.Track) bool { return steps.ActiveIndex(t) == len(o.Steps)-1 }
 		nextText, finishText := or(o.NextLabel, "wg.continue").Getter(ctx), or(o.FinishLabel, "wg.finish").Getter(ctx)
+		advance := inner(o.Common)
+		advance.Disabled = func(t *rx.Track) bool { return o.IsDisabled(t) || o.AdvanceDisabled != nil && o.AdvanceDisabled(t) }
 		actions := []h.Item{stepActions.Sheet()}
 		if o.ActionLayout == StepActionsSplit {
 			actions = append(actions, h.Attr("data-layout", "split"))
@@ -177,7 +180,7 @@ func Stepper(ctx context.Context, o StepperOpts) h.Node {
 		items = append(items, h.Div(append(actions,
 			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || steps.ActiveIndex(t) == 0 }},
 				Label: or(o.BackLabel, "wg.back"), Variant: kit.Secondary, OnClick: func() { steps.Prev() }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: kit.Fn(func(t *rx.Track) string {
+			kit.Button(ctx, kit.ButtonOpts{Common: advance, Label: kit.Fn(func(t *rx.Track) string {
 				if last(t) {
 					return finishText(t)
 				}

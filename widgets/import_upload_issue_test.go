@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/monstercameron/GoWebFrameWerks/app"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -62,7 +61,7 @@ func TestUploadQueueSSRMarkup(t *testing.T) {
 	state := &UploadQueueState{}
 	state.Add([]device.File{device.NewMemoryFile("sample.csv", "text/csv", []byte("x"))}, 0, 0, 0, nil)
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return UploadQueue(ctx, UploadQueueOpts{Common: kit.Common{Attrs: []h.Item{h.Attr("data-owner", "queue-test")}}, Label: kit.Lit("Uploads"), State: state})
+		return UploadQueue(withWidgetMessages(ctx), UploadQueueOpts{Common: kit.Common{Attrs: []h.Item{h.Attr("data-owner", "queue-test")}}, Label: kit.Lit("Uploads"), State: state})
 	})
 	if got := dom.QueryAll("[role='listitem']"); len(got) != 1 {
 		t.Fatalf("rendered items %d, want 1", len(got))
@@ -79,17 +78,21 @@ func TestImportWizardDraftControlsAndOneShotCommit(t *testing.T) {
 	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "date"}, nil), Rows: rx.NewEqual([]ImportRow{
 		{ID: "one", Values: map[string]string{"date": "bad"}, Errors: map[string]kit.Text{"date": kit.Lit("Fix the date")}},
 		{ID: "duplicate", Values: map[string]string{"date": "2026-01-04"}, Duplicate: true, Included: true},
-	}, importRowsEqual)}
+	}, nil)}
 	commits, cancels := 0, 0
-	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+	mux := router.New()
+	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 		return ImportWizard(ctx, ImportWizardOpts{Label: kit.Lit("Import"), State: state, Columns: []ImportColumn{{ID: "source", Title: kit.Lit("Date"), Destinations: []ImportDestination{{ID: "date", Label: kit.Lit("Date"), Required: true}}}},
 			OnCommit: func(rows []ImportRow) {
 				commits++
 				if len(rows) != 1 || rows[0].Values["date"] != "2026-01-04" {
-					t.Errorf("committed rows %#v", rows)
+					t.Fatalf("committed rows %#v", rows)
 				}
+				rows[0].Values["date"] = "modified outside"
+				rows[0].Errors["date"] = kit.Lit("external error")
 			}, OnCancel: func() { cancels++ }})
 	})
+	dom := testkit.RoundTripHydrate(t, importTestApp(mux), "/")
 	if got := state.MappingErrors([]ImportColumn{{ID: "source", Destinations: []ImportDestination{{ID: "date", Required: true}}}}); len(got) != 0 {
 		t.Fatal("valid required mapping reported an error")
 	}
@@ -118,9 +121,20 @@ func TestImportWizardDraftControlsAndOneShotCommit(t *testing.T) {
 	if commits != 0 || cancels != 1 {
 		t.Fatalf("commits %d, cancels %d, canceled %v after cancel; want 0, 1, true", commits, cancels, state.Canceled.Peek())
 	}
-	state.Retry()
+	state.SetMapping("source", "")
+	state.Back()
+	if state.Correct("one", "date", "ignored") || state.ExcludeDuplicate("duplicate") || state.Mappings.Peek()["source"] != "date" || state.Step.Peek() != 1 {
+		t.Fatal("canceled draft allowed a change")
+	}
+	clickIssueButton(t, dom, "Resume review")
 	clickIssueButton(t, dom, "Finish")
 	clickIssueButton(t, dom, "Finish")
+	if got := state.Rows.Peek()[0]; got.Values["date"] != "2026-01-04" || len(got.Errors) != 0 {
+		t.Fatalf("commit handler mutated draft %#v", got)
+	}
+	if state.Retry() || state.Correct("one", "date", "ignored") {
+		t.Fatal("committed draft accepted a retry or correction")
+	}
 	if commits != 1 {
 		t.Fatalf("commit calls %d, want exactly 1", commits)
 	}
@@ -157,17 +171,17 @@ func TestImportWizardAndUploadQueueHydration(t *testing.T) {
 	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 		return UploadQueue(ctx, UploadQueueOpts{Label: kit.Lit("Uploads"), State: queue, OnStart: func(UploadItem) {}})
 	})
-	dom := testkit.RoundTripHydrate(t, app.New(mux), "/")
+	dom := testkit.RoundTripHydrate(t, importTestApp(mux), "/")
 	if got := len(dom.QueryAll("[role='listitem']")); got != 1 {
 		t.Fatalf("hydrated upload rows %d, want 1", got)
 	}
 
-	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "date"}, nil), Rows: rx.NewEqual([]ImportRow{{ID: "row-1", Values: map[string]string{"date": "2026-01-04"}}}, importRowsEqual)}
+	state := &ImportWizardState{Mappings: rx.NewEqual(map[string]string{"source": "date"}, nil), Rows: rx.NewEqual([]ImportRow{{ID: "row-1", Values: map[string]string{"date": "2026-01-04"}}}, nil)}
 	mux = router.New()
 	mux.Handle("/", func(ctx context.Context, _ *router.Context) h.Node {
 		return ImportWizard(ctx, ImportWizardOpts{Common: kit.Common{Attrs: []h.Item{h.Attr("data-owner", "wizard-test")}}, Label: kit.Lit("Import"), State: state, Columns: []ImportColumn{{ID: "source", Title: kit.Lit("Date"), Destinations: []ImportDestination{{ID: "date", Label: kit.Lit("Date"), Required: true}}}}})
 	})
-	dom = testkit.RoundTripHydrate(t, app.New(mux), "/")
+	dom = testkit.RoundTripHydrate(t, importTestApp(mux), "/")
 	if got := len(dom.QueryAll(`[data-owner="wizard-test"]`)); got != 1 {
 		t.Fatalf("wizard custom attribute count %d, want 1", got)
 	}

@@ -1,3 +1,4 @@
+import { importReview, touchImport } from "./import.mjs"
 import { dates } from "./dates.mjs"
 import { inlineControls, suggestionControls } from "./inline.mjs"
 import { nodes } from "./nodes.mjs"
@@ -474,6 +475,7 @@ async function interactions(page) {
   assert.equal(await target.getAttribute("aria-haspopup"), "menu")
   await dates(page)
   await filterRemoval(page)
+  await importReview(page)
   const tree = $("#demo-tree [role=treeitem]")
   await tree.first().press("g")
   assert.ok(await tree.nth(2).evaluate(el => document.activeElement === el))
@@ -838,6 +840,7 @@ async function touchExamples() {
       await amount.fill("\u0661\u066c\u0662\u0663\u0664\u066b\u0665")
       assert.match(await output.innerText(), /123450/)
     } else if (path === "/widgets") {
+      await touchImport(page)
       await editors(page)
       await nodes(page)
       await $("#demo-statuspipeline").getByRole("button").press("Enter")
@@ -948,19 +951,40 @@ async function touchExamples() {
   await page.close()
 }
 
+async function checkAccessibility(page, name, selector) {
+  const failures = await page.evaluate(async selector => {
+    const result = await axe.run(selector || document, {
+      preload: false, runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
+    })
+    return result.violations.map(v => [v.id, v.nodes.length, v.nodes[0].target, v.nodes[0].failureSummary])
+  }, selector)
+  assert.deepEqual(failures, [], name + " accessibility")
+}
+
 async function accessibility() {
   // Axe injects its own styles. Only this isolated audit context permits them.
   const page = await browser.newPage({ baseURL, bypassCSP: true, viewport: { width: 375, height: 900 } })
   await page.addInitScript({ path: require.resolve("axe-core/axe.min.js") })
   for (const path of routes) {
     await open(page, path)
-    const failures = await page.evaluate(async () => {
-      const result = await axe.run({
-        preload: false, runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] },
-      })
-      return result.violations.map(v => [v.id, v.nodes.length, v.nodes[0].target, v.nodes[0].failureSummary])
-    })
-    assert.deepEqual(failures, [], path + " accessibility")
+    await checkAccessibility(page, path)
+    if (path === "/widgets") {
+      // The initial mapping step has no error. Review exposes invalid cells
+      // on an alternate surface that the first scan cannot see.
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const wizard = page.locator("#demo-importwizard")
+      await wizard.getByRole("button", { name: "Continue", exact: true }).click()
+      await wizard.locator('tbody input[aria-invalid="true"]').waitFor()
+      const themes = new Set()
+      for (let i = 0; i < 3; i++) {
+        const theme = await page.locator("[data-shell]").getAttribute("data-theme")
+        themes.add(theme)
+        await checkAccessibility(page, "Import review " + theme, "#demo-importwizard")
+        await page.locator("#mode-toggle").click()
+      }
+      assert.equal(themes.size, 3)
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+    }
     console.log("Axe passed", path)
   }
   await page.close()

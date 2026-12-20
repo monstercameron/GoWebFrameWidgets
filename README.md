@@ -378,6 +378,25 @@ Retry keeps the row ID and the next Start increments `Attempt`. Late
 progress and completion callbacks from the previous attempt return false.
 Read `state.Items(t)` reactively or use `state.Snapshot()` for a copy.
 
+### Reviewing an import
+
+Use `widgets.ImportWizard` with a separate `ImportWizardState` for each
+batch. Parse the file in your application, assign each row a unique,
+nonempty ID and key its values and errors by destination ID. Use
+`OnMapping` to update staged rows when the source mapping changes.
+The review shows 20 rows per page by default. Counts cover the full batch.
+
+Supply `ValidateCell` to recheck edits. Return a translated `kit.Text`
+for an invalid value or `kit.Text{}` to clear the error. Without a validator
+the wizard trusts each edit. Use `state.Correct` for values the application
+has already validated. Mark duplicates with `Duplicate` and set `Included`
+to choose their initial state.
+
+Cancel locks the draft until Resume review. Finish calls `OnCommit` once
+with an independent copy of the included, error-free rows in source order.
+It stays disabled for invalid mappings, ambiguous row IDs, no eligible rows
+or a missing callback. Recheck the batch on the server before saving it.
+
 ### Charts
 
 Choose a chart by the question the data should answer.

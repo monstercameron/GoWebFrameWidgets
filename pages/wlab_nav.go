@@ -436,6 +436,7 @@ func stepperLab() *lab {
 		content("nextLabel", "NextLabel", ""),
 		content("skipLabel", "SkipLabel", ""),
 		toggle("allowSkip", "AllowSkip", true),
+		toggle("advanceDisabled", "AdvanceDisabled", false),
 		choose("actionLayout", "Action layout", "grouped", "grouped", "split"),
 		toggle("vertical", "Vertical", false),
 		flagParam("nonLinear", "NonLinear", false, true).in("behaviour"),
@@ -460,6 +461,9 @@ func stepperLab() *lab {
 				if value := l.s(key); value != "" {
 					*target = kit.Lit(value)
 				}
+			}
+			if l.b("advanceDisabled") {
+				o.AdvanceDisabled = rx.Const(true)
 			}
 			if l.b("require") {
 				o.Steps[1].Valid = done.Peek
@@ -491,6 +495,9 @@ func stepperLab() *lab {
 			g.str("backLabel", "BackLabel")
 			g.str("nextLabel", "NextLabel")
 			g.yes("allowSkip", "AllowSkip")
+			if g.has("advanceDisabled") {
+				g.add("AdvanceDisabled", "rx.Const(true)")
+			}
 			g.str("skipLabel", "SkipLabel")
 			if g.val("actionLayout") == "split" {
 				g.add("ActionLayout", "widgets.StepActionsSplit")

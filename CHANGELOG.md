@@ -17,6 +17,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Field error text uses the high-contrast rose token so it remains legible on alternate panel backgrounds in light and dark themes.
+- ImportWizard validates edited cells through `ValidateCell`, separates excluded duplicates from invalid rows and locks canceled or committed drafts. Finish sends one independent snapshot. `StepperOpts.AdvanceDisabled` blocks Continue or Finish while keeping Back available.
 - FilterBar returns focus to search after removing a filter or resetting. Clearing the query emits one change. Active counts and removal labels follow the current language. Compact mode preserves pending edits and emits exactly one apply or cancel event.
 - FileDrop clears stale application selections on rejected replacements, keeps keyboard focus and isolates local clears from other pickers.
 - UploadQueue accepts drops, validates once, enforces retained file limits and protects retries from late transfer callbacks. In the unreleased API, pass the started `UploadItem` to `SetProgress` and `Finish` and use `Items(t)` for a reactive snapshot.

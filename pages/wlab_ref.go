@@ -217,6 +217,7 @@ var widgetRef = map[string][]refRow{
 		{"BackLabel", "kit.Text", `"Back"`, "Text of the back button.", ""},
 		{"NextLabel", "kit.Text", `"Continue"`, "Text of the next button.", ""},
 		{"FinishLabel", "kit.Text", `"Finish"`, "Text of the last button.", ""},
+		{"AdvanceDisabled", "rx.Getter[bool]", "nil", "Disable Continue and Finish while keeping Back available.", "advanceDisabled"},
 		{"AllowSkip", "bool", "false", "Show Skip on optional steps; skipping does not mark the step complete.", ""},
 		{"SkipLabel", "kit.Text", `"Skip"`, "Text of the optional step action.", ""},
 		{"ActionLayout", "widgets.StepActionLayout", "StepActionsGrouped", "StepActionsGrouped or StepActionsSplit; actions stack on narrow screens.", ""},

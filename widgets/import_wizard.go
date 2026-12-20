@@ -2,8 +2,8 @@ package widgets
 
 import (
 	"context"
+	"maps"
 	"slices"
-	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -28,7 +28,8 @@ type ImportDestination struct {
 }
 
 // ImportRow is a staged record. Values and Errors are keyed by destination ID;
-// callers own parsing and deduplication and may mark duplicates explicitly.
+// callers own parsing and deduplication. IDs must be unique and nonempty.
+// Included applies only to duplicates. Other rows are included by default.
 type ImportRow struct {
 	ID        string
 	Values    map[string]string
@@ -59,7 +60,7 @@ func (s *ImportWizardState) init() {
 		s.Mappings = rx.NewEqual(map[string]string{}, nil)
 	}
 	if s.Rows == nil {
-		s.Rows = rx.NewEqual([]ImportRow(nil), importRowsEqual)
+		s.Rows = rx.NewEqual([]ImportRow(nil), nil)
 	}
 	if s.Canceled == nil {
 		s.Canceled = rx.New(false)
@@ -69,40 +70,9 @@ func (s *ImportWizardState) init() {
 	}
 }
 
-func importRowsEqual(a, b []ImportRow) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i].ID != b[i].ID || a[i].Duplicate != b[i].Duplicate || a[i].Included != b[i].Included || !importStringMapEqual(a[i].Values, b[i].Values) || !importTextMapEqual(a[i].Errors, b[i].Errors) {
-			return false
-		}
-	}
-	return true
-}
-
-func importStringMapEqual(a, b map[string]string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-	return true
-}
-
-func importTextMapEqual(a, b map[string]kit.Text) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if _, ok := b[k]; !ok || v.Zero() != b[k].Zero() {
-			return false
-		}
-	}
-	return true
+func importRowEqual(a, b ImportRow) bool {
+	// Text may carry a new reactive getter, even for an unchanged field ID.
+	return a.ID == b.ID && a.Duplicate == b.Duplicate && a.Included == b.Included && len(a.Errors) == 0 && len(b.Errors) == 0 && maps.Equal(a.Values, b.Values)
 }
 
 // SetMapping records a source-to-destination mapping without changing other
@@ -110,6 +80,9 @@ func importTextMapEqual(a, b map[string]kit.Text) bool {
 // MappingErrors so applications can present and correct them.
 func (s *ImportWizardState) SetMapping(sourceID, destinationID string) {
 	s.init()
+	if s.locked() {
+		return
+	}
 	m := cloneStringMap(s.Mappings.Peek())
 	m[sourceID] = destinationID
 	s.Mappings.Set(m)
@@ -123,9 +96,19 @@ func cloneStringMap(src map[string]string) map[string]string {
 	return out
 }
 
-// Correct changes one staged cell and clears that cell's error.
+// Correct applies an application-validated value and clears that cell's error.
+// It returns false for a locked draft or an unknown row.
 func (s *ImportWizardState) Correct(rowID, fieldID, value string) bool {
+	return s.edit(rowID, fieldID, value, kit.Text{})
+}
+
+func (s *ImportWizardState) locked() bool { return s.Canceled.Peek() || s.Committed.Peek() }
+
+func (s *ImportWizardState) edit(rowID, fieldID, value string, problem kit.Text) bool {
 	s.init()
+	if s.locked() {
+		return false
+	}
 	rows := s.Rows.Peek()
 	for i := range rows {
 		if rows[i].ID != rowID {
@@ -135,7 +118,11 @@ func (s *ImportWizardState) Correct(rowID, fieldID, value string) bool {
 		rows[i].Values = cloneStringMap(rows[i].Values)
 		rows[i].Errors = cloneTextMap(rows[i].Errors)
 		rows[i].Values[fieldID] = value
-		delete(rows[i].Errors, fieldID)
+		if problem.Zero() {
+			delete(rows[i].Errors, fieldID)
+		} else {
+			rows[i].Errors[fieldID] = problem
+		}
 		s.Rows.Set(rows)
 		return true
 	}
@@ -152,11 +139,19 @@ func cloneTextMap(src map[string]kit.Text) map[string]kit.Text {
 
 // ExcludeDuplicate excludes a duplicate row from the commit summary.
 func (s *ImportWizardState) ExcludeDuplicate(rowID string) bool {
+	return s.includeDuplicate(rowID, false)
+}
+
+func (s *ImportWizardState) includeDuplicate(rowID string, include bool) bool {
 	s.init()
-	rows := slices.Clone(s.Rows.Peek())
+	if s.locked() {
+		return false
+	}
+	rows := s.Rows.Peek()
 	for i := range rows {
 		if rows[i].ID == rowID && rows[i].Duplicate {
-			rows[i].Included = false
+			rows = slices.Clone(rows)
+			rows[i].Included = include
 			s.Rows.Set(rows)
 			return true
 		}
@@ -169,14 +164,6 @@ func (s *ImportWizardState) MappingErrors(columns []ImportColumn) map[string]kit
 	s.init()
 	mappings := s.Mappings.Peek()
 	used := make(map[string]int, len(columns))
-	required := make(map[string]bool)
-	for _, column := range columns {
-		for _, destination := range column.Destinations {
-			if destination.Required {
-				required[destination.ID] = true
-			}
-		}
-	}
 	validMappings := make(map[string]string, len(columns))
 	for _, column := range columns {
 		destination := mappings[column.ID]
@@ -203,18 +190,43 @@ func (s *ImportWizardState) MappingErrors(columns []ImportColumn) map[string]kit
 			errors[column.ID] = kit.Msg("wg.import.duplicate")
 		}
 	}
-	if len(columns) > 0 {
-		for destination := range required {
-			if used[destination] == 0 && errors[columns[0].ID].Zero() {
-				errors[columns[0].ID] = kit.Msg("wg.import.required")
+	// Prefer an unassigned source that can actually supply the missing
+	// destination. Keep duplicate and invalid assignment errors intact.
+	missing := make(map[string]string)
+	for _, column := range columns {
+		for _, option := range column.Destinations {
+			if option.Required && used[option.ID] == 0 {
+				missing[option.ID] = column.ID
 			}
+		}
+	}
+	for _, column := range columns {
+		if mappings[column.ID] != "" {
+			continue
+		}
+		for _, option := range column.Destinations {
+			if _, ok := missing[option.ID]; ok {
+				errors[column.ID] = kit.Msg("wg.import.required")
+				delete(missing, option.ID)
+				break
+			}
+		}
+	}
+	for _, id := range missing {
+		if errors[id].Zero() {
+			errors[id] = kit.Msg("wg.import.required")
 		}
 	}
 	return errors
 }
 
 // Back returns to mapping while preserving all user progress.
-func (s *ImportWizardState) Back() { s.init(); s.Step.Set(0) }
+func (s *ImportWizardState) Back() {
+	s.init()
+	if !s.locked() {
+		s.Step.Set(0)
+	}
+}
 
 // Cancel prevents commit until Retry and never invokes the commit callback.
 func (s *ImportWizardState) Cancel() {
@@ -234,12 +246,63 @@ func (s *ImportWizardState) Retry() bool {
 	return true
 }
 
-// Accepted returns included, error-free staged rows in their original order.
+type importSummary struct {
+	accepted, invalid, excluded int
+	badIDs                      bool
+}
+
+// Retain only the validated IDs, so editing one cell does not rebuild a
+// uniqueness map or keep a previous batch of values and errors alive.
+func validImportIDs(rows []ImportRow, ids *[]string) bool {
+	if ids != nil && slices.EqualFunc(*ids, rows, func(id string, row ImportRow) bool { return id == row.ID }) {
+		return true
+	}
+	seen := make(map[string]struct{}, len(rows))
+	for _, row := range rows {
+		if _, exists := seen[row.ID]; exists || row.ID == "" {
+			return false
+		}
+		seen[row.ID] = struct{}{}
+	}
+	if ids == nil {
+		return true
+	}
+	*ids = make([]string, len(rows))
+	for i := range rows {
+		(*ids)[i] = rows[i].ID
+	}
+	return true
+}
+
+func summarizeImport(rows []ImportRow, ids *[]string) importSummary {
+	summary := importSummary{badIDs: !validImportIDs(rows, ids)}
+	for _, row := range rows {
+		switch {
+		case row.Duplicate && !row.Included:
+			summary.excluded++
+		case len(row.Errors) > 0:
+			summary.invalid++
+		default:
+			summary.accepted++
+		}
+	}
+	return summary
+}
+
+// Accepted returns an independent snapshot of included, error-free rows in
+// source order. Ambiguous or empty row IDs block the entire batch.
 func (s *ImportWizardState) Accepted() []ImportRow {
 	s.init()
-	out := make([]ImportRow, 0, len(s.Rows.Peek()))
-	for _, row := range s.Rows.Peek() {
+	rows := s.Rows.Peek()
+	summary := summarizeImport(rows, nil)
+	if summary.badIDs {
+		return nil
+	}
+	out := make([]ImportRow, 0, summary.accepted)
+	for _, row := range rows {
 		if (!row.Duplicate || row.Included) && len(row.Errors) == 0 {
+			row.Values = maps.Clone(row.Values)
+			row.Errors = maps.Clone(row.Errors)
 			out = append(out, row)
 		}
 	}
@@ -249,13 +312,16 @@ func (s *ImportWizardState) Accepted() []ImportRow {
 // ImportWizardOpts parameterises ImportWizard.
 type ImportWizardOpts struct {
 	kit.Common
-	Label     kit.Text
-	Columns   []ImportColumn
-	State     *ImportWizardState
-	PageSize  int
-	OnCommit  func([]ImportRow)
-	OnCancel  func()
-	OnMapping func(sourceID, destinationID string)
+	Label    kit.Text
+	Columns  []ImportColumn
+	State    *ImportWizardState
+	PageSize int
+	// ValidateCell checks user edits. Return zero to accept the value.
+	// Without a validator each edit clears the existing error for that cell.
+	ValidateCell func(rowID, fieldID, value string) kit.Text
+	OnCommit     func([]ImportRow)
+	OnCancel     func()
+	OnMapping    func(sourceID, destinationID string)
 }
 
 var importWizardStyle = ds.Lazy{Build: func() css.Sheet {
@@ -265,7 +331,7 @@ var importMappingStyle = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fw-size-col-card)), 1fr)); gap: var(--fw-space-sm); min-width: 0"))
 }}
 var importCellStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: block; padding: var(--fw-space-2xs); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); overflow-wrap: anywhere"))
+	return css.Style(css.Decls("padding: var(--fw-space-2xs); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); overflow-wrap: anywhere; min-width: var(--fw-size-col-card)"))
 }}
 var importTableScroll = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("max-width: 100%; min-width: 0; overflow-x: auto"))
@@ -282,20 +348,38 @@ func ImportWizard(ctx context.Context, o ImportWizardOpts) h.Node {
 		o.PageSize = 20
 	}
 	id := o.ElementID(ctx, "import-wizard")
+	base := o.Common
+	o.Disabled = func(t *rx.Track) bool {
+		return base.IsDisabled(t) || o.State.Canceled.Get(t) || o.State.Committed.Get(t)
+	}
+	var ids []string
+	summary := rx.NewMemo(ctx, func(t *rx.Track) importSummary { return summarizeImport(o.State.Rows.Get(t), &ids) })
+	problems := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) map[string]kit.Text {
+		o.State.Mappings.Get(t)
+		return o.State.MappingErrors(o.Columns)
+	})
+	blocked := func(t *rx.Track) bool {
+		if len(problems.Get(t)) > 0 {
+			return true
+		}
+		if o.State.Step.Get(t) == 0 {
+			return false
+		}
+		current := summary.Get(t)
+		return o.OnCommit == nil || current.badIDs || current.accepted == 0
+	}
 	steps := []Step{
 		{Title: kit.Msg("wg.import.mapping"), Valid: func() bool {
 			return len(o.State.MappingErrors(o.Columns)) == 0
-		}, Body: func(ctx context.Context) h.Node { return importMappingPanel(ctx, o) }},
+		}, Body: func(ctx context.Context) h.Node { return importMappingPanel(ctx, o, problems.Get) }},
 		{Title: kit.Msg("wg.import.review"), Body: func(ctx context.Context) h.Node {
-			return h.Key(func(t *rx.Track) uint64 { return uint64(o.State.Page.Get(t)) }, func(context.Context, uint64) h.Node { return importReviewPanel(ctx, o) })
+			return importReviewPanel(ctx, o, summary.Get)
 		}},
 	}
-	items := []h.Item{importWizardStyle.Sheet(), h.ID(id), o.SizeAttr(), o.Label.Attr(ctx, "aria-label")}
+	items := []h.Item{importWizardStyle.Sheet(), h.ID(id), h.Role("group"), o.SizeAttr(), o.Label.Attr(ctx, "aria-label")}
 	items = append(items, o.Attrs...)
 	items = append(items,
-		Stepper(ctx, StepperOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool {
-			return o.IsDisabled(t) || o.State.Canceled.Get(t) || o.State.Committed.Get(t)
-		}}, Label: o.Label, Steps: steps, Value: o.State.Step,
+		Stepper(ctx, StepperOpts{Common: inner(o.Common), AdvanceDisabled: blocked, Label: o.Label, Steps: steps, Value: o.State.Step,
 			OnChange: func(step int) {
 				if step == 0 {
 					return
@@ -307,16 +391,18 @@ func ImportWizard(ctx context.Context, o ImportWizardOpts) h.Node {
 				}
 			},
 			OnFinish: func() {
-				if o.State.Canceled.Peek() || o.State.Committed.Peek() || len(o.State.MappingErrors(o.Columns)) != 0 || len(o.State.Accepted()) == 0 {
+				if o.IsDisabled(rx.Untracked()) || blocked(rx.Untracked()) {
+					return
+				}
+				snapshot := o.State.Accepted()
+				if len(snapshot) == 0 {
 					return
 				}
 				o.State.Committed.Set(true)
-				if o.OnCommit != nil {
-					o.OnCommit(o.State.Accepted())
-				}
+				o.OnCommit(snapshot)
 			}}),
-		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || o.State.Canceled.Get(t) || o.State.Committed.Get(t) }}, Label: kit.Msg("wg.import.cancel"), OnClick: func() {
-			if o.State.Canceled.Peek() || o.State.Committed.Peek() {
+		kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: kit.Msg("wg.import.cancel"), OnClick: func() {
+			if o.State.locked() {
 				return
 			}
 			o.State.Cancel()
@@ -324,13 +410,13 @@ func ImportWizard(ctx context.Context, o ImportWizardOpts) h.Node {
 				o.OnCancel()
 			}
 		}}),
-		h.If(o.State.Canceled.Get, func(context.Context) h.Node {
-			return kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: kit.Msg("wg.import.retry"), OnClick: func() { o.State.Retry() }})
+		h.If(o.State.Canceled.Get, func(ctx context.Context) h.Node {
+			return kit.Button(ctx, kit.ButtonOpts{Common: inner(base), Label: kit.Msg("wg.import.retry"), OnClick: func() { o.State.Retry() }})
 		}))
 	return o.Themed(h.Div(items...), true)
 }
 
-func importMappingPanel(ctx context.Context, o ImportWizardOpts) h.Node {
+func importMappingPanel(ctx context.Context, o ImportWizardOpts, problems rx.Getter[map[string]kit.Text]) h.Node {
 	items := []h.Item{importMappingStyle.Sheet()}
 	for _, column := range o.Columns {
 		column := column
@@ -339,88 +425,16 @@ func importMappingPanel(ctx context.Context, o ImportWizardOpts) h.Node {
 			options = append(options, kit.Option{Value: destination.ID, Label: destination.Label})
 		}
 		value := rx.New(o.State.Mappings.Peek()[column.ID])
-		items = append(items, h.Div(kit.Select(ctx, kit.SelectOpts{Common: inner(o.Common), Label: column.Title, Value: value, Options: options, Placeholder: kit.Msg("wg.import.choose-destination"),
+		rx.WatchSync(ctx, func(t *rx.Track) { value.Set(o.State.Mappings.Get(t)[column.ID]) })
+		items = append(items, kit.Select(ctx, kit.SelectOpts{Common: inner(o.Common), Label: column.Title, Value: value, Options: options, Clearable: true, Placeholder: kit.Msg("wg.import.choose-destination"),
+			Invalid: func(t *rx.Track) bool { return !problems(t)[column.ID].Zero() },
+			Error:   kit.Fn(func(t *rx.Track) string { return problems(t)[column.ID].Getter(ctx)(t) }),
 			OnChange: func(destination string) {
 				o.State.SetMapping(column.ID, destination)
 				if o.OnMapping != nil {
 					o.OnMapping(column.ID, destination)
 				}
-			}}), h.If(func(t *rx.Track) bool {
-			o.State.Mappings.Get(t)
-			return !o.State.MappingErrors(o.Columns)[column.ID].Zero()
-		}, func(context.Context) h.Node {
-			return h.P(h.Role("alert"), o.State.MappingErrors(o.Columns)[column.ID].Node(ctx))
-		})))
+			}}))
 	}
 	return h.Div(items...)
-}
-
-func importReviewPanel(ctx context.Context, o ImportWizardOpts) h.Node {
-	allRows := o.State.Rows.Peek()
-	acceptedLabel := kit.Msg("wg.import.accepted").Getter(ctx)
-	reviewLabel := kit.Msg("wg.import.needs-review").Getter(ctx)
-	totalPages := max(1, (len(allRows)+o.PageSize-1)/o.PageSize)
-	page := min(max(o.State.Page.Peek(), 0), totalPages-1)
-	start, end := page*o.PageSize, min((page+1)*o.PageSize, len(allRows))
-	rows := allRows[start:end]
-	if page != o.State.Page.Peek() {
-		o.State.Page.Set(page)
-	}
-	body := []h.Item{}
-	for _, row := range rows {
-		cells := []h.Item{h.Th(h.Attr("scope", "row"), h.T(row.ID))}
-		for _, col := range o.Columns {
-			fieldID := o.State.Mappings.Peek()[col.ID]
-			if fieldID == "" {
-				fieldID = col.ID
-			}
-			value := rx.New(row.Values[fieldID])
-			errText := row.Errors[fieldID]
-			cells = append(cells, h.Td(importCellStyle.Sheet(), kit.TextField(ctx, kit.TextFieldOpts{Common: inner(o.Common), Label: col.Title,
-				Value: value, Invalid: func(t *rx.Track) bool {
-					for _, current := range o.State.Rows.Get(t) {
-						if current.ID == row.ID {
-							return !current.Errors[fieldID].Zero()
-						}
-					}
-					return false
-				}, Error: errText,
-				OnInput: func(next string) { value.Set(next); o.State.Correct(row.ID, fieldID, next) }})))
-		}
-		if row.Duplicate {
-			id := row.ID
-			cells = append(cells, h.Td(kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool {
-				for _, current := range o.State.Rows.Get(t) {
-					if current.ID == id {
-						return o.IsDisabled(t) || !current.Included
-					}
-				}
-				return true
-			}}, Label: kit.Msg("wg.import.exclude"), OnClick: func() { o.State.ExcludeDuplicate(id) }})))
-		}
-		body = append(body, h.Tr(cells...))
-	}
-	return h.Div(h.P(h.Role("status"), h.Text(func(t *rx.Track) string {
-		current := o.State.Rows.Get(t)
-		accepted, rejected := 0, 0
-		for _, row := range current {
-			if (!row.Duplicate || row.Included) && len(row.Errors) == 0 {
-				accepted++
-			} else {
-				rejected++
-			}
-		}
-		return acceptedLabel(t) + ": " + strconv.Itoa(accepted) + " · " + reviewLabel(t) + ": " + strconv.Itoa(rejected)
-	})), h.Div(importTableScroll.Sheet(), h.Table(h.Caption(kit.Msg("wg.import.review").Node(ctx)),
-		h.Thead(h.Tr(append([]h.Item{h.Th(h.Attr("scope", "col"), kit.Msg("wg.import.row").Node(ctx))}, importHeaders(ctx, o.Columns)...)...)), h.Tbody(body...)),
-		h.Div(kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || o.State.Page.Get(t) <= 0 }}, Label: kit.Msg("wg.import.previous-batch"), OnClick: func() { o.State.Page.Update(func(n int) int { return max(0, n-1) }) }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || o.State.Page.Get(t) >= totalPages-1 }}, Label: kit.Msg("wg.import.next-batch"), OnClick: func() { o.State.Page.Update(func(n int) int { return min(totalPages-1, n+1) }) }}))))
-}
-
-func importHeaders(ctx context.Context, columns []ImportColumn) []h.Item {
-	items := make([]h.Item, 0, len(columns))
-	for _, column := range columns {
-		items = append(items, h.Th(h.Attr("scope", "col"), column.Title.Node(ctx)))
-	}
-	return items
 }

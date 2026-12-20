@@ -2,7 +2,9 @@ package pages
 
 import (
 	"context"
+	"math"
 	"strconv"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -72,17 +74,31 @@ func uploadQueueLab() *lab {
 	})
 }
 
+func validateStatementCell(_, field, value string) kit.Text {
+	switch field {
+	case "date":
+		if _, err := time.Parse(time.DateOnly, value); err != nil {
+			return kit.Msg("lab.import.invalid")
+		}
+	case "amount":
+		if n, err := strconv.ParseFloat(value, 64); err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+			return kit.Msg("kit.currency.invalid")
+		}
+	}
+	return kit.Text{}
+}
+
 func importWizardLab() *lab {
-	params := events(nil, "OnCommit", "OnCancel", "OnMapping")
+	params := events([]*param{content("pageSize", "PageSize", "2"), toggle("validateCell", "ValidateCell", true)}, "OnCommit", "OnCancel", "OnMapping")
 	return widgetLab("input", "importwizard", "ImportWizard", params, func(ctx context.Context, l *lab) h.Node {
 		state := &widgets.ImportWizardState{Mappings: rx.NewEqual(map[string]string{"posted": "date", "value": "amount"}, nil), Rows: rx.NewEqual([]widgets.ImportRow{
 			{ID: "row-1", Values: map[string]string{"date": "2026-01-04", "amount": "18.25"}},
-			{ID: "row-2", Values: map[string]string{"date": "not-a-date", "amount": "6.00"}, Errors: map[string]kit.Text{"date": kit.Lit("Enter a date in YYYY-MM-DD format.")}},
+			{ID: "row-2", Values: map[string]string{"date": "not-a-date", "amount": "6.00"}, Errors: map[string]kit.Text{"date": kit.Msg("lab.import.invalid")}},
 			{ID: "row-3", Values: map[string]string{"date": "2026-01-04", "amount": "18.25"}, Duplicate: true, Included: true},
 		}, nil)}
-		return wide(widgets.ImportWizard(ctx, widgets.ImportWizardOpts{Common: demo(l), Label: kit.Lit("Review statement import"), State: state, Columns: []widgets.ImportColumn{
-			{ID: "posted", Title: kit.Lit("Posted date"), Destinations: []widgets.ImportDestination{{ID: "date", Label: kit.Lit("Date"), Required: true}, {ID: "amount", Label: kit.Lit("Amount"), Required: true}}},
-			{ID: "value", Title: kit.Lit("Value"), Destinations: []widgets.ImportDestination{{ID: "date", Label: kit.Lit("Date"), Required: true}, {ID: "amount", Label: kit.Lit("Amount"), Required: true}}},
+		o := widgets.ImportWizardOpts{Common: demo(l), PageSize: l.num("pageSize"), Label: kit.Msg("lab.import.title"), State: state, Columns: []widgets.ImportColumn{
+			{ID: "posted", Title: kit.Msg("lab.import.posted"), Destinations: []widgets.ImportDestination{{ID: "date", Label: kit.Msg("lab.import.date"), Required: true}, {ID: "amount", Label: kit.Msg("lab.bills.amount"), Required: true}}},
+			{ID: "value", Title: kit.Msg("lab.import.value"), Destinations: []widgets.ImportDestination{{ID: "date", Label: kit.Msg("lab.import.date"), Required: true}, {ID: "amount", Label: kit.Msg("lab.bills.amount"), Required: true}}},
 		}, OnCommit: func(rows []widgets.ImportRow) {
 			if l.b("onCommit") {
 				l.logf("OnCommit(" + itoaLab(len(rows)) + " rows)")
@@ -97,12 +113,33 @@ func importWizardLab() *lab {
 				if l.b("onMapping") {
 					l.logf("OnMapping(" + source + " → " + dest + ")")
 				}
-			}}))
+			}}
+		if !l.b("onCommit") {
+			o.OnCommit = nil
+		}
+		if l.b("validateCell") {
+			o.ValidateCell = validateStatementCell
+		}
+		return wide(widgets.ImportWizard(ctx, o))
 	}, func(t *rx.Track, l *lab) string {
 		g := sourceFor(t, l)
 		g.add("Label", "kit.Lit(\"Review statement import\")")
 		g.add("State", "state")
 		g.add("Columns", "columns")
+		if n, err := strconv.Atoi(g.val("pageSize")); err == nil && n > 0 {
+			g.add("PageSize", strconv.Itoa(n))
+		}
+		if g.has("validateCell") {
+			g.add("ValidateCell", `func(_, field, value string) kit.Text {
+		switch field {
+		case "date":
+			if _, err := time.Parse(time.DateOnly, value); err != nil { return kit.Lit("Enter a date in YYYY-MM-DD format.") }
+		case "amount":
+			if n, err := strconv.ParseFloat(value, 64); err != nil || math.IsNaN(n) || math.IsInf(n, 0) { return kit.Msg("kit.currency.invalid") }
+		}
+		return kit.Text{}
+	}`)
+		}
 		g.on("OnCommit", "func(rows []widgets.ImportRow) { saveRows(rows) }")
 		g.on("OnCancel", "cancelDraft")
 		g.on("OnMapping", "func(sourceID, destinationID string) { trackMapping(sourceID, destinationID) }")
@@ -133,7 +170,8 @@ func importWizardRef() []refRow {
 		{"Label", "kit.Text", "required", "Accessible name of the staged import.", ""},
 		{"Columns", "[]widgets.ImportColumn", "none", "Source columns and selectable destination fields.", ""},
 		{"State", "*widgets.ImportWizardState", "created inside", "Mappings, staged edits, navigation and one-shot commit state.", ""},
-		{"PageSize", "int", "20", "Maximum number of staged rows shown in review.", ""},
+		{"PageSize", "int", "20", "Maximum number of staged rows shown in review.", "pageSize"},
+		{"ValidateCell", "func(rowID, fieldID, value string) kit.Text", "nil", "Checks each edit. Return a translated problem to keep the row out of the commit.", "validateCell"},
 		{"OnCommit", "func([]widgets.ImportRow)", "nil", "Called once with included, corrected, error-free rows.", "onCommit"},
 		{"OnCancel", "func()", "nil", "Called after the draft is canceled; cancellation never commits.", "onCancel"},
 		{"OnMapping", "func(sourceID, destinationID string)", "nil", "Reports an edited source-to-destination mapping.", "onMapping"},
