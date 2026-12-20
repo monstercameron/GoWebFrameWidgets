@@ -371,6 +371,42 @@ A control is placed beside and inside things its author never saw.
 - A focus ring inside a scrolling box is drawn inside the button
   (`outline-offset` negative), or the box cuts it off.
 
+### API rules
+
+One set of rules covers the kit, the widgets and the charts. `api_test.go`
+enforces the ones a parser can check; a breaking rename is allowed while the
+version is `0.y.z`, and the old name is removed, never aliased.
+
+- **Signatures.** A stateless component is `Name(ctx, NameOpts) h.Node`. One
+  that hands back a handle (a toaster, the mode toggle) is
+  `NewName(ctx, NameOpts) *Name`, and its `Node(ctx)` renders it.
+- **Slots and actions.** A field that holds nodes is
+  `func(context.Context) h.Node`, named for its place: `Header`, `Body`,
+  `Footer`, `Side`, `Media`, `Trailing`. A field that holds buttons is
+  `[]Action`, named `Actions` (`HeaderActions` when a second set sits at the
+  top). A placement is never called `Side`; the drawer's is `Edge`.
+- **State.** Two-way state is a `*rx.Signal` named for what it holds (`Value`,
+  `Values`, `Open`, `Selected`); nil keeps the state inside the widget. A
+  read-only input is an `rx.Getter`. A plain value under one of those names is
+  only the initial state, where a native element or the framework's model owns
+  it (`Disclosure.Open`, `Accordion.Open`, `Tree.Expanded` and `Tree.Selected`).
+- **Callbacks.** `OnChange` reports the new value, `OnSelect` the selected
+  ID or IDs, `OnToggle` and `OnOpenChange` the new open state. Name an event
+  for what the browser calls it.
+- **Text.** Every user-facing string (`Label`, `Title`, `Text`, `Placeholder`,
+  `Prompt`, `Unit`, `Description`, `Note`) is a `kit.Text`; inside `kit` the
+  type is spelled `Text`. `Title` is the visible or accessible name of a thing,
+  tables included. `HeadingLevel` is the heading rank. A raw `string` field is
+  data or a glyph (`Icon`, `Sigil`, `Href`), never copy.
+- **One link field.** A link is `Href`: a path in this app goes through the
+  router (no reload, `aria-current`), a full URL is an ordinary link. A struct
+  never has both `Route` and `Href`; `NavLink.Current` overrides the mark.
+- **Lazy sheets.** Every component sheet is
+  `ds.Lazy{Build: func() css.Sheet {...}}` used as `x.Sheet()`, so an
+  application pays only for the components it renders. `lazy_test.go` checks it.
+- **Constants.** Fixed data for a getter is `rx.Const`; fixed labels are
+  `kit.Lits`.
+
 ## 9. Accessibility
 
 Target: **WCAG 2.2 level AA**, checked in light, dark and contrast modes and in
@@ -496,10 +532,12 @@ controls, no unlabelled inputs, no parameter named differently from its field.
 - The colour mode lives on the shell (`data-shell`, `data-theme`), because
   nothing can set an attribute on `<html>` (FW-015). It follows the system
   setting until the visitor picks one with the top bar's mode button, which is
-  stored under `gwfw.mode`; `ui/app.go` makes one `widgets.ModeToggle` for each route and the top bar renders it.
+  stored under `gwfw.mode`. `ui/app.go` makes one `widgets.ModeToggle` for each
+  route; the shell binds `data-theme` to it and the top bar renders it.
 - The widget lab builds only the picked widget, so the overlays and hotkeys of
   the others stay out of the page. Parameters survive switching.
-- The category filter lives in the widgets page's own sidebar, beside the index, not in the top bar.
+- The category filter lives in the widgets page's own sidebar, beside the
+  index; the top bar has no filter.
 
 ## 13. Go engineering rules
 
