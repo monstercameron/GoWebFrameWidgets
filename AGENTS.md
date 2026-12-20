@@ -710,8 +710,6 @@ build on Linux and macOS.
 
 Fix these before adding to them. Remove an entry in the commit that fixes it.
 
-- The widgets gallery's tree type-ahead matches the labels in the language the
-  page loaded with, and a toast keeps the language it was raised in.
 - The Spanish and Arabic text has not been reviewed by a native speaker.
 
 ## 20. Style of work

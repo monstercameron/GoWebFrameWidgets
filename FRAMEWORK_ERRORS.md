@@ -9,13 +9,14 @@ A test (`framework_errors_test.go`) fails when a file uses `syscall/js`,
 cannot see workarounds written in plain Go, so those rely on review.
 
 Entries FW-001 to FW-013 were found on GoWebFrameWerks v1.6.8, FW-014 to FW-017
-on v1.6.26, and the rest on v1.6.28. All of them were rechecked on v1.6.29.
+on v1.6.26, FW-018 to FW-023 on v1.6.28 and FW-024 onward on v1.6.29.
 Recheck them on every upgrade. Two problems found while building the charts and
 the new controls were fixed in the framework instead of worked around: keyed
 rows whose keys need URL escaping crashed the server render (v1.6.28), and the
 server formatted numbers differently from the browser (v1.6.29).
 Numbers are never reused: FW-011 (fixed in v1.6.26) and FW-016 (fixed in
-v1.6.27) are gone with their workarounds.
+v1.6.27) are gone with their workarounds. FW-021 was retired after verifying
+that nested `css.AttrSel` rules already match both attributes on one element.
 
 ## FW-001: an event does not say whether a disclosure opened
 
@@ -40,22 +41,25 @@ v1.6.27) are gone with their workarounds.
   number changes and the text differs. Type `1.05` and delete the `5`: the text
   `1.0` is replaced by `1`, and typing `7` then gives `17` instead of `1.07`.
   Seen in Edge.
-- **Workaround:** `h.BindValue` on a string signal, synchronised with the number
-  by two `rx.WatchSync` watchers.
+- **Workaround** — `h.BindValueFn` stores the edit string. A single watcher
+  synchronizes an external float. Forms use `RawValue` to preserve empty input
+  and trailing zeros. For optional numbers the form checks `input:invalid`
+  because a browser can report an unfinished exponent as an empty value.
 - **Fixed by:** the binding leaving text alone while it parses to the same
   number.
 
 ## FW-004: accessible widgets copy their labels once
 
-- **Where:** `kit/select.go`, `widgets/common.go` (`perLocale`: tabs, tree,
-  stepper and menus), `widgets/toast.go`, `widgets/command.go`
+- **Affected code** includes `kit/combo.go`, `widgets/common.go`,
+  `widgets/tree.go`, `widgets/toast.go` and `widgets/command.go`.
 - **Missing:** `a11y.Combobox`, `TreeView`, `Stepper`, `ProgressBar` and
   `ToastManager` take labels as plain strings, so they cannot follow a change of
   language.
-- **Workaround:** the searchable select, tabs, tree, stepper and menus are
-  rebuilt for each locale, so a tree forgets what was opened. The command
-  palette is built each time it opens. Raised toasts keep the language they were
-  made in.
+- **Workaround** — rebuild the option models for searchable controls and menus
+  on a language change. The command palette is built each time it opens. Tabs,
+  trees and steppers keep their models and bind the visible labels. Tree search
+  resolves mounted labels on each keypress. Toast cards retain the original
+  reactive text while the manager announces a snapshot when pushed.
 - **Fixed by:** label getters on those options.
 
 ## FW-005: no throttle that drops the later event
@@ -208,14 +212,6 @@ v1.6.27) are gone with their workarounds.
   with a drawn fill between the thumbs. The thumbs keep the browser's look.
 - **Fixed by:** typed thumb and track selectors, and `ElRef.CapturePointer`.
 
-## FW-021: an attribute selector takes one attribute
-
-- **Where:** `widgets/` styles that need two conditions
-- **Problem:** `css.AttrSel` refuses `,`, `[` and `]`, so a rule cannot match two
-  attributes at once.
-- **Workaround:** set one data attribute that combines both conditions.
-- **Fixed by:** an `AttrSel` that accepts a list of attribute tests.
-
 ## FW-022: a media rule takes only a query string
 
 - **Where:** `widgets/` responsive rules
@@ -235,3 +231,23 @@ v1.6.27) are gone with their workarounds.
   selector, so the handler only runs while no field has the focus.
 - **Fixed by:** `Event.Target()` (tag name and editable flag), or an
   `h.Shortcut` option that skips events from editable targets.
+
+## FW-024 — Window changes copy every keyed row
+
+[`virtual.List` issue #68](https://github.com/monstercameron/GoWebFrameWerks/issues/68)
+tracks a full `RowsSnapshot` before slicing. In `widgets/virtuallist.go`,
+`virtual.ComputeRange` determines the viewport and `h.ForSlice` reads the
+visible keys plus overscan. Keep the window benchmark when switching back.
+Allocation per scroll should stay independent of collection length.
+
+## FW-025 — External tests cannot construct pointer events
+
+[`testkit` issue #69](https://github.com/monstercameron/GoWebFrameWerks/issues/69)
+tracks the internal type in `TestEl.DispatchEvent`. Chart tests use generic
+type inference to dispatch a zero-value event. Nonzero pointer coordinates
+need a public event snapshot or a pointer helper.
+
+Two other v1.6.29 findings affect framework maintenance. Avoid same-signal
+reads from an equality function ([#66](https://github.com/monstercameron/GoWebFrameWerks/issues/66)).
+The framework's own Wasm vet run includes a native-only navigation test
+([#67](https://github.com/monstercameron/GoWebFrameWerks/issues/67)).
