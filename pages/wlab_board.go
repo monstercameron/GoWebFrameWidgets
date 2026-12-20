@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -13,52 +14,107 @@ import (
 )
 
 func boardLab() *lab {
-	return widgetLab("layout", "board", "Board", events([]*param{toggle("rtl", "RTL", false)}, "OnMove"),
+	active := rx.New("")
+	return widgetLab("layout", "board", "Board", events([]*param{toggle("rtl", "RTL", false), choiceParam("grouping", "Group by", "status", true, "status", "priority")}, "OnMove"),
 		func(ctx context.Context, l *lab) h.Node {
-			lanes := []widgets.BoardLane[string]{
-				{ID: "todo", Label: kit.Msg("wg.board.todo"), Items: []string{kit.Msg("wg.board.task4").Resolve(ctx), kit.Msg("wg.board.task5").Resolve(ctx)}},
-				{ID: "doing", Label: kit.Msg("wg.board.doing"), Items: []string{kit.Msg("wg.board.task1").Resolve(ctx)}},
-				{ID: "done", Label: kit.Msg("wg.board.done")},
-			}
-			return wide(widgets.Board(ctx, widgets.BoardOpts[string]{
-				Common: demo(l), Label: kit.Msg("wg.board.label"), Lanes: lanes, RTL: l.b("rtl"),
-				Key:         func(s string) string { return s },
-				Card:        func(_ context.Context, s string) h.Node { return h.Span(h.T(s)) },
-				HandleLabel: func(s string) kit.Text { return kit.Msg("wg.board.moveCard", i18n.Str("item", s)) },
-				Empty:       kit.Msg("wg.board.empty"),
-				AllowMove:   func(m widgets.BoardMove) bool { return m.FromLane != "done" || m.ToLane != "todo" },
+			lanes := rx.NewEqual(boardDemoLanes(l.s("grouping")), nil)
+			previous := rx.NewEqual([]widgets.BoardLane[string](nil), nil)
+			key := func(s string) string { return s }
+			common := demo(l)
+			board := widgets.Board(ctx, widgets.BoardOpts[string]{
+				Common: common, Label: kit.Msg("wg.board.label"), LanesFn: lanes.Get, Active: active, RTL: l.b("rtl"),
+				Key: key, Card: func(ctx context.Context, s string) h.Node { return h.Span(kit.Msg("wg.board." + s).Node(ctx)) },
+				HandleLabel: func(s string) kit.Text {
+					return kit.Fn(func(t *rx.Track) string {
+						name := kit.Msg("wg.board." + s).Getter(ctx)(t)
+						return kit.Msg("wg.board.moveCard", i18n.Str("item", name)).Getter(ctx)(t)
+					})
+				},
+				Empty:     kit.Msg("wg.board.empty"),
+				AllowMove: func(m widgets.BoardMove) bool { return m.FromLane != "done" || m.ToLane != "todo" },
 				OnMove: func(m widgets.BoardMove) {
-					l.logf("OnMove(" + m.CardID + ", " + m.ToLane + ", " + strconv.Itoa(m.ToIndex) + ")")
+					before := lanes.Peek()
+					if next, ok := widgets.ApplyBoardMove(before, key, m); ok {
+						previous.Set(before)
+						lanes.Set(next)
+					}
+					if l.b("onMove") {
+						l.logf("OnMove(" + m.CardID + ", " + m.ToLane + ", " + strconv.Itoa(m.ToIndex) + ")")
+					}
 				},
 				Announce: func(s string, lane kit.Text, pos, total int) kit.Text {
-					return kit.Msg("wg.board.announceCard", i18n.Str("item", s), i18n.Str("lane", lane.Resolve(ctx)), i18n.Int("position", pos), i18n.Int("total", total))
+					return kit.Msg("wg.board.announceCard", i18n.Str("item", kit.Msg("wg.board."+s).Resolve(ctx)), i18n.Str("lane", lane.Resolve(ctx)), i18n.Int("position", pos), i18n.Int("total", total))
 				},
-			}))
+			})
+			undo := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-board-undo", Disabled: func(t *rx.Track) bool { return previous.Get(t) == nil || common.IsDisabled(t) }}, Label: kit.Msg("wg.board.undo"), Variant: kit.Secondary, OnClick: func() {
+				if old := previous.Peek(); old != nil {
+					previous.Set(nil)
+					lanes.Set(old)
+				}
+			}})
+			return wide(h.Div(board, undo))
 		}, func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
+			var rows []string
+			for _, lane := range boardDemoLanes(g.val("grouping")) {
+				var items []string
+				for _, item := range lane.Items {
+					items = append(items, strconv.Quote(item))
+				}
+				rows = append(rows, "{ID: "+strconv.Quote(lane.ID)+", Label: kit.Msg("+strconv.Quote("wg.board."+lane.ID)+"), Items: []string{"+strings.Join(items, ", ")+"}},")
+			}
+			prefix := `lanes := rx.NewEqual([]widgets.BoardLane[string]{
+ ` + strings.Join(rows, "\n ") + `
+}, nil)
+previous := rx.NewEqual([]widgets.BoardLane[string](nil), nil)
+key := func(id string) string { return id }
+active := rx.New("")
+`
 			g.add("Label", `kit.Msg("wg.board.label")`)
-			g.add("Lanes", `[]widgets.BoardLane[string]{
-				{ID: "todo", Label: kit.Msg("wg.board.todo"), Items: []string{kit.Msg("wg.board.task4").Resolve(ctx), kit.Msg("wg.board.task5").Resolve(ctx)}},
-				{ID: "doing", Label: kit.Msg("wg.board.doing"), Items: []string{kit.Msg("wg.board.task1").Resolve(ctx)}},
-				{ID: "done", Label: kit.Msg("wg.board.done")},
-			}`)
-			g.add("Key", `func(s string) string { return s }`)
-			g.add("Card", `func(_ context.Context, s string) h.Node { return h.Span(h.T(s)) }`)
-			g.add("HandleLabel", `func(s string) kit.Text { return kit.Lit("Move " + s) }`)
+			g.add("LanesFn", "lanes.Get")
+			g.add("Active", "active")
+			g.add("Key", "key")
+			g.add("Card", `func(ctx context.Context, id string) h.Node { return h.Span(kit.Msg("wg.board."+id).Node(ctx)) }`)
+			g.add("HandleLabel", `func(id string) kit.Text { return kit.Msg("wg.board.moveCard", i18n.Str("item", kit.Msg("wg.board."+id).Resolve(ctx))) }`)
 			g.yes("rtl", "RTL")
-			g.add("OnMove", `func(m widgets.BoardMove) { updateLaneOrder(m) }`)
-			return g.call("Board", "BoardOpts[string]")
+			g.add("AllowMove", `func(m widgets.BoardMove) bool { return m.FromLane != "done" || m.ToLane != "todo" }`)
+			g.add("OnMove", `func(m widgets.BoardMove) {
+   before := lanes.Peek()
+   if next, ok := widgets.ApplyBoardMove(before, key, m); ok {
+    previous.Set(before)
+    lanes.Set(next)
+   }
+  }`)
+			return prefix + "h.Div(" + g.call("Board", "BoardOpts[string]") + `, kit.Button(ctx, kit.ButtonOpts{
+ Label: kit.Msg("wg.board.undo"),
+ Common: kit.Common{Disabled: func(t *rx.Track) bool {return previous.Get(t)==nil}},
+ OnClick: func() {
+  if old:=previous.Peek(); old!=nil { previous.Set(nil); lanes.Set(old) }
+ },
+}))`
 		})
+}
+
+func boardDemoLanes(grouping string) []widgets.BoardLane[string] {
+	lane := func(id string, items ...string) widgets.BoardLane[string] {
+		return widgets.BoardLane[string]{ID: id, Label: kit.Msg("wg.board." + id), Items: items}
+	}
+	if grouping == "priority" {
+		return []widgets.BoardLane[string]{lane("high", "task1"), lane("normal", "task4"), lane("low", "task5")}
+	}
+	return []widgets.BoardLane[string]{lane("todo", "task4", "task5"), lane("doing", "task1"), lane("done")}
 }
 
 func boardRef() []refRow {
 	return []refRow{
 		{"Label", "kit.Text", "required", "Accessible name of the board region.", ""},
 		{"Lanes", "[]widgets.BoardLane[T]", "none", "Caller-owned lane IDs, labels and ordered items.", ""},
-		{"Active", "*rx.Signal[string]", "nil (kept inside)", "Stable active card key; supply a shared signal to preserve an in-progress move when lane grouping changes.", ""},
+		{"LanesFn", "rx.Getter[[]widgets.BoardLane[T]]", "nil", "Reactive controlled lane snapshot; Board rebuilds keyed cards when the grouping or order changes.", ""},
+		{"Active", "*rx.Signal[string]", "nil (kept inside)", "Stable active card key retained across controlled regrouping.", ""},
 		{"Key", "func(T) string", "required", "Stable, unique key across every lane.", ""},
 		{"Card", "func(context.Context, T) h.Node", "required", "Builds visible card content.", ""},
 		{"HandleLabel", "func(T) kit.Text", "required", "Accessible name of each move handle.", ""},
+		{"MoveLabel", "kit.Text", "Move to", "Accessible name of the per-card menu for moving directly to a lane.", ""},
 		{"Empty", "kit.Text", "empty", "Content shown inside an empty lane and drop target.", ""},
 		{"Stacked", "bool", "false", "Use one lane column at every width.", ""},
 		{"RTL", "bool", "false", "Reverse horizontal arrow movement when lanes follow right-to-left order.", "rtl"},

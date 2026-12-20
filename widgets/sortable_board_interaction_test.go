@@ -130,3 +130,73 @@ func TestBoardKeyboardMoveForwardWithinLaneCommitsFinalIndex(t *testing.T) {
 		t.Fatalf("forward move callbacks = %#v, want one same-lane move from index 0 to final index 1", moves)
 	}
 }
+
+func TestBoardControlledRegroupRetainsActiveCardAndFocus(t *testing.T) {
+	lanes := []BoardLane[string]{{ID: "todo", Label: kit.Lit("To do"), Items: []string{"a"}}, {ID: "done", Label: kit.Lit("Done")}}
+	active := rx.New("")
+	snapshot := rx.NewEqual(lanes, nil)
+	key := func(s string) string { return s }
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Board(ctx, BoardOpts[string]{
+			Common: kit.Common{ID: "reactive-board"}, Label: kit.Lit("Tasks"), LanesFn: snapshot.Get, Active: active, Key: key, Card: func(_ context.Context, s string) h.Node { return h.T(s) },
+			HandleLabel: func(s string) kit.Text { return kit.Lit("Move " + s) }, MoveLabel: kit.Lit("Move to"), Empty: kit.Lit("Empty"),
+			OnMove: func(move BoardMove) {
+				next, ok := ApplyBoardMove(snapshot.Peek(), key, move)
+				if !ok {
+					t.Fatalf("invalid proposal %+v", move)
+				}
+				snapshot.Set(next)
+			},
+		})
+	})
+	handle := dom.ByRole("button", "Move a")
+	handle.KeyDown(" ")
+	handle.KeyDown("ArrowRight")
+	handle.KeyDown("Enter")
+	if got := active.Peek(); got != "a" {
+		t.Fatalf("active key after regroup = %q, want %q", got, "a")
+	}
+	if got := dom.FocusedID(); got != "reactive-board-done-0-move" {
+		t.Fatalf("focus after regroup = %q, want destination card", got)
+	}
+}
+
+func TestBoardRefreshesSameKeyAndRespectsDisabled(t *testing.T) {
+	locked := rx.New(false)
+	title := rx.New("First")
+	moves := 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Board(ctx, BoardOpts[string]{
+			Common: kit.Common{Disabled: locked.Get}, Label: kit.Lit("Work"),
+			LanesFn: func(track *rx.Track) []BoardLane[string] {
+				return []BoardLane[string]{{ID: "a", Label: kit.Lit("A"), Items: []string{title.Get(track)}}, {ID: "b", Label: kit.Lit("B")}}
+			},
+			Key:         func(string) string { return "fixed" },
+			Card:        func(_ context.Context, s string) h.Node { return h.Output(h.T(s)) },
+			HandleLabel: func(s string) kit.Text { return kit.Lit("Move " + s) },
+			OnMove:      func(BoardMove) { moves++ },
+		})
+	})
+	title.Set("Revised")
+	dom.Flush()
+	if got := dom.QueryAll("output"); len(got) != 1 || got[0].Text() != "Revised" {
+		t.Fatalf("stale card: %s", dom.Text())
+	}
+	handle := dom.ByRole("button", "Move Revised")
+	handle.KeyDown(" ")
+	handle.KeyDown("ArrowRight")
+	locked.Set(true)
+	dom.Flush()
+	if got, _ := handle.Attr("aria-pressed"); got != "false" {
+		t.Errorf("locked handle pressed = %q, want false", got)
+	}
+	handle.KeyDown("Enter")
+	if moves != 0 {
+		t.Errorf("disabled board committed %d moves", moves)
+	}
+	for _, button := range dom.QueryAll("button") {
+		if _, ok := button.Attr("disabled"); !ok {
+			t.Errorf("enabled board button %q", button.Text())
+		}
+	}
+}

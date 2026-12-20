@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -35,10 +36,12 @@ type BoardOpts[T any] struct {
 	kit.Common
 	Label       kit.Text
 	Lanes       []BoardLane[T]
-	Active      *rx.Signal[string] // active card key; retain this signal to keep focus identity across regrouping
+	LanesFn     rx.Getter[[]BoardLane[T]] // overrides Lanes and remounts cards on each published snapshot
+	Active      *rx.Signal[string]        // active card key; retain this signal to keep focus identity across regrouping
 	Key         func(T) string
 	Card        func(context.Context, T) h.Node
 	HandleLabel func(T) kit.Text
+	MoveLabel   kit.Text // accessible label for the per-card destination menu
 	Empty       kit.Text
 	Stacked     bool // use one column at every width
 	RTL         bool // reverse horizontal arrow movement for right-to-left lane order
@@ -64,13 +67,42 @@ var boardCardsStyle = ds.Lazy{Build: func() css.Sheet {
 }}
 
 var boardCardStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-space-sm); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); color: var(--fw-fg); overflow-wrap: break-word"), ds.FocusRing, ds.Touch(), motion(css.Transition("var(--fw-transition-fill)")), css.AttrSel(`[data-moving="true"]`, css.Decls("border-color: var(--fw-focus); background: var(--fw-accent-tint)")))
+	return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-space-sm); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); color: var(--fw-fg); overflow-wrap: break-word"), ds.FocusRing, ds.Touch(), motion(css.Transition("var(--fw-transition-fill)")), css.AttrSel(`[data-moving="true"]`, css.Decls("border-color: var(--fw-focus); background: var(--fw-accent-tint)")))
 }}
 
 // Board renders grouped cards with pointer and keyboard move handles. Space
 // starts a move; arrows select a lane and position; Enter commits; Escape and
 // pointer cancellation discard it. Empty lanes remain drop targets.
 func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
+	id := o.ElementID(ctx, "board")
+	announce := rx.New("")
+	root := box(ctx, o.Common, id, boardStyle.Sheet())
+	root = append(root, h.Attr("data-stacked", strconv.FormatBool(o.Stacked)), h.Role("region"), o.Label.Attr(ctx, "aria-label"))
+	if o.LanesFn == nil {
+		root = append(root, boardRender(ctx, o, id, announce))
+	} else {
+		if o.Active == nil {
+			o.Active = rx.New("")
+		}
+		// Changes to an item's content can retain all lane and card keys. Rebuild
+		// from each published snapshot while keeping the live region mounted.
+		snapshots := rx.NewMemoEqual(ctx, nil, o.LanesFn)
+		version := rx.New(uint64(0))
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			snapshots.Get(t)
+			version.Update(func(v uint64) uint64 { return v + 1 })
+		})
+		root = append(root, h.Key(version.Get, func(ctx context.Context, _ uint64) h.Node {
+			current := o
+			current.Lanes = snapshots.Peek()
+			return boardRender(ctx, current, id, announce)
+		}))
+	}
+	root = append(root, h.Span(ds.SrOnly, h.Role("status"), h.Aria("atomic", "true"), h.Text(announce.Get)))
+	return o.Themed(h.Div(root...), true)
+}
+
+func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce *rx.Signal[string]) h.Node {
 	if ds.Dev {
 		warn("Board", o.Common, boardProblems(o))
 	}
@@ -80,25 +112,19 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 	if activeKey == nil {
 		activeKey = rx.New("")
 	}
-	if o.Key != nil {
-		loc := boardFindCard(o.Lanes, o.Key, activeKey.Peek())
-		activeLane.Set(loc.lane)
-		activeIndex.Set(loc.index)
-		targetLane.Set(loc.lane)
-		targetIndex.Set(loc.index)
-	}
 	pointer := rx.New(-1)
 	laneRefs := make([]*h.ElRef, len(o.Lanes))
 	refs := make([][]*h.ElRef, len(o.Lanes))
+	cardRefs := make([][]*h.ElRef, len(o.Lanes))
 	for li, lane := range o.Lanes {
 		laneRefs[li] = &h.ElRef{}
 		refs[li] = make([]*h.ElRef, len(lane.Items))
+		cardRefs[li] = make([]*h.ElRef, len(lane.Items))
 		for i := range refs[li] {
+			cardRefs[li][i] = &h.ElRef{}
 			refs[li][i] = &h.ElRef{}
 		}
 	}
-	announce := rx.New("")
-	id := o.ElementID(ctx, "board")
 	clear := func(focus bool) {
 		li, i := activeLane.Peek(), activeIndex.Peek()
 		activeLane.Set(-1)
@@ -111,16 +137,25 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 			refs[li][i].Focus()
 		}
 	}
+	if o.Disabled != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if o.IsDisabled(t) && activeLane.Peek() >= 0 {
+				clear(false)
+			}
+		})
+	}
 	commit := func(toLane, toIndex int) {
 		fromLane, fromIndex := activeLane.Peek(), activeIndex.Peek()
-		if fromLane < 0 || fromLane >= len(o.Lanes) || fromIndex < 0 || fromIndex >= len(o.Lanes[fromLane].Items) || toLane < 0 || toLane >= len(o.Lanes) {
+		if o.IsDisabled(rx.Untracked()) || fromLane < 0 || fromLane >= len(o.Lanes) || fromIndex < 0 || fromIndex >= len(o.Lanes[fromLane].Items) || toLane < 0 || toLane >= len(o.Lanes) {
 			clear(true)
 			return
 		}
-		toIndex = max(0, min(len(o.Lanes[toLane].Items), toIndex))
+		total := len(o.Lanes[toLane].Items) + boolInt(fromLane != toLane)
+		toIndex = max(0, min(total-1, toIndex))
 		cardID := ""
+		item := o.Lanes[fromLane].Items[fromIndex]
 		if o.Key != nil {
-			cardID = o.Key(o.Lanes[fromLane].Items[fromIndex])
+			cardID = o.Key(item)
 		}
 		move := BoardMove{CardID: cardID, FromLane: o.Lanes[fromLane].ID, FromIndex: fromIndex, ToLane: o.Lanes[toLane].ID, ToIndex: toIndex}
 		if fromLane == toLane && fromIndex == toIndex {
@@ -131,18 +166,25 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 			clear(true)
 			return
 		}
+		message := kit.Msg("wg.board.announceCard", i18n.Str("item", cardID), i18n.Str("lane", o.Lanes[toLane].Label.Resolve(ctx)), i18n.Int("position", toIndex+1), i18n.Int("total", total))
+		if o.Announce != nil {
+			message = o.Announce(item, o.Lanes[toLane].Label, toIndex+1, total)
+		}
+		clear(false)
+		if o.LanesFn != nil {
+			activeKey.Set(cardID)
+		}
+		announce.Set(message.Resolve(ctx))
 		if o.OnMove != nil {
 			o.OnMove(move)
 		}
-		item := o.Lanes[fromLane].Items[fromIndex]
-		message := kit.Msg("wg.board.announceCard", i18n.Str("item", cardID), i18n.Str("lane", o.Lanes[toLane].Label.Resolve(ctx)), i18n.Int("position", toIndex+1), i18n.Int("total", len(o.Lanes[toLane].Items)+boolInt(fromLane != toLane)))
-		if o.Announce != nil {
-			message = o.Announce(item, o.Lanes[toLane].Label, toIndex+1, len(o.Lanes[toLane].Items)+boolInt(fromLane != toLane))
-		}
-		announce.Set(message.Resolve(ctx))
-		clear(false)
 	}
-	root := []h.Item{boardStyle.Sheet(), h.Attr("data-stacked", strconv.FormatBool(o.Stacked)), h.Role("region"), o.Label.Attr(ctx, "aria-label")}
+	cancelPointer := func(e h.Event) {
+		if pointer.Peek() == e.PointerID() {
+			clear(true)
+		}
+	}
+	root := make([]h.Item, 0, len(o.Lanes))
 	for li, lane := range o.Lanes {
 		li, lane := li, lane
 		empty := o.Empty
@@ -156,12 +198,12 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 				}
 				return "false"
 			}),
-			h.OnPointerUp(func(h.Event) {
-				if activeLane.Peek() >= 0 {
+			h.OnPointerUp(func(e h.Event) {
+				if activeLane.Peek() >= 0 && pointer.Peek() == e.PointerID() {
 					commit(li, len(lane.Items))
 				}
 			}),
-			h.OnPointerCancel(func(h.Event) { clear(true) })}
+			h.OnPointerCancel(cancelPointer)}
 		if len(lane.Items) == 0 {
 			cards = append(cards, h.Li(empty.Node(ctx)))
 		}
@@ -175,9 +217,9 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 			if o.HandleLabel != nil {
 				label = o.HandleLabel(item)
 			}
-			handle := []h.Item{sortableHandleStyle.Sheet(), h.Type("button"), h.ID(id + "-" + lane.ID + "-" + strconv.Itoa(i) + "-move"), h.Ref(refs[li][i]), label.Attr(ctx, "aria-label"),
+			handle := []h.Item{sortableHandleStyle.Sheet(), h.Type("button"), h.DisabledIf(o.IsDisabled), h.ID(id + "-" + lane.ID + "-" + strconv.Itoa(i) + "-move"), h.Ref(refs[li][i]), label.Attr(ctx, "aria-label"),
 				h.OnPointerDown(func(e h.Event) {
-					if e.Button() != 0 || o.IsDisabled(rx.Untracked()) {
+					if e.Button() != 0 || pointer.Peek() >= 0 || o.IsDisabled(rx.Untracked()) {
 						return
 					}
 					e.PreventDefault()
@@ -189,6 +231,7 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 					targetLane.Set(lii)
 					targetIndex.Set(i)
 					pointer.Set(e.PointerID())
+					refs[lii][i].SetPointerCapture(e.PointerID())
 				}), h.T("⠿"),
 				h.OnPointerMove(func(e h.Event) {
 					if activeLane.Peek() < 0 || pointer.Peek() != e.PointerID() {
@@ -200,25 +243,35 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 							continue
 						}
 						at := len(o.Lanes[dest].Items)
-						for j, cardRef := range refs[dest] {
+						for j, cardRef := range cardRefs[dest] {
 							cardRect := cardRef.BoundingRect()
 							if e.ClientY() < cardRect.Top+cardRect.Height/2 {
 								at = j
 								break
 							}
 						}
+						// Convert the gap in the original lane to a final index.
+						if dest == lii && at > i {
+							at--
+						}
 						targetLane.Set(dest)
 						targetIndex.Set(at)
 						return
 					}
+					targetLane.Set(-1)
+					targetIndex.Set(-1)
 				}),
-				h.OnPointerUp(func(h.Event) {
-					if activeLane.Peek() >= 0 {
+				h.OnLostPointerCapture(cancelPointer),
+				h.OnPointerUp(func(e h.Event) {
+					if activeLane.Peek() >= 0 && pointer.Peek() == e.PointerID() {
 						commit(targetLane.Peek(), targetIndex.Peek())
 					}
 				}),
-				h.OnPointerCancel(func(h.Event) { clear(true) }),
+				h.OnPointerCancel(cancelPointer),
 				h.OnKeyDown(func(e h.Event) {
+					if o.IsDisabled(rx.Untracked()) {
+						return
+					}
 					if activeLane.Peek() < 0 && (e.Key() == " " || e.Key() == "Spacebar") {
 						e.PreventDefault()
 						activeLane.Set(lii)
@@ -260,21 +313,80 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 				h.BindAttr("aria-pressed", func(t *rx.Track) string {
 					return strconv.FormatBool(activeLane.Get(t) == lii && activeIndex.Get(t) == i)
 				})}
+			if itemName != "" && itemName == activeKey.Peek() {
+				handle = append(handle, h.OnMount(func(_ context.Context, ref *h.ElRef) {
+					if !o.IsDisabled(rx.Untracked()) {
+						ref.Focus()
+					}
+				}))
+			}
 			card := h.Fragment()
 			if o.Card != nil {
 				card = o.Card(ctx, item)
 			}
-			cards = append(cards, h.Li(boardCardStyle.Sheet(), h.BindAttr("data-moving", func(t *rx.Track) string {
+			entries := make([]MenuEntry, 0, len(o.Lanes))
+			for dest, target := range o.Lanes {
+				if dest == lii {
+					continue
+				}
+				entries = append(entries, MenuEntry{ID: target.ID, Label: target.Label, Disabled: func(*rx.Track) bool {
+					return o.AllowMove != nil && !o.AllowMove(BoardMove{CardID: itemName, FromLane: lane.ID, FromIndex: i, ToLane: target.ID, ToIndex: len(target.Items)})
+				}, OnSelect: func() {
+					activeLane.Set(lii)
+					activeIndex.Set(i)
+					if o.Key != nil {
+						activeKey.Set(o.Key(item))
+					}
+					commit(dest, len(target.Items))
+				}})
+			}
+			moveLabel := o.MoveLabel
+			if moveLabel.Zero() {
+				moveLabel = kit.Msg("wg.board.moveTo")
+			}
+			var menu h.Node = h.Fragment()
+			if len(entries) > 0 {
+				menu = Menu(ctx, MenuOpts{Common: kit.Common{ID: id + "-" + lane.ID + "-" + strconv.Itoa(i) + "-menu", Disabled: o.Disabled}, Label: moveLabel, Items: entries, Variant: kit.Ghost})
+			}
+			cards = append(cards, h.Li(boardCardStyle.Sheet(), h.Ref(cardRefs[lii][i]), h.BindAttr("data-moving", func(t *rx.Track) string {
 				if targetLane.Get(t) == lii && targetIndex.Get(t) == i {
 					return "true"
 				}
 				return "false"
-			}), h.Button(handle...), h.Div(card)))
+			}), h.Button(handle...), h.Div(card), menu))
 		}
 		root = append(root, h.Section(boardLaneStyle.Sheet(), h.H2(boardLaneHeadStyle.Sheet(), lane.Label.Node(ctx), h.Span(h.Attr("aria-label", strconv.Itoa(len(lane.Items))), h.T(strconv.Itoa(len(lane.Items))))), h.Ul(cards...)))
 	}
-	root = append(root, h.Span(ds.SrOnly, h.Attr("aria-live", "polite"), h.Text(func(t *rx.Track) string { return announce.Get(t) })))
-	return o.Themed(h.Div(append(box(ctx, o.Common, id, boardStyle.Sheet()), root...)...), true)
+	return h.Fragment(root...)
+}
+
+// ApplyBoardMove returns the proposed lane order without mutating the input.
+// A stale card key, invalid index or missing lane leaves the snapshot unchanged.
+// Save the original slice to implement undo. Only affected item slices are copied.
+func ApplyBoardMove[T any](lanes []BoardLane[T], key func(T) string, move BoardMove) ([]BoardLane[T], bool) {
+	from, to := -1, -1
+	for i, lane := range lanes {
+		if lane.ID == move.FromLane {
+			from = i
+		}
+		if lane.ID == move.ToLane {
+			to = i
+		}
+	}
+	if key == nil || from < 0 || to < 0 || move.FromIndex < 0 || move.FromIndex >= len(lanes[from].Items) || move.ToIndex < 0 || move.ToIndex >= len(lanes[to].Items)+boolInt(from != to) {
+		return lanes, false
+	}
+	item := lanes[from].Items[move.FromIndex]
+	if key(item) != move.CardID || from == to && move.FromIndex == move.ToIndex {
+		return lanes, false
+	}
+	next := slices.Clone(lanes)
+	next[from].Items = slices.Delete(slices.Clone(lanes[from].Items), move.FromIndex, move.FromIndex+1)
+	if from != to {
+		next[to].Items = slices.Clone(lanes[to].Items)
+	}
+	next[to].Items = slices.Insert(next[to].Items, move.ToIndex, item)
+	return next, true
 }
 
 func boardProblems[T any](o BoardOpts[T]) []string {
@@ -340,22 +452,6 @@ func boardLaneStep(key string, rtl bool) int {
 		return -1
 	}
 	return 0
-}
-
-type boardLocation struct{ lane, index int }
-
-func boardFindCard[T any](lanes []BoardLane[T], key func(T) string, id string) boardLocation {
-	if id == "" || key == nil {
-		return boardLocation{-1, -1}
-	}
-	for li, lane := range lanes {
-		for i, item := range lane.Items {
-			if key(item) == id {
-				return boardLocation{li, i}
-			}
-		}
-	}
-	return boardLocation{-1, -1}
 }
 
 func boardMoveTarget(lanes []int, lane, index, laneStep, itemStep int) (int, int) {

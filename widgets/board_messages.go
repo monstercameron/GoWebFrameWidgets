@@ -10,6 +10,11 @@ func BoardCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"wg.board.undo":     "Deshacer movimiento",
+			"wg.board.high":     "Alta",
+			"wg.board.normal":   "Normal",
+			"wg.board.low":      "Baja",
+			"wg.board.moveTo":   "Mover a",
 			"wg.board.moveItem": "Mover elemento: {item}", "wg.board.moveCard": "Mover tarjeta: {item}",
 			"wg.board.empty": "Suelta una tarjeta aquí", "wg.board.listLabel": "Tareas ordenadas por prioridad", "wg.board.label": "Tareas del proyecto",
 			"wg.board.todo": "Por hacer", "wg.board.doing": "En curso", "wg.board.done": "Hecho",
@@ -20,6 +25,11 @@ func BoardCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"wg.board.undo":     "التراجع عن النقل",
+			"wg.board.high":     "\u0639\u0627\u0644\u064a\u0629",
+			"wg.board.normal":   "\u0639\u0627\u062f\u064a\u0629",
+			"wg.board.low":      "\u0645\u0646\u062e\u0641\u0636\u0629",
+			"wg.board.moveTo":   "نقل إلى",
 			"wg.board.moveItem": "نقل العنصر: {item}", "wg.board.moveCard": "نقل البطاقة: {item}",
 			"wg.board.empty": "أفلت بطاقة هنا", "wg.board.listLabel": "المهام مرتبة حسب الأولوية", "wg.board.label": "مهام المشروع",
 			"wg.board.todo": "المهام المقبلة", "wg.board.doing": "قيد التنفيذ", "wg.board.done": "مكتمل",
@@ -30,6 +40,11 @@ func BoardCatalog(locale string) map[string]string {
 		}
 	default:
 		return map[string]string{
+			"wg.board.undo":     "Undo move",
+			"wg.board.high":     "High",
+			"wg.board.normal":   "Normal",
+			"wg.board.low":      "Low",
+			"wg.board.moveTo":   "Move to",
 			"wg.board.moveItem": "Move item: {item}", "wg.board.moveCard": "Move card: {item}",
 			"wg.board.empty": "Drop a card here", "wg.board.listLabel": "Tasks, ordered by priority", "wg.board.label": "Project tasks",
 			"wg.board.todo": "To do", "wg.board.doing": "In progress", "wg.board.done": "Done",

@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -35,17 +36,35 @@ func TestBoardLaneStepFollowsReadingDirection(t *testing.T) {
 	}
 }
 
-func TestBoardFindCardPreservesIdentityAcrossRegrouping(t *testing.T) {
+func TestApplyBoardMove(t *testing.T) {
 	key := func(s string) string { return s }
-	lanes := []BoardLane[string]{{ID: "todo", Items: []string{"a"}}, {ID: "doing", Items: []string{"b"}}}
-	if got, want := boardFindCard(lanes, key, "b"), (boardLocation{1, 0}); got != want {
-		t.Errorf("before regroup: got %+v, want %+v", got, want)
+	lanes := []BoardLane[string]{{ID: "a", Items: []string{"one", "two", "three"}}, {ID: "b", Items: []string{"four"}}, {ID: "c"}}
+	for _, tt := range []struct {
+		name    string
+		move    BoardMove
+		a, b, c []string
+	}{
+		{"forward", BoardMove{"one", "a", 0, "a", 2}, []string{"two", "three", "one"}, []string{"four"}, nil},
+		{"backward", BoardMove{"three", "a", 2, "a", 0}, []string{"three", "one", "two"}, []string{"four"}, nil},
+		{"append", BoardMove{"two", "a", 1, "b", 1}, []string{"one", "three"}, []string{"four", "two"}, nil},
+		{"empty lane", BoardMove{"four", "b", 0, "c", 0}, []string{"one", "two", "three"}, nil, []string{"four"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := ApplyBoardMove(lanes, key, tt.move)
+			if !ok || !slices.Equal(got[0].Items, tt.a) || !slices.Equal(got[1].Items, tt.b) || !slices.Equal(got[2].Items, tt.c) {
+				t.Fatalf("move %+v produced %+v, accepted %v", tt.move, got, ok)
+			}
+			if !slices.Equal(lanes[0].Items, []string{"one", "two", "three"}) || !slices.Equal(lanes[1].Items, []string{"four"}) || len(lanes[2].Items) != 0 {
+				t.Fatalf("move mutated undo snapshot: %+v", lanes)
+			}
+		})
 	}
-	grouped := []BoardLane[string]{{ID: "priority-high", Items: []string{"b", "a"}}}
-	if got, want := boardFindCard(grouped, key, "b"), (boardLocation{0, 0}); got != want {
-		t.Errorf("after regroup: got %+v, want %+v", got, want)
-	}
-	if got, want := boardFindCard(grouped, key, "missing"), (boardLocation{-1, -1}); got != want {
-		t.Errorf("missing active key: got %+v, want %+v", got, want)
+	for _, move := range []BoardMove{
+		{"one", "a", 0, "a", 0}, {"two", "a", 0, "b", 0}, {"one", "a", -1, "b", 0}, {"one", "a", 3, "b", 0},
+		{"one", "a", 0, "a", 3}, {"one", "a", 0, "b", 2}, {"one", "a", 0, "b", -1}, {"one", "a", 0, "missing", 0},
+	} {
+		if got, ok := ApplyBoardMove(lanes, key, move); ok || &got[0] != &lanes[0] {
+			t.Errorf("invalid move %+v should return original lanes", move)
+		}
 	}
 }
