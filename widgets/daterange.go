@@ -18,30 +18,62 @@ import (
 // DateRangePickerOpts parameterises DateRangePicker. Dates are written 2026-12-19.
 type DateRangePickerOpts struct {
 	kit.Common
-	Label    kit.Text
-	Start    *rx.Signal[string] // the first day of the range; nil keeps it inside
-	End      *rx.Signal[string] // the last day; empty while only the first is chosen
-	Min, Max string
-	Monday   bool                              // weeks start on Monday instead of Sunday
-	Off      func(date a11y.CalendarDate) bool // days that cannot be picked
-	NoClear  bool                              // leaves out the Clear button
-	OnChange func(start, end string)           // each time the range changes; end is empty until the second pick
+	Label            kit.Text
+	Start            *rx.Signal[string] // the first day of the range; nil keeps it inside
+	End              *rx.Signal[string] // the last day; empty while only the first is chosen
+	Min, Max         string
+	MinDays, MaxDays int                               // inclusive calendar days; zero leaves the bound unset
+	Monday           bool                              // weeks start on Monday instead of Sunday
+	Off              func(date a11y.CalendarDate) bool // days that cannot be picked
+	ExcludeOffDays   bool                              // reject ranges crossing an Off day
+	OnInvalidRange   func(start, end string, reason RangeError)
+	RangeStyle       RangeStyle
+	NoClear          bool                    // leaves out the Clear button
+	OnChange         func(start, end string) // each time the range changes; end is empty until the second pick
 }
+
+// RangeError identifies why a proposed date range was rejected.
+type RangeError string
+
+const (
+	// RangeCrossesOffDay means an excluded day lies strictly inside the range.
+	RangeCrossesOffDay RangeError = "crosses-off-day"
+	// RangeTooShort means the inclusive range is shorter than MinDays.
+	RangeTooShort RangeError = "too-short"
+	// RangeTooLong means the inclusive range is longer than MaxDays.
+	RangeTooLong RangeError = "too-long"
+)
+
+// RangeStyle controls how selected dates are distinguished in the grid.
+type RangeStyle uint8
+
+const (
+	// RangeContinuous uses a continuous tinted band for interior dates.
+	RangeContinuous RangeStyle = iota
+	// RangeOutlined gives each selected date an outlined cell.
+	RangeOutlined
+)
 
 var (
 	rangeDay = ds.Lazy{Build: func() css.Sheet {
 		return sized("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums",
 			motion(css.Transition("var(--fw-transition-fill)")),
-			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...),
-			ds.Attr(`[data-out="true"]`, "color: var(--fw-muted)"),
-			ds.Attr(`[aria-current="date"]`, "border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)"),
-			ds.Attr(`[data-range="in"]`, "background: var(--fw-accent-tint); border-radius: 0"),
-			ds.Attr(`[data-range="start"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
-			ds.Attr(`[data-range="end"]`, "background: var(--fw-fg); color: var(--fw-bg)"),
-			ds.Attr(`[aria-disabled="true"]`, disabledLook+"; text-decoration: line-through"))
+			pointerHover("background: var(--fw-subtle-hover)"), ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")),
+			css.AttrSel(`[data-out="true"]`, css.Decls("color: var(--fw-muted)")),
+			css.AttrSel(`[aria-current="date"]`, css.Decls("border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)")),
+			css.AttrSel(`[data-range="in"]`, css.Decls("background: var(--fw-accent-tint); border-radius: 0")),
+			css.AttrSel(`[data-range="start"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg)")),
+			css.AttrSel(`[data-range="end"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg)")),
+			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook+"; text-decoration: line-through")))
 	}}
 	rangeSum = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-variant-numeric: tabular-nums; color: var(--fw-fg-soft); min-height: var(--fw-space-lg)")
+		return css.Style(css.Decls("margin: 0; font-variant-numeric: tabular-nums; color: var(--fw-fg-soft); min-height: var(--fw-space-lg)"))
+	}}
+	rangeOutlined = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("border: var(--fw-line-default); background: transparent; border-radius: var(--fw-radius-sm)"),
+			css.AttrSel(`[data-range="in"]`, css.Decls("background: transparent; border-radius: var(--fw-radius-sm)")),
+			css.AttrSel(`[data-range="start"]`, css.Decls("background: var(--fw-surface); color: var(--fw-fg)")),
+			css.AttrSel(`[data-range="end"]`, css.Decls("background: var(--fw-surface); color: var(--fw-fg)")))
 	}}
 )
 
@@ -71,6 +103,43 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			o.OnChange(start.Peek(), end.Peek())
 		}
 	}
+	invalid := rx.New("")
+	reject := func(a, b string) bool {
+		startDate, startOK := a11y.ParseISO(a)
+		endDate, endOK := a11y.ParseISO(b)
+		if !startOK || !endOK {
+			return false
+		}
+		if startDate.After(endDate) {
+			startDate, endDate = endDate, startDate
+			a, b = b, a
+		}
+		days := int(time.Date(endDate.Year, endDate.Month, endDate.Day, 0, 0, 0, 0, time.UTC).
+			Sub(time.Date(startDate.Year, startDate.Month, startDate.Day, 0, 0, 0, 0, time.UTC)).Hours()/24) + 1
+		var reason RangeError
+		switch {
+		case o.MinDays > 0 && days < o.MinDays:
+			reason = RangeTooShort
+		case o.MaxDays > 0 && days > o.MaxDays:
+			reason = RangeTooLong
+		case o.ExcludeOffDays && o.Off != nil:
+			for d := startDate.AddDays(1); d.Before(endDate); d = d.AddDays(1) {
+				if o.Off(d) {
+					reason = RangeCrossesOffDay
+					break
+				}
+			}
+		}
+		if reason == "" {
+			invalid.Set("")
+			return false
+		}
+		invalid.Set(kit.Msg("wg.range.invalid." + string(reason)).Resolve(ctx))
+		if o.OnInvalidRange != nil {
+			o.OnInvalidRange(a, b, reason)
+		}
+		return true
+	}
 	picker := a11y.NewDatePicker(ctx, a11y.DatePickerOptions{
 		Initial: parse(start.Peek()), Min: parse(o.Min), Max: parse(o.Max), FirstDayOfWeek: first, IDPrefix: id,
 		DisabledFn: func(d a11y.CalendarDate, t *rx.Track) bool { return o.IsDisabled(t) || o.Off != nil && o.Off(d) },
@@ -79,12 +148,19 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 			s, e := start.Peek(), end.Peek()
 			switch {
 			case s == "" || e != "":
+				invalid.Set("")
 				start.Set(day)
 				end.Set("")
 			case day < s:
+				if reject(s, day) {
+					return
+				}
 				start.Set(day)
 				end.Set(s)
 			default:
+				if reject(s, day) {
+					return
+				}
 				end.Set(day)
 			}
 			report()
@@ -133,7 +209,11 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 				row := make([]h.Item, 0, 7)
 				for _, c := range cells[week : week+7] {
 					iso := c.Date.ISO()
-					row = append(row, h.Td(rangeDay.Sheet(), o.SizeAttr(), h.Attr("data-out", strconv.FormatBool(!c.InMonth)), picker.Cell(c.Date),
+					cellStyle := rangeDay.Sheet()
+					if o.RangeStyle == RangeOutlined {
+						cellStyle = css.Style(rangeDay.Sheet(), rangeOutlined.Sheet())
+					}
+					row = append(row, h.Td(cellStyle, o.SizeAttr(), h.Attr("data-out", strconv.FormatBool(!c.InMonth)), picker.Cell(c.Date),
 						h.BindAttr("data-range", func(t *rx.Track) string { return role(iso, t) }),
 						h.OnKeyDown(func(e h.Event) {
 							if e.Key() == "Enter" || e.Key() == " " {
@@ -177,11 +257,13 @@ func DateRangePicker(ctx context.Context, o DateRangePickerOpts) h.Node {
 		items = append(items, name.Attr(ctx, "aria-label"), h.Span(ds.Strong, name.Node(ctx)))
 	}
 	foot := []h.Item{ds.RowBetween, h.P(rangeSum.Sheet(), h.Role("status"), h.Text(summary))}
+	foot = append(foot, h.P(ds.SrOnly, h.Role("status"), h.Text(invalid.Get)))
 	if !o.NoClear {
 		foot = append(foot, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.range.clear"),
 			OnClick: func() {
 				start.Set("")
 				end.Set("")
+				invalid.Set("")
 				report()
 			}}))
 	}

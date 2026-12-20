@@ -13,6 +13,9 @@ func init() { kit.Fallback("wg.", func(string) map[string]string { return Catalo
 func CatalogEN() map[string]string {
 	out := baseEN()
 	maps.Copy(out, siteEN())
+	maps.Copy(out, calendarMessages("en"))
+	maps.Copy(out, avatarGroupMessages("en"))
+	mergeComponentMessages(out, "en")
 	return out
 }
 
@@ -22,7 +25,29 @@ func CatalogEN() map[string]string {
 func Catalog(locale string) map[string]string {
 	out := base(locale)
 	maps.Copy(out, site(locale))
+	maps.Copy(out, calendarMessages(locale))
+	maps.Copy(out, avatarGroupMessages(locale))
+	mergeComponentMessages(out, locale)
 	return out
+}
+
+func mergeComponentMessages(out map[string]string, locale string) {
+	maps.Copy(out, MatrixGridCatalog(locale))
+	maps.Copy(out, UploadQueueCatalog(locale))
+	maps.Copy(out, ExpressionEditorCatalog(locale))
+	maps.Copy(out, TokenFieldCatalog(locale))
+	maps.Copy(out, EditablePanelCatalog(locale))
+	maps.Copy(out, NodeEditorCatalog(locale))
+	maps.Copy(out, ImportWizardCatalog(locale))
+	maps.Copy(out, RepeaterCatalog(locale))
+	maps.Copy(out, ImageGalleryCatalog(locale))
+	maps.Copy(out, FilterBarCatalog(locale))
+	maps.Copy(out, RecordRowCatalog(locale))
+	maps.Copy(out, RuleBuilderCatalog(locale))
+	maps.Copy(out, DashboardGridCatalog(locale))
+	maps.Copy(out, BoardCatalog(locale))
+	maps.Copy(out, ReviewQueueCatalog(locale))
+	maps.Copy(out, ConversationCatalog(locale))
 }
 
 // base is the strings of the first widgets.
@@ -42,13 +67,17 @@ func base(locale string) map[string]string {
 			"wg.last":          "Última página",
 			"wg.page":          "Página {n}",
 			"wg.pageof":        "Página {page} de {pages}",
+			"wg.pagejump":      "Ir a la página",
+			"wg.go":            "Ir",
 			"wg.back":          "Atrás",
 			"wg.continue":      "Continuar",
 			"wg.finish":        "Finalizar",
+			"wg.skip-step":     "Omitir paso",
 			"wg.completed":     "completado",
 			"wg.optional":      "Opcional",
 			"wg.notifications": "Notificaciones",
 			"wg.search":        "Buscar",
+			"wg.table.resize":  "Cambiar el ancho de la columna {column}",
 			"wg.noresults":     "Sin coincidencias",
 			"wg.commands":      "Comandos",
 			"wg.nodata":        "No hay nada que mostrar",
@@ -104,13 +133,17 @@ func base(locale string) map[string]string {
 			"wg.last":          "الصفحة الأخيرة",
 			"wg.page":          "الصفحة {n}",
 			"wg.pageof":        "الصفحة {page} من {pages}",
+			"wg.pagejump":      "انتقل إلى الصفحة",
+			"wg.go":            "انتقل",
 			"wg.back":          "رجوع",
 			"wg.continue":      "متابعة",
 			"wg.finish":        "إنهاء",
+			"wg.skip-step":     "تخطي الخطوة",
 			"wg.completed":     "مكتملة",
 			"wg.optional":      "اختياري",
 			"wg.notifications": "الإشعارات",
 			"wg.search":        "بحث",
+			"wg.table.resize":  "تغيير عرض العمود {column}",
 			"wg.noresults":     "لا توجد نتائج مطابقة",
 			"wg.commands":      "الأوامر",
 			"wg.nodata":        "لا يوجد ما يُعرض",
@@ -172,13 +205,17 @@ func baseEN() map[string]string {
 		"wg.last":          "Last page",
 		"wg.page":          "Page {n}",
 		"wg.pageof":        "Page {page} of {pages}",
+		"wg.pagejump":      "Go to page",
+		"wg.go":            "Go",
 		"wg.back":          "Back",
 		"wg.continue":      "Continue",
 		"wg.finish":        "Finish",
+		"wg.skip-step":     "Skip step",
 		"wg.completed":     "completed",
 		"wg.optional":      "Optional",
 		"wg.notifications": "Notifications",
 		"wg.search":        "Search",
+		"wg.table.resize":  "Resize {column} column",
 		"wg.noresults":     "No matches",
 		"wg.commands":      "Commands",
 		"wg.nodata":        "Nothing to show",
@@ -228,6 +265,7 @@ func site(locale string) map[string]string {
 	case "es":
 		return map[string]string{
 			"wg.announcement":  "Anuncio",
+			"wg.banner.reopen": "Volver a abrir el anuncio",
 			"wg.carousel":      "carrusel",
 			"wg.code":          "Código",
 			"wg.copy":          "Copiar",
@@ -248,10 +286,12 @@ func site(locale string) map[string]string {
 			"wg.mode.light":    "Claro",
 			"wg.mode.dark":     "Oscuro",
 			"wg.mode.contrast": "Contraste",
+			"wg.mode.system":   "Sistema",
 			"wg.mode.switch":   "Cambiar al tema {mode}",
 			"wg.nav.collapse":  "Contraer la navegación",
 			"wg.nav.expand":    "Expandir la navegación",
 			"wg.nav.primary":   "Principal",
+			"wg.nav.menu":      "Menú",
 			"wg.nav.side":      "Navegación lateral",
 			"wg.newtab":        "(se abre en una pestaña nueva)",
 			"wg.nextslide":     "Diapositiva siguiente",
@@ -274,6 +314,7 @@ func site(locale string) map[string]string {
 	case "ar":
 		return map[string]string{
 			"wg.announcement":  "إعلان",
+			"wg.banner.reopen": "إعادة فتح الإعلان",
 			"wg.carousel":      "عرض شرائح",
 			"wg.code":          "الشيفرة",
 			"wg.copy":          "نسخ",
@@ -294,10 +335,12 @@ func site(locale string) map[string]string {
 			"wg.mode.light":    "فاتح",
 			"wg.mode.dark":     "داكن",
 			"wg.mode.contrast": "تباين عالٍ",
+			"wg.mode.system":   "إعداد النظام",
 			"wg.mode.switch":   "التبديل إلى السمة: {mode}",
 			"wg.nav.collapse":  "طي التنقل",
 			"wg.nav.expand":    "توسيع التنقل",
 			"wg.nav.primary":   "الرئيسي",
+			"wg.nav.menu":      "القائمة",
 			"wg.nav.side":      "التنقل الجانبي",
 			"wg.newtab":        "(يفتح في علامة تبويب جديدة)",
 			"wg.nextslide":     "الشريحة التالية",
@@ -325,6 +368,7 @@ func site(locale string) map[string]string {
 func siteEN() map[string]string {
 	return map[string]string{
 		"wg.announcement":  "Announcement",
+		"wg.banner.reopen": "Reopen announcement",
 		"wg.carousel":      "carousel",
 		"wg.code":          "Code",
 		"wg.copy":          "Copy",
@@ -345,10 +389,12 @@ func siteEN() map[string]string {
 		"wg.mode.light":    "Light",
 		"wg.mode.dark":     "Dark",
 		"wg.mode.contrast": "Contrast",
+		"wg.mode.system":   "System",
 		"wg.mode.switch":   "Switch to the {mode} theme",
 		"wg.nav.collapse":  "Collapse the navigation",
 		"wg.nav.expand":    "Expand the navigation",
 		"wg.nav.primary":   "Primary",
+		"wg.nav.menu":      "Menu",
 		"wg.nav.side":      "Side navigation",
 		"wg.newtab":        "(opens in a new tab)",
 		"wg.nextslide":     "Next slide",

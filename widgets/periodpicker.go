@@ -1,0 +1,219 @@
+package widgets
+
+import (
+	"context"
+	"strconv"
+	"time"
+
+	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/css"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+// Period is a complete date-only reporting interval with its stable preset ID.
+type Period struct {
+	Preset string
+	Start  string // inclusive YYYY-MM-DD
+	End    string // inclusive YYYY-MM-DD
+}
+
+// PeriodPreset defines a stable preset and resolves it relative to a date.
+type PeriodPreset struct {
+	ID              string
+	Label           kit.Text
+	Resolve         func(reference a11y.CalendarDate) (start, end a11y.CalendarDate)
+	StepGranularity *PeriodGranularity // nil uses PeriodPickerOpts.Granularity
+}
+
+// PeriodGranularity determines how previous and next shift the reference date.
+type PeriodGranularity uint8
+
+const (
+	// PeriodDay shifts one calendar day.
+	PeriodDay PeriodGranularity = iota
+	// PeriodWeek shifts seven calendar days.
+	PeriodWeek
+	// PeriodMonth shifts one calendar month and clamps its day.
+	PeriodMonth
+	// PeriodQuarter shifts three calendar months.
+	PeriodQuarter
+	// PeriodYear shifts one calendar year and clamps leap days.
+	PeriodYear
+)
+
+// PeriodPickerOpts configures a report period selector.
+type PeriodPickerOpts struct {
+	kit.Common
+	Label        kit.Text
+	FormatDate   func(context.Context, a11y.CalendarDate) kit.Text
+	Value        *rx.Signal[Period]
+	Presets      []PeriodPreset
+	ReferenceDay a11y.CalendarDate
+	Granularity  PeriodGranularity
+	Min, Max     string // inclusive date-only limits
+	Custom       bool
+	CancelLabel  kit.Text
+	OnChange     func(Period)
+	OnCancel     func()
+}
+
+var periodPickerStyle = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); max-width: 100%"))
+}}
+
+// PeriodPicker chooses stable report presets, steps the current interval, or
+// accepts a custom range. Partial custom edits remain drafts until complete.
+func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
+	if ds.Dev {
+		warn("PeriodPicker", o.Common, o.problems())
+	}
+	id := o.ElementID(ctx, "period")
+	value := signal(o.Value, Period{})
+	day := o.ReferenceDay
+	if !day.Valid() {
+		day = a11y.Today()
+	}
+	draftStart, draftEnd := rx.New(""), rx.New("")
+	if o.Value == nil || value.Peek().Start == "" || value.Peek().End == "" {
+		if len(o.Presets) > 0 && o.Presets[0].Resolve != nil {
+			s, e := o.Presets[0].Resolve(day)
+			value.Set(Period{Preset: o.Presets[0].ID, Start: s.ISO(), End: e.ISO()})
+		}
+	}
+	commit := func(p Period) bool {
+		s, sok := a11y.ParseISO(p.Start)
+		e, eok := a11y.ParseISO(p.End)
+		if !sok || !eok || s.After(e) || (o.Min != "" && p.Start < o.Min) || (o.Max != "" && p.End > o.Max) {
+			return false
+		}
+		if value.Peek() == p {
+			return true
+		}
+		value.Set(p)
+		if p.Preset == "custom" {
+			draftStart.Set(p.Start)
+			draftEnd.Set(p.End)
+		}
+		if o.OnChange != nil {
+			o.OnChange(p)
+		}
+		return true
+	}
+	shift := func(date a11y.CalendarDate, direction int, granularity PeriodGranularity) a11y.CalendarDate {
+		switch granularity {
+		case PeriodDay:
+			return date.AddDays(direction)
+		case PeriodWeek:
+			return date.AddDays(direction * 7)
+		case PeriodMonth, PeriodQuarter, PeriodYear:
+			months := direction
+			if granularity == PeriodQuarter {
+				months *= 3
+			} else if granularity == PeriodYear {
+				months *= 12
+			}
+			first := time.Date(date.Year, date.Month+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
+			y, m, _ := first.Date()
+			d := date.Day
+			if max := a11y.DaysInMonth(y, m); d > max {
+				d = max
+			}
+			return a11y.CalendarDate{Year: y, Month: m, Day: d}
+		default:
+			return date
+		}
+	}
+	step := func(direction int) {
+		p := value.Peek()
+		if p.Preset != "" {
+			for _, preset := range o.Presets {
+				if preset.ID == p.Preset && preset.Resolve != nil {
+					current, ok := a11y.ParseISO(p.Start)
+					if !ok {
+						return
+					}
+					granularity := o.Granularity
+					if preset.StepGranularity != nil {
+						granularity = *preset.StepGranularity
+					}
+					s, e := preset.Resolve(shift(current, direction, granularity))
+					commit(Period{Preset: preset.ID, Start: s.ISO(), End: e.ISO()})
+					return
+				}
+			}
+		}
+		s, sok := a11y.ParseISO(p.Start)
+		e, eok := a11y.ParseISO(p.End)
+		if !sok || !eok {
+			return
+		}
+		newStart, newEnd := shift(s, direction, o.Granularity), shift(e, direction, o.Granularity)
+		commit(Period{Preset: p.Preset, Start: newStart.ISO(), End: newEnd.ISO()})
+	}
+	buttons := make([]h.Item, 0, len(o.Presets))
+	for _, preset := range o.Presets {
+		preset := preset
+		common := smaller(o.Common)
+		common.Attrs = []h.Item{h.Attr("data-preset", preset.ID), h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(value.Get(t).Preset == preset.ID) })}
+		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: common, Variant: kit.Ghost, Label: preset.Label,
+			OnClick: func() {
+				if preset.Resolve == nil {
+					return
+				}
+				s, e := preset.Resolve(day)
+				commit(Period{Preset: preset.ID, Start: s.ISO(), End: e.ISO()})
+			}}))
+	}
+	previous := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.period.previous"), OnClick: func() { step(-1) }})
+	next := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.period.next"), OnClick: func() { step(1) }})
+	periodLabel := func(t *rx.Track) string {
+		p := value.Get(t)
+		start, sok := a11y.ParseISO(p.Start)
+		end, eok := a11y.ParseISO(p.End)
+		if !sok || !eok {
+			return ""
+		}
+		startText, endText := p.Start, p.End
+		if o.FormatDate != nil {
+			startText = o.FormatDate(ctx, start).Resolve(ctx)
+			endText = o.FormatDate(ctx, end).Resolve(ctx)
+		}
+		return kit.Msg("wg.period.range", i18n.Str("start", startText), i18n.Str("end", endText)).Resolve(ctx)
+	}
+	parts := append(box(ctx, o.Common, id, periodPickerStyle.Sheet()), h.Role("group"))
+	if !o.Label.Zero() {
+		parts = append(parts, o.Label.Attr(ctx, "aria-label"), h.Span(ds.Strong, o.Label.Node(ctx)))
+	}
+	parts = append(parts, h.Div(append([]h.Item{ds.RowWrap}, buttons...)...), h.Div(ds.RowWrap, previous, next), h.P(ds.Muted, h.Role("status"), h.Text(periodLabel)))
+	if o.Custom {
+		p := value.Peek()
+		draftStart.Set(p.Start)
+		draftEnd.Set(p.End)
+		parts = append(parts, DateRangePicker(ctx, DateRangePickerOpts{
+			Common: inner(o.Common), Label: kit.Msg("wg.period.custom"), Start: draftStart, End: draftEnd, Min: o.Min, Max: o.Max,
+			OnChange: func(start, end string) {
+				if start != "" && end != "" {
+					commit(Period{Preset: "custom", Start: start, End: end})
+				}
+			},
+		}))
+		cancelLabel := o.CancelLabel
+		if cancelLabel.Zero() {
+			cancelLabel = kit.Msg("wg.period.cancel")
+		}
+		parts = append(parts, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: cancelLabel, OnClick: func() {
+			p := value.Peek()
+			draftStart.Set(p.Start)
+			draftEnd.Set(p.End)
+			if o.OnCancel != nil {
+				o.OnCancel()
+			}
+		}}))
+	}
+	return o.Themed(h.Div(parts...), false)
+}

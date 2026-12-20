@@ -1,8 +1,10 @@
 package widgets
 
 import (
+	"context"
 	"math"
 	"strconv"
+	"sync"
 
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -11,10 +13,15 @@ import (
 
 // FormState holds what a form's fields contain. Its zero value is ready to use.
 type FormState struct {
-	values   map[string]*rx.Signal[string]
-	defaults map[string]string
-	errors   map[string]kit.Text
-	revision *rx.Signal[int] // bumps when errors change
+	values     map[string]*rx.Signal[string]
+	defaults   map[string]string
+	errors     map[string]kit.Text
+	revision   *rx.Signal[int] // bumps when errors change
+	taskMu     sync.Mutex
+	taskCancel context.CancelFunc
+	taskID     uint64
+	busy       *rx.Signal[bool]
+	formError  *rx.Signal[kit.Text]
 }
 
 // NewFormState starts with the given values. These take precedence over field
@@ -34,6 +41,8 @@ func (s *FormState) init() {
 		s.defaults = make(map[string]string)
 		s.errors = make(map[string]kit.Text)
 		s.revision = rx.New(0)
+		s.busy = rx.New(false)
+		s.formError = rx.NewEqual(kit.Text{}, nil)
 	}
 }
 
@@ -93,11 +102,63 @@ func (s *FormState) Error(t *rx.Track, name string) kit.Text {
 // Reset puts every field back and clears the errors.
 func (s *FormState) Reset() {
 	s.init()
+	s.cancelTask()
 	for name, v := range s.values {
 		v.Set(s.defaults[name])
 	}
 	clear(s.errors)
 	s.revision.Update(func(n int) int { return n + 1 })
+	s.formError.Set(kit.Text{})
+}
+
+func (s *FormState) startTask(ctx context.Context) (uint64, context.Context, bool) {
+	if owner, ok := rx.OwnerFromContext(ctx); ok && owner != nil {
+		owner.OnCleanup(s.cancelTask)
+	}
+	s.taskMu.Lock()
+	defer s.taskMu.Unlock()
+	if s.taskCancel != nil {
+		return s.taskID, nil, false
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	taskCtx, cancel := context.WithCancel(ctx)
+	s.taskID++
+	s.taskCancel = cancel
+	s.busy.Set(true)
+	s.formError.Set(kit.Text{})
+	return s.taskID, taskCtx, true
+}
+
+func (s *FormState) finishTask(id uint64, err kit.Text, fieldErrors map[string]kit.Text) bool {
+	s.taskMu.Lock()
+	if id != s.taskID || s.taskCancel == nil {
+		s.taskMu.Unlock()
+		return false
+	}
+	s.taskCancel()
+	s.taskCancel = nil
+	s.busy.Set(false)
+	s.formError.Set(err)
+	for name, why := range fieldErrors {
+		s.SetError(name, why)
+	}
+	s.taskMu.Unlock()
+	return true
+}
+
+func (s *FormState) cancelTask() {
+	s.taskMu.Lock()
+	if s.taskCancel != nil {
+		s.taskCancel()
+		s.taskCancel = nil
+		s.taskID++
+	}
+	if s.busy != nil {
+		s.busy.Set(false)
+	}
+	s.taskMu.Unlock()
 }
 
 func (f Field) named() bool {

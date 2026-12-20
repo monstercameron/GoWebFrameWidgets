@@ -32,9 +32,16 @@ func mirrored(ctx context.Context, p a11y.Placement) a11y.Placement {
 // place returns the attributes that hold a popup beside its anchor. Call it from
 // the builder that mounts the popup, so its listeners go away with it.
 func place(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth bool) []h.Item {
+	return placeOffset(ctx, anchor, at, matchWidth, "--fw-space-2xs")
+}
+
+func placeOffset(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string) []h.Item {
+	if !validOverlayOffset(offset) {
+		offset = "--fw-space-2xs"
+	}
 	popup := &h.ElRef{}
 	pos := a11y.PositionOverlay(ctx, anchor, popup, a11y.PositionOptions{
-		Placement: mirrored(ctx, at), Offset: ds.Pixels("--fw-space-2xs"), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true,
+		Placement: mirrored(ctx, at), Offset: ds.Pixels(offset), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true,
 	})
 	width := rx.New(0.0)
 	items := []h.Item{h.Ref(popup), pos.Style(), h.OnMount(func(context.Context, *h.ElRef) {
@@ -49,6 +56,15 @@ func place(ctx context.Context, anchor *h.ElRef, at a11y.Placement, matchWidth b
 		items = append(items, css.BindPx("--c-pop-w", width.Get))
 	}
 	return items
+}
+
+func validOverlayOffset(token string) bool {
+	switch token {
+	case "--fw-space-2xs", "--fw-space-xs", "--fw-space-sm", "--fw-space-md", "--fw-space-lg", "--fw-space-xl":
+		return true
+	default:
+		return false
+	}
 }
 
 // dismissal closes a popup on Escape and on a press outside it. inside goes on

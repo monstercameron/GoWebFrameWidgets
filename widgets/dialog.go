@@ -36,23 +36,51 @@ const (
 	EdgeTop    Edge = "top"
 )
 
+// ActionLayout is the arrangement of a surface's action buttons.
+type ActionLayout string
+
+const (
+	// ActionLayoutEnd aligns action buttons to the end.
+	ActionLayoutEnd ActionLayout = ""
+	// ActionLayoutSplit separates the first and remaining actions.
+	ActionLayoutSplit ActionLayout = "split"
+	// ActionLayoutStacked puts each action on its own row.
+	ActionLayoutStacked ActionLayout = "stacked"
+)
+
+// SheetHeight is the block size of a top or bottom drawer.
+type SheetHeight string
+
+const (
+	// SheetHeightDefault uses the existing default sheet size.
+	SheetHeightDefault SheetHeight = ""
+	// SheetHeightCompact uses a compact viewport-relative sheet size.
+	SheetHeightCompact SheetHeight = "compact"
+	// SheetHeightTall uses a tall viewport-relative sheet size.
+	SheetHeightTall SheetHeight = "tall"
+	// SheetHeightFull fills the visible viewport.
+	SheetHeightFull SheetHeight = "full"
+)
+
 // SurfaceOpts is what a dialog and a drawer share.
 type SurfaceOpts struct {
 	kit.Common
-	Open           *rx.Signal[bool] // nil keeps the state inside the widget
-	TriggerLabel   kit.Text         // renders a button that opens it
-	TriggerVariant kit.Variant
-	Title          kit.Text
-	Text           kit.Text                     // summary under the title, read out on opening
-	Body           func(context.Context) h.Node // built each time it opens
-	Actions        []Action
-	Width          Width
-	Dismissible    bool   // close button beside the title
-	CloseOnOutside bool   // a press on the backdrop closes it
-	KeepOnEscape   bool   // Escape does not close it
-	Portal         string // where it renders; DefaultPortal when empty
-	OnOpenChange   func(open bool)
-	OnAction       func(id string)
+	Open                 *rx.Signal[bool] // nil keeps the state inside the widget
+	TriggerLabel         kit.Text         // renders a button that opens it
+	TriggerVariant       kit.Variant
+	Title                kit.Text
+	Text                 kit.Text                     // summary under the title, read out on opening
+	Body                 func(context.Context) h.Node // built each time it opens
+	Actions              []Action
+	Width                Width
+	InitialFocusActionID string       // ID of the enabled action to focus when opened
+	ActionLayout         ActionLayout // arrangement of the action buttons
+	Dismissible          bool         // close button beside the title
+	CloseOnOutside       bool         // a press on the backdrop closes it
+	KeepOnEscape         bool         // Escape does not close it
+	Portal               string       // where it renders; DefaultPortal when empty
+	OnOpenChange         func(open bool)
+	OnAction             func(id string)
 }
 
 // DialogOpts parameterises Dialog.
@@ -65,40 +93,53 @@ type DialogOpts struct {
 // DrawerOpts parameterises Drawer.
 type DrawerOpts struct {
 	SurfaceOpts
-	Edge Edge
+	Edge   Edge        // screen edge from which it enters
+	Height SheetHeight // block size for top and bottom edges
 }
 
 var (
 	scrim = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: fixed; inset: 0; z-index: var(--fw-z-overlay); background: var(--fw-scrim)")
+		return css.Style(css.Decls("position: fixed; inset: 0; z-index: var(--fw-z-overlay); background: var(--fw-scrim)"))
 	}}
 	// The layer centres a dialog and lets presses reach the backdrop under it.
 	layer = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: fixed; inset: 0; z-index: var(--fw-z-overlay); display: grid; place-items: center; padding: var(--fw-space-md); pointer-events: none",
-			ds.Attr(`[data-top="true"]`, "align-items: start; padding-top: var(--fw-size-dialog-top)"))
+		return css.Style(css.Decls("position: fixed; inset: 0; z-index: var(--fw-z-overlay); display: grid; place-items: center; padding: var(--fw-space-md); pointer-events: none"),
+			css.AttrSel(`[data-top="true"]`, css.Decls("align-items: start; padding-top: var(--fw-size-dialog-top)")))
 	}}
 	surface = ds.Lazy{Build: func() css.Sheet {
 		return sized("pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-pad-inset-lg); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-border-width) solid var(--fw-fg); box-shadow: var(--fw-shadow-float); font-family: var(--fw-font-body); font-size: var(--c-text); overflow-wrap: break-word")
 	}}
 	modalBox = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("width: 100%; max-width: var(--fw-size-dialog); max-height: 100%; border-radius: var(--fw-radius-lg)", surface.Sheet(),
-			ds.Attr(`[data-width="sm"]`, "max-width: var(--fw-size-dialog-sm)"),
-			ds.Attr(`[data-width="lg"]`, "max-width: var(--fw-size-dialog-lg)"),
-			ds.Attr(`[data-width="full"]`, "max-width: 100%; height: 100%"))
+		return css.Style(surface.Sheet(), css.Decls("width: 100%; max-width: var(--fw-size-dialog); max-height: 100%; border-radius: var(--fw-radius-lg)"),
+			css.AttrSel(`[data-width="sm"]`, css.Decls("max-width: var(--fw-size-dialog-sm)")),
+			css.AttrSel(`[data-width="lg"]`, css.Decls("max-width: var(--fw-size-dialog-lg)")),
+			css.AttrSel(`[data-width="full"]`, css.Decls("max-width: 100%; height: 100%")))
 	}}
 	sheetBox = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: fixed; z-index: var(--fw-z-overlay); overflow: hidden", surface.Sheet(),
-			ds.Attr(`[data-side="start"]`, "inset-block: 0; inset-inline-start: 0; width: var(--w-drawer, var(--fw-size-drawer))"),
-			ds.Attr(`[data-side="end"]`, "inset-block: 0; inset-inline-end: 0; width: var(--w-drawer, var(--fw-size-drawer))"),
-			ds.Attr(`[data-side="top"]`, "inset-inline: 0; top: 0; max-height: var(--fw-size-sheet)"),
-			ds.Attr(`[data-side="bottom"]`, "inset-inline: 0; bottom: 0; max-height: var(--fw-size-sheet)"),
-			ds.Attr(`[data-width="sm"]`, "--w-drawer: var(--fw-size-drawer-sm)"),
-			ds.Attr(`[data-width="md"]`, "--w-drawer: var(--fw-size-drawer)"),
-			ds.Attr(`[data-width="lg"]`, "--w-drawer: var(--fw-size-drawer-lg)"),
-			ds.Attr(`[data-width="full"]`, "--w-drawer: 100%"))
+		return css.Style(surface.Sheet(), css.Decls("position: fixed; z-index: var(--fw-z-overlay); overflow: hidden"),
+			css.AttrSel(`[data-side="start"]`, css.Decls("inset-block: 0; inset-inline-start: 0; width: var(--w-drawer, var(--fw-size-drawer))")),
+			css.AttrSel(`[data-side="end"]`, css.Decls("inset-block: 0; inset-inline-end: 0; width: var(--w-drawer, var(--fw-size-drawer))")),
+			css.AttrSel(`[data-side="top"]`, css.Decls("inset-inline: 0; top: 0; max-height: var(--fw-size-sheet)")),
+			css.AttrSel(`[data-side="bottom"]`, css.Decls("inset-inline: 0; bottom: 0; max-height: var(--fw-size-sheet)")),
+			css.AttrSel(`[data-width="sm"]`, css.Decls("--w-drawer: var(--fw-size-drawer-sm)")),
+			css.AttrSel(`[data-width="md"]`, css.Decls("--w-drawer: var(--fw-size-drawer)")),
+			css.AttrSel(`[data-width="lg"]`, css.Decls("--w-drawer: var(--fw-size-drawer-lg)")),
+			css.AttrSel(`[data-width="full"]`, css.Decls("--w-drawer: 100%")))
+	}}
+	sheetHeight = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.AttrSel(`[data-side="top"]`, css.Decls("max-height: var(--fw-size-sheet)")),
+			css.AttrSel(`[data-side="bottom"]`, css.Decls("max-height: var(--fw-size-sheet)")),
+			css.AttrSel(`[data-height="compact"]`, css.Decls("height: var(--fw-size-sheet-compact); max-height: var(--fw-size-sheet-full)")),
+			css.AttrSel(`[data-height="tall"]`, css.Decls("height: var(--fw-size-sheet-tall); max-height: var(--fw-size-sheet-full)")),
+			css.AttrSel(`[data-height="full"]`, css.Decls("height: var(--fw-size-sheet-full); max-height: var(--fw-size-sheet-full)")))
+	}}
+	actionLayoutStyle = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.AttrSel(`[data-layout="split"]`, css.Decls("justify-content: space-between")),
+			css.AttrSel(`[data-layout="stacked"]`, css.Decls("flex-direction: column; align-items: stretch")),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-layout="split"]`, css.Decls("flex-direction: column; align-items: stretch"))))
 	}}
 	surfaceBody = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-sm); flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden"))
 	}}
 )
 
@@ -113,7 +154,7 @@ func Dialog(ctx context.Context, o DialogOpts) h.Node {
 		role, o.CloseOnOutside = "alertdialog", false
 	}
 	trans := anim.Scale(anim.WithDuration(ds.Duration("--fw-duration-moderate")))
-	return o.render(ctx, "dlg", func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
+	return o.render(ctx, "dlg", o.InitialFocusActionID, func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
 		panel := append([]h.Item{modalBox.Sheet(), h.Attr("data-width", string(o.Width))}, attrs...)
 		panel = append(panel, h.Role(role))
 		top := h.Attr("data-top", "false")
@@ -127,7 +168,15 @@ func Dialog(ctx context.Context, o DialogOpts) h.Node {
 // Drawer is a modal panel that slides in from an edge.
 func Drawer(ctx context.Context, o DrawerOpts) h.Node {
 	if ds.Dev {
-		warn("Drawer", o.Common, append(o.SurfaceOpts.problems(), unknownValue("Edge", o.Edge, EdgeEnd, EdgeStart, EdgeBottom, EdgeTop)...))
+		p := append(o.SurfaceOpts.problems(), unknownValue("Edge", o.Edge, EdgeEnd, EdgeStart, EdgeBottom, EdgeTop)...)
+		p = append(p, unknownValue("Height", o.Height, SheetHeightDefault, SheetHeightCompact, SheetHeightTall, SheetHeightFull)...)
+		if (o.Edge == EdgeEnd || o.Edge == EdgeStart) && o.Height != SheetHeightDefault {
+			p = append(p, "Height only applies to top and bottom drawers")
+		}
+		if (o.Edge == EdgeTop || o.Edge == EdgeBottom) && o.Width != WidthMd {
+			p = append(p, "Width only applies to start and end drawers")
+		}
+		warn("Drawer", o.Common, p)
 	}
 	side := o.Edge
 	if side == EdgeEnd {
@@ -139,15 +188,19 @@ func Drawer(ctx context.Context, o DrawerOpts) h.Node {
 		dir = map[Edge]anim.SlideDirection{"end": anim.SlideRight, EdgeStart: anim.SlideLeft}[side]
 	}
 	trans := anim.Slide(dir, anim.WithDistance(int(ds.Pixels("--fw-motion-slide-md"))), anim.WithDuration(ds.Duration("--fw-duration-slow")))
-	return o.render(ctx, "drw", func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
-		panel := append([]h.Item{sheetBox.Sheet(), h.Attr("data-side", string(side)), h.Attr("data-width", string(o.Width))}, attrs...)
+	return o.render(ctx, "drw", o.InitialFocusActionID, func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
+		height := o.Height
+		if side != EdgeTop && side != EdgeBottom {
+			height = SheetHeightDefault
+		}
+		panel := append([]h.Item{sheetBox.Sheet(), sheetHeight.Sheet(), h.Attr("data-side", string(side)), h.Attr("data-width", string(o.Width)), h.Attr("data-height", string(height))}, attrs...)
 		return anim.If(open, trans, func(ctx context.Context) h.Node { return h.Aside(append(panel, body(ctx)...)...) })
 	})
 }
 
 // render is the shared behaviour: the trigger, the state, the backdrop and the
 // contents. frame places the surface.
-func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node) h.Node {
+func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID string, frame func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node) h.Node {
 	id := o.ElementID(ctx, prefix)
 	open := signal(o.Open, false)
 	portal := o.Portal
@@ -155,10 +208,22 @@ func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx c
 		portal = DefaultPortal
 	}
 	escape := !o.KeepOnEscape
-	dlg := a11y.NewDialog(ctx, a11y.DialogOptions{CloseOnBackdrop: o.CloseOnOutside, CloseOnEscape: &escape, OnOpenChange: func(v bool) {
+	triggerRef := &h.ElRef{}
+	initialFocus := &h.ElRef{}
+	initialFocusSet := false
+	for _, action := range o.Actions {
+		if action.ID == initialFocusActionID && initialFocusActionID != "" {
+			initialFocusSet = true
+			break
+		}
+	}
+	dlg := a11y.NewDialog(ctx, a11y.DialogOptions{CloseOnBackdrop: o.CloseOnOutside, CloseOnEscape: &escape, InitialFocus: surfaceFocusRef(initialFocusSet, initialFocus), OnOpenChange: func(v bool) {
 		open.Set(v)
 		if o.OnOpenChange != nil {
 			o.OnOpenChange(v)
+		}
+		if !v && triggerRef.IsConnected() {
+			triggerRef.Focus()
 		}
 	}})
 	rx.WatchSync(ctx, func(t *rx.Track) {
@@ -170,7 +235,7 @@ func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx c
 	})
 
 	trigger := when(!o.TriggerLabel.Zero(), func() h.Node {
-		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger()}, o.Attrs...)},
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger(), h.Ref(triggerRef)}, o.Attrs...)},
 			Label: o.TriggerLabel, Variant: o.TriggerVariant})
 	})
 
@@ -195,7 +260,22 @@ func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx c
 				hint(ctx, o.Common, id),
 				content(ctx, o.Body))}
 			if len(o.Actions) > 0 {
-				parts = append(parts, h.Div(append([]h.Item{rowEnd.Sheet()}, actions(ctx, o.Actions, o.Common, dlg.Close, o.OnAction)...)...))
+				list := append([]Action(nil), o.Actions...)
+				if initialFocusSet {
+					for i := range list {
+						if list[i].ID == initialFocusActionID {
+							disabled := o.IsDisabled(rx.Untracked())
+							if list[i].Disabled != nil {
+								disabled = disabled || list[i].Disabled(rx.Untracked())
+							}
+							if !disabled {
+								list[i].Attrs = append(append([]h.Item(nil), list[i].Attrs...), h.ID(id+"-action-"+list[i].ID), h.Ref(initialFocus))
+							}
+							break
+						}
+					}
+				}
+				parts = append(parts, h.Div(append([]h.Item{rowEnd.Sheet(), actionLayoutStyle.Sheet(), h.Attr("data-layout", string(o.ActionLayout))}, actions(ctx, list, o.Common, dlg.Close, o.OnAction)...)...))
 			}
 			return parts
 		}
@@ -204,4 +284,11 @@ func (o SurfaceOpts) render(ctx context.Context, prefix string, frame func(ctx c
 			frame(ctx, attrs, body, dlg.IsOpen))
 	})
 	return h.Fragment(trigger, overlay)
+}
+
+func surfaceFocusRef(ok bool, ref *h.ElRef) *h.ElRef {
+	if !ok {
+		return nil
+	}
+	return ref
 }

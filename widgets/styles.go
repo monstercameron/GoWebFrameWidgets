@@ -18,24 +18,26 @@ func motion(rules ...css.Rule) css.Rule {
 
 // pointerHover avoids leaving a hover highlight behind after a tap.
 func pointerHover(decls string) css.Rule {
-	return css.Media("(hover: hover)", ds.Hover(decls))
+	return css.Media("(hover: hover)", css.Hover(css.Decls(decls)))
 }
 
 // toneRules point --w-tone and --w-tint at the colours of the data-tone.
 func toneRules() []css.Rule {
 	return []css.Rule{
-		ds.Attr(`[data-tone="neutral"]`, "--w-tone: var(--fw-border-strong); --w-tint: var(--fw-surface-alt); --w-solid: var(--fw-fg)"),
-		ds.Attr(`[data-tone="info"]`, "--w-tone: var(--fw-blue); --w-tint: var(--fw-accent-tint); --w-solid: var(--fw-blue)"),
-		ds.Attr(`[data-tone="success"]`, "--w-tone: var(--fw-emerald); --w-tint: var(--fw-emerald-tint); --w-solid: var(--fw-emerald)"),
-		ds.Attr(`[data-tone="warning"]`, "--w-tone: var(--fw-amber); --w-tint: var(--fw-amber-tint); --w-solid: var(--fw-amber)"),
-		ds.Attr(`[data-tone="danger"]`, "--w-tone: var(--fw-rose); --w-tint: var(--fw-rose-tint); --w-solid: var(--fw-rose)"),
+		css.AttrSel(`[data-tone="neutral"]`, css.Decls("--w-tone: var(--fw-border-strong); --w-tint: var(--fw-surface-alt); --w-solid: var(--fw-fg)")),
+		css.AttrSel(`[data-tone="info"]`, css.Decls("--w-tone: var(--fw-blue); --w-tint: var(--fw-accent-tint); --w-solid: var(--fw-blue)")),
+		css.AttrSel(`[data-tone="success"]`, css.Decls("--w-tone: var(--fw-emerald); --w-tint: var(--fw-emerald-tint); --w-solid: var(--fw-emerald)")),
+		css.AttrSel(`[data-tone="warning"]`, css.Decls("--w-tone: var(--fw-amber); --w-tint: var(--fw-amber-tint); --w-solid: var(--fw-amber)")),
+		css.AttrSel(`[data-tone="danger"]`, css.Decls("--w-tone: var(--fw-rose); --w-tint: var(--fw-rose-tint); --w-solid: var(--fw-rose)")),
 	}
 }
 
 // Shared pieces. A widget sets no margin around itself: whatever lays it out
 // spaces it.
 var (
-	hintStyle = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
+	hintStyle = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)"))
+	}}
 
 	// root is a widget that fills its container.
 	root = ds.Lazy{Build: func() css.Sheet {
@@ -47,23 +49,25 @@ var (
 	}}
 
 	rowWrap = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)"))
 	}}
-	rowEnd   = ds.Lazy{Build: func() css.Sheet { return ds.SX("justify-content: flex-end", rowWrap.Sheet()) }}
+	rowEnd   = ds.Lazy{Build: func() css.Sheet { return css.Style(rowWrap.Sheet(), css.Decls("justify-content: flex-end")) }}
 	rowSplit = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("justify-content: space-between; flex-wrap: nowrap; align-items: flex-start", rowWrap.Sheet())
+		return css.Style(rowWrap.Sheet(), css.Decls("justify-content: space-between; flex-wrap: nowrap; align-items: flex-start"))
 	}}
 	colTight = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"))
 	}}
-	grow = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0") }}
+	grow = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: 1; min-width: 0")) }}
 
 	titleStyle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight); overflow-wrap: break-word")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight); overflow-wrap: break-word"))
 	}}
-	subStyle  = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
+	subStyle = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted)"))
+	}}
 	bodyStyle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)")
+		return css.Style(css.Decls("margin: 0; color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"))
 	}}
 
 	// floating is a popup placed by a11y.PositionOverlay, fixed to the viewport
@@ -78,5 +82,5 @@ var (
 // plainButton is a button that looks like its text, for triggers inside rows.
 func plainButton(decls string, extra ...css.Rule) css.Sheet {
 	return sized("font: inherit; font-size: var(--c-text); color: inherit; background: none; border: none; cursor: pointer; text-align: start; "+decls,
-		append([]css.Rule{motion(css.Transition("var(--fw-transition-fill)")), ds.FocusRing, css.Disabled(ds.Decl(disabledLook)...), ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.Touch()}, extra...)...)
+		append([]css.Rule{motion(css.Transition("var(--fw-transition-fill)")), ds.FocusRing, css.Disabled(css.Decls(disabledLook)), css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.Touch()}, extra...)...)
 }

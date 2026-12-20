@@ -157,7 +157,7 @@ func warn(widget string, c kit.Common, problems []string) {
 }
 
 func flag(get rx.Getter[bool]) rx.Getter[string] {
-	return func(t *rx.Track) string { return strconv.FormatBool(get(t)) }
+	return func(t *rx.Track) string { return strconv.FormatBool(get != nil && get(t)) }
 }
 
 // signal returns s, or a new signal holding def when the caller gave none.

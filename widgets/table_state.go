@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -19,6 +20,7 @@ type tableSnapshot[T any] struct {
 type tableRecord[T any] struct {
 	key    string
 	value  T
+	read   rx.Read[T]
 	source *tableSnapshot[T]
 }
 
@@ -61,12 +63,29 @@ func tableView[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T
 	source := rx.NewMemo(ctx, func(t *rx.Track) *tableSnapshot[T] {
 		return &tableSnapshot[T]{rows: o.Rows.Get(t)}
 	})
+	keyed := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []tableRecord[T] {
+		return keyedTableRowsSnapshot(t, o.Source)
+	})
 	matching := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []T {
 		rows := filterTableRows(t, source.Get(t).rows, facets)
 		st := order.State(t)
 		return view(rows, o.Columns, o.Query.Get(t), st.Column, st.Dir == virtual.SortDesc)
 	})
-	count := rx.NewMemo(ctx, func(t *rx.Track) int { return len(matching.Get(t)) })
+	count := rx.NewMemo(ctx, func(t *rx.Track) int {
+		if o.Source == nil {
+			return len(matching.Get(t))
+		}
+		rows := keyed.Get(t)
+		state := order.State(t)
+		if o.Query.Get(t) == "" && state.Column == "" && len(facets) == 0 {
+			return len(rows)
+		}
+		values := make(map[string]T, len(rows))
+		for _, row := range rows {
+			values[row.key] = row.read.Get(t)
+		}
+		return len(filterKeyedTableRows(t, rows, values, facets, o.Columns, o.Query.Get(t), state))
+	})
 	var pager *virtual.Paginator
 	var paging *rx.Signal[bool]
 	nav := h.Fragment()
@@ -101,6 +120,22 @@ func tableView[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T
 		})
 	}
 	visible := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []tableRecord[T] {
+		if o.Source != nil {
+			all := keyed.Get(t)
+			if o.Query.Get(t) != "" || order.State(t).Column != "" || len(facets) > 0 {
+				values := make(map[string]T, len(all))
+				for _, row := range all {
+					values[row.key] = row.read.Get(t)
+				}
+				filtered := filterKeyedTableRows(t, all, values, facets, o.Columns, o.Query.Get(t), order.State(t))
+				all = filtered
+			}
+			if pager != nil && paging.Get(t) {
+				from, to := pager.SliceRange(t)
+				all = all[from:to]
+			}
+			return all
+		}
 		all := matching.Get(t)
 		if pager != nil && paging.Get(t) {
 			from, to := pager.SliceRange(t)
@@ -116,6 +151,57 @@ func tableView[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T
 	return visible.Get, count.Get, nav
 }
 
+func filterKeyedTableRows[T any](t *rx.Track, rows []tableRecord[T], values map[string]T, facets []tableFacet[T], columns []Column[T], query string, state virtual.TableSortState) []tableRecord[T] {
+	query = strings.ToLower(strings.TrimSpace(query))
+	out := make([]tableRecord[T], 0, len(rows))
+	n := -1
+	for i := range columns {
+		if columns[i].ID == state.Column {
+			n = i
+			break
+		}
+	}
+	for _, row := range rows {
+		value := values[row.key]
+		keep := true
+		for _, facet := range facets {
+			if wanted := facet.current.Get(t); wanted != "" && facet.value(value) != wanted {
+				keep = false
+				break
+			}
+		}
+		if keep && query != "" {
+			keep = false
+			for _, column := range columns {
+				if column.Value != nil && strings.Contains(strings.ToLower(column.Value(value)), query) {
+					keep = true
+					break
+				}
+			}
+		}
+		if keep {
+			row.value = value
+			out = append(out, row)
+		}
+	}
+	if n >= 0 && n < len(columns) {
+		column := columns[n]
+		slices.SortStableFunc(out, func(a, b tableRecord[T]) int {
+			var cmp int
+			if column.Less != nil {
+				cmp = column.Less(a.value, b.value)
+			} else if column.Value != nil {
+				cmp = compareText(column.Value(a.value), column.Value(b.value))
+			}
+			if state.Dir == virtual.SortDesc {
+				return -cmp
+			}
+			return cmp
+		})
+	}
+	return out
+}
+
 // Reconcile only keys that disappeared from the source. An application can
 // supply selection before loading its rows or update both in the same batch.
 // Reading the latest selection untracked keeps selection-only edits independent
@@ -123,10 +209,22 @@ func tableView[T any](ctx context.Context, o TableOpts[T], facets []tableFacet[T
 func reconcileTableSelection[T any](ctx context.Context, o TableOpts[T]) {
 	var previous map[string]bool
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		rows := o.Rows.Get(t)
-		current := make(map[string]bool, len(rows))
-		for _, row := range rows {
-			current[o.Key(row)] = true
+		current := make(map[string]bool)
+		if o.Source != nil {
+			n := o.Source.Len(t)
+			current = make(map[string]bool, n)
+			for i := 0; i < n; i++ {
+				key, _, ok := o.Source.KeyAt(t, i)
+				if ok {
+					current[key] = true
+				}
+			}
+		} else {
+			rows := o.Rows.Get(t)
+			current = make(map[string]bool, len(rows))
+			for _, row := range rows {
+				current[o.Key(row)] = true
+			}
 		}
 		old := previous
 		previous = current

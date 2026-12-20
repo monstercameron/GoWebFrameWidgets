@@ -2,11 +2,13 @@ package widgets
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/app"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -68,22 +70,37 @@ type Field struct {
 	// Validate returns what is wrong with value, or the zero Text. values reads
 	// the other fields.
 	Validate func(value string, values func(name string) string) kit.Text
+	// Render replaces the built-in control while retaining form state,
+	// validation, accessibility IDs, reset and change reporting.
+	Render func(context.Context, FieldBinding) h.Node
+}
+
+// FieldBinding is the stable contract given to a custom form field renderer.
+type FieldBinding struct {
+	ID, HelpID, ErrorID string
+	Label, Help         kit.Text
+	Value               rx.Read[string]
+	Disabled            rx.Getter[bool]
+	Error               func(*rx.Track) kit.Text
+	Ref                 *h.ElRef
+	Set                 func(string)
 }
 
 // FormOpts parameterises Form.
 type FormOpts struct {
 	kit.Common
-	Title        kit.Text
-	Text         kit.Text
-	Fields       []Field
-	State        *FormState // nil keeps the values inside the form
-	Columns      int        // 1 to 3; phones always use one
-	Live         bool       // check each field as it changes, not only on submit
-	ErrorSummary bool       // list what is wrong above the fields
-	SubmitLabel  kit.Text   // "Submit" when unset
-	ResetLabel   kit.Text   // set it to show a reset button
-	CancelLabel  kit.Text   // set it to show a cancel button
-	Busy         rx.Getter[bool]
+	Title             kit.Text
+	Text              kit.Text
+	Fields            []Field
+	State             *FormState // nil keeps the values inside the form
+	Columns           int        // 1 to 3; phones always use one
+	RowGap, ColumnGap Gap
+	Live              bool     // check each field as it changes, not only on submit
+	ErrorSummary      bool     // list what is wrong above the fields
+	SubmitLabel       kit.Text // "Submit" when unset
+	ResetLabel        kit.Text // set it to show a reset button
+	CancelLabel       kit.Text // set it to show a cancel button
+	Busy              rx.Getter[bool]
 	// OnSubmit gets the validated values of named, visible, enabled fields.
 	// Return errors by field name, or nil when all is well.
 	OnSubmit  func(values map[string]string) map[string]kit.Text
@@ -91,6 +108,10 @@ type FormOpts struct {
 	OnReset   func()
 	OnCancel  func()
 	OnChange  func(name, value string)
+	// OnSubmitAsync saves a validated snapshot outside the DOM event handler.
+	// A returned error may implement FieldErrors() map[string]string.
+	OnSubmitAsync func(context.Context, map[string]string) error
+	prepareAsync  func(map[string]string) (func(context.Context, map[string]string) error, func() bool, func(error))
 }
 
 // check is what is wrong with one value.
@@ -138,6 +159,22 @@ type formControl struct {
 	label kit.Text
 }
 
+func (c *formControl) change(f Field, value string, o FormOpts, state *FormState) {
+	if state.busy.Peek() {
+		return
+	}
+	if !o.active(rx.Untracked(), f, state) {
+		return
+	}
+	state.Set(f.Name, value)
+	if o.Live || !state.Error(rx.Untracked(), f.Name).Zero() {
+		state.SetError(f.Name, c.check(f, value, state.Get))
+	}
+	if o.OnChange != nil {
+		o.OnChange(f.Name, value)
+	}
+}
+
 func (c *formControl) check(f Field, value string, values func(string) string) kit.Text {
 	// A native number input reports "" for both a cleared value and an
 	// unfinished edit such as "1e". Only the latter invalidates an optional
@@ -154,25 +191,37 @@ var (
 		return sized("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; font-size: var(--c-text); color: var(--fw-fg)")
 	}}
 	formGrid = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); gap: var(--fw-space-md); align-items: start",
-			ds.Attr(`[data-columns="2"]`, "--w-columns: 2"), ds.Attr(`[data-columns="3"]`, "--w-columns: 3"),
-			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, ds.Decl("--w-columns: 1")...)))
+		rules := append(formGapAttrs("row-gap", "--w-row-gap"), formGapAttrs("column-gap", "--w-column-gap")...)
+		return css.Style(append([]css.Rule{css.Decls("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); row-gap: var(--w-row-gap, var(--fw-space-md)); column-gap: var(--w-column-gap, var(--fw-space-md)); align-items: start")}, append([]css.Rule{css.AttrSel(`[data-columns="2"]`, css.Decls("--w-columns: 2")), css.AttrSel(`[data-columns="3"]`, css.Decls("--w-columns: 3")),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, css.Decls("--w-columns: 1")))}, rules...)...)...)
 	}}
 	formCell = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0",
-			ds.Attr(`[data-span="2"]`, "grid-column: span 2"), ds.Attr(`[data-span="all"]`, "grid-column: 1 / -1"),
-			css.Media(ds.BelowMD, css.AttrSel(`[data-span]`, ds.Decl("grid-column: 1 / -1")...)))
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"),
+			css.AttrSel(`[data-span="2"]`, css.Decls("grid-column: span 2")), css.AttrSel(`[data-span="all"]`, css.Decls("grid-column: 1 / -1")),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-span]`, css.Decls("grid-column: 1 / -1"))))
 	}}
 	formHeading = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; padding-bottom: var(--fw-space-2xs); font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold); border-bottom: var(--fw-line-subtle)")
+		return css.Style(css.Decls("margin: 0; padding-bottom: var(--fw-space-2xs); font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold); border-bottom: var(--fw-line-subtle)"))
 	}}
 	formSummary = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)", colTight.Sheet())
+		return css.Style(colTight.Sheet(), css.Decls("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)"))
 	}}
 	summaryLink = ds.Lazy{Build: func() css.Sheet {
 		return plainButton("padding: 0; text-decoration: underline; border-radius: var(--fw-radius-sm)")
 	}}
 )
+
+func formGapAttrs(attr, variable string) []css.Rule {
+	return []css.Rule{css.AttrSel(`[data-`+attr+`="none"]`, css.Decls(variable+": 0")), css.AttrSel(`[data-`+attr+`="xs"]`, css.Decls(variable+": var(--fw-space-xs)")), css.AttrSel(`[data-`+attr+`="sm"]`, css.Decls(variable+": var(--fw-space-sm)")), css.AttrSel(`[data-`+attr+`="md"]`, css.Decls(variable+": var(--fw-space-md)")), css.AttrSel(`[data-`+attr+`="lg"]`, css.Decls(variable+": var(--fw-space-lg)")), css.AttrSel(`[data-`+attr+`="xl"]`, css.Decls(variable+": var(--fw-space-xl)"))}
+}
+
+func fieldDisabledDuringSubmit(o FormOpts, f Field, state *FormState, async bool) rx.Getter[bool] {
+	disabled := o.fieldDisabled(f)
+	if !async {
+		return disabled
+	}
+	return func(t *rx.Track) bool { return state.busy.Get(t) || disabled != nil && disabled(t) }
+}
 
 // Form builds a whole form from a list of fields, checks it, and hands you the
 // values.
@@ -185,6 +234,7 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 	if state == nil {
 		state = NewFormState(nil)
 	}
+	asyncEnabled := o.OnSubmitAsync != nil || o.prepareAsync != nil
 	state.prepare(o.Fields)
 	controls := make(map[string]*formControl, len(o.Fields))
 	focusField := func(name string) {
@@ -196,7 +246,7 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 		el.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
 	}
 	submit := func() {
-		if o.IsDisabled(rx.Untracked()) || o.Busy != nil && o.Busy(rx.Untracked()) {
+		if state.busy.Peek() || o.IsDisabled(rx.Untracked()) || o.Busy != nil && o.Busy(rx.Untracked()) {
 			return
 		}
 		var wrong []string
@@ -232,10 +282,71 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 				o.OnInvalid(wrong)
 			}
 			focusField(first)
+			return
+		}
+		asyncSubmit := o.OnSubmitAsync
+		isCurrent := func() bool { return true }
+		complete := func(error) {}
+		if o.prepareAsync != nil {
+			asyncSubmit, isCurrent, complete = o.prepareAsync(values)
+		}
+		if asyncSubmit != nil {
+			taskID, taskCtx, started := state.startTask(ctx)
+			if !started {
+				return
+			}
+			snapshot := make(map[string]string, len(values))
+			for name, value := range values {
+				snapshot[name] = value
+			}
+			app.Go(taskCtx, func(taskCtx context.Context) {
+				err := asyncSubmit(taskCtx, snapshot)
+				var fieldErrors map[string]kit.Text
+				formError := kit.Text{}
+				if err != nil {
+					var provider interface{ FieldErrors() map[string]string }
+					if errors.As(err, &provider) {
+						fieldErrors = make(map[string]kit.Text)
+						for name, message := range provider.FieldErrors() {
+							for _, field := range o.Fields {
+								if field.Name == name && o.active(rx.Untracked(), field, state) && message != "" {
+									fieldErrors[name] = kit.Lit(message)
+									break
+								}
+							}
+						}
+					}
+					if len(fieldErrors) == 0 {
+						formError = kit.Lit(err.Error())
+					}
+				}
+				if !isCurrent() {
+					state.finishTask(taskID, kit.Text{}, nil)
+					return
+				}
+				if !state.finishTask(taskID, formError, fieldErrors) {
+					return
+				}
+				complete(err)
+				if len(fieldErrors) > 0 {
+					names := make([]string, 0, len(fieldErrors))
+					for _, field := range o.Fields {
+						if _, ok := fieldErrors[field.Name]; ok {
+							names = append(names, field.Name)
+						}
+					}
+					if o.OnInvalid != nil {
+						o.OnInvalid(names)
+					}
+					if len(names) > 0 {
+						focusField(names[0])
+					}
+				}
+			})
 		}
 	}
 
-	grid := []h.Item{formGrid.Sheet(), h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3)))}
+	grid := []h.Item{formGrid.Sheet(), h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3))), h.Attr("data-row-gap", string(o.RowGap)), h.Attr("data-column-gap", string(o.ColumnGap))}
 	for _, f := range o.Fields {
 		if f.Kind != FieldHeading {
 			controls[f.Name] = &formControl{label: f.Label}
@@ -254,6 +365,10 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 			if f.Kind == FieldHeading {
 				return h.H4(formHeading.Sheet(), f.Label.Node(ctx))
 			}
+			if f.Render != nil {
+				value := state.Value(f.Name)
+				return f.Render(ctx, FieldBinding{ID: id + "-" + f.Name, HelpID: id + "-" + f.Name + "-desc", ErrorID: id + "-" + f.Name + "-err", Label: f.Label, Help: f.Help, Value: value, Disabled: fieldDisabledDuringSubmit(o, f, state, asyncEnabled), Error: func(t *rx.Track) kit.Text { return state.Error(t, f.Name) }, Ref: &controls[f.Name].ref, Set: func(v string) { controls[f.Name].change(f, v, o, state) }})
+			}
 			return o.field(ctx, f, state, id+"-"+f.Name, controls[f.Name])
 		}
 		if f.Hidden == nil {
@@ -271,6 +386,9 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 		items = append(items, h.Aria("labelledby", id+"-title"), h.H3(titleStyle.Sheet(), h.ID(id+"-title"), o.Title.Node(ctx)))
 	}
 	items = append(items, text(ctx, o.Text, "p", subStyle.Sheet()), hint(ctx, o.Common, id))
+	items = append(items, h.If(func(t *rx.Track) bool { return !state.formError.Get(t).Zero() }, func(ctx context.Context) h.Node {
+		return h.P(formSummary.Sheet(), h.Role("alert"), h.Text(state.formError.Get(rx.Untracked()).Getter(ctx)))
+	}))
 	if o.ErrorSummary {
 		errors := rx.NewMemoEqual(ctx, slices.Equal[[]string], func(t *rx.Track) []string {
 			var names []string
@@ -316,8 +434,12 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 			}
 		}}))
 	}
-	submitOpts := kit.ButtonOpts{Common: inner(o.Common), Label: submitLabel, Type: kit.TypeSubmit, Busy: o.Busy}
-	if o.Busy != nil {
+	busy := o.Busy
+	if asyncEnabled {
+		busy = func(t *rx.Track) bool { return state.busy.Get(t) || (o.Busy != nil && o.Busy(t)) }
+	}
+	submitOpts := kit.ButtonOpts{Common: inner(o.Common), Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
+	if busy != nil {
 		submitOpts.Spinner = kit.SpinnerRing
 	}
 	buttons = append(buttons, kit.Button(ctx, submitOpts))
@@ -329,7 +451,7 @@ func Form(ctx context.Context, o FormOpts) h.Node {
 // control and the form's text value the same.
 func (o FormOpts) field(ctx context.Context, f Field, state *FormState, id string, control *formControl) h.Node {
 	value := state.Value(f.Name)
-	c := kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.fieldDisabled(f), Description: f.Help, Attrs: []h.Item{h.Ref(&control.ref)}}
+	c := kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: fieldDisabledDuringSubmit(o, f, state, o.OnSubmitAsync != nil || o.prepareAsync != nil), Description: f.Help, Attrs: []h.Item{h.Ref(&control.ref)}}
 	invalid := func(t *rx.Track) bool { return !c.IsDisabled(t) && !state.Error(t, f.Name).Zero() }
 	why := kit.Fn(func(t *rx.Track) string {
 		e := state.Error(t, f.Name)
@@ -340,18 +462,7 @@ func (o FormOpts) field(ctx context.Context, f Field, state *FormState, id strin
 	})
 	// changed reports the user's edit and, when the form checks live or the field
 	// is already marked wrong, checks it again.
-	changed := func(v string) {
-		if !o.active(rx.Untracked(), f, state) {
-			return
-		}
-		value.Set(v)
-		if o.Live || !state.Error(rx.Untracked(), f.Name).Zero() {
-			state.SetError(f.Name, control.check(f, v, state.Get))
-		}
-		if o.OnChange != nil {
-			o.OnChange(f.Name, v)
-		}
-	}
+	changed := func(v string) { control.change(f, v, o, state) }
 	// below is the error line for controls that have none of their own.
 	below := func(control h.Node) h.Node {
 		return h.Fragment(control, h.Div(h.Aria("live", "polite"), h.If(invalid, func(ctx context.Context) h.Node {

@@ -82,7 +82,8 @@ still applies to arbitrary drop targets.
 - **Problem** — GoWebFrameWerks v1.7.0 rejects `field-sizing` for growing
   text areas and `-webkit-touch-callout` for context menus.
 - **Workaround** — Only these properties use `css.RawDecl`. All other
-  declarations in `ds.Decl` go through `css.Decls`.
+  declarations use `css.Decls`. The exceptions are local to `kit/styles.go`
+  and `widgets/menu.go`.
 
 ## FW-009: a popup cannot leave a transformed ancestor or stacking context
 
@@ -232,3 +233,22 @@ The release graph excludes `fmt`, `reflect` and `encoding/json/v2`.
 [`testkit` issue #73](https://github.com/monstercameron/GoWebFrameWerks/issues/73)
 tracks the missing driver for `device.BindFiles`. The Chromium suite exercises
 both controls with in-memory selections, including clearing and disabled input.
+
+## FW-029 — DatePicker cannot set its visible month
+
+[Framework issue #78](https://github.com/monstercameron/GoWebFrameWerks/issues/78)
+
+`a11y.DatePicker` exposes `Select`, `PrevMonth` and `NextMonth`, but no public
+set-view-month operation. Calendar keeps the selected ISO value as the
+authoritative ARIA selection and steps the controller when its controlled
+`Month` changes. Add a public `SetViewMonth` operation that preserves focus and
+does not emit user selection events, so callers need not step one month at a
+time.
+
+## FW-030 — Text selection and caret positioning
+
+`widgets/expression_selection_wasm.go` uses `ElRef.JS()` to read the selection and
+restore the caret after inserting a variable. Browser offsets count UTF-16
+code units, so the editor translates them to Go byte offsets before editing.
+[Framework issue #79](https://github.com/monstercameron/GoWebFrameWerks/issues/79)
+tracks a typed replacement and testkit support.

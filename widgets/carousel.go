@@ -21,18 +21,31 @@ type Slide struct {
 	Body  func(context.Context) h.Node
 }
 
+// SlideHeight selects a token-backed minimum height for the carousel viewport.
+type SlideHeight string
+
+// The carousel viewport height presets.
+const (
+	SlideHeightDefault SlideHeight = ""
+	SlideHeightTall    SlideHeight = "tall"
+)
+
 // CarouselOpts parameterises Carousel.
 type CarouselOpts struct {
 	kit.Common
-	Label    kit.Text // names the carousel
-	Slides   []Slide
-	Value    *rx.Signal[int] // the shown slide, counting from 0; nil keeps it inside
-	Autoplay bool            // turns slides by itself until paused; never under reduced motion
-	Interval time.Duration   // how long each slide stays; --fw-delay-carousel when 0
-	NoLoop   bool            // the first slide has no previous and the last no next
-	NoDots   bool
-	NoArrows bool
-	OnChange func(index int)
+	Label           kit.Text // names the carousel
+	Slides          []Slide
+	Value           *rx.Signal[int]  // the shown slide, counting from 0; nil keeps it inside
+	Playing         *rx.Signal[bool] // user playback preference; nil keeps it inside
+	Autoplay        bool             // turns slides by itself until paused; never under reduced motion
+	Interval        time.Duration    // how long each slide stays; --fw-delay-carousel when 0
+	NoLoop          bool             // the first slide has no previous and the last no next
+	NoDots          bool
+	NoArrows        bool
+	SlidePadding    Padding
+	MinHeight       SlideHeight
+	OnChange        func(index int)
+	OnPlayingChange func(playing bool)
 }
 
 var (
@@ -42,26 +55,26 @@ var (
 	carouselView = ds.Lazy{Build: func() css.Sheet {
 		// Presence retains the outgoing slide during the fade. Stack both in
 		// the same cell so their heights never add up during a change.
-		return ds.SX("display: grid; position: relative; min-width: 0; min-height: var(--fw-size-slide); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow: hidden")
+		return css.Style(css.Decls("display: grid; position: relative; min-width: 0; min-height: var(--w-carousel-height, var(--fw-size-slide)); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow: hidden"), css.AttrSel(`[data-height="tall"]`, css.Decls("--w-carousel-height: var(--fw-size-panel)")))
 	}}
 	carouselSlide = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("grid-row: 1; grid-column: 1; min-width: 0; box-sizing: border-box; min-height: var(--fw-size-slide); padding: var(--fw-space-md); overflow-wrap: break-word", ds.FocusRing,
-			css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...))
+		return css.Style(css.Decls("grid-row: 1; grid-column: 1; min-width: 0; box-sizing: border-box; min-height: var(--w-carousel-height, var(--fw-size-slide)); padding: var(--w-carousel-padding, var(--fw-space-md)); overflow-wrap: break-word"), css.AttrSel(`[data-padding="none"]`, css.Decls("--w-carousel-padding: 0")), css.AttrSel(`[data-padding="sm"]`, css.Decls("--w-carousel-padding: var(--fw-space-sm)")), css.AttrSel(`[data-padding="lg"]`, css.Decls("--w-carousel-padding: var(--fw-space-lg)")), ds.FocusRing,
+			css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")))
 	}}
 	carouselBar = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-sm)"))
 	}}
 	carouselDots = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs)")
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs)"))
 	}}
 	carouselDot = ds.Lazy{Build: func() css.Sheet {
 		return plainButton("display: grid; place-items: center; flex: none; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; border-radius: var(--fw-radius-full)",
-			ds.Attr(`[aria-current="true"]`, "--w-dot-fill: var(--fw-fg); --w-dot-scale: 1"),
+			css.AttrSel(`[aria-current="true"]`, css.Decls("--w-dot-fill: var(--fw-fg); --w-dot-scale: 1")),
 			pointerHover("background: var(--fw-subtle-hover)"),
 			css.Disabled(css.Background("none")))
 	}}
 	carouselMark = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("box-sizing: border-box; width: var(--fw-space-md); height: var(--fw-space-md); border: var(--fw-line-default); border-radius: var(--fw-radius-full); background: var(--w-dot-fill, transparent)",
+		return css.Style(css.Decls("box-sizing: border-box; width: var(--fw-space-md); height: var(--fw-space-md); border: var(--fw-line-default); border-radius: var(--fw-radius-full); background: var(--w-dot-fill, transparent)"),
 			motion(css.Transform("scale(var(--w-dot-scale, var(--fw-scale-flat)))"), css.Transition("var(--fw-transition-fill), var(--fw-transition-spring)")))
 	}}
 )
@@ -81,9 +94,21 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 		cur = o.Value
 	}
 	reduced := anim.MotionPreference(ctx)
-	playing := rx.New(o.Autoplay && !reduced(rx.Untracked()))
+	playing := o.Playing
+	if playing == nil {
+		playing = rx.New(o.Autoplay && !reduced(rx.Untracked()))
+	}
 	playDisabled := func(t *rx.Track) bool { return n < 2 || reduced(t) || o.IsDisabled(t) }
 	autoplay := func(t *rx.Track) bool { return playing.Get(t) && !playDisabled(t) }
+	setPlaying := func(v bool) {
+		if playing.Peek() == v {
+			return
+		}
+		playing.Set(v)
+		if o.OnPlayingChange != nil {
+			o.OnPlayingChange(v)
+		}
+	}
 	hovered, inside := rx.New(false), rx.New(false)
 	set := func(i int) {
 		if n == 0 || o.IsDisabled(rx.Untracked()) {
@@ -116,8 +141,11 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 			}
 			cur.Get(t) // a manual change restarts the wait
 			rx.After(ctx, interval, func() {
+				if o.IsDisabled(rx.Untracked()) || reduced(rx.Untracked()) || !playing.Peek() {
+					return
+				}
 				if o.NoLoop && cur.Peek() == n-1 {
-					playing.Set(false)
+					setPlaying(false)
 					return
 				}
 				step(1)
@@ -140,8 +168,8 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 			Label: kit.Msg(key), Icon: icon, IconOnly: true, Variant: kit.Secondary, OnClick: func() { step(by) }})
 	}
 
-	slides := make([]h.Item, 0, n+1)
-	slides = append(slides, carouselView.Sheet(), h.ID(id+"-viewport"), h.OnPointerEnter(func(h.Event) { hovered.Set(true) }), h.OnPointerLeave(func(h.Event) { hovered.Set(false) }),
+	slides := make([]h.Item, 0, n+2)
+	slides = append(slides, carouselView.Sheet(), h.ID(id+"-viewport"), h.Attr("data-height", string(o.MinHeight)), h.OnPointerEnter(func(h.Event) { hovered.Set(true) }), h.OnPointerLeave(func(h.Event) { hovered.Set(false) }),
 		h.OnFocusIn(func(h.Event) { inside.Set(true) }), h.OnFocusOut(func(h.Event) { inside.Set(false) }),
 		h.BindAttr("aria-live", func(t *rx.Track) string {
 			if autoplay(t) && !hovered.Get(t) && !inside.Get(t) {
@@ -173,6 +201,7 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 					}
 					return s.Label.Getter(ctx)(t) + ", " + of(t, i)
 				})}
+			attrs = append(attrs, h.Attr("data-padding", string(o.SlidePadding)))
 			return h.Div(append(attrs, content(slideCtx, s.Body))...)
 		}))
 	}
@@ -190,7 +219,7 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 					return kit.Msg("wg.pause").Resolve(ctx)
 				}
 				return kit.Msg("wg.play").Resolve(ctx)
-			}), OnClick: func() { playing.Set(!playing.Peek()) }}))
+			}), OnClick: func() { setPlaying(!playing.Peek()) }}))
 	}
 	if !o.NoDots && n > 1 {
 		dots := []h.Item{carouselDots.Sheet(), h.Role("group"), kit.Msg("wg.slides").Attr(ctx, "aria-label")}

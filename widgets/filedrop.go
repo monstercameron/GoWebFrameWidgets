@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -17,41 +18,49 @@ import (
 // FileDropOpts parameterises FileDrop.
 type FileDropOpts struct {
 	kit.Common
-	Name     string   // form field name for multipart submissions
-	Title    kit.Text // the heading of the zone
-	Prompt   kit.Text // what to do; "Drop files here, or press to choose" when unset
-	Accept   string   // for example image/*,.pdf
-	Multiple bool
-	Required bool
-	Icon     string
-	OnChange func(count int)     // files were dropped or chosen
-	OnFiles  func([]device.File) // ordered selection, empty when cleared
+	Name          string   // form field name for multipart submissions
+	Title         kit.Text // the heading of the zone
+	Prompt        kit.Text // what to do; "Drop files here, or press to choose" when unset
+	Accept        string   // for example image/*,.pdf
+	Multiple      bool
+	Required      bool
+	Compact       bool // use a shorter drop target for dense forms
+	MaxFiles      int
+	MaxFileBytes  int64
+	MaxTotalBytes int64
+	Reset         *rx.Signal[uint64] // increment to clear the native selection
+	ValidateFile  func(device.File) kit.Text
+	OnReject      func([]kit.FileRejection)
+	Icon          string
+	OnChange      func(count int)     // files were dropped or chosen
+	OnFiles       func([]device.File) // ordered selection, empty when cleared
 }
 
 var (
 	dropStyle = ds.Lazy{Build: func() css.Sheet {
 		return sized("position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; min-width: 0; min-height: var(--fw-size-dropzone); padding: var(--fw-space-md); text-align: center; font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface); border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)",
+			css.AttrSel(`[data-compact="true"]`, css.Decls("min-height: calc(var(--fw-size-dropzone) / 2); padding: var(--fw-space-sm)")),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			ds.Attr(`[data-over="true"]`, "background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid; --w-drop-lift: translateY(var(--fw-motion-lift))"),
-			ds.Attr(`[data-disabled="true"]`, disabledLook),
-			css.FocusWithin(ds.Decl("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")...),
+			css.AttrSel(`[data-over="true"]`, css.Decls("background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid; --w-drop-lift: translateY(var(--fw-motion-lift))")),
+			css.AttrSel(`[data-disabled="true"]`, css.Decls(disabledLook)),
+			css.FocusWithin(css.Decls("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")),
 			pointerHover("border-color: var(--fw-blue)"))
 	}}
 	dropIcon = ds.Lazy{Build: func() css.Sheet {
 		// The input must keep receiving drag events while the icon moves.
-		return ds.SX("pointer-events: none",
+		return css.Style(css.Decls("pointer-events: none"),
 			motion(css.Transition("var(--fw-transition-transform)"), css.Transform("var(--w-drop-lift, none)")))
 	}}
 	// The real input covers the zone, so a drop lands on it and a press opens the
 	// picker; it stays focusable and keyboard operable.
 	dropInput = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer", ds.Attr(`[disabled]`, "cursor: not-allowed"))
+		return css.Style(css.Decls("position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer"), css.AttrSel(`[disabled]`, css.Decls("cursor: not-allowed")))
 	}}
 	dropTitle = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)")
+		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)"))
 	}}
 	dropSum = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted); overflow-wrap: anywhere")
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted); overflow-wrap: anywhere"))
 	}}
 )
 
@@ -59,7 +68,8 @@ var (
 // The whole zone is the native file input, so the keyboard, assistive
 // technology and touch work as they do for any file field.
 // OnFiles receives file handles after OnChange. Read file contents outside
-// the event handler, for example in app.Go.
+// the event handler, for example in app.Go. Client-side limits are a
+// convenience; upload handlers must validate files again on the server.
 func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	if ds.Dev {
 		var p []string
@@ -72,6 +82,26 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	over := rx.New(false)
 	count := rx.New(0)
 	first := rx.New("")
+	reset := o.Reset
+	if reset == nil {
+		reset = rx.New(uint64(0))
+	}
+	lastReset := reset.Peek()
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		current := reset.Get(t)
+		if current == lastReset {
+			return
+		}
+		lastReset = current
+		count.Set(0)
+		first.Set("")
+		if o.OnChange != nil {
+			o.OnChange(0)
+		}
+		if o.OnFiles != nil {
+			o.OnFiles(nil)
+		}
+	})
 	prompt := o.Prompt
 	if prompt.Zero() {
 		prompt = kit.Msg("wg.drop.prompt")
@@ -86,11 +116,20 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 			if o.IsDisabled(rx.Untracked()) {
 				return
 			}
-			if len(files) == 1 {
-				first.Set(files[0].Name)
-			} else {
+			if rejected := kit.ValidateFiles(files, o.MaxFiles, o.MaxFileBytes, o.MaxTotalBytes, o.ValidateFile); len(rejected) > 0 {
+				count.Set(0)
 				first.Set("")
+				reset.Set(reset.Peek() + 1)
+				if o.OnReject != nil {
+					o.OnReject(rejected)
+				}
+				return
 			}
+			names := make([]string, len(files))
+			for i, file := range files {
+				names[i] = file.Name
+			}
+			first.Set(strings.Join(names, " · "))
 			count.Set(len(files))
 			if o.OnChange != nil {
 				o.OnChange(len(files))
@@ -139,15 +178,25 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 		case n == 1:
 			return first.Get(t)
 		default:
+			if names := first.Get(t); names != "" {
+				return names
+			}
 			return kit.Msg("wg.drop.many", i18n.Str("n", strconv.Itoa(n))).Resolve(ctx)
 		}
 	}
 	items := box(ctx, o.Common, id, dropStyle.Sheet())
+	if o.Compact {
+		items = append(items, h.Attr("data-compact", "true"))
+	}
 	items = append(items, h.BindAttr("data-over", flag(over.Get)))
 	if o.Icon != "" {
 		items = append(items, glyph(o.Icon, dropIcon.Sheet()))
 	}
+	input := h.Key(func(t *rx.Track) uint64 { return reset.Get(t) }, func(context.Context, uint64) h.Node { return h.Input(in...) })
 	items = append(items, text(ctx, o.Title, "p", dropTitle.Sheet()), h.P(bodyStyle.Sheet(), h.ID(id+"-prompt"), prompt.Node(ctx)),
-		h.P(dropSum.Sheet(), h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), h.Input(in...))
-	return o.Themed(h.Div(colTight.Sheet(), h.Div(items...), hint(ctx, o.Common, id)), true)
+		h.P(dropSum.Sheet(), h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), input)
+	clear := h.If(func(t *rx.Track) bool { return count.Get(t) > 0 }, func(ctx context.Context) h.Node {
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: kit.Msg("kit.clear"), OnClick: func() { reset.Set(reset.Peek() + 1) }})
+	})
+	return o.Themed(h.Div(colTight.Sheet(), h.Div(items...), clear, hint(ctx, o.Common, id)), true)
 }

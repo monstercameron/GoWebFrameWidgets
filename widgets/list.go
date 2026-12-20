@@ -22,6 +22,8 @@ type ListItem struct {
 	Meta     kit.Text // at the far end, such as a count or a date
 	Icon     string
 	Disabled bool
+	Leading  func(context.Context) h.Node // noninteractive content before the label
+	Trailing func(context.Context) h.Node // noninteractive content after the label
 }
 
 // ListOpts parameterises List.
@@ -34,6 +36,7 @@ type ListOpts struct {
 	Dense      bool
 	Divided    bool // a rule between items
 	Bordered   bool // a frame around the list
+	ItemGap    *Gap // token spacing between the selection mark, leading content, label and metadata
 	Empty      kit.Text
 	NoLoop     bool // the arrow keys stop at the first and last item
 	OnSelect   func(ids []string)
@@ -43,26 +46,35 @@ type ListOpts struct {
 var (
 	listStyle = ds.Lazy{Build: func() css.Sheet {
 		return sized("display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-xs)",
-			ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"),
-			ds.Attr(`[data-bordered="true"]`, "border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"))
+			css.AttrSel(`[data-dense="true"]`, css.Decls("--w-cell: var(--fw-space-2xs)")),
+			css.AttrSel(`[data-bordered="true"]`, css.Decls("border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)")))
 	}}
 	listItem = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-cell) var(--fw-space-sm); text-align: start; overflow-wrap: break-word",
+		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-cell) var(--fw-space-sm); text-align: start; overflow-wrap: break-word"),
+			css.AttrSel(`[data-item-gap="none"]`, css.Decls("gap: 0")), css.AttrSel(`[data-item-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")), css.AttrSel(`[data-item-gap="sm"]`, css.Decls("gap: var(--fw-space-sm)")), css.AttrSel(`[data-item-gap="md"]`, css.Decls("gap: var(--fw-space-md)")), css.AttrSel(`[data-item-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")), css.AttrSel(`[data-item-gap="xl"]`, css.Decls("gap: var(--fw-space-xl)")), css.AttrSel(`[data-item-gap="links"]`, css.Decls("gap: var(--fw-space-links)")),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			ds.Attr(`[data-divided="true"]`, "border-bottom: var(--fw-line-subtle)"),
-			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.FocusRing,
-			css.FocusVisible(ds.Decl("outline-offset: calc(-1 * var(--fw-focus-width))")...), ds.Touch())
+			css.AttrSel(`[data-divided="true"]`, css.Decls("border-bottom: var(--fw-line-subtle)")),
+			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.FocusRing,
+			css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")), ds.Touch())
 	}}
 	// listPick is added to the items of a list that can be chosen from.
 	listPick = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("cursor: pointer", pointerHover("background: var(--fw-subtle-hover)"), ds.Attr(`[aria-selected="true"]`, "background: var(--fw-accent-tint)"))
+		return css.Style(css.Decls("cursor: pointer"), pointerHover("background: var(--fw-subtle-hover)"), css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-accent-tint)")))
 	}}
-	listMain = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex; flex: 1; flex-direction: column; min-width: 0") }}
+	listMain = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex: 1; flex-direction: column; min-width: 0"))
+	}}
 	listMeta = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("flex: none; font-size: var(--fw-text-sm); color: var(--fw-muted); font-variant-numeric: tabular-nums")
+		return css.Style(css.Decls("flex: none; font-size: var(--fw-text-sm); color: var(--fw-muted); font-variant-numeric: tabular-nums"))
 	}}
 	listTick = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("flex: none; width: var(--fw-size-badge); text-align: center; font-weight: var(--fw-weight-bold); color: var(--fw-blue)")
+		return css.Style(css.Decls("flex: none; width: var(--fw-size-badge); text-align: center; font-weight: var(--fw-weight-bold); color: var(--fw-blue)"))
+	}}
+	listLeading = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: inline-flex; flex: none; align-items: center; min-width: 0"))
+	}}
+	listTrailing = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: inline-flex; flex: none; align-items: center; min-width: 0; justify-content: flex-end"))
 	}}
 )
 
@@ -72,7 +84,11 @@ var (
 // of a multiple list.
 func List(ctx context.Context, o ListOpts) h.Node {
 	if ds.Dev {
-		warn("List", o.Common, o.problems())
+		p := o.problems()
+		if o.ItemGap != nil {
+			p = append(p, unknownValue("ItemGap", *o.ItemGap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)...)
+		}
+		warn("List", o.Common, p)
 	}
 	id := o.ElementID(ctx, "list")
 	interactive := o.Selection != SelectNone || o.OnActivate != nil
@@ -189,6 +205,9 @@ func List(ctx context.Context, o ListOpts) h.Node {
 
 	items := box(ctx, o.Common, id, listStyle.Sheet())
 	items = append(items, h.Attr("data-dense", strconv.FormatBool(o.Dense)), h.Attr("data-bordered", strconv.FormatBool(o.Bordered)))
+	if o.ItemGap != nil {
+		items = append(items, h.Attr("data-item-gap", string(*o.ItemGap)))
+	}
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
@@ -212,6 +231,13 @@ func List(ctx context.Context, o ListOpts) h.Node {
 	for i, it := range o.Items {
 		i, it := i, it
 		row := []h.Item{listItem.Sheet(), h.Attr("data-divided", strconv.FormatBool(o.Divided && i < n-1))}
+		if o.ItemGap != nil {
+			gap := string(*o.ItemGap)
+			if gap == "" {
+				gap = "md"
+			}
+			row = append(row, h.Attr("data-item-gap", gap))
+		}
 		if interactive {
 			row = append(row, listPick.Sheet(), h.Role("option"), h.Ref(refs[i]), h.Attr("aria-disabled", strconv.FormatBool(it.Disabled)),
 				h.BindAttr("tabindex", func(t *rx.Track) string {
@@ -221,6 +247,9 @@ func List(ctx context.Context, o ListOpts) h.Node {
 					return "-1"
 				}),
 				h.On("click", func(h.Event) {
+					if !enabled(i) || o.IsDisabled(rx.Untracked()) {
+						return
+					}
 					active.Set(i)
 					if o.Selection != SelectNone {
 						choose(i)
@@ -250,10 +279,18 @@ func List(ctx context.Context, o ListOpts) h.Node {
 				return ""
 			})))
 		}
-		if it.Icon != "" {
+		if it.Leading == nil && it.Icon != "" {
 			row = append(row, glyph(it.Icon))
 		}
-		row = append(row, h.Div(listMain.Sheet(), h.Span(it.Label.Node(ctx)), text(ctx, it.Text, "span", subStyle.Sheet())), text(ctx, it.Meta, "span", listMeta.Sheet()))
+		if it.Leading != nil {
+			row = append(row, h.Span(listLeading.Sheet(), it.Leading(ctx)))
+		}
+		row = append(row, h.Div(listMain.Sheet(), h.Span(it.Label.Node(ctx)), text(ctx, it.Text, "span", subStyle.Sheet())))
+		if it.Trailing != nil {
+			row = append(row, h.Span(listTrailing.Sheet(), it.Trailing(ctx)))
+		} else {
+			row = append(row, text(ctx, it.Meta, "span", listMeta.Sheet()))
+		}
 		items = append(items, h.Li(row...))
 	}
 	return o.Themed(h.Div(colTight.Sheet(), h.Ul(items...), hint(ctx, o.Common, id)), true)

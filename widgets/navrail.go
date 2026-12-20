@@ -32,42 +32,89 @@ type NavGroup struct {
 	Items []NavItem
 }
 
+// RailPosition controls whether NavRail follows the viewport while scrolling.
+type RailPosition string
+
+// The rail positioning modes.
+const (
+	// RailSticky reserves the default top bar offset while scrolling.
+	RailSticky RailPosition = ""
+	// RailStatic leaves the rail in normal document flow.
+	RailStatic RailPosition = "static"
+)
+
+// RailOffset selects the height reserved above a sticky NavRail.
+type RailOffset string
+
+// The sticky header offsets.
+const (
+	// StickyOffsetBar reserves one standard bar height.
+	StickyOffsetBar RailOffset = ""
+	// StickyOffsetZero puts the sticky rail at the viewport edge.
+	StickyOffsetZero RailOffset = "zero"
+	// StickyOffsetWrapped reserves room for a wrapped bar.
+	StickyOffsetWrapped RailOffset = "wrapped"
+)
+
+// CollapsedLabelMode selects the visible fallback for items without icons.
+type CollapsedLabelMode string
+
+// The collapsed label treatments.
+const (
+	// CollapsedLabelFallback shows a clipped label badge for iconless items.
+	CollapsedLabelFallback CollapsedLabelMode = ""
+	// CollapsedLabelCompact uses a token-sized round badge for iconless items.
+	CollapsedLabelCompact CollapsedLabelMode = "compact"
+)
+
 // NavRailOpts parameterises NavRail.
 type NavRailOpts struct {
 	kit.Common
-	Label       kit.Text // names the landmark; "Side navigation" when unset
-	Groups      []NavGroup
-	Value       *rx.Signal[string] // the current item's ID
-	Collapsible bool               // adds a button that narrows the rail to its icons
-	Collapsed   *rx.Signal[bool]   // narrow while true; nil keeps it inside
-	Header      func(context.Context) h.Node
-	Footer      func(context.Context) h.Node
-	OnSelect    func(id string)
+	Label              kit.Text // names the landmark; "Side navigation" when unset
+	Groups             []NavGroup
+	Value              *rx.Signal[string] // the current item's ID
+	Collapsible        bool               // adds a button that narrows the rail to its icons
+	Collapsed          *rx.Signal[bool]   // narrow while true; nil keeps it inside
+	Header             func(context.Context) h.Node
+	Footer             func(context.Context) h.Node
+	OnSelect           func(id string)
+	Position           RailPosition
+	StickyOffset       RailOffset
+	CollapsedLabelMode CollapsedLabelMode
+	OnCollapseChange   func(bool)
 }
 
 var (
 	railStyle = ds.Lazy{Build: func() css.Sheet {
 		return sized("display: flex; flex-direction: column; gap: var(--fw-space-md); box-sizing: border-box; flex: none; width: var(--fw-size-nav-rail); min-width: 0; padding: var(--fw-space-md) var(--fw-space-sm); font-size: var(--c-text); color: var(--fw-fg); border-inline-end: var(--fw-line-subtle); position: sticky; top: var(--fw-size-bar); align-self: flex-start; max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar)); overflow-y: auto",
-			ds.Attr(`[data-collapsed="true"]`, "width: var(--fw-size-nav-rail-slim); padding-inline: var(--fw-space-2xs); align-items: center"),
-			css.Media(belowSplit, ds.Decl("position: static; width: 100%; max-height: none; border-inline-end: none; border-bottom: var(--fw-line-subtle)")...),
-			css.Media(ds.Short, ds.Decl("position: static; max-height: none")...))
+			css.AttrSel(`[data-position="static"]`, css.Decls("position: static; top: auto; max-height: none")),
+			css.AttrSel(`[data-sticky-offset="zero"]`, css.Decls("top: 0; max-height: var(--fw-size-viewport)")),
+			css.AttrSel(`[data-sticky-offset="wrapped"]`, css.Decls("top: var(--fw-size-bar-wrapped); max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar-wrapped))")),
+			css.AttrSel(`[data-collapsed="true"]`, css.Decls("width: var(--fw-size-nav-rail-slim); padding-inline: var(--fw-space-2xs); align-items: center")),
+			css.Media(belowSplit, css.Decls("position: static; width: 100%; max-height: none; border-inline-end: none; border-bottom: var(--fw-line-subtle)")),
+			css.Media(ds.Short, css.Decls("position: static; max-height: none")))
 	}}
 	railGroup = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; margin: 0; padding: 0; list-style: none")
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; margin: 0; padding: 0; list-style: none"))
 	}}
 	railHead = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("margin: 0; padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)")
+		return css.Style(css.Decls("margin: 0; padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)"))
 	}}
 	railItem = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word",
+		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover("background: var(--fw-subtle-hover); color: var(--fw-fg)"),
-			ds.Attr(`[aria-current="page"]`, "color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-red); background: var(--fw-surface)"),
-			ds.Attr(`[aria-disabled="true"]`, disabledLook), ds.FocusRing, ds.Touch())
+			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-red); background: var(--fw-surface)")),
+			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.FocusRing, ds.Touch())
 	}}
-	railLabel = ds.Lazy{Build: func() css.Sheet { return ds.SX("flex: 1; min-width: 0") }}
+	railLabel = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: 1; min-width: 0")) }}
 	railBadge = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("flex: none; min-width: var(--fw-size-badge); padding: 0 var(--fw-space-2xs); font-size: var(--fw-text-xs); text-align: center; border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); color: var(--fw-fg)")
+		return css.Style(css.Decls("flex: none; min-width: var(--fw-size-badge); max-width: var(--fw-size-nav-rail); overflow: hidden; padding: 0 var(--fw-space-2xs); font-size: var(--fw-text-xs); text-align: center; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); color: var(--fw-fg)"), css.AttrSel(`[data-collapsed="true"]`, css.Decls("width: var(--fw-size-badge); min-width: 0; padding: 0")))
+	}}
+	railFallback = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: none; place-items: center; flex: none; min-width: var(--fw-size-badge); max-width: var(--fw-size-nav-rail-slim); overflow: hidden; padding-inline: var(--fw-space-2xs); border-radius: var(--fw-radius-sm); background: var(--fw-surface-alt); color: var(--fw-fg); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); text-overflow: ellipsis; white-space: nowrap"),
+			css.AttrSel(`[data-collapsed="true"]`, css.Decls("display: inline-grid")),
+			css.AttrSel(`[data-label-mode="compact"]`, css.Decls("width: var(--fw-size-badge); height: var(--fw-size-badge); border-radius: var(--fw-radius-full)")))
 	}}
 )
 
@@ -90,7 +137,7 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 		name = kit.Msg("wg.nav.side")
 	}
 	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Attrs: o.Attrs}, id, railStyle.Sheet()),
-		name.Attr(ctx, "aria-label"), h.BindAttr("data-collapsed", flag(collapsed.Get)))
+		name.Attr(ctx, "aria-label"), h.Attr("data-position", string(o.Position)), h.Attr("data-sticky-offset", string(o.StickyOffset)), h.Attr("data-label-mode", string(o.CollapsedLabelMode)), h.BindAttr("data-collapsed", flag(collapsed.Get)))
 	if o.Header != nil {
 		items = append(items, o.Header(ctx))
 	}
@@ -103,7 +150,13 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 					return kit.Msg("wg.nav.expand").Resolve(ctx)
 				}
 				return kit.Msg("wg.nav.collapse").Resolve(ctx)
-			}), OnClick: func() { collapsed.Set(!collapsed.Peek()) }}))
+			}), OnClick: func() {
+				next := !collapsed.Peek()
+				collapsed.Set(next)
+				if o.OnCollapseChange != nil {
+					o.OnCollapseChange(next)
+				}
+			}}))
 	}
 	for gi, g := range o.Groups {
 		list := []h.Item{railGroup.Sheet()}
@@ -122,8 +175,13 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 			}
 			if it.Icon != "" {
 				row = append(row, glyph(it.Icon))
+			} else {
+				row = append(row, h.Span(railFallback.Sheet(), h.Attr("data-label-mode", string(o.CollapsedLabelMode)), h.BindAttr("data-collapsed", flag(collapsed.Get)), h.Aria("hidden", "true"), it.Label.Node(ctx)))
 			}
-			row = append(row, h.Span(railLabel.Sheet(), css.When(collapsed.Get, ds.SrOnly), it.Label.Node(ctx)), text(ctx, it.Badge, "span", railBadge.Sheet()))
+			row = append(row, h.Span(railLabel.Sheet(), css.When(collapsed.Get, ds.SrOnly), it.Label.Node(ctx)))
+			if !it.Badge.Zero() {
+				row = append(row, h.Span(railBadge.Sheet(), h.BindAttr("data-collapsed", flag(collapsed.Get)), it.Badge.Node(ctx)))
+			}
 			click := h.Click(func() {
 				if it.Disabled || o.IsDisabled(rx.Untracked()) {
 					return

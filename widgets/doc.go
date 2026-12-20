@@ -6,7 +6,9 @@
 // embeds [kit.Common] (id, size, disabled, colour mode, description,
 // accessible name, extra attributes), its zero values are safe, its strings are
 // [kit.Text], its colours and measures are design tokens, and it reports what
-// the user does through callbacks.
+// the user does through callbacks. [Dialog] and [Drawer] share action layout
+// and initial-focus options; block-edge drawers also offer viewport-bounded
+// sheet heights.
 //
 // Use [List] for a small collection, [VirtualList] for a large single-line
 // collection and [DataTable] for sortable columns with filters and bulk actions.

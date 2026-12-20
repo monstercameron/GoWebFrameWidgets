@@ -31,29 +31,29 @@ var (
 		return sized("container-type: inline-size; min-width: 0; width: 100%; overflow-wrap: anywhere")
 	}}
 	gridTracks = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; grid-template-columns: var(--fw-cols-one); gap: var(--fw-space-md)",
-			ds.Attr(`[data-gap="none"]`, "gap: 0"), ds.Attr(`[data-gap="xs"]`, "gap: var(--fw-space-xs)"),
-			ds.Attr(`[data-gap="sm"]`, "gap: var(--fw-space-sm)"), ds.Attr(`[data-gap="lg"]`, "gap: var(--fw-space-lg)"),
-			ds.Attr(`[data-gap="xl"]`, "gap: var(--fw-space-xl)"), ds.Attr(`[data-gap="links"]`, "gap: var(--fw-space-links)"),
-			ds.Attr(`[data-columns="0"]`, "grid-template-columns: var(--fw-cols-cards)"),
+		return css.Style(css.Decls("display: grid; grid-template-columns: var(--fw-cols-one); gap: var(--fw-space-md)"),
+			css.AttrSel(`[data-gap="none"]`, css.Decls("gap: 0")), css.AttrSel(`[data-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")),
+			css.AttrSel(`[data-gap="sm"]`, css.Decls("gap: var(--fw-space-sm)")), css.AttrSel(`[data-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")),
+			css.AttrSel(`[data-gap="xl"]`, css.Decls("gap: var(--fw-space-xl)")), css.AttrSel(`[data-gap="links"]`, css.Decls("gap: var(--fw-space-links)")),
+			css.AttrSel(`[data-columns="0"]`, css.Decls("grid-template-columns: var(--fw-cols-cards)")),
 			css.Container(atLeast("--fw-bp-sm"),
-				ds.Attr(`[data-columns="2"]`, "grid-template-columns: var(--fw-cols-two)"),
-				ds.Attr(`[data-columns="3"]`, "grid-template-columns: var(--fw-cols-two)"),
-				ds.Attr(`[data-columns="4"]`, "grid-template-columns: var(--fw-cols-two)")),
+				css.AttrSel(`[data-columns="2"]`, css.Decls("grid-template-columns: var(--fw-cols-two)")),
+				css.AttrSel(`[data-columns="3"]`, css.Decls("grid-template-columns: var(--fw-cols-two)")),
+				css.AttrSel(`[data-columns="4"]`, css.Decls("grid-template-columns: var(--fw-cols-two)"))),
 			css.Container(ds.AtMD,
-				ds.Attr(`[data-columns="3"]`, "grid-template-columns: var(--fw-cols-three)"),
-				ds.Attr(`[data-columns="4"]`, "grid-template-columns: var(--fw-cols-stats)")))
+				css.AttrSel(`[data-columns="3"]`, css.Decls("grid-template-columns: var(--fw-cols-three)")),
+				css.AttrSel(`[data-columns="4"]`, css.Decls("grid-template-columns: var(--fw-cols-stats)"))))
 	}}
 	gridCell = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: grid; min-width: 0; grid-template-columns: var(--fw-cols-one)",
-			ds.Attr(`[data-span="full"]`, "grid-column: 1 / -1"),
+		return css.Style(css.Decls("display: grid; min-width: 0; grid-template-columns: var(--fw-cols-one)"),
+			css.AttrSel(`[data-span="full"]`, css.Decls("grid-column: 1 / -1")),
 			css.Container(atLeast("--fw-bp-sm"),
-				ds.Attr(`[data-span="2"]`, "grid-column: span 2"),
-				ds.Attr(`[data-span="3"]`, "grid-column: span 2"),
-				ds.Attr(`[data-span="4"]`, "grid-column: span 2")),
+				css.AttrSel(`[data-span="2"]`, css.Decls("grid-column: span 2")),
+				css.AttrSel(`[data-span="3"]`, css.Decls("grid-column: span 2")),
+				css.AttrSel(`[data-span="4"]`, css.Decls("grid-column: span 2"))),
 			css.Container(ds.AtMD,
-				ds.Attr(`[data-span="3"]`, "grid-column: span 3"),
-				ds.Attr(`[data-span="4"]`, "grid-column: span 4")))
+				css.AttrSel(`[data-span="3"]`, css.Decls("grid-column: span 3")),
+				css.AttrSel(`[data-span="4"]`, css.Decls("grid-column: span 4"))))
 	}}
 )
 
