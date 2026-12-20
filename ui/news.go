@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.14.0.date": "20 dic 2026", "news.0.14.0.title": "Listas virtuales y acceso a los archivos seleccionados",
+			"news.0.14.0.body": "VirtualList muestra solo las filas cercanas a la vista. FileField y FileDrop entregan los archivos seleccionados mediante OnFiles. Select permite borrar la selección y NumberField conserva el texto al editar. Esta versión requiere GoWebFrameWerks v1.7.0 y valida los nombres de las propiedades CSS.",
 			"news.0.13.0.date": "20 dic 2026", "news.0.13.0.title": "Búsqueda en las páginas de componentes y opciones para aplicaciones reales",
 			"news.0.13.0.body": "Las páginas de Controles, Widgets y Gráficos se pueden buscar y filtrar, y llegan las opciones que necesitaba la demo de un restaurante: Button Leading, Select OptionsFn, Card HeaderActions, Toaster Manager, elementos de menú de opción única, DensityTouch, y Note y Attrs en StatItem. Los diálogos construyen su contenido al abrirse, y las cuadrículas de estadísticas usan dos columnas en el teléfono y las cifras largas se ajustan.",
 			"news.0.12.0.date": "19 dic 2026", "news.0.12.0.title": "El sitio de GoWebFrameWerks, hecho con esta biblioteca",
@@ -58,6 +60,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.14.0.date": "20 ديسمبر 2026", "news.0.14.0.title": "قوائم افتراضية وإمكانية الوصول إلى الملفات المختارة",
+			"news.0.14.0.body": "يعرض VirtualList الصفوف القريبة من الجزء المرئي فقط. يتيح FileField وFileDrop الوصول إلى الملفات المختارة عبر OnFiles. يمكن مسح الاختيار في Select ويحتفظ NumberField بالنص أثناء التحرير. يتطلب هذا الإصدار GoWebFrameWerks v1.7.0 ويتحقق من أسماء خصائص CSS.",
 			"news.0.13.0.date": "20 ديسمبر 2026", "news.0.13.0.title": "بحث في صفحات المكونات وخيارات للتطبيقات الفعلية",
 			"news.0.13.0.body": "يمكن البحث في صفحات عناصر التحكم والأدوات والمخططات وتصفيتها، ووصلت الخيارات التي احتاجها عرض مطعم تجريبي: Button Leading وSelect OptionsFn وCard HeaderActions وToaster Manager وعناصر القائمة ذات الاختيار الواحد وDensityTouch وNote وAttrs في StatItem. تُبنى محتويات الحوارات عند فتحها، وتستخدم شبكات الإحصاءات عمودين على الهاتف، وتلتف الأرقام الطويلة.",
 			"news.0.12.0.date": "19 ديسمبر 2026", "news.0.12.0.title": "موقع GoWebFrameWerks مبني بهذه المكتبة",
@@ -73,6 +77,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.14.0.date": "20 Dec 2026", "news.0.14.0.title": "Virtual lists and access to selected files",
+		"news.0.14.0.body": "VirtualList renders only rows near the viewport. FileField and FileDrop pass selected files to OnFiles. Select can clear a selection and NumberField preserves text while you edit. This release requires GoWebFrameWerks v1.7.0 and validates CSS property names.",
 		"news.0.13.0.date": "20 Dec 2026", "news.0.13.0.title": "Search on the component pages, and options for real apps",
 		"news.0.13.0.body": "The Controls, Widgets and Charts pages can be searched and filtered, and the options a restaurant demo needed are here: Button Leading, Select OptionsFn, Card HeaderActions, Toaster Manager, exclusive Menu radio items, DensityTouch, and StatItem Note and Attrs. Dialogs build their contents when they open, and stat grids use two columns on phones with long figures wrapping.",
 		"news.0.12.0.date": "19 Dec 2026", "news.0.12.0.title": "The GoWebFrameWerks site, built with this library",

@@ -7,6 +7,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-20
+
 ### Added
 - `kit.FileField` and `widgets.FileDrop` accept a multipart field `Name` and an `OnFiles` callback with the ordered selection. Existing `OnChange` callbacks still receive the count.
 - `widgets.VirtualList` provides windowed rendering, keyboard navigation, type-ahead, controlled selection and activation. The lab includes a 10,000-item example.
