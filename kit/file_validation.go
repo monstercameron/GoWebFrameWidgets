@@ -31,17 +31,24 @@ type FileRejection struct {
 func ValidateFiles(files []device.File, maxFiles int, maxFileBytes, maxTotalBytes int64, validate func(device.File) Text) []FileRejection {
 	rejections := make([]FileRejection, 0)
 	tooMany := maxFiles > 0 && len(files) > maxFiles
-	var total int64
-	for _, file := range files {
-		total += file.Size
+	tooLarge := false
+	if maxTotalBytes > 0 {
+		remaining := maxTotalBytes
+		for _, file := range files {
+			if file.Size < 0 || file.Size > remaining {
+				tooLarge = true
+				break
+			}
+			remaining -= file.Size
+		}
 	}
 	for i, file := range files {
 		switch {
 		case tooMany:
 			rejections = append(rejections, FileRejection{Position: i, File: file, Code: FileTooMany, Reason: Msg("kit.file.too_many")})
-		case maxTotalBytes > 0 && total > maxTotalBytes:
+		case tooLarge:
 			rejections = append(rejections, FileRejection{Position: i, File: file, Code: FileBatchTooLarge, Reason: Msg("kit.file.batch_large")})
-		case maxFileBytes > 0 && file.Size > maxFileBytes:
+		case file.Size < 0 || (maxFileBytes > 0 && file.Size > maxFileBytes):
 			rejections = append(rejections, FileRejection{Position: i, File: file, Code: FileTooLarge, Reason: Msg("kit.file.too_large")})
 		case validate != nil:
 			if reason := validate(file); !reason.Zero() {

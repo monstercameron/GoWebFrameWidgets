@@ -358,6 +358,26 @@ reading file contents. Check size before reading and call `file.Bytes(ctx)`
 outside the event handler, for example in `app.Go`. Validate uploads again
 on the server. `Accept` is a picker hint.
 
+`FileDrop` reports `OnChange(0)` and `OnFiles(nil)` before `OnReject` when
+a rejected replacement clears a previous selection. An initial rejection
+only calls `OnReject`.
+
+### Upload queues
+
+Use `widgets.UploadQueue` when each accepted batch should join earlier
+files. The picker and drop target share validation. A rejected batch
+leaves the queue intact. Count and byte limits include completed and
+canceled files until you remove them.
+
+Keep one `*widgets.UploadQueueState` per queue. Start fills available slots
+up to `MaxConcurrent`. Your `OnStart` callback owns the transfer. Pass the
+`UploadItem` it receives to `state.SetProgress(item, percent)` and
+`state.Finish(item, failure)`, using `kit.Text{}` for success. Start
+transfer work outside the UI event handler and stop it from `OnCancel`.
+Retry keeps the row ID and the next Start increments `Attempt`. Late
+progress and completion callbacks from the previous attempt return false.
+Read `state.Items(t)` reactively or use `state.Snapshot()` for a copy.
+
 ### Charts
 
 Choose a chart by the question the data should answer.

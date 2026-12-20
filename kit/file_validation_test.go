@@ -34,3 +34,11 @@ func TestValidateFilesPreservesUnicodeDuplicateAndZeroByteFiles(t *testing.T) {
 		t.Fatalf("got %#v, want both files accepted", got)
 	}
 }
+
+func TestValidateFilesRejectsOverflow(t *testing.T) {
+	files := []device.File{{Size: 1 << 62}, {Size: 1 << 62}}
+	got := ValidateFiles(files, 0, 0, 1<<63-1, nil)
+	if len(got) != 2 || got[0].Code != FileBatchTooLarge {
+		t.Fatalf("got %v, want both files rejected for combined size", got)
+	}
+}

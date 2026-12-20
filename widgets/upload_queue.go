@@ -2,10 +2,10 @@ package widgets
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/web/device"
 
@@ -29,189 +29,15 @@ const (
 // Progress is constrained to 0–100 by UploadQueueState.SetProgress.
 type UploadItem struct {
 	ID       string
+	Attempt  uint64 // increments on each start, including retries
 	File     device.File
 	Status   UploadStatus
 	Progress int
 	Error    kit.Text
 }
 
-// UploadQueueState owns queue transitions while the application owns the
-// actual transfer. Its zero value is ready to use.
-type UploadQueueState struct {
-	Items  *rx.Signal[[]UploadItem]
-	active int
-}
-
-// Snapshot returns a copy of the current queue.
-func (s *UploadQueueState) Snapshot() []UploadItem {
-	if s.Items == nil {
-		return nil
-	}
-	return append([]UploadItem(nil), s.Items.Peek()...)
-}
-
-func (s *UploadQueueState) init() {
-	if s.Items == nil {
-		s.Items = rx.NewEqual([]UploadItem(nil), uploadItemsEqual)
-	}
-}
-
-func uploadItemsEqual(a, b []UploadItem) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i].ID != b[i].ID || a[i].File.Name != b[i].File.Name || a[i].File.Type != b[i].File.Type || a[i].File.Size != b[i].File.Size || a[i].Status != b[i].Status || a[i].Progress != b[i].Progress || a[i].Error.Zero() != b[i].Error.Zero() {
-			return false
-		}
-	}
-	return true
-}
-
 func uploadItemEqual(a, b UploadItem) bool {
-	return a.ID == b.ID && a.File.Name == b.File.Name && a.File.Type == b.File.Type && a.File.Size == b.File.Size && a.Status == b.Status && a.Progress == b.Progress && a.Error.Zero() == b.Error.Zero()
-}
-
-// Add validates a batch atomically and appends accepted files with stable IDs.
-// Rejected files never enter the queue and are returned without file reads.
-func (s *UploadQueueState) Add(files []device.File, maxFiles int, maxFileBytes, maxTotalBytes int64, validate func(device.File) kit.Text) []kit.FileRejection {
-	s.init()
-	current := s.Snapshot()
-	if maxFiles > 0 && len(current)+len(files) > maxFiles {
-		rejected := make([]kit.FileRejection, 0, len(files))
-		for i, file := range files {
-			rejected = append(rejected, kit.FileRejection{Position: i, File: file, Code: kit.FileTooMany, Reason: kit.Msg("kit.file.too_many")})
-		}
-		return rejected
-	}
-	if maxTotalBytes > 0 {
-		total := int64(0)
-		for _, item := range current {
-			if item.Status != UploadCanceled {
-				total += item.File.Size
-			}
-		}
-		for _, file := range files {
-			total += file.Size
-		}
-		if total > maxTotalBytes {
-			rejected := make([]kit.FileRejection, 0, len(files))
-			for i, file := range files {
-				rejected = append(rejected, kit.FileRejection{Position: i, File: file, Code: kit.FileBatchTooLarge, Reason: kit.Msg("kit.file.batch_large")})
-			}
-			return rejected
-		}
-	}
-	if rejected := kit.ValidateFiles(files, maxFiles, maxFileBytes, maxTotalBytes, validate); len(rejected) != 0 {
-		return rejected
-	}
-	items := current
-	for _, file := range files {
-		items = append(items, UploadItem{ID: uploadID(file, len(items)), File: file, Status: UploadQueued})
-	}
-	s.Items.Set(items)
-	return nil
-}
-
-func uploadID(file device.File, n int) string { return file.Name + "-" + strconv.Itoa(n+1) }
-
-// Start fills available execution slots and calls start once per item moved to
-// UploadRunning. Transfer work and its cancellation context remain application-owned.
-func (s *UploadQueueState) Start(limit int, start func(UploadItem)) {
-	s.init()
-	if limit < 1 || start == nil {
-		return
-	}
-	items := s.Snapshot()
-	started := make([]UploadItem, 0)
-	for i := range items {
-		if s.active >= limit {
-			break
-		}
-		if items[i].Status != UploadQueued {
-			continue
-		}
-		items[i].Status = UploadRunning
-		s.active++
-		started = append(started, items[i])
-	}
-	s.Items.Set(items)
-	for _, item := range started {
-		start(item)
-	}
-}
-
-// SetProgress updates progress for a running item, clamped to 0–100.
-func (s *UploadQueueState) SetProgress(id string, progress int) bool {
-	s.init()
-	items := s.Snapshot()
-	for i := range items {
-		if items[i].ID != id || items[i].Status != UploadRunning {
-			continue
-		}
-		items[i].Progress = max(0, min(progress, 100))
-		s.Items.Set(items)
-		return true
-	}
-	return false
-}
-
-// Finish completes one running item and releases its execution slot.
-func (s *UploadQueueState) Finish(id string, err kit.Text) bool {
-	s.init()
-	items := s.Snapshot()
-	for i := range items {
-		if items[i].ID != id || items[i].Status != UploadRunning {
-			continue
-		}
-		s.active--
-		items[i].Error = err
-		if err.Zero() {
-			items[i].Status, items[i].Progress = UploadSucceeded, 100
-		} else {
-			items[i].Status = UploadFailed
-		}
-		s.Items.Set(items)
-		return true
-	}
-	return false
-}
-
-// Cancel marks a queued or running item canceled. onCancel lets the owner stop
-// its transfer context; canceled items cannot be completed by a late callback.
-func (s *UploadQueueState) Cancel(id string, onCancel func(string)) bool {
-	s.init()
-	items := s.Snapshot()
-	for i := range items {
-		if items[i].ID != id || (items[i].Status != UploadQueued && items[i].Status != UploadRunning) {
-			continue
-		}
-		if items[i].Status == UploadRunning {
-			s.active--
-		}
-		items[i].Status = UploadCanceled
-		s.Items.Set(items)
-		if onCancel != nil {
-			onCancel(id)
-		}
-		return true
-	}
-	return false
-}
-
-// Retry keeps the item's ID, clears its previous result and queues it again.
-func (s *UploadQueueState) Retry(id string) bool {
-	s.init()
-	items := s.Snapshot()
-	for i := range items {
-		if items[i].ID != id || (items[i].Status != UploadFailed && items[i].Status != UploadCanceled) {
-			continue
-		}
-		items[i].Status, items[i].Progress, items[i].Error = UploadQueued, 0, kit.Text{}
-		s.Items.Set(items)
-		return true
-	}
-	return false
+	return a.ID == b.ID && a.Attempt == b.Attempt && a.Status == b.Status && a.Progress == b.Progress
 }
 
 // UploadQueueOpts parameterises UploadQueue.
@@ -235,7 +61,7 @@ var uploadQueueStyle = ds.Lazy{Build: func() css.Sheet {
 }}
 
 var uploadQueueRow = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--fw-space-sm); align-items: center; min-width: 0; padding: var(--fw-space-sm); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"))
+	return css.Style(css.Decls("display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: var(--fw-space-sm); align-items: center; min-width: 0; padding: var(--fw-space-sm); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"))
 }}
 
 // UploadQueue displays a controlled queue and starts only as many items as
@@ -245,48 +71,97 @@ func UploadQueue(ctx context.Context, o UploadQueueOpts) h.Node {
 	if o.State == nil {
 		o.State = &UploadQueueState{}
 	}
-	o.State.init()
 	if o.MaxConcurrent < 1 {
 		o.MaxConcurrent = 1
 	}
 	id := o.ElementID(ctx, "upload-queue")
-	items := []h.Item{uploadQueueStyle.Sheet(), h.ID(id), o.SizeAttr(), h.Role("group"), o.Label.Attr(ctx, "aria-label")}
+	group := &h.ElRef{}
+	items := []h.Item{uploadQueueStyle.Sheet(), h.ID(id), h.Ref(group), h.TabIndex(-1), o.SizeAttr(), h.Role("group"), o.Label.Attr(ctx, "aria-label")}
 	items = append(items, o.Attrs...)
-	items = append(items, kit.FileField(ctx, kit.FileFieldOpts{Common: inner(o.Common), Label: kit.Msg("wg.upload.choose"), Multiple: true, MaxFiles: o.MaxFiles,
-		MaxFileBytes: o.MaxFileBytes, MaxTotalBytes: o.MaxTotalBytes, ValidateFile: o.ValidateFile,
-		OnReject: o.OnReject, OnFiles: func(files []device.File) {
-			if rejected := o.State.Add(files, o.MaxFiles, o.MaxFileBytes, o.MaxTotalBytes, o.ValidateFile); len(rejected) > 0 {
-				if o.OnReject != nil {
-					o.OnReject(rejected)
-				}
-				return
-			}
-			if o.OnFiles != nil {
-				o.OnFiles(files)
-			}
-		}}))
-	items = append(items, h.Div(uploadQueueStyle.Sheet(), h.Role("list"), h.ForSlice(func(t *rx.Track) []UploadItem { return o.State.Items.Get(t) }, func(item UploadItem) string { return item.ID }, uploadItemEqual, func(ctx context.Context, item rx.Read[UploadItem], _ rx.Read[int]) h.Node {
-		return h.Div(uploadQueueRow.Sheet(), h.Role("listitem"), h.Span(h.Role("status"), h.Text(func(t *rx.Track) string {
-			current := item.Get(t)
-			return current.File.Name + " · " + uploadStatusText(ctx, current.Status).Getter(ctx)(t)
-		})),
-			kit.Progress(ctx, kit.ProgressOpts{Label: kit.Fn(func(t *rx.Track) string { return item.Get(t).File.Name }), Value: func(t *rx.Track) float64 { return float64(item.Get(t).Progress) }, Max: 100}),
-			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool {
-				status := item.Get(t).Status
-				return o.IsDisabled(t) || (status != UploadQueued && status != UploadRunning)
-			}}, Label: kit.Msg("wg.upload.cancel"), OnClick: func() { o.State.Cancel(item.Peek().ID, o.OnCancel) }}),
-			h.If(func(t *rx.Track) bool {
-				status := item.Get(t).Status
-				return status == UploadFailed || status == UploadCanceled
-			}, func(context.Context) h.Node {
-				return kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: kit.Msg("wg.upload.retry"), OnClick: func() { o.State.Retry(item.Peek().ID) }})
-			}))
+	picker := inner(o.Common)
+	picker.ID = id + "-picker"
+	items = append(items, fileDrop(ctx, FileDropOpts{
+		Common: picker, Title: kit.Msg("wg.upload.choose"), Multiple: true, Compact: true,
+		OnReject: o.OnReject, OnFiles: o.OnFiles,
+	}, func(files []device.File) []kit.FileRejection {
+		return o.State.Add(files, o.MaxFiles, o.MaxFileBytes, o.MaxTotalBytes, o.ValidateFile)
+	}))
+	rows := rx.NewMemoEqual(ctx, nil, o.State.rows)
+	items = append(items, h.Div(uploadQueueStyle.Sheet(), h.Role("list"), h.ForSlice(rows.Get, func(item UploadItem) string { return item.ID }, uploadItemEqual, func(ctx context.Context, item rx.Read[UploadItem], _ rx.Read[int]) h.Node {
+		return uploadRow(ctx, o, item, group)
 	})))
-	items = append(items, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(*rx.Track) bool { return o.OnStart == nil }}, Label: kit.Msg("wg.upload.start"), OnClick: func() { o.State.Start(o.MaxConcurrent, o.OnStart) }}))
+	start := inner(o.Common)
+	start.Disabled = func(t *rx.Track) bool {
+		if o.IsDisabled(t) || o.OnStart == nil {
+			return true
+		}
+		queued, active := false, 0
+		for _, item := range rows.Get(t) {
+			switch item.Status {
+			case UploadQueued:
+				queued = true
+			case UploadRunning:
+				active++
+			}
+		}
+		return !queued || active >= o.MaxConcurrent
+	}
+	items = append(items, kit.Button(ctx, kit.ButtonOpts{Common: start, Label: kit.Msg("wg.upload.start"), OnClick: func() { o.State.Start(o.MaxConcurrent, o.OnStart) }}))
 	return o.Themed(h.Div(items...), true)
 }
 
-func uploadStatusText(ctx context.Context, status UploadStatus) kit.Text {
+func uploadRow(ctx context.Context, o UploadQueueOpts, item rx.Read[UploadItem], group *h.ElRef) h.Node {
+	row := item.Peek()
+	// File names and IDs are stable over the lifetime of a keyed row.
+	retryable := func(status UploadStatus) bool { return status == UploadFailed || status == UploadCanceled }
+	// Keep one button mounted when its action changes so keyboard focus
+	// survives cancel and retry.
+	cancel := kit.Msg("wg.upload.cancel").Getter(ctx)
+	retry := kit.Msg("wg.upload.retry").Getter(ctx)
+	label := kit.Fn(func(t *rx.Track) string {
+		if retryable(item.Get(t).Status) {
+			return retry(t)
+		}
+		return cancel(t)
+	})
+	action := inner(o.Common)
+	action.AriaLabel = kit.Fn(func(t *rx.Track) string { return label.Getter(ctx)(t) + " " + row.File.Name })
+	remove := inner(o.Common)
+	remove.AriaLabel = kit.Msg("kit.remove", i18n.Str("label", row.File.Name))
+	return h.Div(uploadQueueRow.Sheet(), h.Role("listitem"),
+		h.Span(h.Role("status"), h.Text(func(t *rx.Track) string {
+			current := item.Get(t)
+			text := row.File.Name + " \u00b7 " + uploadStatusText(current.Status).Getter(ctx)(t)
+			if !current.Error.Zero() {
+				text += " \u2014 " + current.Error.Getter(ctx)(t)
+			}
+			return text
+		})),
+		kit.Progress(ctx, kit.ProgressOpts{Label: kit.Lit(row.File.Name), Value: func(t *rx.Track) float64 { return float64(o.State.rowProgress(t, item.Get(t))) }, Max: 100}),
+		h.Div(ds.RowWrap,
+			h.If(func(t *rx.Track) bool { return item.Get(t).Status != UploadSucceeded }, func(ctx context.Context) h.Node {
+				return kit.Button(ctx, kit.ButtonOpts{Common: action, Label: label, OnClick: func() {
+					if retryable(item.Peek().Status) {
+						o.State.Retry(row.ID)
+						return
+					}
+					o.State.Cancel(row.ID, o.OnCancel)
+				}})
+			}),
+			h.If(func(t *rx.Track) bool {
+				status := item.Get(t).Status
+				return status == UploadSucceeded || retryable(status)
+			}, func(ctx context.Context) h.Node {
+				return kit.Button(ctx, kit.ButtonOpts{Common: remove, Label: remove.AriaLabel, Icon: "\u00d7", IconOnly: true, OnClick: func() {
+					if o.State.Remove(row.ID) {
+						group.Focus()
+					}
+				}})
+			}),
+		))
+}
+
+func uploadStatusText(status UploadStatus) kit.Text {
 	key := "wg.upload.status.queued"
 	switch status {
 	case UploadRunning:

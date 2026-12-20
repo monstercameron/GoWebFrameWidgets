@@ -13,20 +13,26 @@ import (
 )
 
 func uploadQueueLab() *lab {
-	params := events([]*param{choose("parallel", "MaxConcurrent", "2", "1", "2", "3")}, "OnFiles", "OnStart", "OnCancel", "OnReject")
+	params := events([]*param{
+		choose("parallel", "MaxConcurrent", "2", "1", "2", "3"),
+		content("maxFiles", "MaxFiles", "0"),
+		content("maxFileBytes", "MaxFileBytes", "0"),
+		content("maxTotalBytes", "MaxTotalBytes", "0"),
+		toggle("validateFile", "ValidateFile", false),
+	}, "OnFiles", "OnStart", "OnCancel", "OnReject")
 	return widgetLab("data", "uploadqueue", "UploadQueue", params, func(ctx context.Context, l *lab) h.Node {
 		state := &widgets.UploadQueueState{}
 		state.Add([]device.File{device.NewMemoryFile("statement.csv", "text/csv", []byte("date,amount\n2026-01-01,12.50"))}, 0, 0, 0, nil)
-		return wide(widgets.UploadQueue(ctx, widgets.UploadQueueOpts{Common: demo(l), Label: kit.Lit("Statement uploads"), State: state, MaxConcurrent: l.num("parallel"),
+		opts := widgets.UploadQueueOpts{Common: demo(l), Label: kit.Lit("Statement uploads"), State: state, MaxConcurrent: l.num("parallel"),
+			MaxFiles: l.num("maxFiles"), MaxFileBytes: int64(l.num("maxFileBytes")), MaxTotalBytes: int64(l.num("maxTotalBytes")),
 			OnFiles: func(files []device.File) {
 				if l.b("onFiles") {
 					l.logf("OnFiles(" + itoaLab(len(files)) + ")")
 				}
 			},
 			OnStart: func(item widgets.UploadItem) {
-				if l.b("onStart") {
-					l.logf("OnStart(" + item.ID + ")")
-				}
+				state.SetProgress(item, 50)
+				l.logf("OnStart(" + item.ID + ")")
 			},
 			OnCancel: func(id string) {
 				if l.b("onCancel") {
@@ -37,14 +43,29 @@ func uploadQueueLab() *lab {
 				if l.b("onReject") {
 					l.logf("OnReject(" + itoaLab(len(items)) + ")")
 				}
-			}}))
+			}}
+		if !l.b("onStart") {
+			opts.OnStart = nil
+		}
+		if l.b("validateFile") {
+			opts.ValidateFile = validateCSV
+		}
+		return wide(widgets.UploadQueue(ctx, opts))
 	}, func(t *rx.Track, l *lab) string {
 		g := sourceFor(t, l)
 		g.add("Label", "kit.Lit(\"Statement uploads\")")
 		g.add("State", "state")
 		g.number("parallel", "MaxConcurrent", "1")
+		for _, field := range []struct{ key, name string }{{"maxFiles", "MaxFiles"}, {"maxFileBytes", "MaxFileBytes"}, {"maxTotalBytes", "MaxTotalBytes"}} {
+			if n, err := strconv.ParseInt(g.val(field.key), 10, 64); err == nil && n > 0 {
+				g.add(field.name, strconv.FormatInt(n, 10))
+			}
+		}
+		if g.has("validateFile") {
+			g.add("ValidateFile", csvValidatorCode)
+		}
 		g.on("OnFiles", "func(files []device.File) { showSelected(files) }")
-		g.on("OnStart", "func(item widgets.UploadItem) { startTransfer(item) }")
+		g.on("OnStart", "func(item widgets.UploadItem) { state.SetProgress(item, 50) /* simulated transfer */ }")
 		g.on("OnCancel", "func(id string) { cancelTransfer(id) }")
 		g.on("OnReject", "func(rejected []kit.FileRejection) { showRejections(rejected) }")
 		return "state := &widgets.UploadQueueState{}\nstate.Add([]device.File{device.NewMemoryFile(\"statement.csv\", \"text/csv\", []byte(\"date,amount\\n2026-01-01,12.50\"))}, 0, 0, 0, nil)\n" + g.call("UploadQueue", "UploadQueueOpts")
@@ -96,12 +117,12 @@ func uploadQueueRef() []refRow {
 		{"Label", "kit.Text", "required", "Accessible name of the queue.", ""},
 		{"State", "*widgets.UploadQueueState", "created inside", "Controlled accepted files, progress, status and stable retry identity.", ""},
 		{"MaxConcurrent", "int", "1", "Maximum active transfers started by each Start call.", "parallel"},
-		{"MaxFiles", "int", "0", "Maximum accepted files; zero is unlimited.", ""},
-		{"MaxFileBytes", "int64", "0", "Maximum bytes per file; zero is unlimited.", ""},
-		{"MaxTotalBytes", "int64", "0", "Maximum bytes per selection; zero is unlimited.", ""},
-		{"ValidateFile", "func(device.File) kit.Text", "nil", "Rejects a file from metadata before it enters the queue.", ""},
+		{"MaxFiles", "int", "0", "Maximum retained files including canceled rows. Remove a row to free capacity.", "maxFiles"},
+		{"MaxFileBytes", "int64", "0", "Maximum bytes per file. Zero is unlimited.", "maxFileBytes"},
+		{"MaxTotalBytes", "int64", "0", "Maximum combined bytes of all retained files. Zero is unlimited.", "maxTotalBytes"},
+		{"ValidateFile", "func(device.File) kit.Text", "nil", "Validates metadata once per file. The lab accepts CSV names.", "validateFile"},
 		{"OnFiles", "func([]device.File)", "nil", "Accepted file handles; no contents are read by the widget.", "onFiles"},
-		{"OnStart", "func(widgets.UploadItem)", "nil", "Application starts transfer work; no network runs in the widget.", "onStart"},
+		{"OnStart", "func(widgets.UploadItem)", "nil", "Pass this attempt to SetProgress and Finish. The lab simulates 50% progress.", "onStart"},
 		{"OnCancel", "func(string)", "nil", "Stop the application's transfer context for this item ID.", "onCancel"},
 		{"OnReject", "func([]kit.FileRejection)", "nil", "Reports per-file metadata rejections.", "onReject"},
 	}

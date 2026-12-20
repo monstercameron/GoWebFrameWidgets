@@ -17,6 +17,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- FileDrop clears stale application selections on rejected replacements, keeps keyboard focus and isolates local clears from other pickers.
+- UploadQueue accepts drops, validates once, enforces retained file limits and protects retries from late transfer callbacks. In the unreleased API, pass the started `UploadItem` to `SetProgress` and `Finish` and use `Items(t)` for a reactive snapshot.
 - FileField announces rejected files and restores keyboard focus. Clearing a picker leaves other pickers sharing its reset signal alone. The lab includes a CSV validator.
 - DateField now checks fractional seconds, equivalent time bounds and ISO week steps around the epoch. Validation runs once per commit.
 - Calendar jumps directly to a controlled month, updates the month after keyboard navigation and translates mounted agenda items. Read-only dates cannot be cleared.

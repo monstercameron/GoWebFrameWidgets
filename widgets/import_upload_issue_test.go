@@ -4,6 +4,8 @@ package widgets
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/app"
@@ -37,22 +39,22 @@ func TestUploadQueueValidationBoundedStartCancelAndRetry(t *testing.T) {
 	if rejected := state.Add(files, 0, 0, 0, nil); len(rejected) != 0 {
 		t.Fatalf("rejections %#v, want none", rejected)
 	}
-	started := make([]string, 0, 3)
-	state.Start(2, func(item UploadItem) { started = append(started, item.ID) })
+	started := make([]UploadItem, 0, 3)
+	state.Start(2, func(item UploadItem) { started = append(started, item) })
 	if len(started) != 2 {
 		t.Fatalf("started %d tasks, want bounded start of 2", len(started))
 	}
 	first := started[0]
-	if !state.Cancel(first, nil) || state.Finish(first, kit.Text{}) {
+	if !state.Cancel(first.ID, nil) || state.Finish(first, kit.Text{}) {
 		t.Fatal("canceled task remained finishable")
 	}
-	if !state.Retry(first) {
+	if !state.Retry(first.ID) {
 		t.Fatal("retry rejected a canceled task")
 	}
 	state.Finish(started[1], kit.Text{})
-	state.Start(2, func(item UploadItem) { started = append(started, item.ID) })
-	if len(started) != 4 || started[2] != first {
-		t.Fatalf("started IDs after retry %#v, want retried ID %q in the first new slot", started[2:], first)
+	state.Start(2, func(item UploadItem) { started = append(started, item) })
+	if len(started) != 4 || started[2].ID != first.ID {
+		t.Fatalf("started IDs after retry %#v, want retried ID %q in the first new slot", started[2:], first.ID)
 	}
 }
 
@@ -172,5 +174,107 @@ func TestImportWizardAndUploadQueueHydration(t *testing.T) {
 	clickIssueButton(t, dom, "Continue")
 	if state.Step.Peek() != 1 {
 		t.Fatalf("hydrated wizard step %d, want 1", state.Step.Peek())
+	}
+}
+
+func BenchmarkMountedUploadProgress(b *testing.B) {
+	for _, n := range []int{10, 500} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			var state UploadQueueState
+			files := make([]device.File, n)
+			for i := range files {
+				files[i].Name = "item.csv"
+			}
+			state.Add(files, 0, 0, 0, nil)
+			var attempt UploadItem
+			state.Start(1, func(item UploadItem) { attempt = item })
+			dom := testkit.Mount(b, func(ctx context.Context) h.Node {
+				return UploadQueue(ctx, UploadQueueOpts{State: &state, Label: kit.Lit("Uploads")})
+			})
+			if got := len(dom.QueryAll("progress")); got != n {
+				b.Fatalf("got %d bars, want %d", got, n)
+			}
+			progress := 0
+			b.ReportAllocs()
+			for b.Loop() {
+				progress = (progress + 1) % 101
+				state.SetProgress(attempt, progress)
+			}
+		})
+	}
+}
+
+func TestUploadPickerValidatesOnce(t *testing.T) {
+	var state UploadQueueState
+	var attempt UploadItem
+	validated, accepted, rejected := 0, 0, 0
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return UploadQueue(ctx, UploadQueueOpts{
+			Label: kit.Lit("Uploads"), State: &state, MaxFiles: 1,
+			ValidateFile: func(device.File) kit.Text { validated++; return kit.Text{} },
+			OnFiles:      func(files []device.File) { accepted += len(files) },
+			OnReject:     func(items []kit.FileRejection) { rejected += len(items) },
+			OnStart:      func(item UploadItem) { attempt = item },
+		})
+	})
+	file := device.NewMemoryFile("a.csv", "text/csv", []byte("1"))
+	input := func() *testkit.TestEl { return dom.QueryAll("input")[0] }
+	input().SelectFiles(file)
+	if validated != 1 || accepted != 1 {
+		t.Fatalf("got %d validations and %d acceptances, want one each", validated, accepted)
+	}
+	input().SelectFiles(file)
+	if rejected != 1 || accepted != 1 || !strings.Contains(dom.Text(), "Choose fewer files") {
+		t.Fatalf("got %d rejections, %d accepted and %q, want one of each and count error", rejected, accepted, dom.Text())
+	}
+	clickIssueButton(t, dom, "Start queued files")
+	state.SetProgress(attempt, 65)
+	if got, _ := dom.QueryAll("progress")[0].Attr("value"); got != "65" {
+		t.Fatalf("got progress %q, want 65", got)
+	}
+	state.Finish(attempt, kit.Lit("Offline"))
+	if got, _ := dom.QueryAll("progress")[0].Attr("value"); got != "65" {
+		t.Fatalf("got failed progress %q, want 65", got)
+	}
+	if !strings.Contains(dom.Text(), "Offline") {
+		t.Fatalf("got %q, want failure detail", dom.Text())
+	}
+}
+
+func TestFileDropReplacementAndSharedReset(t *testing.T) {
+	reset := rx.New(uint64(0))
+	var files []device.File
+	var events []string
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return FileDrop(ctx, FileDropOpts{
+			Common: kit.Common{ID: "reports", Description: kit.Lit("Reports only")}, Title: kit.Lit("Reports"), Multiple: true,
+			Reset: reset, MaxFileBytes: 1,
+			OnChange: func(n int) { events = append(events, strconv.Itoa(n)) },
+			OnFiles:  func(items []device.File) { files = items; events = append(events, "files") },
+			OnReject: func(items []kit.FileRejection) { events = append(events, "reject") },
+		})
+	})
+	input := func() *testkit.TestEl { return dom.QueryAll("#reports-input")[0] }
+	valid := device.NewMemoryFile("same.csv", "text/csv", nil)
+	input().SelectFiles(valid, device.NewMemoryFile("same.csv", "text/csv", []byte("1")))
+	if len(files) != 2 || files[0].Size != 0 || files[1].Size != 1 {
+		t.Fatalf("got %v, want ordered, same-named files", files)
+	}
+	input().SelectFiles(valid, device.NewMemoryFile("bad.csv", "text/csv", []byte("12")))
+	if len(files) != 0 || strings.Join(events, ",") != "2,files,0,files,reject" {
+		t.Fatalf("got files %v events %v, want empty selection before rejection", files, events)
+	}
+	if got, _ := input().Attr("aria-describedby"); got != "reports-prompt reports-sum reports-desc reports-errors" {
+		t.Fatalf("got %q, want prompt, summary, hint and error", got)
+	}
+	input().SelectFiles(valid)
+	clickIssueButton(t, dom, "Clear")
+	if len(files) != 0 || reset.Peek() != 0 {
+		t.Fatalf("got %d files and reset %d, want only the local selection cleared", len(files), reset.Peek())
+	}
+	input().SelectFiles(valid)
+	reset.Set(1)
+	if len(files) != 0 || strings.Contains(dom.Text(), "bad.csv") {
+		t.Errorf("got %v and %q after external reset, want an empty field", files, dom.Text())
 	}
 }

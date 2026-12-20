@@ -168,5 +168,5 @@ var exampleArgs = map[string]string{
 	"widget_transferlist":     ", value selectedKeys",
 	"widget_tree":             ", expandedIDs, selectedIDs selectedKeys",
 	"widget_treeselect":       ", expandedIDs, selectedIDs selectedKeys",
-	"widget_uploadqueue":      ", showSelected func([]device.File), startTransfer func(widgets.UploadItem), cancelTransfer func(string), showRejections func([]kit.FileRejection)",
+	"widget_uploadqueue":      ", showSelected func([]device.File), cancelTransfer func(string), showRejections func([]kit.FileRejection)",
 }

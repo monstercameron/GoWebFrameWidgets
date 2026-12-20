@@ -87,7 +87,8 @@ when changing a contract.
 | RadioGroup and Select refresh | `TestDynamicOptionsRefreshSameKey`, `TestDynamicSearchableSelectRefreshAndMissingPolicy` | Remove the selected plan, check validity and form data, then restore the option without changing a new selection. |
 | RangeSlider gap and step constraints | `TestRangeSliderBoundaries` | Drag a decimal interval and count commits. Move both thumbs to their limits by keyboard in Arabic and check focus. |
 | FileField selection | `TestFileFieldSelectionAndSharedReset` | Check required validity, multipart files, focus, rejection text and same-file reselection. |
-| FileDrop rejection | `TestValidateFilesRejectsWholeBatchByMetadata` | Drop and pick the same invalid batch, then check position, reason and native validity. |
+| Upload queue | `TestUploadQueueConcurrentStartsAndResults`, `TestUploadPickerValidatesOnce` | Check limits, cancellation, retry focus and removal with the keyboard. |
+| FileDrop rejection | `TestFileDropReplacementAndSharedReset`, `TestValidateFilesRejectsWholeBatchByMetadata` | Drop and pick the same invalid batch, then check position, reason and native validity. |
 | CurrencyField draft and precision | `TestCurrencyParseExact`, `TestCurrencyFieldLocalizedDraft` | Reject excess precision, preserve a value above 2^53 and enter Arabic digits on a touch screen. |
 | Repeater and table identity | `TestRepeaterKeepsKeyedRowsAndBlocksSubmission`, `TestTableWindowEndKeyMountsAndFocusesLastRow`, `TestTableWindowPageOffsetAndKeyboard`, `TestDataTableKeyedEditWithFacet` | Move an edited allocation twice. Jump between interior rows and bill 10,000. Check the painted rows, scroll height, mounted row count and keyboard focus beneath the sticky heading. |
 | Table footer scope | `TestTableFooterScopes`, `TestKeyedTableFooterReadsOnlyChangedBlock` | Check the 10,000-bill total and logical index, then filter and check the all-rows total again. |
@@ -104,3 +105,11 @@ The lifecycle fixture runs in Chromium with both `fwdev` and `production`.
 It checks a delayed IndexedDB write and read, duplicate submission, navigation
 during a pending save and transcript scrolling. Native tests cover cancellation
 on reset and errors returned after the model has changed.
+
+## Upload progress
+
+Run `go test -tags production ./widgets -run '^$' -bench '^BenchmarkMountedUploadProgress$' -benchmem -benchtime=200ms -count=3`.
+This native headless benchmark mounts 10 or 500 rows and changes the first
+active transfer's percentage. Setup and list creation are outside the timed
+loop. The separate `BenchmarkUploadQueueProgress` measures state updates
+without a mounted view. Neither benchmark measures network or browser time.

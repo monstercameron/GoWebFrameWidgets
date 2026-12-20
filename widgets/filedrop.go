@@ -70,10 +70,17 @@ var (
 // FileDrop is a zone that takes files dropped on it or chosen from the picker.
 // The whole zone is the native file input, so the keyboard, assistive
 // technology and touch work as they do for any file field.
-// OnFiles receives file handles after OnChange. Read file contents outside
-// the event handler, for example in app.Go. Client-side limits are a
-// convenience; upload handlers must validate files again on the server.
+// OnFiles receives file handles after OnChange. When a rejected replacement
+// clears an earlier selection, both callbacks report empty before OnReject.
+// Read file contents outside the event handler, for example in app.Go.
+// Upload handlers must validate files again on the server.
 func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
+	return fileDrop(ctx, o, nil)
+}
+
+// An upload queue consumes a selection immediately and validates against
+// already queued files. A standalone field retains its multipart selection.
+func fileDrop(ctx context.Context, o FileDropOpts, enqueue func([]device.File) []kit.FileRejection) h.Node {
 	if ds.Dev {
 		var p []string
 		if o.Title.Zero() && o.AriaLabel.Zero() {
@@ -84,9 +91,8 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	id := o.ElementID(ctx, "drop")
 	over := rx.New(false)
 	count := rx.New(0)
-	first := rx.New("")
-	// Replacing a rejected native input must not trigger the callbacks for
-	// a user clear. Keep only metadata needed to translate pending errors.
+	selectedNames := rx.New("")
+	// Keep only metadata needed to translate pending errors.
 	type fileError struct {
 		position int
 		name     string
@@ -95,28 +101,40 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	rejectedFiles := rx.NewEqual([]fileError(nil), nil)
 	invalid := func(t *rx.Track) bool { return len(rejectedFiles.Get(t)) > 0 }
 	generation := rx.New(uint64(0))
-	reset := o.Reset
-	if reset == nil {
-		reset = rx.New(uint64(0))
-	}
-	lastReset := reset.Peek()
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		current := reset.Get(t)
-		if current == lastReset {
-			return
-		}
-		lastReset = current
-		generation.Set(generation.Peek() + 1)
-		count.Set(0)
-		first.Set("")
-		rejectedFiles.Set(nil)
+	notify := func(files []device.File) {
 		if o.OnChange != nil {
-			o.OnChange(0)
+			o.OnChange(len(files))
 		}
 		if o.OnFiles != nil {
-			o.OnFiles(nil)
+			o.OnFiles(files)
 		}
-	})
+	}
+	refocus := false
+	replace := func(errors []fileError, focus bool) {
+		refocus = focus
+		rx.Batch(ctx, func() {
+			count.Set(0)
+			selectedNames.Set("")
+			rejectedFiles.Set(errors)
+			generation.Set(generation.Peek() + 1)
+		})
+	}
+	if o.Reset != nil {
+		lastReset := o.Reset.Peek()
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if current := o.Reset.Get(t); current != lastReset {
+				lastReset = current
+				replace(nil, false)
+				notify(nil)
+			}
+		})
+	}
+	validate := enqueue
+	if validate == nil {
+		validate = func(files []device.File) []kit.FileRejection {
+			return kit.ValidateFiles(files, o.MaxFiles, o.MaxFileBytes, o.MaxTotalBytes, o.ValidateFile)
+		}
+	}
 	prompt := o.Prompt
 	if prompt.Zero() {
 		prompt = kit.Msg("wg.drop.prompt")
@@ -127,6 +145,9 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	}
 	in := []h.Item{dropInput.Sheet(), h.ID(id + "-input"), h.Type("file"), name.Attr(ctx, "aria-label"), h.BindAttr("aria-invalid", flag(invalid)), h.BindAttr("aria-describedby", func(t *rx.Track) string {
 		ids := id + "-prompt " + id + "-sum"
+		if !o.Description.Zero() {
+			ids += " " + id + "-desc"
+		}
 		if invalid(t) {
 			ids += " " + id + "-errors"
 		}
@@ -137,17 +158,25 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 			if o.IsDisabled(rx.Untracked()) {
 				return
 			}
-			if rejected := kit.ValidateFiles(files, o.MaxFiles, o.MaxFileBytes, o.MaxTotalBytes, o.ValidateFile); len(rejected) > 0 {
-				count.Set(0)
-				first.Set("")
-				generation.Set(generation.Peek() + 1)
+			if rejected := validate(files); len(rejected) > 0 {
 				errors := make([]fileError, 0, len(rejected))
 				for _, r := range rejected {
 					errors = append(errors, fileError{r.Position + 1, r.File.Name, r.Reason})
 				}
-				rejectedFiles.Set(errors)
+				hadSelection := count.Peek() > 0
+				replace(errors, true)
+				if hadSelection {
+					notify(nil)
+				}
 				if o.OnReject != nil {
 					o.OnReject(rejected)
+				}
+				return
+			}
+			if enqueue != nil {
+				replace(nil, true)
+				if len(files) > 0 {
+					notify(files)
 				}
 				return
 			}
@@ -156,14 +185,9 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 			for i, file := range files {
 				names[i] = file.Name
 			}
-			first.Set(strings.Join(names, " · "))
+			selectedNames.Set(strings.Join(names, " · "))
 			count.Set(len(files))
-			if o.OnChange != nil {
-				o.OnChange(len(files))
-			}
-			if o.OnFiles != nil {
-				o.OnFiles(files)
-			}
+			notify(files)
 		}),
 		h.OnDragEnter(func(h.Event) { over.Set(!o.IsDisabled(rx.Untracked())) }),
 		h.OnDragLeave(func(h.Event) { over.Set(false) }),
@@ -203,9 +227,9 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 		case n == 0:
 			return kit.Msg("wg.drop.none").Resolve(ctx)
 		case n == 1:
-			return first.Get(t)
+			return selectedNames.Get(t)
 		default:
-			if names := first.Get(t); names != "" {
+			if names := selectedNames.Get(t); names != "" {
 				return names
 			}
 			return kit.Msg("wg.drop.many", i18n.Str("n", strconv.Itoa(n))).Resolve(ctx)
@@ -219,7 +243,13 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 	if o.Icon != "" {
 		items = append(items, glyph(o.Icon, dropIcon.Sheet()))
 	}
-	input := h.Key(generation.Get, func(context.Context, uint64) h.Node { return h.Input(in...) })
+	input := h.Key(generation.Get, func(context.Context, uint64) h.Node {
+		if refocus {
+			refocus = false
+			return h.Input(append(in, h.OnMount(func(_ context.Context, el *h.ElRef) { el.Focus() }))...)
+		}
+		return h.Input(in...)
+	})
 	items = append(items, text(ctx, o.Title, "p", dropTitle.Sheet()), h.P(bodyStyle.Sheet(), h.ID(id+"-prompt"), prompt.Node(ctx)),
 		h.P(dropSum.Sheet(), h.ID(id+"-sum"), h.Role("status"), h.Text(summary)), input)
 	items = append(items, h.P(dropReject.Sheet(), h.ID(id+"-errors"), h.Role("alert"), h.HiddenIf(func(t *rx.Track) bool { return !invalid(t) }), h.Text(func(t *rx.Track) string {
@@ -232,7 +262,7 @@ func FileDrop(ctx context.Context, o FileDropOpts) h.Node {
 		return strings.Join(lines, "\n")
 	})))
 	clear := h.If(func(t *rx.Track) bool { return count.Get(t) > 0 }, func(ctx context.Context) h.Node {
-		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: kit.Msg("kit.clear"), OnClick: func() { reset.Set(reset.Peek() + 1) }})
+		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: kit.Msg("kit.clear"), OnClick: func() { replace(nil, true); notify(nil) }})
 	})
 	return o.Themed(h.Div(colTight.Sheet(), h.Div(items...), clear, hint(ctx, o.Common, id)), true)
 }

@@ -236,7 +236,7 @@ var siteRef = map[string][]refRow{
 
 	"filedrop": {
 		{"Name", "string", `""`, "Field name in a multipart form.", ""},
-		{"OnFiles", "func([]device.File)", "nil", "Dropped or selected files in order. Empty on clear.", ""},
+		{"OnFiles", "func([]device.File)", "nil", "Dropped or selected files in order. Empty after clearing or rejecting a replacement.", ""},
 		{"Title", "kit.Text", "none", "The heading of the zone.", ""},
 		{"Prompt", "kit.Text", `"Drop files here, or press to choose"`, "What to do.", ""},
 		{"Accept", "string", `""`, "File types, such as image/*,.pdf.", ""},
