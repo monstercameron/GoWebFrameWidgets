@@ -486,3 +486,61 @@ func TestLitsMakesOneLiteralEach(t *testing.T) {
 		t.Errorf("got %d texts, want none", len(got))
 	}
 }
+
+// A group has its own public ID. Individual targets keep their suffixes
+// so focus management and existing selectors continue to work.
+func TestControlCommonIdentity(t *testing.T) {
+	for _, tc := range []struct {
+		name, role, part string
+		render           func(context.Context, Common) h.Node
+	}{
+		{"money", "", "", func(ctx context.Context, c Common) h.Node {
+			return Money(ctx, MoneyOpts{Common: c, Value: Amount{Minor: 1250, Currency: "USD", Scale: 2}})
+		}},
+		{"rating", "radiogroup", "-1", func(ctx context.Context, c Common) h.Node {
+			return Rating(ctx, RatingOpts{Common: c, Label: Lit("Stars"), Value: rx.New(0)})
+		}},
+		{"fractional", "radiogroup", "-1", func(ctx context.Context, c Common) h.Node {
+			return Rating(ctx, RatingOpts{Common: c, Label: Lit("Stars"), Fractional: rx.New(0.5), Step: 0.5})
+		}},
+		{"range", "group", "-low", func(ctx context.Context, c Common) h.Node {
+			return RangeSlider(ctx, RangeSliderOpts{Common: c, Label: Lit("Range"), Low: rx.New(1.0), High: rx.New(3.0)})
+		}},
+		{"pin", "group", "-0", func(ctx context.Context, c Common) h.Node {
+			return PinInput(ctx, PinInputOpts{Common: c, Label: Lit("PIN"), Value: rx.New("")})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			label := rx.New("Custom name")
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+				return tc.render(ctx, Common{ID: "sample", AriaLabel: Fn(label.Get), Attrs: []h.Item{h.Attr("data-test", "extra")}})
+			})
+			matches := dom.QueryAll("#sample")
+			if len(matches) != 1 {
+				t.Fatalf("got %d matches for the supplied ID, want 1", len(matches))
+			}
+			if tc.role != "" && attrOf(t, matches[0], "role") != tc.role {
+				t.Errorf("got role %q, want %q", attrOf(t, matches[0], "role"), tc.role)
+			}
+			if tc.part != "" && len(dom.QueryAll("#sample"+tc.part)) != 1 {
+				t.Errorf("missing child #sample%s", tc.part)
+			}
+			if n := len(dom.QueryAll(`[data-test="extra"]`)); n != 1 {
+				t.Errorf("got %d copies of custom attribute, want 1", n)
+			}
+			label.Set("Updated")
+			dom.Flush()
+			if got := attrOf(t, matches[0], "aria-label"); got != "Updated" || attrOf(t, matches[0], "aria-labelledby") != "" {
+				t.Errorf("got aria-label %q, want Updated without a competing label reference", got)
+			}
+			if tc.role != "" {
+				label.Set(" ")
+				dom.Flush()
+				visible := dom.QueryAll("#sample-label")[0].Text()
+				if got := attrOf(t, matches[0], "aria-label"); got != visible || got == "" {
+					t.Errorf("got fallback name %q, want %q", got, visible)
+				}
+			}
+		})
+	}
+}

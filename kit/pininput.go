@@ -155,11 +155,8 @@ func PinInput(ctx context.Context, o PinInputOpts) h.Node {
 	if o.Mask {
 		kind = "password"
 	}
-	cells := make([]h.Item, 0, n+4)
-	cells = append(cells, cPinRow.Sheet(), h.Role("group"), h.Aria("labelledby", labelID), h.Attr("dir", "ltr"))
-	if !o.AriaLabel.Zero() {
-		cells = append(cells, o.AriaLabel.Attr(ctx, "aria-label"))
-	}
+	cells := make([]h.Item, 0, n+6)
+	cells = append(cells, cPinRow.Sheet(), h.ID(id), h.Role("group"), o.groupName(ctx, labelID, o.Label), h.Attr("dir", "ltr"))
 	cells = append(cells, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
 	for i := range n {
 		i := i
