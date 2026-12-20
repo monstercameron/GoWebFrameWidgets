@@ -324,6 +324,9 @@ var (
 		return ds.SX("display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--fw-space-2xs); min-width: 0; margin: 0; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg)",
 			ds.Attr(`[data-strip="true"]`, "padding: var(--fw-pad-strip); gap: var(--fw-space-strip)"))
 	}}
+	statsPair = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; flex-direction: column-reverse; gap: inherit; margin: 0")
+	}}
 	statsValue = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-figure); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-snug); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
 	}}
@@ -390,7 +393,7 @@ func StatGrid(ctx context.Context, o StatGridOpts) h.Node {
 			value = append(value, h.T(" "), h.Span(statUnit.Sheet(), it.Unit.Node(ctx)))
 		}
 		strip := h.Attr("data-strip", strconv.FormatBool(o.Strip))
-		cell := []h.Item{statsCell.Sheet(), strip, h.Elem("dt", statsLabel.Sheet(), strip, it.Label.Node(ctx)), h.Elem("dd", value...)}
+		cell := []h.Item{statsCell.Sheet(), strip, h.Elem("dl", statsPair.Sheet(), h.Elem("dt", statsLabel.Sheet(), strip, it.Label.Node(ctx)), h.Elem("dd", value...))}
 		if !it.Kind.Zero() || it.Lamp {
 			head := []h.Item{statsHead.Sheet(), h.Span(it.Kind.Node(ctx))}
 			if it.Lamp {
@@ -400,5 +403,5 @@ func StatGrid(ctx context.Context, o StatGridOpts) h.Node {
 		}
 		items = append(items, h.Div(cell...))
 	}
-	return o.Themed(h.Elem("dl", items...), true)
+	return o.Themed(h.Div(items...), true)
 }

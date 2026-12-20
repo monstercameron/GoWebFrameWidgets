@@ -131,7 +131,7 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 	}
 
 	slides := make([]h.Item, 0, n+1)
-	slides = append(slides, carouselView.Sheet(), h.OnPointerEnter(func(h.Event) { hovered.Set(true) }), h.OnPointerLeave(func(h.Event) { hovered.Set(false) }),
+	slides = append(slides, carouselView.Sheet(), h.ID(id+"-viewport"), h.OnPointerEnter(func(h.Event) { hovered.Set(true) }), h.OnPointerLeave(func(h.Event) { hovered.Set(false) }),
 		h.OnFocusIn(func(h.Event) { inside.Set(true) }), h.OnFocusOut(func(h.Event) { inside.Set(false) }),
 		h.BindAttr("aria-live", func(t *rx.Track) string {
 			if playing.Get(t) {
@@ -183,7 +183,7 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 		dots := []h.Item{carouselDots.Sheet(), h.Role("group"), kit.Msg("wg.slides").Attr(ctx, "aria-label")}
 		for i := range o.Slides {
 			i := i
-			dots = append(dots, h.Button(carouselDot.Sheet(), h.Type("button"), h.Attr("data-size", "md"), h.Aria("controls", id+"-slide-"+strconv.Itoa(i)),
+			dots = append(dots, h.Button(carouselDot.Sheet(), h.Type("button"), h.Attr("data-size", "md"), h.Aria("controls", id+"-viewport"),
 				h.BindAttr("aria-label", func(t *rx.Track) string { return of(t, i) }),
 				h.BindAttr("aria-current", func(t *rx.Track) string { return strconv.FormatBool(cur.Get(t) == i) }),
 				h.Click(func() { set(i) })))

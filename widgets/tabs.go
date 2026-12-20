@@ -79,12 +79,6 @@ var (
 
 // Tabs shows one panel at a time, chosen from a row or column of tabs.
 func Tabs(ctx context.Context, o TabsOpts) h.Node {
-	o.ID = o.ElementID(ctx, "tabs")
-	o.Value = signal(o.Value, "")
-	return perLocale(ctx, func(ctx context.Context) h.Node { return tabs(ctx, o) })
-}
-
-func tabs(ctx context.Context, o TabsOpts) h.Node {
 	if ds.Dev {
 		warn("Tabs", o.Common, o.problems())
 	}
@@ -151,7 +145,9 @@ func tabs(ctx context.Context, o TabsOpts) h.Node {
 		if o.Block {
 			button = append(button, h.Attr("data-block", "true"))
 		}
-		if o.Disabled != nil {
+		if tab.Disabled {
+			button = append(button, h.Disabled(true))
+		} else if o.Disabled != nil {
 			button = append(button, h.DisabledIf(o.Disabled))
 		}
 		if tab.Icon != "" {

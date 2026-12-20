@@ -2,11 +2,11 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
@@ -60,7 +60,7 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 			cancel()
 			cancel = nil
 		}
-		if open.Peek() == v {
+		if open.Peek() == v || v && o.IsDisabled(rx.Untracked()) {
 			return
 		}
 		open.Set(v)
@@ -77,6 +77,13 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 		}
 		cancel = rx.After(ctx, wait, func() { set(v) })
 	}
+	if o.Disabled != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if o.Disabled(t) {
+				set(false)
+			}
+		})
+	}
 	show := func(h.Event) { later(true, o.OpenDelay, ds.Duration("--fw-delay-hover")) }
 	// Entering the card cancels a pending hide.
 	keep := func(h.Event) {
@@ -87,17 +94,41 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 	}
 	hide := func(h.Event) { later(false, o.CloseDelay, ds.Duration("--fw-delay-short")) }
 	anchor := &h.ElRef{}
-	trigger := []h.Item{hoverTrigger.Sheet(), o.SizeAttr(), h.ID(id), h.Aria("describedby", id+"-card"), h.BindAttr("aria-expanded", flag(open.Get)),
+	description := func(t *rx.Track) string {
+		if open.Get(t) {
+			return id + "-card"
+		}
+		return ""
+	}
+	trigger := []h.Item{hoverTrigger.Sheet(), o.SizeAttr(), h.ID(id), h.BindAttr("aria-describedby", description), h.BindAttr("aria-expanded", flag(open.Get)),
 		h.On("mouseenter", show), h.On("mouseleave", hide), h.On("focus", func(h.Event) { set(true) }), h.On("blur", hide), o.Label.Node(ctx)}
+	name := o.Label
+	if !o.AriaLabel.Zero() {
+		name = o.AriaLabel
+		trigger = append(trigger, name.Attr(ctx, "aria-label"))
+	}
 	trigger = append(trigger, o.Attrs...)
 	var link h.Node
 	if o.Href != "" {
-		link = h.A(append(trigger, h.Href(o.Href))...)
+		if o.Disabled != nil {
+			trigger = append(trigger, h.BindAttr("aria-disabled", flag(o.Disabled)), h.BindAttr("href", func(t *rx.Track) string {
+				if o.Disabled(t) {
+					return ""
+				}
+				return o.Href
+			}))
+		} else {
+			trigger = append(trigger, h.Href(o.Href))
+		}
+		link = h.A(trigger...)
 	} else {
+		if o.Disabled != nil {
+			trigger = append(trigger, h.DisabledIf(o.Disabled))
+		}
 		link = h.Button(append(trigger, h.Type("button"))...)
 	}
 	card := anim.If(open.Get, anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))), func(ctx context.Context) h.Node {
-		items := []h.Item{hoverCard.Sheet(), h.ID(id + "-card"), h.Role("group"), o.Label.Attr(ctx, "aria-label"), o.SizeAttr(),
+		items := []h.Item{hoverCard.Sheet(), h.ID(id + "-card"), h.Role("group"), name.Attr(ctx, "aria-label"), o.SizeAttr(),
 			h.On("mouseenter", keep), h.On("mouseleave", hide),
 			h.OnFocusIn(keep), h.OnFocusOut(hide)}
 		items = append(items, place(ctx, anchor, o.Placement, false)...)

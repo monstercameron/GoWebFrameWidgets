@@ -68,9 +68,9 @@ func actions(ctx context.Context, list []Action, c kit.Common, close func(), rep
 	items := make([]h.Item, 0, len(list))
 	for _, a := range list {
 		a := a
-		disabled := a.Disabled
-		if disabled == nil {
-			disabled = c.Disabled
+		disabled := c.Disabled
+		if a.Disabled != nil {
+			disabled = func(t *rx.Track) bool { return c.IsDisabled(t) || a.Disabled(t) }
 		}
 		spinner := kit.SpinnerNone
 		if a.Busy != nil {
