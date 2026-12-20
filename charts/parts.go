@@ -70,14 +70,32 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 		hidden := f.hidden.Get(t)
 		return it.drawable && (i >= len(hidden) || !hidden[i])
 	}
-	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), seriesAttr(i), at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
+	palette := seriesAttr(i)
+	if it.stable {
+		palette = keyedSeriesAttr(i, it.key)
+	}
+	if it.hasLineStyle && it.lineStyle.Palette >= 1 && it.lineStyle.Palette <= 8 {
+		palette = at("data-s", strconv.Itoa(it.lineStyle.Palette))
+	}
+	if it.hasMarkerStyle && it.markerStyle.Palette >= 1 && it.markerStyle.Palette <= 8 {
+		palette = at("data-s", strconv.Itoa(it.markerStyle.Palette))
+	}
+	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), palette, at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
 		h.BindAttr("data-off", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) })}
 	if f.sp.boxy {
 		sw = append(sw, h.SVGRect(chSolid.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14")),
-			h.SVGRect(chHatch.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, i)+")")))
+			h.SVGRect(chHatch.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, paletteSlot(i, it.key))+")")))
 	} else {
-		sw = append(sw, h.Line(chLine.Sheet(), at("x1", "0"), at("y1", "8"), at("x2", "16"), at("y2", "8")),
-			h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(i, 8, 8, 3.5))))
+		line := []h.Item{at("x1", "0"), at("y1", "8"), at("x2", "16"), at("y2", "8")}
+		if it.hasLineStyle {
+			line = append(line, styleLineAttrs(it.lineStyle)...)
+		}
+		markerShape := MarkerDefault
+		if it.hasMarkerStyle {
+			markerShape = it.markerStyle.Shape
+		}
+		sw = append(sw, h.Line(append([]h.Item{chLine.Sheet()}, line...)...),
+			h.Path(chMark.Sheet(), at("data-on", "true"), at("d", markerStylePath(i, markerShape, 8, 8, 3.5))))
 	}
 	return kit.Button(ctx, kit.ButtonOpts{
 		Common:  kit.Common{ID: f.id + "-legend-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: disabled, Attrs: []h.Item{h.Svg(sw...)}},
@@ -86,6 +104,17 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 		Pressed: visible,
 		OnClick: func() { f.toggleSeries(i) },
 	})
+}
+
+func styleLineAttrs(style LineStyle) []h.Item {
+	var attrs []h.Item
+	if style.Weight == StrokeThin || style.Weight == StrokeStrong {
+		attrs = append(attrs, at("data-weight", strconv.Itoa(int(style.Weight))))
+	}
+	if style.Dash != LineDashPalette {
+		attrs = append(attrs, at("data-dash", strconv.Itoa(int(style.Dash))))
+	}
+	return attrs
 }
 
 // toggleSeries hides or shows a series. The last visible series stays.
@@ -129,12 +158,22 @@ func (f *frame) tableNode(ctx context.Context, key rx.Getter[string]) h.Node {
 			body := make([]h.Item, 0, len(td.rows))
 			for _, r := range td.rows {
 				cells := make([]h.Item, 0, len(r))
+				rowIndex := len(body)
 				for j, s := range r {
 					if j == 0 {
 						cells = append(cells, h.Th(chTd.Sheet(), at("scope", "row"), h.T(s)))
 						continue
 					}
-					cells = append(cells, h.Td(chTd.Sheet(), h.T(s)))
+					var content h.Node = h.T(s)
+					if (f.sp.onActivate != nil || f.sp.onPoint != nil) && rowIndex < len(td.cells) && j-1 < len(td.cells[rowIndex]) {
+						c := td.cells[rowIndex][j-1]
+						if c.key != "" || c.head != "" {
+							id := f.id + "-activate-" + strconv.Itoa(rowIndex) + "-" + strconv.Itoa(j)
+							content = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: kit.SizeSm, Disabled: f.sp.c.Disabled, AriaLabel: kit.Lit(c.say)},
+								Label: kit.Lit(s), Variant: kit.Ghost, Pressed: rx.Const(c.selected), OnClick: func() { f.activate(c) }})
+						}
+					}
+					cells = append(cells, h.Td(chTd.Sheet(), content))
 				}
 				body = append(body, h.Tr(cells...))
 			}

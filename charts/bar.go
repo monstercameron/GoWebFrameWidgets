@@ -15,19 +15,25 @@ import (
 
 // barChart is the shared description of Bar and Histogram.
 type barChart struct {
-	kind       string
-	labels     rx.Getter[[]kit.Text]
-	series     rx.Getter[[]Values]
-	horizontal bool
-	stacked    bool
-	flush      bool // bars touch, as in a histogram
-	showValues bool
-	valueTitle kit.Text
-	catTitle   kit.Text
-	domain     Domain
-	annots     []Annotation
-	format     func(float64) string
-	heads      []string // a histogram names its bars by their lower edge
+	kind        string
+	labels      rx.Getter[[]kit.Text]
+	keys        rx.Getter[[]string]
+	series      rx.Getter[[]Values]
+	horizontal  bool
+	stacked     bool
+	flush       bool // bars touch, as in a histogram
+	showValues  bool
+	valueLabels BarLabels
+	categoryGap BarGap
+	seriesGap   BarGap
+	valueTitle  kit.Text
+	catTitle    kit.Text
+	domain      Domain
+	annots      []Annotation
+	format      func(float64) string
+	heads       []string // a histogram names its bars by their lower edge
+	binEdges    []float64
+	sampleFmt   func(float64) string
 }
 
 func (b *barChart) build(e *env) *model {
@@ -42,6 +48,10 @@ func (b *barChart) build(e *env) *model {
 	var data []Values
 	if b.series != nil {
 		data = b.series(e.t)
+	}
+	var datumKeys []string
+	if b.keys != nil {
+		datumKeys = b.keys(e.t)
 	}
 	n := len(labels)
 	for _, s := range data {
@@ -60,7 +70,7 @@ func (b *barChart) build(e *env) *model {
 	visible := make([]int, 0, len(data))
 	for i, s := range data {
 		drawable := slices.ContainsFunc(s.Values, finite)
-		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), drawable: drawable})
+		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), key: seriesIdentity(s.Key, e.name(s.Name, i), i), stable: s.Key != "", drawable: drawable})
 		if drawable && !e.hiddenAt(i) {
 			visible = append(visible, i)
 		}
@@ -68,7 +78,7 @@ func (b *barChart) build(e *env) *model {
 	if fv == nil {
 		fv = e.value
 	}
-	m.table = b.table(e, labels, data, fv)
+	m.table = b.table(e, datumKeys, labels, data, fv)
 	m.desc = b.describe(e, data)
 	c := newCart(e, m.h)
 	if n == 0 || len(visible) == 0 {
@@ -132,6 +142,9 @@ func (b *barChart) build(e *env) *model {
 		axisFmt = e.tickFormatter(step)
 	}
 	inner, outer := mt.barGap, mt.barGap/2
+	if b.categoryGap != BarGapAuto {
+		inner, outer = barGapPixels(b.categoryGap)
+	}
 	if b.flush {
 		inner, outer = 0, 0
 	}
@@ -148,10 +161,14 @@ func (b *barChart) build(e *env) *model {
 		bd := newBand(n, c.t, c.b, inner, outer)
 		c.bottomAxis(ticks, sx, axisFmt, vt)
 		c.rowAxis(labels, bd)
-		c.annotations(valueAnnots(b.annots, AxisX), &sx, nil, e)
+		c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)
 		m.plot = [4]float64{c.l, c.t, c.r, c.b}
-		b.draw(e, m, c, data, visible, labels, n, fv, val, func(j, k, kn int, v0, v1 float64) (x, y, w, hh float64) {
-			sub := newBand(kn, bd.start(j), bd.start(j)+bd.width(), 0, 0)
+		b.draw(e, m, c, data, visible, labels, datumKeys, n, fv, val, func(j, k, kn int, v0, v1 float64) (x, y, w, hh float64) {
+			subInner, subOuter := 0.0, 0.0
+			if !b.stacked && b.seriesGap != BarGapAuto {
+				subInner, subOuter = barGapPixels(b.seriesGap)
+			}
+			sub := newBand(kn, bd.start(j), bd.start(j)+bd.width(), subInner, subOuter)
 			a, z := c.fx(sx.at(v0)), c.fx(sx.at(v1))
 			return math.Min(a, z), sub.start(k), math.Abs(z - a), sub.width()
 		}, func(j int) (x, y float64) { return c.l, bd.center(j) })
@@ -162,16 +179,41 @@ func (b *barChart) build(e *env) *model {
 	sy := linear{nlo, nhi, c.b, c.t}
 	bd := newBand(n, c.l, c.r, inner, outer)
 	c.valueAxis(ticks, sy, axisFmt, vt, true)
-	c.bandAxis(labels, bd, ct)
-	c.annotations(valueAnnots(b.annots, AxisY), nil, &sy, e)
+	var sx linear
+	if len(b.binEdges) == n+1 {
+		sx = linear{b.binEdges[0], b.binEdges[len(b.binEdges)-1], c.l, c.r}
+		xTicks := append([]float64(nil), b.binEdges...)
+		sampleFmt := b.sampleFmt
+		if sampleFmt == nil {
+			sampleFmt = b.format
+		}
+		c.numberAxis(xTicks, sx, sampleFmt, ct, false)
+		c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)
+	} else {
+		c.bandAxis(labels, bd, ct)
+		c.annotations(valueAnnots(b.annots, AxisX), nil, nil, e)
+	}
+	if len(b.binEdges) > 0 {
+		c.annotations(axisAnnots(b.annots, AxisY), nil, &sy, e)
+	} else {
+		c.annotations(valueAnnots(b.annots, AxisY), nil, &sy, e)
+	}
 	m.plot = [4]float64{c.l, c.t, c.r, c.b}
 	// Categories run along x, so the band is mirrored in right-to-left locales.
-	b.draw(e, m, c, data, visible, labels, n, fv, val, func(j, k, kn int, v0, v1 float64) (x, y, w, hh float64) {
+	b.draw(e, m, c, data, visible, labels, datumKeys, n, fv, val, func(j, k, kn int, v0, v1 float64) (x, y, w, hh float64) {
 		start, width := bd.start(j), bd.width()
+		if len(b.binEdges) == n+1 {
+			x0, x1 := sx.at(b.binEdges[j]), sx.at(b.binEdges[j+1])
+			start, width = x0, x1-x0
+		}
 		if e.rtl {
 			start = c.fx(start + width)
 		}
-		sub := newBand(kn, start, start+width, 0, 0)
+		subInner, subOuter := 0.0, 0.0
+		if !b.stacked && b.seriesGap != BarGapAuto {
+			subInner, subOuter = barGapPixels(b.seriesGap)
+		}
+		sub := newBand(kn, start, start+width, subInner, subOuter)
 		a, z := sy.at(v0), sy.at(v1)
 		sx0, sw := sub.start(k), sub.width()
 		if b.stacked {
@@ -191,6 +233,19 @@ func axisLabels(ticks []float64, f func(float64) string) []string {
 	return out
 }
 
+func barGapPixels(g BarGap) (inner, outer float64) {
+	switch g {
+	case BarGapCompact:
+		return mt.gap / 2, mt.gap / 4
+	case BarGapStandard:
+		return mt.barGap, mt.barGap / 2
+	case BarGapWide:
+		return mt.gap * 2, mt.gap
+	default:
+		return mt.barGap, mt.barGap / 2
+	}
+}
+
 // valueAnnots keeps the annotations of a bar chart and points them at the value
 // axis, which is the only one with numbers.
 func valueAnnots(list []Annotation, axis Axis) []Annotation {
@@ -202,12 +257,22 @@ func valueAnnots(list []Annotation, axis Axis) []Annotation {
 	return out
 }
 
+func axisAnnots(list []Annotation, axis Axis) []Annotation {
+	out := make([]Annotation, 0, len(list))
+	for _, a := range list {
+		if a.Axis == axis {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // geometry gives the box of the bar of series k (of kn visible) in category j
 // between values v0 and v1.
 type geometry func(j, k, kn int, v0, v1 float64) (x, y, w, h float64)
 
 // draw puts the bars and their cells on the model.
-func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int, labels []string, n int, fv func(float64) string,
+func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int, labels, datumKeys []string, n int, fv func(float64) string,
 	val func(i, j int) float64, box geometry, anchor func(j int) (x, y float64)) {
 	rows := make([][]cell, len(visible))
 	for k := range rows {
@@ -218,7 +283,7 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 	neg := make([]float64, n)
 	for k, i := range visible {
 		name := m.legend[i].name
-		g := []h.Item{chSeries.Sheet(), seriesAttr(i)}
+		g := []h.Item{chSeries.Sheet(), keyedSeriesAttr(i, data[i].Key)}
 		for j := 0; j < n; j++ {
 			v := val(i, j)
 			v0, v1 := 0.0, v
@@ -236,8 +301,14 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 				kk, kn = 0, 1
 			}
 			x, y, w, hh := box(j, kk, kn, v0, v1)
-			g = append(g, h.SVGRect(chSolid.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0))),
-				h.SVGRect(chHatch.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, i)+")")))
+			key := ""
+			if j < len(datumKeys) {
+				key = datumKeys[j]
+			}
+			selected := e.selectedKey(key)
+			g = append(g, h.G(at("data-datum", key),
+				h.SVGRect(chSolid.Sheet(), at("data-selected", strconv.FormatBool(selected)), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0))),
+				h.SVGRect(chHatch.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, paletteSlot(j, key))+")"))))
 			ax, ay := x+w/2, y
 			if b.horizontal {
 				ax, ay = x+w, y+hh/2
@@ -245,7 +316,11 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 					ax = x
 				}
 			}
-			if b.showValues && !b.stacked && w > 0 && hh > 0 {
+			valueLabelMode := b.valueLabels
+			if valueLabelMode == BarLabelsAuto && b.showValues && !b.stacked {
+				valueLabelMode = BarLabelsSegments
+			}
+			if (valueLabelMode == BarLabelsSegments || valueLabelMode == BarLabelsCombined) && w > 0 && hh > 0 {
 				s := fv(v)
 				if b.horizontal {
 					if w > textW(s, mt.tick)+mt.gap {
@@ -256,9 +331,48 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 				}
 			}
 			head := labels[j]
-			rows[k][j] = cell{x: ax, y: ay, hl: rectPath(x, y, w, hh), head: head, line: name + ": " + fv(v), say: e.say(head, name, fv(v)), series: i, index: j, val: v}
+			rows[k][j] = cell{x: ax, y: ay, hl: rectPath(x, y, w, hh), head: head, line: name + ": " + fv(v), say: e.say(head, name, fv(v)), series: i, index: j, key: key, seriesKey: data[i].Key, valid: true, val: v}
 		}
 		groups[k] = g
+	}
+	if b.stacked && (b.valueLabels == BarLabelsTotal || b.valueLabels == BarLabelsCombined) {
+		for j := 0; j < n; j++ {
+			posTotal, negTotal := 0.0, 0.0
+			for _, i := range visible {
+				v := val(i, j)
+				if v >= 0 {
+					posTotal += v
+				} else {
+					negTotal += v
+				}
+			}
+			for _, total := range []float64{posTotal, negTotal} {
+				if total == 0 {
+					continue
+				}
+				x, y, w, hh := box(j, 0, 1, 0, total)
+				if b.horizontal {
+					atX, anchor := x+w+mt.gap, "start"
+					if total < 0 {
+						atX, anchor = x-mt.gap, "end"
+					}
+					if e.rtl {
+						if anchor == "start" {
+							anchor = "end"
+						} else {
+							anchor = "start"
+						}
+					}
+					c.add(txt(chValTx.Sheet(), atX, y+hh/2, anchor, fv(total)))
+				} else {
+					atY := y - mt.gap
+					if total < 0 {
+						atY = y + hh + mt.gap
+					}
+					c.add(txt(chValTx.Sheet(), x+w/2, atY, "middle", fv(total)))
+				}
+			}
+		}
 	}
 	for _, g := range groups {
 		c.add(h.G(g...))
@@ -282,7 +396,7 @@ func (b *barChart) describe(e *env, data []Values) string {
 	return e.msg("ch.auto.series", "kind", e.msg("ch.kind."+b.kind), "series", strconv.Itoa(len(data)), "n", strconv.Itoa(n), "min", e.value(lo), "max", e.value(hi))
 }
 
-func (b *barChart) table(e *env, labels []string, data []Values, fv func(float64) string) tableData {
+func (b *barChart) table(e *env, keys []string, labels []string, data []Values, fv func(float64) string) tableData {
 	t := tableData{corner: e.tx(b.catTitle)}
 	if t.corner == "" {
 		t.corner = e.msg("ch.category")
@@ -292,14 +406,22 @@ func (b *barChart) table(e *env, labels []string, data []Values, fv func(float64
 	}
 	for j, l := range labels {
 		row := []string{l}
-		for _, s := range data {
+		cells := make([]cell, 0, len(data))
+		for i, s := range data {
 			if j < len(s.Values) && finite(s.Values[j]) {
 				row = append(row, fv(s.Values[j]))
+				key := ""
+				if j < len(keys) {
+					key = keys[j]
+				}
+				cells = append(cells, cell{series: i, index: j, key: key, seriesKey: s.Key, selected: e.selectedKey(key), head: l, say: e.say(l, e.name(s.Name, i), fv(s.Values[j])), val: s.Values[j]})
 			} else {
 				row = append(row, "")
+				cells = append(cells, cell{series: i, index: j})
 			}
 		}
 		t.rows = append(t.rows, row)
+		t.cells = append(t.cells, cells)
 	}
 	t.seal()
 	return t
@@ -310,10 +432,15 @@ type BarOpts struct {
 	kit.Common
 	Title         kit.Text
 	Labels        rx.Getter[[]kit.Text] // one label for each category
+	Keys          rx.Getter[[]string]   // stable category keys shared with other views
+	SelectedKeys  rx.Getter[[]string]   // selected category keys, shared with other views
 	Series        rx.Getter[[]Values]   // one run of values for each series
 	Horizontal    bool                  // bars run left to right and the categories run down
 	Stacked       bool                  // stack the series instead of grouping them
 	ShowValues    bool                  // print the value on each bar that has room
+	ValueLabels   BarLabels             // segment, total or combined labels; zero keeps ShowValues behavior
+	CategoryGap   BarGap                // category spacing; zero keeps the current spacing
+	SeriesGap     BarGap                // grouped-series spacing; ignored for stacked bars
 	ValueTitle    kit.Text
 	CategoryTitle kit.Text
 	Domain        Domain // the value axis; the zero Domain follows the data
@@ -322,6 +449,7 @@ type BarOpts struct {
 	DataToggle    bool
 	FormatValue   func(float64) string
 	OnActive      func(Active)
+	OnActivate    func(Active) // deliberate activation; arrow-key inspection only calls OnActive
 	OnToggle      func(series int, visible bool)
 }
 
@@ -330,25 +458,42 @@ func Bar(ctx context.Context, o BarOpts) h.Node {
 	if ds.Dev {
 		warn("Bar", o.Common, o.problems())
 	}
-	b := &barChart{kind: "bar", labels: o.Labels, series: o.Series, horizontal: o.Horizontal, stacked: o.Stacked, showValues: o.ShowValues,
+	b := &barChart{kind: "bar", labels: o.Labels, keys: o.Keys, series: o.Series, horizontal: o.Horizontal, stacked: o.Stacked, showValues: o.ShowValues,
+		valueLabels: o.ValueLabels, categoryGap: o.CategoryGap, seriesGap: o.SeriesGap,
 		valueTitle: o.ValueTitle, catTitle: o.CategoryTitle, domain: o.Domain, annots: o.Annotations, format: o.FormatValue}
 	return render(ctx, frameSpec{kind: "bar", c: o.Common, title: o.Title, legend: o.Legend, toggle: o.DataToggle, boxy: true,
-		build: b.build, onActive: o.OnActive, onToggle: o.OnToggle})
+		build: b.build, onActive: o.OnActive, onActivate: o.OnActivate, selected: o.SelectedKeys, onToggle: o.OnToggle})
 }
 
 // HistogramOpts parameterises Histogram.
 type HistogramOpts struct {
 	kit.Common
-	Title       kit.Text
-	Samples     rx.Getter[[]float64] // the raw measurements
-	Bins        int                  // number of bins; zero picks one from the sample size
-	ValueTitle  kit.Text             // the horizontal axis; the vertical axis counts samples
-	Domain      Domain               // the count axis; the zero Domain follows the data
-	Annotations []Annotation
-	DataToggle  bool
-	FormatValue func(float64) string // formats the bin edges
-	OnActive    func(Active)
+	Title         kit.Text
+	Samples       rx.Getter[[]float64] // the raw measurements
+	Bins          int                  // number of bins; zero picks one from the sample size
+	Edges         []float64            // explicit interval boundaries; takes precedence over Bins
+	Measure       HistogramMeasure     // count, relative frequency or density
+	FormatMeasure func(float64) string // formats the bar measure, independently of sample edges
+	ValueTitle    kit.Text             // the horizontal axis; the vertical axis counts samples
+	Domain        Domain               // the count axis; the zero Domain follows the data
+	Annotations   []Annotation
+	DataToggle    bool
+	FormatValue   func(float64) string // formats the bin edges
+	OnActive      func(Active)
 }
+
+// HistogramMeasure selects the quantity represented by each histogram bar.
+type HistogramMeasure int
+
+// Histogram measure choices. The zero value preserves count histograms.
+const (
+	// HistogramCount draws raw sample counts.
+	HistogramCount HistogramMeasure = iota
+	// HistogramRelativeFrequency draws each bin's fraction of included samples.
+	HistogramRelativeFrequency
+	// HistogramDensity normalises bar areas to one across included samples.
+	HistogramDensity
+)
 
 // bins splits samples into equal, round-numbered bins and returns the edges and
 // the counts.
@@ -397,6 +542,73 @@ func bins(samples []float64, want int) (edges []float64, counts []float64) {
 	return edges, counts
 }
 
+func validHistogramEdges(edges []float64) bool {
+	if len(edges) < 2 {
+		return false
+	}
+	for i, edge := range edges {
+		if !finite(edge) || i > 0 && edge <= edges[i-1] {
+			return false
+		}
+	}
+	return true
+}
+
+func histogramCounts(samples, edges []float64) []float64 {
+	counts := make([]float64, len(edges)-1)
+	for _, sample := range samples {
+		if !finite(sample) || sample < edges[0] || sample > edges[len(edges)-1] {
+			continue
+		}
+		i := slices.IndexFunc(edges[1:], func(edge float64) bool { return sample < edge })
+		if i < 0 {
+			i = len(counts) - 1 // the final interval includes its upper edge
+		}
+		counts[i]++
+	}
+	return counts
+}
+
+func histogramMeasures(counts, edges []float64, kind HistogramMeasure) []float64 {
+	out := append([]float64(nil), counts...)
+	if kind == HistogramCount {
+		return out
+	}
+	total := 0.0
+	for _, count := range counts {
+		total += count
+	}
+	for i, count := range counts {
+		if total == 0 {
+			out[i] = 0
+			continue
+		}
+		out[i] = count / total
+		if kind == HistogramDensity && i+1 < len(edges) && edges[i+1] > edges[i] {
+			out[i] /= edges[i+1] - edges[i]
+		}
+	}
+	return out
+}
+
+func histogramMeasureTitle(kind HistogramMeasure) kit.Text {
+	switch kind {
+	case HistogramRelativeFrequency:
+		return kit.Msg("ch.frequency")
+	case HistogramDensity:
+		return kit.Msg("ch.density")
+	default:
+		return kit.Msg("ch.count")
+	}
+}
+
+func histogramFormatter(e *env, o HistogramOpts) func(float64) string {
+	if o.FormatMeasure != nil {
+		return o.FormatMeasure
+	}
+	return e.value
+}
+
 // build draws the bins as touching bars and names each by the range it covers.
 func (o HistogramOpts) build(e *env) *model {
 	var samples []float64
@@ -404,29 +616,41 @@ func (o HistogramOpts) build(e *env) *model {
 		samples = o.Samples(e.t)
 	}
 	edges, counts := bins(samples, o.Bins)
+	if validHistogramEdges(o.Edges) {
+		edges = append([]float64(nil), o.Edges...)
+		counts = histogramCounts(samples, edges)
+	}
+	measure := histogramMeasures(counts, edges, o.Measure)
 	f := o.FormatValue
 	if f == nil {
 		f = e.value
 	}
 	heads := make([]string, len(counts))
-	for j := range counts {
+	for j := range measure {
 		heads[j] = f(edges[j])
 	}
 	b := &barChart{kind: "hist", flush: true, domain: o.Domain, annots: o.Annotations, heads: heads,
-		valueTitle: kit.Msg("ch.count"), catTitle: o.ValueTitle}
-	if len(counts) > 0 {
-		b.series = rx.Const([]Values{{Name: kit.Msg("ch.count"), Values: counts}})
+		valueTitle: histogramMeasureTitle(o.Measure), catTitle: o.ValueTitle, binEdges: edges, format: histogramFormatter(e, o), sampleFmt: f}
+	if len(measure) > 0 {
+		b.series = rx.Const([]Values{{Name: histogramMeasureTitle(o.Measure), Values: measure}})
 	}
 	m := b.build(e)
 	for _, row := range m.grid {
 		for j := range row {
 			row[j].head = e.msg("ch.bin", "from", f(edges[j]), "to", f(edges[j+1]))
-			row[j].say = e.say(row[j].head, e.msg("ch.count"), e.value(row[j].val))
+			row[j].line = e.tx(histogramMeasureTitle(o.Measure)) + ": " + histogramFormatter(e, o)(row[j].val)
+			row[j].say = e.say(row[j].head, e.tx(histogramMeasureTitle(o.Measure)), histogramFormatter(e, o)(row[j].val))
 		}
 	}
 	m.table.corner = e.msg("ch.range")
 	for j := range m.table.rows {
 		m.table.rows[j][0] = e.msg("ch.bin", "from", f(edges[j]), "to", f(edges[j+1]))
+		if o.Measure != HistogramCount && len(m.table.rows[j]) > 1 {
+			m.table.rows[j][1] = histogramFormatter(e, o)(measure[j])
+		}
+	}
+	if o.Measure != HistogramCount && len(m.table.head) > 0 {
+		m.table.head[0] = e.tx(histogramMeasureTitle(o.Measure))
 	}
 	m.table.seal()
 	return m

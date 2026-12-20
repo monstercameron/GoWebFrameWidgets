@@ -3,6 +3,7 @@ package charts
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -26,10 +27,12 @@ type metrics struct {
 	point, pointActive     float64
 	pad, gap, tight, tipPd float64
 	barGap, donut          float64
+	donutThin, donutThick  float64
 	heatLow                float64
 	arc, tipMax            float64
 	hatch                  float64
 	sparkH, sparkW, widthD float64
+	sparkHeights           map[kit.Size]float64
 	widthMin               float64
 	height                 map[kit.Size]float64
 }
@@ -39,10 +42,11 @@ var mt = metrics{
 	glyph: ds.Number("--fw-chart-glyph"), tickX: ds.Pixels("--fw-chart-tick-x"), tickY: ds.Pixels("--fw-chart-tick-y"),
 	point: ds.Pixels("--fw-chart-point"), pointActive: ds.Pixels("--fw-chart-point-active"),
 	pad: ds.Pixels("--fw-space-md"), gap: ds.Pixels("--fw-space-xs"), tight: ds.Pixels("--fw-space-2xs"), tipPd: ds.Pixels("--fw-chart-tip-pad"),
-	barGap: ds.Number("--fw-chart-bar-gap"), donut: ds.Number("--fw-chart-donut"), heatLow: ds.Number("--fw-chart-heat-low"),
+	barGap: ds.Number("--fw-chart-bar-gap"), donut: ds.Number("--fw-chart-donut"), donutThin: ds.Number("--fw-chart-donut-thin"), donutThick: ds.Number("--fw-chart-donut-thick"), heatLow: ds.Number("--fw-chart-heat-low"),
 	arc: ds.Pixels("--fw-chart-arc-width"), tipMax: ds.Pixels("--fw-chart-tip-width"), hatch: ds.Pixels("--fw-chart-hatch-size"),
 	sparkH: ds.Pixels("--fw-chart-spark"), sparkW: ds.Pixels("--fw-chart-spark-width"), widthD: ds.Pixels("--fw-chart-width"),
-	widthMin: ds.Pixels("--fw-chart-width-min"),
+	sparkHeights: map[kit.Size]float64{kit.SizeSm: ds.Pixels("--fw-chart-spark-sm"), kit.SizeMd: ds.Pixels("--fw-chart-spark"), kit.SizeLg: ds.Pixels("--fw-chart-spark-lg")},
+	widthMin:     ds.Pixels("--fw-chart-width-min"),
 	height: map[kit.Size]float64{
 		kit.SizeSm: ds.Pixels("--fw-chart-height-sm"),
 		kit.SizeMd: ds.Pixels("--fw-chart-height-md"),
@@ -59,17 +63,22 @@ func textW(s string, font float64) float64 {
 // are hidden, the locale and the reactive tracker, so everything the build
 // reads is a dependency of the model.
 type env struct {
-	ctx    context.Context
-	t      *rx.Track
-	w      float64
-	size   kit.Size
-	hidden []bool
-	locale string
-	id     string // the figure id, which the hatch patterns live under
-	rtl    bool
+	ctx      context.Context
+	t        *rx.Track
+	w        float64
+	size     kit.Size
+	hidden   []bool
+	selected []string
+	locale   string
+	id       string // the figure id, which the hatch patterns live under
+	rtl      bool
 }
 
 func (e *env) hiddenAt(i int) bool { return i < len(e.hidden) && e.hidden[i] }
+
+func (e *env) selectedKey(key string) bool {
+	return key != "" && slices.Contains(e.selected, key)
+}
 
 // tx resolves a text for the active locale and tracks it.
 func (e *env) tx(t kit.Text) string { return t.Getter(e.ctx)(e.t) }
@@ -181,6 +190,30 @@ func txt(style h.Item, x, y float64, anchor, s string) h.Node {
 
 // seriesAttr is the data-s number of series i.
 func seriesAttr(i int) h.Item { return h.Attr("data-s", strconv.Itoa(i%8+1)) }
+
+// keyedSeriesAttr gives a stable key the same token palette slot in views
+// that share data. Empty keys keep the historical positional palette.
+func keyedSeriesAttr(i int, key string) h.Item {
+	return seriesAttr(paletteSlot(i, key))
+}
+
+func paletteSlot(i int, key string) int {
+	if key == "" {
+		return i
+	}
+	var hash uint32 = 2166136261
+	for j := 0; j < len(key); j++ {
+		hash = (hash ^ uint32(key[j])) * 16777619
+	}
+	return int(hash % 8)
+}
+
+func seriesIdentity(key, name string, i int) string {
+	if key != "" {
+		return key
+	}
+	return name + "\x00" + strconv.Itoa(i)
+}
 
 // truncate shortens s to about px wide with an ellipsis.
 func truncate(s string, px, font float64) string {

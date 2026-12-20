@@ -90,14 +90,7 @@ func seriesProblems(get rx.Getter[[]Series], stacked bool) []string {
 			}
 		}
 	}
-	if stacked && len(data) > 1 {
-		for i, s := range data[1:] {
-			if len(s.Points) != len(data[0].Points) {
-				p = append(p, "Stacked areas add the series by position, but Series["+strconv.Itoa(i+1)+"] has a different number of points than Series[0]")
-				break
-			}
-		}
-	}
+	_ = stacked // X alignment is validated after finite points are read by the chart.
 	return p
 }
 
@@ -106,6 +99,11 @@ func (o LineOpts) problems() []string {
 	p = append(p, seriesProblems(o.Series, false)...)
 	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
 	p = append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)
+	p = append(p, unknownEnum("Gaps", int(o.Gaps), int(GapBreak))...)
+	for i, style := range o.Styles {
+		p = append(p, unknownEnum("Styles["+strconv.Itoa(i)+"].Weight", int(style.Weight), int(StrokeStrong))...)
+		p = append(p, unknownEnum("Styles["+strconv.Itoa(i)+"].Dash", int(style.Dash), int(LineDashLong))...)
+	}
 	p = append(p, domainProblems(o.YDomain)...)
 	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
 }
@@ -115,6 +113,8 @@ func (o AreaOpts) problems() []string {
 	p = append(p, seriesProblems(o.Series, o.Stacked)...)
 	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
 	p = append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)
+	p = append(p, unknownEnum("StackAlignment", int(o.StackAlignment), int(StackUnion))...)
+	p = append(p, unknownEnum("Fill", int(o.Fill), int(FillStrong))...)
 	p = append(p, domainProblems(o.YDomain)...)
 	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
 }
@@ -123,6 +123,11 @@ func (o ScatterOpts) problems() []string {
 	p := common(o.Title, o.Common, o.Legend)
 	p = append(p, seriesProblems(o.Series, false)...)
 	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
+	for i, style := range o.MarkerStyles {
+		p = append(p, unknownEnum("MarkerStyles["+strconv.Itoa(i)+"].Shape", int(style.Shape), int(MarkerTriangle))...)
+		p = append(p, unknownEnum("MarkerStyles["+strconv.Itoa(i)+"].MinSize", int(style.MinSize), int(MarkerSizeLarge))...)
+		p = append(p, unknownEnum("MarkerStyles["+strconv.Itoa(i)+"].MaxSize", int(style.MaxSize), int(MarkerSizeLarge))...)
+	}
 	p = append(p, domainProblems(o.YDomain)...)
 	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
 }
@@ -167,7 +172,15 @@ func (o BarOpts) problems() []string {
 		}
 	}
 	if o.Stacked && o.ShowValues {
-		p = append(p, "ShowValues is not drawn on stacked bars")
+		if o.ValueLabels == BarLabelsAuto {
+			p = append(p, "ShowValues is ignored on stacked bars; set ValueLabels to totals or combined")
+		}
+	}
+	p = append(p, unknownEnum("ValueLabels", int(o.ValueLabels), int(BarLabelsCombined))...)
+	p = append(p, unknownEnum("CategoryGap", int(o.CategoryGap), int(BarGapWide))...)
+	p = append(p, unknownEnum("SeriesGap", int(o.SeriesGap), int(BarGapWide))...)
+	if !o.Stacked && o.ValueLabels == BarLabelsTotal {
+		p = append(p, "ValueLabels BarLabelsTotal needs Stacked; use BarLabelsSegments for grouped bars")
 	}
 	p = append(p, domainProblems(o.Domain)...)
 	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)
@@ -183,5 +196,9 @@ func (o HistogramOpts) problems() []string {
 	if o.Bins < 0 || o.Bins > 200 {
 		p = append(p, "Bins "+strconv.Itoa(o.Bins)+" is outside 1 to 200; zero picks a number from the sample size")
 	}
+	if len(o.Edges) > 0 && !validHistogramEdges(o.Edges) {
+		p = append(p, "Edges are not finite and strictly increasing, so automatic binning is used")
+	}
+	p = append(p, unknownEnum("Measure", int(o.Measure), int(HistogramDensity))...)
 	return append(p, domainProblems(o.Domain)...)
 }

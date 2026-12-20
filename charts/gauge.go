@@ -17,18 +17,25 @@ import (
 // GaugeOpts parameterises Gauge.
 type GaugeOpts struct {
 	kit.Common
-	Title       kit.Text
-	Value       rx.Getter[float64]
-	Style       GaugeStyle // GaugeDial (default, the site's instrument) or GaugeArc
-	Revolution  float64    // dial: the value one turn of the needle covers; zero is 100
-	Digits      int        // dial: digits in the readout; zero is 3
-	Engraving   kit.Text   // dial: the engraving under the counter, such as a product name
-	Min, Max    float64    // arc: the scale; a Max of zero is 100
-	Unit        kit.Text   // arc: shown beside the value
-	Bands       []Band     // arc: coloured zones with their names
-	Still       bool       // jump to each reading instead of settling like a needle
-	DataToggle  bool
-	FormatValue func(float64) string
+	Title            kit.Text
+	Value            rx.Getter[float64]
+	Style            GaugeStyle // GaugeDial (default, the site's instrument), GaugeArc or GaugeRing
+	DialScale        DialScale
+	DialReadout      DialReadout
+	Revolution       float64  // dial: the value one turn of the needle covers; zero is 100
+	Digits           int      // dial: digits in the readout; zero is 3
+	Engraving        kit.Text // dial: the engraving under the counter, such as a product name
+	Min, Max         float64  // arc: the scale; a Max of zero is 100
+	Unit             kit.Text // arc: shown beside the value
+	Bands            []Band   // arc: coloured zones with their names
+	Still            bool     // jump to each reading instead of settling like a needle
+	DataToggle       bool
+	FormatValue      func(float64) string
+	RingDiameter     GaugeDimension // GaugeRing diameter; zero uses the 200-unit default
+	RingThickness    GaugeDimension // GaugeRing stroke thickness; zero uses the 16-unit default
+	Sublabel         kit.Text
+	Unavailable      bool     // GaugeRing: show an unavailable reading and omit aria-valuenow
+	UnavailableLabel kit.Text // GaugeRing: replacement for the localized unavailable label
 }
 
 // needleSpring is tuned like a damped instrument movement: a visible settle
@@ -95,10 +102,16 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 	var reading rx.Getter[string]
 	if o.Style == GaugeArc {
 		plot, reading = o.arc(ctx, id, needle, target)
+	} else if o.Style == GaugeRing {
+		plot, reading = o.ring(ctx, needle, target)
 	} else {
 		plot, reading = o.dial(ctx, id, needle, target)
 	}
-	items := []h.Item{chFigure.Sheet(), h.ID(id), o.SizeAttr(), h.Attr("data-chart", "gauge")}
+	bound := chGaugeBound.Sheet()
+	if o.Style == GaugeArc {
+		bound = chArcBound.Sheet()
+	}
+	items := []h.Item{chFigure.Sheet(), bound, h.ID(id), o.SizeAttr(), h.Attr("data-chart", "gauge"), h.Attr("data-gauge-style", strconv.Itoa(int(o.Style)))}
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	} else if !o.Title.Zero() {
@@ -155,6 +168,13 @@ func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter
 	}
 	turns := func(t *rx.Track) float64 { return needle(t) / rev }
 	readout := func(t *rx.Track) string {
+		if o.DialReadout == DialReadoutFormatted {
+			s := o.text(ctx)(t, target(t))
+			if !o.Unit.Zero() {
+				s += " " + o.Unit.Getter(ctx)(t)
+			}
+			return s
+		}
 		v := strconv.Itoa(int(math.Max(math.Round(target(t)), 0)))
 		for len(v) < digits {
 			v = "0" + v
@@ -172,8 +192,12 @@ func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter
 		at("fill", "var(--fw-bg)"), at("stroke", "var(--fw-border-strong)"), at("stroke-width", "1")))
 	for i := 0; i < 10; i++ {
 		a := float64(i) * math.Pi / 5
+		label := strconv.Itoa(i * 10)
+		if o.DialScale == DialScaleCalibrated {
+			label = fg(rev * float64(i) / 10)
+		}
 		items = append(items, el("text", chDialNum.Sheet(), at("x", f2(200+126*math.Sin(a))), at("y", f2(200-126*math.Cos(a))),
-			at("text-anchor", "middle"), at("dominant-baseline", "central"), h.T(strconv.Itoa(i*10))))
+			at("text-anchor", "middle"), at("dominant-baseline", "central"), h.T(label)))
 	}
 	items = append(items,
 		h.G(h.BindAttr("transform", func(t *rx.Track) string { return "rotate(" + f2(turns(t)*36) + " 200 132)" }),
@@ -191,6 +215,55 @@ func (o GaugeOpts) dial(ctx context.Context, id string, needle, target rx.Getter
 		h.Circle(chInk.Sheet(), at("cx", "200"), at("cy", "200"), at("r", "11")),
 		h.Circle(chRed.Sheet(), at("cx", "200"), at("cy", "200"), at("r", "3")))
 	return h.Svg(items...), readout
+}
+
+func (o GaugeOpts) ring(ctx context.Context, needle, target rx.Getter[float64]) (h.Node, rx.Getter[string]) {
+	lo, hi := o.Min, o.Max
+	if hi <= lo || !finite(lo) || !finite(hi) {
+		lo, hi = 0, 100
+	}
+	d := float64(o.RingDiameter)
+	if d <= 0 || !finite(d) {
+		d = 200
+	}
+	stroke := float64(o.RingThickness)
+	if stroke <= 0 || !finite(stroke) {
+		stroke = 16
+	}
+	stroke = math.Min(stroke, d/2)
+	c := d / 2
+	r := c - stroke/2
+	circumference := 2 * math.Pi * r
+	value := func(t *rx.Track) string {
+		if o.Unavailable {
+			if !o.UnavailableLabel.Zero() {
+				return o.UnavailableLabel.Getter(ctx)(t)
+			}
+			return kit.Msg("ch.gauge.unavailable").Getter(ctx)(t)
+		}
+		s := o.text(ctx)(t, target(t))
+		if !o.Unit.Zero() {
+			s += " " + o.Unit.Getter(ctx)(t)
+		}
+		return s
+	}
+	name := func(t *rx.Track) string { return kit.Msg("ch.gauge.ring", i18n.Str("value", value(t))).Getter(ctx)(t) }
+	items := []h.Item{chDial.Sheet(), at("viewBox", "0 0 "+fg(d)+" "+fg(d)), h.Role("meter"), h.BindAttr("aria-label", name), h.BindAttr("aria-valuetext", value), at("aria-valuemin", fg(lo)), at("aria-valuemax", fg(hi))}
+	if !o.Unavailable {
+		items = append(items, h.BindAttr("aria-valuenow", func(t *rx.Track) string { return fg(math.Max(lo, math.Min(target(t), hi))) }))
+	}
+	items = append(items,
+		h.Circle(chTrack.Sheet(), atf("cx", c), atf("cy", c), atf("r", r), atf("stroke-width", stroke), at("stroke-linecap", "butt")),
+		h.Circle(chValue.Sheet(), h.BindAttr("cx", func(*rx.Track) string { return fg(c) }), h.BindAttr("cy", func(*rx.Track) string { return fg(c) }), atf("r", r), atf("stroke-width", stroke), at("stroke-linecap", "butt"), at("transform", "rotate(-90 "+fg(c)+" "+fg(c)+")"), at("stroke-dasharray", fg(circumference)), h.BindAttr("stroke-dashoffset", func(t *rx.Track) string {
+			if o.Unavailable {
+				return fg(circumference)
+			}
+			f := math.Max(0, math.Min((needle(t)-lo)/(hi-lo), 1))
+			return fg(circumference * (1 - f))
+		})),
+		el("text", chBig.Sheet(), atf("x", c), atf("y", c), at("text-anchor", "middle"), at("dominant-baseline", "central"), h.Text(value)),
+		el("text", chTick.Sheet(), atf("x", c), atf("y", c+mt.big*1.5), at("text-anchor", "middle"), at("dominant-baseline", "central"), o.Sublabel.Node(ctx)))
+	return h.Svg(items...), value
 }
 
 // arc draws a 270 degree arc gauge from Min to Max with coloured, named bands.
@@ -284,13 +357,15 @@ func (o GaugeOpts) problems() []string {
 	if o.Value == nil {
 		p = append(p, "Value is nil, so the gauge reads 0; pass a getter such as signal.Get")
 	}
-	p = append(p, unknownEnum("Style", int(o.Style), int(GaugeArc))...)
+	p = append(p, unknownEnum("Style", int(o.Style), int(GaugeRing))...)
+	p = append(p, unknownEnum("DialScale", int(o.DialScale), int(DialScaleCalibrated))...)
+	p = append(p, unknownEnum("DialReadout", int(o.DialReadout), int(DialReadoutFormatted))...)
 	if o.Style == GaugeArc {
 		if o.Max != 0 && o.Max <= o.Min {
 			p = append(p, "Max is not above Min, so the scale is 0 to 100")
 		}
-		if o.Revolution != 0 || o.Digits != 0 || !o.Engraving.Zero() {
-			p = append(p, "Revolution, Digits and Engraving are only drawn by GaugeDial")
+		if o.Revolution != 0 || o.Digits != 0 || !o.Engraving.Zero() || o.DialScale != DialScaleInstrument || o.DialReadout != DialReadoutCounter {
+			p = append(p, "Revolution, Digits, Engraving, DialScale and DialReadout are only drawn by GaugeDial")
 		}
 		for i, b := range o.Bands {
 			at := "Bands[" + strconv.Itoa(i) + "]"
@@ -306,14 +381,23 @@ func (o GaugeOpts) problems() []string {
 		}
 		return p
 	}
+	if o.Style == GaugeRing {
+		if o.Revolution != 0 || o.Digits != 0 || !o.Engraving.Zero() || o.DialScale != DialScaleInstrument || o.DialReadout != DialReadoutCounter {
+			p = append(p, "Revolution, Digits, Engraving, DialScale and DialReadout are only drawn by GaugeDial")
+		}
+		if len(o.Bands) > 0 {
+			p = append(p, "Bands are only drawn by GaugeArc")
+		}
+		return p
+	}
 	if o.Revolution < 0 {
 		p = append(p, "Revolution is negative, so one turn covers 100")
 	}
 	if o.Digits < 0 || o.Digits > 9 {
 		p = append(p, "Digits "+strconv.Itoa(o.Digits)+" is outside 1 to 9, so the readout shows 3")
 	}
-	if len(o.Bands) > 0 || !o.Unit.Zero() || o.Min != 0 || o.Max != 0 {
-		p = append(p, "Bands, Unit, Min and Max are only drawn by GaugeArc")
+	if len(o.Bands) > 0 || (o.DialReadout != DialReadoutFormatted && !o.Unit.Zero()) || o.Min != 0 || o.Max != 0 {
+		p = append(p, "Bands, Min and Max, and Unit without DialReadoutFormatted are only drawn by GaugeArc or a formatted GaugeDial")
 	}
 	return p
 }

@@ -18,16 +18,20 @@ import (
 // frameSpec is what a chart hands the frame: who it is, how it is labelled and
 // how to build its model from the measured width and the data.
 type frameSpec struct {
-	kind     string // the data-chart value and the key of ch.kind.*
-	c        kit.Common
-	title    kit.Text
-	legend   LegendPos
-	toggle   bool // offer the "Show data" switch
-	compact  bool // a sparkline: no caption, legend or switch
-	boxy     bool // legend swatches are filled boxes, not lines
-	build    func(e *env) *model
-	onActive func(Active)
-	onToggle func(series int, visible bool)
+	kind       string // the data-chart value and the key of ch.kind.*
+	c          kit.Common
+	title      kit.Text
+	legend     LegendPos
+	toggle     bool // offer the "Show data" switch
+	compact    bool // a sparkline: no caption, legend or switch
+	boxy       bool // legend swatches are filled boxes, not lines
+	build      func(e *env) *model
+	onActive   func(Active)
+	onCell     func(HeatCell)
+	onActivate func(Active)
+	selected   rx.Getter[[]string]
+	onToggle   func(series int, visible bool)
+	onPoint    func(ScatterPoint)
 }
 
 // sizeOf reads the chart's size step.
@@ -64,7 +68,11 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 	id0 := f.id
 	f.mm = rx.NewMemo(ctx, func(t *rx.Track) *model {
 		loc := locale(t)
-		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), locale: loc, rtl: i18n.Dir(loc) == "rtl"}
+		var selected []string
+		if sp.selected != nil {
+			selected = sp.selected(t)
+		}
+		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), selected: selected, locale: loc, rtl: i18n.Dir(loc) == "rtl"}
 		m := sp.build(e)
 		if m.empty {
 			m.desc = e.msg("ch.empty")
@@ -73,15 +81,25 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		m.seq = f.seq
 		return m
 	})
-	// There are no stable series IDs. Keep toggles across value updates, but
-	// never apply an old position to a different label or a newly empty series.
+	// Explicit stable series keys retain visibility across data reorder. Legacy
+	// unkeyed series keep the prior reset-on-structure-change behavior.
 	var previous []legendItem
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		m := f.mm.Get(t)
 		disabled := sp.c.IsDisabled(t)
 		if !slices.Equal(previous, m.legend) {
+			oldHidden := f.hidden.Peek()
+			nextHidden := make([]bool, len(m.legend))
+			for i, item := range m.legend {
+				for j, old := range previous {
+					if item.stable && old.stable && item.key == old.key && j < len(oldHidden) {
+						nextHidden[i] = oldHidden[j]
+						break
+					}
+				}
+			}
 			previous = m.legend
-			f.hidden.Set(nil)
+			f.hidden.Set(nextHidden)
 			f.act.Set(pos{})
 		} else if _, ok := m.at(f.act.Peek()); disabled || !ok {
 			f.act.Set(pos{})
@@ -197,8 +215,19 @@ func (f *frame) plotNode(ctx context.Context) h.Node {
 		}),
 		h.OnBlur(func(h.Event) { f.set(pos{}) }),
 		region,
+		h.OnClick(func(e h.Event) {
+			if p, ok := f.mm.Peek().nearest(e.OffsetX(), e.OffsetY()); ok {
+				f.activateCell(p)
+			}
+		}),
 		h.Span(chSr.Sheet(), h.ID(id+"-hint"), kit.Msg("ch.hint").Node(ctx))}
 	return h.Div(items...)
+}
+
+func (f *frame) activateCell(p pos) {
+	if c, ok := f.mm.Peek().at(p); ok {
+		f.activate(c)
+	}
 }
 
 // set changes the active cell and tells OnActive.
@@ -207,11 +236,26 @@ func (f *frame) set(p pos) {
 		return
 	}
 	f.act.Set(p)
-	if f.sp.onActive == nil {
-		return
-	}
 	if c, ok := f.mm.Peek().at(p); ok {
-		f.sp.onActive(Active{Series: c.series, Index: c.index, Label: c.head, Value: c.val})
+		if f.sp.onActive != nil && (f.sp.onCell == nil || c.valid) {
+			f.sp.onActive(activeOf(c))
+		}
+		if f.sp.onCell != nil {
+			f.sp.onCell(HeatCell{Row: c.series, Column: c.index, Value: c.val, Valid: c.valid})
+		}
+	}
+}
+
+func activeOf(c cell) Active {
+	return Active{Series: c.series, Index: c.index, Key: c.key, SeriesKey: c.seriesKey, Label: c.head, Value: c.val}
+}
+
+func (f *frame) activate(c cell) {
+	if !f.disabled() && f.sp.onActivate != nil {
+		f.sp.onActivate(activeOf(c))
+	}
+	if !f.disabled() && f.sp.onPoint != nil {
+		f.sp.onPoint(ScatterPoint{Point: Point{X: c.xval, Y: c.val}, Series: c.series, Index: c.index, Weight: c.weight, HasWeight: c.hasWeight})
 	}
 }
 
@@ -248,6 +292,12 @@ func (f *frame) keydown(e h.Event) {
 		return
 	case "Escape":
 		f.set(pos{})
+		return
+	case "Enter", " ":
+		if c, ok := m.at(p); ok {
+			f.activate(c)
+			e.PreventDefault()
+		}
 		return
 	default:
 		handled = false
