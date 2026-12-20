@@ -78,7 +78,7 @@ func Gauge(ctx context.Context, o GaugeOpts) h.Node {
 	}
 	value := o.Value
 	if value == nil {
-		value = Const(0.0)
+		value = rx.Const(0.0)
 	}
 	target := func(t *rx.Track) float64 {
 		if v := value(t); finite(v) {

@@ -203,7 +203,7 @@ func lineLab() *lab {
 		}, func(t *rx.Track, l *lab) string {
 			g := chartSource(t, l)
 			g.str("title", "Title")
-			g.add("Series", "charts.Const(series) // []charts.Series; any getter works: signal.Get")
+			g.add("Series", "rx.Const(series) // []charts.Series; any getter works: signal.Get")
 			xyCode(g, true)
 			g.from("curve", "Curve", curveCode)
 			g.yes("markers", "Markers")
@@ -255,7 +255,7 @@ func areaLab() *lab {
 		}, func(t *rx.Track, l *lab) string {
 			g := chartSource(t, l)
 			g.str("title", "Title")
-			g.add("Series", "charts.Const(series) // []charts.Series")
+			g.add("Series", "rx.Const(series) // []charts.Series")
 			xyCode(g, true)
 			if l.sT(t, "curve") != "smooth" {
 				g.add("Curve", map[string]string{"linear": "charts.CurveLinear", "step": "charts.CurveStep"}[l.sT(t, "curve")])
@@ -292,7 +292,7 @@ func scatterLab() *lab {
 		}, func(t *rx.Track, l *lab) string {
 			g := chartSource(t, l)
 			g.str("title", "Title")
-			g.add("Series", "charts.Const(series) // []charts.Series")
+			g.add("Series", "rx.Const(series) // []charts.Series")
 			xyCode(g, true)
 			xyEvents(g)
 			return g.call("Scatter")
@@ -306,7 +306,7 @@ func labelsGetter(l *lab) rx.Getter[[]kit.Text] {
 		if l.sT(t, "labels") == "none" {
 			return nil
 		}
-		return charts.Labels(categoryPreset(l.sT(t, "series")).labels...)
+		return kit.Lits(categoryPreset(l.sT(t, "series")).labels...)
 	}
 }
 
@@ -338,9 +338,9 @@ func barLab() *lab {
 		g := chartSource(t, l)
 		g.str("title", "Title")
 		if l.sT(t, "labels") != "none" {
-			g.add("Labels", "charts.Const(charts.Labels(\"Q1\", \"Q2\", \"Q3\", \"Q4\"))")
+			g.add("Labels", "rx.Const(kit.Lits(\"Q1\", \"Q2\", \"Q3\", \"Q4\"))")
 		}
-		g.add("Series", "charts.Const(series) // []charts.Values")
+		g.add("Series", "rx.Const(series) // []charts.Values")
 		g.yes("horizontal", "Horizontal")
 		g.yes("stacked", "Stacked")
 		g.yes("showValues", "ShowValues")
@@ -367,7 +367,7 @@ func pieLab() *lab {
 		cChoice("formatValue", "FormatValue", "default", "default", "percent", "ms"),
 	}, "OnActive", "OnToggle"), func(ctx context.Context, l *lab) h.Node {
 		o := charts.PieOpts{Common: cdemo(l), Title: l.txt("title"),
-			Labels: func(t *rx.Track) []kit.Text { n, _ := sharePreset(l.sT(t, "values")); return charts.Labels(n...) },
+			Labels: func(t *rx.Track) []kit.Text { n, _ := sharePreset(l.sT(t, "values")); return kit.Lits(n...) },
 			Values: func(t *rx.Track) []float64 { _, v := sharePreset(l.sT(t, "values")); return v },
 			Donut:  l.b("donut"), CenterLabel: l.txt("centerLabel"), ShowPercent: l.b("showPercent"), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
 			FormatValue: formats[l.s("formatValue")]}
@@ -381,8 +381,8 @@ func pieLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := chartSource(t, l)
 		g.str("title", "Title")
-		g.add("Labels", "charts.Const(charts.Labels(\"Search\", \"Direct\", \"Social\"))")
-		g.add("Values", "charts.Const([]float64{420, 310, 160})")
+		g.add("Labels", "rx.Const(kit.Lits(\"Search\", \"Direct\", \"Social\"))")
+		g.add("Values", "rx.Const([]float64{420, 310, 160})")
 		g.yes("donut", "Donut")
 		g.str("centerLabel", "CenterLabel")
 		g.yes("showPercent", "ShowPercent")
@@ -413,7 +413,7 @@ func sparklabLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := chartSource(t, l)
 		g.str("title", "Title")
-		g.add("Values", "charts.Const([]float64{4, 7, 6, 9, 12, 10})")
+		g.add("Values", "rx.Const([]float64{4, 7, 6, 9, 12, 10})")
 		g.yes("area", "Area")
 		g.from("curve", "Curve", curveCode)
 		g.from("formatValue", "FormatValue", formatCode)
@@ -499,8 +499,8 @@ func heatLab() *lab {
 		cChoice("formatValue", "FormatValue", "default", "default", "percent", "ms"),
 	}, "OnActive"), func(ctx context.Context, l *lab) h.Node {
 		o := charts.HeatmapOpts{Common: cdemo(l), Title: l.txt("title"),
-			XLabels:    func(t *rx.Track) []kit.Text { xs, _, _ := gridPreset(l.sT(t, "cells")); return charts.Labels(xs...) },
-			YLabels:    func(t *rx.Track) []kit.Text { _, ys, _ := gridPreset(l.sT(t, "cells")); return charts.Labels(ys...) },
+			XLabels:    func(t *rx.Track) []kit.Text { xs, _, _ := gridPreset(l.sT(t, "cells")); return kit.Lits(xs...) },
+			YLabels:    func(t *rx.Track) []kit.Text { _, ys, _ := gridPreset(l.sT(t, "cells")); return kit.Lits(ys...) },
 			Cells:      func(t *rx.Track) [][]float64 { _, _, c := gridPreset(l.sT(t, "cells")); return c },
 			ShowValues: l.b("showValues"), Domain: yDomains[l.s("domain")], DataToggle: l.b("dataToggle"), FormatValue: formats[l.s("formatValue")]}
 		if l.b("onActive") {
@@ -510,9 +510,9 @@ func heatLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := chartSource(t, l)
 		g.str("title", "Title")
-		g.add("XLabels", `charts.Const(charts.Labels("Mon", "Tue", "Wed"))`)
-		g.add("YLabels", `charts.Const(charts.Labels("Morning", "Evening"))`)
-		g.add("Cells", "charts.Const([][]float64{{3, 5, 2}, {8, 1, 4}})")
+		g.add("XLabels", `rx.Const(kit.Lits("Mon", "Tue", "Wed"))`)
+		g.add("YLabels", `rx.Const(kit.Lits("Morning", "Evening"))`)
+		g.add("Cells", "rx.Const([][]float64{{3, 5, 2}, {8, 1, 4}})")
 		g.yes("showValues", "ShowValues")
 		g.from("domain", "Domain", domainCode)
 		g.yes("dataToggle", "DataToggle")
@@ -545,7 +545,7 @@ func histLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := chartSource(t, l)
 		g.str("title", "Title")
-		g.add("Samples", "charts.Const(samples) // []float64")
+		g.add("Samples", "rx.Const(samples) // []float64")
 		g.str("valueTitle", "ValueTitle")
 		g.number("bins", "Bins", "0")
 		g.from("domain", "Domain", domainCode)
@@ -568,7 +568,7 @@ func radarLab() *lab {
 		cChoice("formatValue", "FormatValue", "default", "default", "percent", "ms"),
 	}, "OnActive", "OnToggle"), func(ctx context.Context, l *lab) h.Node {
 		o := charts.RadarOpts{Common: cdemo(l), Title: l.txt("title"), Max: floatOr(l.s("max")),
-			Axes:   func(t *rx.Track) []kit.Text { return charts.Labels(categoryPreset(l.sT(t, "series")).labels...) },
+			Axes:   func(t *rx.Track) []kit.Text { return kit.Lits(categoryPreset(l.sT(t, "series")).labels...) },
 			Series: func(t *rx.Track) []charts.Values { return categoryPreset(l.sT(t, "series")).series },
 			Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"), FormatValue: formats[l.s("formatValue")]}
 		if l.b("onActive") {
@@ -581,8 +581,8 @@ func radarLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := chartSource(t, l)
 		g.str("title", "Title")
-		g.add("Axes", `charts.Const(charts.Labels("Speed", "Power", "Range", "Comfort"))`)
-		g.add("Series", "charts.Const(series) // []charts.Values")
+		g.add("Axes", `rx.Const(kit.Lits("Speed", "Power", "Range", "Comfort"))`)
+		g.add("Series", "rx.Const(series) // []charts.Values")
 		g.number("max", "Max", "0")
 		g.from("legend", "Legend", legendCode)
 		g.yes("dataToggle", "DataToggle")
@@ -602,7 +602,7 @@ func funnelLab() *lab {
 		cChoice("formatValue", "FormatValue", "default", "default", "percent", "ms"),
 	}, "OnActive"), func(ctx context.Context, l *lab) h.Node {
 		o := charts.FunnelOpts{Common: cdemo(l), Title: l.txt("title"),
-			Labels:     func(t *rx.Track) []kit.Text { n, _ := sharePreset(l.sT(t, "values")); return charts.Labels(n...) },
+			Labels:     func(t *rx.Track) []kit.Text { n, _ := sharePreset(l.sT(t, "values")); return kit.Lits(n...) },
 			Values:     func(t *rx.Track) []float64 { _, v := sharePreset(l.sT(t, "values")); return v },
 			DataToggle: l.b("dataToggle"), FormatValue: formats[l.s("formatValue")]}
 		if l.b("onActive") {
@@ -612,8 +612,8 @@ func funnelLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := chartSource(t, l)
 		g.str("title", "Title")
-		g.add("Labels", `charts.Const(charts.Labels("Visited", "Signed up", "Subscribed"))`)
-		g.add("Values", "charts.Const([]float64{12000, 4800, 1100})")
+		g.add("Labels", `rx.Const(kit.Lits("Visited", "Signed up", "Subscribed"))`)
+		g.add("Values", "rx.Const([]float64{12000, 4800, 1100})")
 		g.yes("dataToggle", "DataToggle")
 		g.from("formatValue", "FormatValue", formatCode)
 		g.on("OnActive", "func(a charts.Active) { /* the stage under the keyboard or pointer */ }")

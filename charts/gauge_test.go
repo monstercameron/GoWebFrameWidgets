@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -40,7 +41,7 @@ func attrs(tag string) map[string]string {
 
 func TestGaugeDialMatchesTheSite(t *testing.T) {
 	html := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return Gauge(ctx, GaugeOpts{Title: kit.Lit("Dial"), Value: Const(42.0), Still: true, Caption: kit.Lit("GoWebFrameWerks")})
+		return Gauge(ctx, GaugeOpts{Title: kit.Lit("Dial"), Value: rx.Const(42.0), Still: true, Caption: kit.Lit("GoWebFrameWerks")})
 	}).HTML()
 	svg := html[strings.Index(html, `viewBox="0 0 400 400"`):]
 	tags := regexp.MustCompile(`<(circle|rect)\b[^>]*>`).FindAllString(svg, -1)
@@ -89,9 +90,9 @@ func TestGaugeReadoutPadsAndNames(t *testing.T) {
 		want   string
 		wantIn string
 	}{
-		{"pads to three digits", GaugeOpts{Value: Const(7.0), Still: true}, ">007<", "reading 007"},
-		{"digits", GaugeOpts{Value: Const(7.0), Digits: 5, Still: true}, ">00007<", "reading 00007"},
-		{"negative reads zero", GaugeOpts{Value: Const(-3.0), Still: true}, ">000<", "reading 000"},
+		{"pads to three digits", GaugeOpts{Value: rx.Const(7.0), Still: true}, ">007<", "reading 007"},
+		{"digits", GaugeOpts{Value: rx.Const(7.0), Digits: 5, Still: true}, ">00007<", "reading 00007"},
+		{"negative reads zero", GaugeOpts{Value: rx.Const(-3.0), Still: true}, ">000<", "reading 000"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.o.Title = kit.Lit("Dial")
@@ -107,7 +108,7 @@ func TestGaugeReadoutPadsAndNames(t *testing.T) {
 
 func TestGaugeArcIsAMeter(t *testing.T) {
 	html := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return Gauge(ctx, GaugeOpts{Title: kit.Lit("Load"), Style: GaugeArc, Value: Const(72.0), Still: true, Unit: kit.Lit("%"),
+		return Gauge(ctx, GaugeOpts{Title: kit.Lit("Load"), Style: GaugeArc, Value: rx.Const(72.0), Still: true, Unit: kit.Lit("%"),
 			Bands: []Band{{From: 0, To: 60, Tone: ToneGood, Label: kit.Lit("Normal")}, {From: 60, To: 100, Tone: ToneDanger, Label: kit.Lit("High")}}})
 	}).HTML()
 	for _, want := range []string{`role="meter"`, `aria-valuemin="0"`, `aria-valuemax="100"`, `aria-valuenow="72"`, "High", `data-tone="danger"`} {

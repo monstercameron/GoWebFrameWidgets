@@ -35,7 +35,7 @@ func navBarLab() *lab {
 			var links []widgets.NavLink
 			for i := range min(l.num("links"), len(siteLinks)) {
 				name := siteLinks[i]
-				links = append(links, widgets.NavLink{ID: lowerFirst(name), Label: kit.Lit(name), Href: "#lab-navbar", Current: func(t *rx.Track) bool { return current.Get(t) == i },
+				links = append(links, widgets.NavLink{ID: lowerFirst(name), Label: kit.Lit(name), Href: "/widgets", Current: func(t *rx.Track) bool { return current.Get(t) == i },
 					OnClick: func() {
 						current.Set(i)
 						l.logf("Links.OnClick " + strconv.Quote(name))
@@ -57,7 +57,7 @@ func navBarLab() *lab {
 			g.yes("noMark", "NoMark")
 			g.yes("sticky", "Sticky")
 			if n, _ := strconv.Atoi(g.val("links")); n > 0 {
-				g.add("Links", "[]widgets.NavLink{\n\t\t{ID: \"overview\", Label: kit.Lit(\"Overview\"), Route: \"/\"},\n\t\t{ID: \"widgets\", Label: kit.Lit(\"Widgets\"), Route: \"/widgets\"},\n\t}")
+				g.add("Links", "[]widgets.NavLink{\n\t\t{ID: \"overview\", Label: kit.Lit(\"Overview\"), Href: \"/\"},\n\t\t{ID: \"widgets\", Label: kit.Lit(\"Widgets\"), Href: \"/widgets\"},\n\t}")
 			}
 			if g.has("trailing") {
 				g.add("Trailing", "func(ctx context.Context) h.Node { return modeToggle.Node(ctx) }")

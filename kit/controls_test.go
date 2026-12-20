@@ -402,3 +402,13 @@ func TestNoMatchesKeepsTheListAndTheText(t *testing.T) {
 		})
 	}
 }
+
+func TestLitsMakesOneLiteralEach(t *testing.T) {
+	got := Lits("Mon", "Tue")
+	if len(got) != 2 || got[0].Zero() || got[1].Zero() {
+		t.Fatalf("got %d texts, want 2 literals", len(got))
+	}
+	if got := Lits(); len(got) != 0 {
+		t.Errorf("got %d texts, want none", len(got))
+	}
+}

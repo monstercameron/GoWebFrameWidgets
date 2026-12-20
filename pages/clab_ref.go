@@ -18,7 +18,7 @@ var (
 
 // xyRows are the rows of Line, Area and Scatter around their own.
 func xyRows(own ...refRow) []refRow {
-	rows := []refRow{rTitle, r("Series", "rx.Getter[[]charts.Series]", "required", "Named runs of Points. Use charts.Const(v) for fixed data or signal.Get for live data.", "series")}
+	rows := []refRow{rTitle, r("Series", "rx.Getter[[]charts.Series]", "required", "Named runs of Points. Use rx.Const(v) for fixed data or signal.Get for live data.", "series")}
 	rows = append(rows, own...)
 	return append(rows,
 		r("XScale", "charts.XScale", "XLinear", "XLinear, or XTime when X is seconds since the Unix epoch: the ticks fall on days, months and years.", "xScale"),

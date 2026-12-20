@@ -267,7 +267,7 @@ func (o SparklineOpts) build(e *env) *model {
 func (o PieOpts) problems() []string {
 	p := common(o.Title, o.Common, o.Legend)
 	if o.Values == nil {
-		return append(p, "Values is nil, so there is no data; pass charts.Const(values) or a getter")
+		return append(p, "Values is nil, so there is no data; pass rx.Const(values) or a getter")
 	}
 	vals := o.Values(rx.Untracked())
 	p = append(p, numbers("Values", vals, true)...)
@@ -283,7 +283,7 @@ func (o PieOpts) problems() []string {
 func (o SparklineOpts) problems() []string {
 	p := unnamed(o.Title, o.Common)
 	if o.Values == nil {
-		return append(p, "Values is nil, so there is no data; pass charts.Const(values) or a getter")
+		return append(p, "Values is nil, so there is no data; pass rx.Const(values) or a getter")
 	}
 	p = append(p, numbers("Values", o.Values(rx.Untracked()), false)...)
 	return append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)

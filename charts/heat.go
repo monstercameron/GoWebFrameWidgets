@@ -187,7 +187,7 @@ func (o HeatmapOpts) build(e *env) *model {
 func (o HeatmapOpts) problems() []string {
 	p := unnamed(o.Title, o.Common)
 	if o.Cells == nil {
-		return append(p, "Cells is nil, so there is no data; pass charts.Const(rows) or a getter")
+		return append(p, "Cells is nil, so there is no data; pass rx.Const(rows) or a getter")
 	}
 	rows := o.Cells(rx.Untracked())
 	width := 0

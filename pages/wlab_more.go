@@ -248,7 +248,7 @@ func navRailLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Groups", "[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Route: \"/controls\"}},\n\t}}")
+			g.add("Groups", "[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}},\n\t}}")
 			g.add("Value", "current // *rx.Signal[string], the item's ID")
 			g.yes("collapsible", "Collapsible")
 			g.add("Collapsed", "narrow // *rx.Signal[bool]")

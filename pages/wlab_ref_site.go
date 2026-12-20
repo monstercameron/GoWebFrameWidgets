@@ -7,13 +7,12 @@ const bodyFn = "func(context.Context) h.Node"
 var siteRef = map[string][]refRow{
 	"navbar": {
 		{"Brand", "kit.Text", "none", "The name beside the mark.", ""},
-		{"BrandRoute", "string", `"/"`, "Where the brand goes in this app.", ""},
-		{"BrandHref", "string", `""`, "A plain address instead of BrandRoute.", ""},
+		{"BrandHref", "string", `"/"`, "Where the brand goes: a path in this app or a full URL.", ""},
 		{"Mark", bodyFn, "a dial gauge", "Your own logo.", ""},
 		{"NoMark", "bool", "false", "Leaves out the mark.", ""},
 		{"Version", "kit.Text", "none", "A small version label after the brand.", ""},
 		{"Label", "kit.Text", `"Primary"`, "Names the navigation landmark.", ""},
-		{"Links", "[]widgets.NavLink", "none", "ID, Label, Route, Href, Current, External, OnClick.", ""},
+		{"Links", "[]widgets.NavLink", "none", "ID, Label, Href (a path in this app or a full URL), Current, External, OnClick.", ""},
 		{"Trailing", bodyFn, "nil", "What sits at the end, such as a ModeToggle.", "trailing"},
 		{"Sticky", "bool", "false", "Stays at the top while the page scrolls.", ""},
 	},
@@ -199,7 +198,7 @@ var siteRef = map[string][]refRow{
 	},
 	"navrail": {
 		{"Label", "kit.Text", `"Side navigation"`, "Names the landmark.", ""},
-		{"Groups", "[]widgets.NavGroup", "none", "Label and Items; an item has ID, Label, Icon, Route, Href, Badge, Disabled, OnClick.", ""},
+		{"Groups", "[]widgets.NavGroup", "none", "Label and Items; an item has ID, Label, Icon, Href (a path in this app or a full URL), Badge, Disabled, OnClick.", ""},
 		{"Value", "*rx.Signal[string]", "nil (kept inside)", "The current item's ID.", ""},
 		{"Collapsible", "bool", "false", "Adds a button that narrows the rail to its icons.", ""},
 		{"Collapsed", "*rx.Signal[bool]", "nil (kept inside)", "Narrow while true.", ""},

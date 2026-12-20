@@ -1,8 +1,6 @@
 package charts
 
 import (
-	"github.com/monstercameron/GoWebFrameWerks/rx"
-
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -20,20 +18,6 @@ type Series struct {
 type Values struct {
 	Name   kit.Text
 	Values []float64
-}
-
-// Const wraps data that never changes as a getter, for the common case of a
-// chart over fixed data.
-func Const[T any](v T) rx.Getter[T] { return func(*rx.Track) T { return v } }
-
-// Labels turns plain strings into the kit.Text labels the categorical charts
-// take. They are literals, so they are not translated.
-func Labels(s ...string) []kit.Text {
-	out := make([]kit.Text, len(s))
-	for i, v := range s {
-		out[i] = kit.Lit(v)
-	}
-	return out
 }
 
 // Domain fixes the range of an axis. The zero Domain lets the data decide.

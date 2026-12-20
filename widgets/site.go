@@ -24,9 +24,8 @@ import (
 type NavLink struct {
 	ID       string
 	Label    kit.Text
-	Route    string          // a page of this app; current while the router is exactly there
-	Href     string          // a plain address, for links to other sites
-	Current  rx.Getter[bool] // marks a plain link as the current page
+	Href     string          // a path in this app or a full URL; a path is current while the router is exactly there
+	Current  rx.Getter[bool] // overrides that: marks the link as the current page
 	External bool            // opens in a new tab
 	OnClick  func()
 }
@@ -34,16 +33,15 @@ type NavLink struct {
 // NavBarOpts parameterises NavBar.
 type NavBarOpts struct {
 	kit.Common
-	Brand      kit.Text
-	BrandRoute string                       // where the brand goes in this app; "/" when unset
-	BrandHref  string                       // a plain address instead
-	Mark       func(context.Context) h.Node // the logo; a dial gauge when nil
-	NoMark     bool
-	Version    kit.Text
-	Label      kit.Text // the name of the navigation landmark; "Primary" when unset
-	Links      []NavLink
-	Trailing   func(context.Context) h.Node // what sits at the end, such as a ModeToggle
-	Sticky     bool                         // stays at the top while the page scrolls
+	Brand     kit.Text
+	BrandHref string                       // where the brand goes: a path or a full URL; "/" when unset
+	Mark      func(context.Context) h.Node // the logo; a dial gauge when nil
+	NoMark    bool
+	Version   kit.Text
+	Label     kit.Text // the name of the navigation landmark; "Primary" when unset
+	Links     []NavLink
+	Trailing  func(context.Context) h.Node // what sits at the end, such as a ModeToggle
+	Sticky    bool                         // stays at the top while the page scrolls
 }
 
 var (
@@ -116,17 +114,14 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			if l.Label.Zero() {
 				p = append(p, "Links["+strconv.Itoa(i)+"] has no Label")
 			}
-			if l.Route == "" && l.Href == "" && l.OnClick == nil {
-				p = append(p, "Links["+strconv.Itoa(i)+"] has no Route or Href")
+			if l.Href == "" && l.OnClick == nil {
+				p = append(p, "Links["+strconv.Itoa(i)+"] has no Href or OnClick")
 			}
 		}
 		warn("NavBar", o.Common, append(p, duplicated("NavLink", ids)...))
 	}
 	id := o.ElementID(ctx, "navbar")
-	home := o.BrandRoute
-	if home == "" && o.BrandHref == "" {
-		home = "/"
-	}
+	home := cmp.Or(o.BrandHref, "/")
 	brand := []h.Item{navBarBrand.Sheet(), kit.Msg("wg.home").Attr(ctx, "aria-label")}
 	if !o.AriaLabel.Zero() {
 		brand = []h.Item{navBarBrand.Sheet(), o.AriaLabel.Attr(ctx, "aria-label")}
@@ -139,12 +134,7 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 		}
 	}
 	brand = append(brand, o.Brand.Node(ctx), text(ctx, o.Version, "span", navBarVer.Sheet()))
-	var logo h.Node
-	if home != "" {
-		logo = router.Link(home, brand...)
-	} else {
-		logo = h.A(append(brand, h.Href(o.BrandHref))...)
-	}
+	logo := router.Link(home, brand...)
 	name := o.Label
 	if name.Zero() {
 		name = kit.Msg("wg.nav.primary")
@@ -160,17 +150,23 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 		}
 		if l.Current != nil {
 			cur := l.Current
+			rc := router.From(ctx)
 			a = append(a, h.BindAttr("aria-current", func(t *rx.Track) string {
+				// Reading the path re-runs this after the router's own mark when
+				// the page changes, so Current has the last word.
+				if rc != nil {
+					rc.Path(t)
+				}
 				if cur(t) {
 					return "page"
 				}
 				return ""
 			}))
 		}
-		if l.Route != "" {
-			links = append(links, router.Link(l.Route, a...))
+		if l.Href == "" {
+			links = append(links, h.A(a...))
 		} else {
-			links = append(links, h.A(append(a, h.Href(l.Href))...))
+			links = append(links, router.Link(l.Href, a...))
 		}
 	}
 	inner := []h.Item{navBarInner.Sheet(), logo, h.Span(navBarGap.Sheet(), h.Aria("hidden", "true")), h.Nav(links...)}
@@ -195,8 +191,7 @@ type FooterCell struct {
 // FooterLink is a link in a footer.
 type FooterLink struct {
 	Label    kit.Text
-	Href     string
-	Route    string
+	Href     string // a path in this app or a full URL
 	External bool
 }
 
@@ -257,7 +252,7 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 		if len(c.Links) > 0 {
 			list := []h.Item{footLinks.Sheet(), footValue.Sheet()}
 			for _, l := range c.Links {
-				list = append(list, h.Li(kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size}, Label: l.Label, Href: cmp.Or(l.Route, l.Href), External: l.External})))
+				list = append(list, h.Li(kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size}, Label: l.Label, Href: l.Href, External: l.External})))
 			}
 			cell = append(cell, h.Ul(list...))
 		}
