@@ -7,6 +7,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -65,7 +66,7 @@ var (
 	// The sidebar sticks under the top bar and scrolls on its own.
 	side = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("position: sticky; top: calc(var(--fw-size-bar) + var(--fw-space-md)); max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar) - var(--fw-space-lg)); overflow-y: auto; display: flex; flex-direction: column; gap: var(--fw-space-lg); min-width: 0; padding-inline-end: var(--fw-space-xs)",
-			css.Media(ds.BelowLG, ds.Decl("position: static; max-height: none; overflow: visible; padding-inline-end: 0")...),
+			css.Media(ds.BelowLG, ds.Decl("display: contents")...),
 			css.Media(ds.Short, ds.Decl("position: static; max-height: none; overflow: visible")...))
 	}}
 	sideBlock = ds.Lazy{Build: func() css.Sheet {
@@ -98,7 +99,10 @@ var (
 		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-section); min-width: 0")
 	}}
 	ctlSect = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; scroll-margin-top: calc(var(--fw-size-bar) + var(--fw-space-md))")
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0; scroll-margin-top: calc(var(--fw-size-bar) + var(--fw-space-md))",
+			css.Media(ds.BelowLG, ds.Decl("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-size-browse) + var(--fw-space-md))")...),
+			css.Media(ds.BelowMD, ds.Decl("scroll-margin-top: calc(var(--fw-size-browse) + var(--fw-space-md))")...),
+			css.Media(ds.Short, ds.Decl("scroll-margin-top: var(--fw-space-md)")...))
 	}}
 	ctlHead = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fw-space-xs) var(--fw-space-md); padding-bottom: var(--fw-space-xs); border-bottom: var(--fw-line-rule)")
@@ -120,27 +124,9 @@ var (
 func ControlsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 	toasts, copy := copier(ctx)
 	theme := newThemeLab()
-	labs := controlLabs()
-	refs := make([]h.ElRef, len(labs))
-
-	entries := make([]h.Item, 0, len(labs)+1)
-	entries = append(entries, index.Sheet())
-	sections := make([]h.Item, 0, len(labs)+1)
-	sections = append(sections, controls.Sheet())
-	for i, l := range labs {
-		ref := &refs[i]
-		ctor := constructor(l)
-		entries = append(entries, h.Li(indexItem.Sheet(),
-			h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
-				h.Span(indexName.Sheet(), h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(ctor)))))
-		title := "control-" + l.id + "-title"
-		sections = append(sections, h.Section(ctlSect.Sheet(), h.ID("control-"+l.id), h.Aria("labelledby", title), h.Ref(ref),
-			h.Div(ctlHead.Sheet(),
-				h.H2(ctlTitle.Sheet(), h.ID(title), h.T(l.name)),
-				h.Code(ctlSig.Sheet(), h.T(ctor+"(ctx, "+ctor+"Opts{…}) h.Node")),
-				h.Span(ctlParams.Sheet(), h.Span(kit.Msg("ctl.params").Node(ctx)), h.Span(ds.TNum, h.T(strconv.Itoa(len(l.params)))))),
-			l.form(ctx, func(*rx.Track) bool { return true }, copy)))
-	}
+	labs := withKinds(controlLabs(), controlKindOf)
+	b := newBrowse(ctx, router.From(ctx), browseSpec{prefix: "ctl", section: "control", kinds: controlKinds, ctor: constructor,
+		sig: func(ctor string, _ *lab) string { return ctor + "(ctx, " + ctor + "Opts{…}) h.Node" }}, labs)
 
 	items := []h.Item{ctlPage.Sheet()}
 	items = append(items, theme.props(mode)...)
@@ -156,14 +142,16 @@ func ControlsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 			stats(ctx, len(labs))),
 		h.Div(bench.Sheet(),
 			h.Aside(side.Sheet(), kit.Msg("ctl.side").Attr(ctx, "aria-label"),
+				b.searchBlock(ctx),
+				b.filterBlock(ctx),
 				h.Section(sideBlock.Sheet(), h.Aria("labelledby", "theme-title"),
 					h.H2(sideTitle.Sheet(), h.ID("theme-title"), kit.Msg("theme.title").Node(ctx)),
 					h.P(sideNote.Sheet(), kit.Msg("theme.note").Node(ctx)),
 					theme.form(ctx, copy)),
 				h.Nav(sideBlock.Sheet(), h.Aria("labelledby", "index-title"),
 					h.H2(sideTitle.Sheet(), h.ID("index-title"), kit.Msg("ctl.index").Node(ctx)),
-					h.Ul(entries...))),
-			h.Div(sections...)),
+					b.index(ctx))),
+			b.sections(ctx, copy)),
 		toasts)
 	return h.Main(items...)
 }

@@ -5,6 +5,7 @@ package pages
 import (
 	"context"
 	"github.com/monstercameron/GoWebFrameWerks/css"
+	"slices"
 	"strconv"
 	"time"
 
@@ -272,6 +273,9 @@ func statGridLab() *lab {
 		content("label", "Label", "Library"),
 		choose("count", "Items", "4", "2", "3", "4", "8"),
 		choose("columns", "Columns", "0", "0", "2", "3", "4"),
+		toggle("strip", "Strip", false),
+		toggle("lamp", "Kind and lamp", false),
+		toggle("note", "Note", false),
 	}
 	return widgetLab("data", "statgrid", "StatGrid", events(params),
 		func(ctx context.Context, l *lab) h.Node {
@@ -279,14 +283,53 @@ func statGridLab() *lab {
 				{Label: kit.Lit("Controls"), Value: kit.Lit("17")}, {Label: kit.Lit("Widgets"), Value: kit.Lit("57")}, {Label: kit.Lit("Tokens"), Value: kit.Lit("210")},
 				{Label: kit.Lit("Bundle"), Value: kit.Lit("412"), Unit: kit.Lit("KB")}, {Label: kit.Lit("Modes"), Value: kit.Lit("3")}, {Label: kit.Lit("Languages"), Value: kit.Lit("3")},
 				{Label: kit.Lit("Charts"), Value: kit.Lit("12")}, {Label: kit.Lit("Tests"), Value: kit.Lit("900")}}
-			return wide(widgets.StatGrid(ctx, widgets.StatGridOpts{Common: demo(l), Label: l.text("label"), Items: all[:l.num("count")], Columns: l.num("columns")}))
+			items := slices.Clone(all[:l.num("count")])
+			for i := range items {
+				if l.b("lamp") {
+					items[i].Kind, items[i].Lamp = kit.Lit("count"), true
+				}
+				if l.b("note") {
+					items[i].Note = kit.Lit("in this release")
+				}
+			}
+			return wide(widgets.StatGrid(ctx, widgets.StatGridOpts{Common: demo(l), Label: l.text("label"), Items: items, Columns: l.num("columns"), Strip: l.b("strip")}))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Items", "[]widgets.StatItem{\n\t\t{Label: kit.Lit(\"Controls\"), Value: kit.Lit(\"17\")},\n\t\t{Label: kit.Lit(\"Bundle\"), Value: kit.Lit(\"412\"), Unit: kit.Lit(\"KB\")},\n\t}")
+			extra := ""
+			if g.has("lamp") {
+				extra += `, Kind: kit.Lit("count"), Lamp: true`
+			}
+			if g.has("note") {
+				extra += `, Note: kit.Lit("in this release")`
+			}
+			g.add("Items", "[]widgets.StatItem{\n\t\t{Label: kit.Lit(\"Controls\"), Value: kit.Lit(\"17\")"+extra+"},\n\t\t{Label: kit.Lit(\"Bundle\"), Value: kit.Lit(\"412\"), Unit: kit.Lit(\"KB\")"+extra+"},\n\t}")
 			g.number("columns", "Columns", "0")
+			g.yes("strip", "Strip")
 			return g.call("StatGrid", "StatGridOpts")
+		})
+}
+
+func indexListLab() *lab {
+	params := []*param{
+		content("label", "Label", "Demos"),
+		choose("count", "Items", "3", "2", "3", "4"),
+	}
+	return widgetLab("data", "indexlist", "IndexList", events(params),
+		func(ctx context.Context, l *lab) h.Node {
+			all := []widgets.IndexItem{
+				{Number: kit.Lit("01"), Title: kit.Lit("Counter"), Text: kit.Lit("A signal written straight to the node that reads it."), Tags: []string{"rx", "h"}, Href: "#/demos/01"},
+				{Number: kit.Lit("02"), Title: kit.Lit("Todo"), Text: kit.Lit("Keyed lists that move rows instead of rebuilding them."), Tags: []string{"rx", "h.For"}, Href: "#/demos/02"},
+				{Number: kit.Lit("03"), Title: kit.Lit("Forms"), Text: kit.Lit("Typed validation with errors beside the field."), Tags: []string{"validate"}, Href: "#/demos/03"},
+				{Number: kit.Lit("04"), Title: kit.Lit("Router"), Text: kit.Lit("Nested layouts, guards and loaders."), Tags: []string{"router"}, Href: "#/demos/04"}}
+			return wide(widgets.IndexList(ctx, widgets.IndexListOpts{Common: demo(l), Label: l.text("label"), Items: all[:l.num("count")]}))
+		},
+		func(t *rx.Track, l *lab) string {
+			g := sourceFor(t, l)
+			g.str("label", "Label")
+			g.add("Items", "[]widgets.IndexItem{\n\t\t{Number: kit.Lit(\"01\"), Title: kit.Lit(\"Counter\"), Text: kit.Lit(\"A signal written to the node.\"), Tags: []string{\"rx\"}, Href: \"#/demos/01\"},\n\t}")
+			return g.call("IndexList", "IndexListOpts")
 		})
 }
 

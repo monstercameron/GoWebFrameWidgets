@@ -27,7 +27,7 @@ var optsTypes = map[string]any{
 	"table": widgets.TableOpts[reading]{}, "stat": widgets.StatOpts{}, "descriptions": widgets.DescriptionsOpts{}, "timeline": widgets.TimelineOpts{},
 	"panel": widgets.PanelOpts{}, "splitpane": widgets.SplitOpts{}, "accordion": widgets.AccordionOpts{},
 	"datatable": widgets.DataTableOpts[reading]{}, "list": widgets.ListOpts{}, "card": widgets.CardOpts{}, "featuregrid": widgets.FeatureGridOpts{},
-	"callout": widgets.CalloutOpts{}, "banner": widgets.BannerOpts{}, "statgrid": widgets.StatGridOpts{}, "carousel": widgets.CarouselOpts{},
+	"callout": widgets.CalloutOpts{}, "banner": widgets.BannerOpts{}, "statgrid": widgets.StatGridOpts{}, "indexlist": widgets.IndexListOpts{}, "carousel": widgets.CarouselOpts{},
 	"hovercard": widgets.HoverCardOpts{}, "filedrop": widgets.FileDropOpts{}, "daterange": widgets.DateRangePickerOpts{}, "modetoggle": widgets.ModeToggleOpts{},
 	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "navbar": widgets.NavBarOpts{},
 	"navrail": widgets.NavRailOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},

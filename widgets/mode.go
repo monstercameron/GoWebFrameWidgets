@@ -25,6 +25,7 @@ type ModeToggleOpts struct {
 	StorageKey string   // where the choice is kept; DefaultModeKey when unset
 	Segmented  bool     // every mode as a button of its own instead of one button that cycles
 	IconOnly   bool     // the button shows only its icon
+	Bar        bool     // the quiet outlined button of a top bar, with a drawn half-disc for its icon
 	OnChange   func(mode string)
 }
 
@@ -102,6 +103,19 @@ func (m *ModeToggle) after(cur string) string {
 	return m.modes[(slices.Index(m.modes, cur)+1)%len(m.modes)]
 }
 
+var modeBar = ds.Lazy{Build: func() css.Sheet {
+	return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-icon); height: var(--fw-size-bar-button); padding: var(--fw-pad-bar-button); font-family: var(--fw-font-body); font-size: var(--fw-text-md); font-weight: var(--fw-weight-medium); line-height: inherit; background: transparent; color: var(--fw-fg-soft); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-control)",
+		ds.Hover("border-color: var(--fw-border-strong); color: var(--fw-fg)"), ds.FocusRing)
+}}
+
+// modeIcon is the half-filled disc of the bar button.
+func modeIcon() h.Node {
+	at := func(k, v string) h.Item { return h.Attr(k, v) }
+	return h.Svg(at("viewBox", "0 0 16 16"), at("width", "14"), at("height", "14"), h.Aria("hidden", "true"),
+		h.Circle(at("cx", "8"), at("cy", "8"), at("r", "6.5"), at("fill", "none"), at("stroke", "currentColor"), at("stroke-width", "1.5")),
+		h.Path(at("d", "M8 1.5a6.5 6.5 0 0 1 0 13z"), at("fill", "currentColor")))
+}
+
 var modeGroup = ds.Lazy{Build: func() css.Sheet {
 	return sized("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)")
 }}
@@ -140,6 +154,10 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 		label = kit.Fn(switchTo)
 	}
 	attrs := append([]h.Item{h.TestID("mode-toggle"), h.BindAttr("data-mode", m.Mode())}, o.Attrs...)
+	if o.Bar {
+		bar := append([]h.Item{modeBar.Sheet(), h.ID(id), h.Type("button"), kit.Fn(switchTo).Attr(ctx, "aria-label"), h.Click(m.Next), modeIcon(), h.Span(h.Text(next))}, attrs...)
+		return o.Themed(h.Span(modeGroup.Sheet(), h.Button(bar...)), false)
+	}
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Attrs: attrs},
 		Label: label, Icon: "◐", IconOnly: o.IconOnly, Variant: kit.Secondary, OnClick: m.Next})
 	return o.Themed(h.Span(modeGroup.Sheet(), button), false)

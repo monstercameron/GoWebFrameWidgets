@@ -253,7 +253,7 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 		section("tok.type", valueRows([]string{"--fw-text-"}, textPrev)),
 		section("tok.weight", valueRows([]string{"--fw-weight-"}, weightPrev), valueRows([]string{"--fw-leading-", "--fw-tracking-"}, nil)),
 		section("tok.sizing", valueRows([]string{"--fw-control-", "--fw-check-", "--fw-switch-"}, barPrev)),
-		section("tok.state", valueRows([]string{"--fw-border-width"}, borderPrev), valueRows([]string{"--fw-focus-", "--fw-opacity-", "--fw-filter-"}, nil)),
+		section("tok.state", valueRows([]string{"--fw-border-width"}, borderPrev), valueRows([]string{"--fw-focus-", "--fw-opacity-", "--fw-filter-", "--fw-onblock-"}, nil)),
 		section("tok.lines", valueRows([]string{"--fw-line-"}, linePrev)),
 		section("tok.pad", valueRows([]string{"--fw-pad-"}, padPrev)),
 		section("tok.durations", playBtn("tok-play-durations"), valueRows([]string{"--fw-duration-"}, durationPrev)),

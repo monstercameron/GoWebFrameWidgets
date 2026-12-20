@@ -16,6 +16,8 @@ type LinkOpts struct {
 	Label    Text
 	Href     string // a path in this app, or a full URL
 	External bool   // opens in a new tab, with a spoken and a drawn hint
+	Inherit  bool   // takes the type size of the text around it
+	NoMark   bool   // External without the drawn arrow; the spoken hint stays
 	Quiet    bool   // underlined only on hover and focus, for links inside a menu or a list
 	OnClick  func() // runs before the link is followed
 }
@@ -33,6 +35,9 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	if o.Quiet {
 		items = append(items, h.Attr("data-quiet", "true"))
 	}
+	if o.Inherit {
+		items = append(items, h.Attr("data-inherit", "true"))
+	}
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
@@ -47,7 +52,10 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	body := []h.Item{h.Span(cText.Sheet(), o.Label.Node(ctx))}
 	if o.External {
 		items = append(items, h.Target("_blank"), h.Rel("noopener noreferrer"))
-		body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")), h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
+		if !o.NoMark {
+			body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")))
+		}
+		body = append(body, h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
 	}
 	if o.Href == "" {
 		// Without a destination an anchor is not a link, so it is a plain span.
@@ -65,6 +73,7 @@ var (
 		return csx("display: inline; min-width: 0; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); text-decoration: underline; text-decoration-color: var(--fw-steel); text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); border-radius: var(--fw-radius-sm); cursor: pointer; transition: var(--fw-transition-color)",
 			ds.Hover("color: var(--fw-blue); text-decoration-color: var(--fw-blue)"), ds.FocusRing,
 			ds.Attr(`[data-quiet="true"]`, "text-decoration-color: transparent; color: inherit"),
+			ds.Attr(`[data-inherit="true"]`, "font-size: inherit; min-height: 0"),
 			css.AttrSel(`[data-quiet="true"]`, css.Hover(ds.Decl("text-decoration-color: currentColor")...)),
 			ds.Attr(`[aria-current="page"]`, "font-weight: var(--fw-weight-bold)"),
 			ds.Attr(`[data-disabled="true"]`, "opacity: var(--fw-opacity-disabled); cursor: not-allowed; text-decoration: none; pointer-events: none"),

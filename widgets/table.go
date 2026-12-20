@@ -37,7 +37,26 @@ type Column[T any] struct {
 	Numeric  bool             // tabular figures, aligned to the end
 	Align    Align
 	Facet    bool // DataTable offers a filter of this column's values
+
+	RowHeader bool // the cells are row headings (th scope="row")
+	Look      Look // how a ruled table draws the cells
+	NoWrap    bool // the text stays on one line
 }
+
+// Look is how the cells of a column are drawn in a ruled table.
+type Look string
+
+// The looks of a ruled table's cells.
+const (
+	LookText   Look = ""
+	LookFigure Look = "figure" // a large result figure in the display face
+	LookSoft   Look = "soft"   // quieter text
+	LookIndex  Look = "index"  // a muted row number, left out when the rows are stacked
+	LookCode   Look = "code"   // a name in the code face
+	LookNumber Look = "number" // a measurement, in the display face with tabular figures
+	LookStrong Look = "strong" // a heavier measurement
+	LookKey    Look = "key"    // a heavy row heading in a wide first column
+)
 
 // SelectMode is whether rows can be chosen.
 type SelectMode string
@@ -67,6 +86,8 @@ type TableOpts[T any] struct {
 	Striped    bool
 	Sticky     bool // cap the height and keep the headings in view
 	Stack      bool // on phones each row becomes a record, with the column titles beside the values
+	NoHead     bool // the column headings are read by screen readers but not drawn
+	Ruled      bool // the inspection-report look: a rule above, no frame, quiet headings and hairlines between rows; stacked rows are plain records without column titles
 	Empty      kit.Text
 	Loading    rx.Getter[bool]
 	OnSort     func(column string, descending bool)
@@ -76,14 +97,18 @@ type TableOpts[T any] struct {
 }
 
 var (
+	tableCode = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-family: var(--fw-font-code); font-size: var(--fw-text-sm)") }}
 	tableWrap = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("position: relative; max-width: 100%; overflow-x: auto; border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)",
+			ds.Attr(`[data-ruled="true"]`, "border: none; border-top: var(--fw-line-rule); border-radius: 0"),
 			ds.Attr(`[data-sticky="true"]`, "max-height: var(--fw-size-table); overflow-y: auto"))
 	}}
 	tableStyle = ds.Lazy{Build: func() css.Sheet {
 		return sized("width: 100%; border-collapse: collapse; font-size: var(--c-text); color: var(--fw-fg); --w-cell: var(--fw-space-sm)",
 			ds.Attr(`[data-dense="true"]`, "--w-cell: var(--fw-space-2xs)"),
-			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
+			ds.Attr(`[data-ruled="true"]`, "font-size: var(--fw-text-md); font-variant-numeric: tabular-nums"),
+			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)),
+			css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, ds.Decl("display: block")...)))
 	}}
 	tableCaption = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("padding: var(--fw-space-xs) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)")
@@ -92,24 +117,38 @@ var (
 	tableTh      = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("position: relative; padding: var(--w-cell) var(--fw-space-sm); text-align: start; font-weight: var(--fw-weight-semibold); white-space: nowrap; background: var(--fw-surface-alt); border-bottom: var(--fw-line-default)",
 			ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
+			ds.Attr(`[data-ruled="true"]`, "padding: var(--fw-pad-head-ruled); font-size: var(--fw-text-sm); color: var(--fw-muted); background: transparent; border-bottom: var(--fw-line-default)"),
 			ds.Attr(`[data-sticky="true"]`, "position: sticky; top: 0; z-index: var(--fw-z-raised)"))
 	}}
 	tableTd = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("padding: var(--w-cell) var(--fw-space-sm); text-align: start; vertical-align: middle; border-bottom: var(--fw-line-subtle)",
+			ds.Attr(`[data-ruled="true"]`, "padding: var(--fw-pad-cell-ruled); vertical-align: top"),
+			ds.Attr(`[data-nowrap="true"]`, "white-space: nowrap"),
+			ds.Attr(`[data-rowhead="true"]`, "font-weight: var(--fw-weight-medium)"),
+			ds.Attr(`[data-look="figure"]`, "font-family: var(--fw-font-display); font-size: var(--fw-text-result); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-tight); letter-spacing: var(--fw-tracking-numeric); white-space: nowrap"),
+			ds.Attr(`[data-look="soft"]`, "color: var(--fw-fg-soft)"),
+			ds.Attr(`[data-look="index"]`, "font-family: var(--fw-font-display); font-size: var(--fw-text-body); letter-spacing: var(--fw-tracking-numeric); color: var(--fw-muted)"),
+			ds.Attr(`[data-look="number"]`, "font-family: var(--fw-font-display); letter-spacing: var(--fw-tracking-numeric)"),
+			ds.Attr(`[data-look="strong"]`, "font-family: var(--fw-font-display); letter-spacing: var(--fw-tracking-numeric); font-weight: var(--fw-weight-semibold)"),
+			ds.Attr(`[data-look="key"]`, "font-weight: var(--fw-weight-semibold)"),
+			css.Media(atLeast("--fw-bp-key"), css.AttrSel(`[data-look="key"]`, ds.Decl("width: var(--fw-size-col-key)")...)),
+			css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, ds.Decl("display: block; padding: var(--fw-pad-record-cell); border-bottom: none; width: auto")...)),
+			css.Media(below("--fw-bp-record"), css.AttrSel(`[data-look="index"]`, ds.Decl("display: none")...)),
 			ds.Attr(`[data-align="center"]`, "text-align: center"), ds.Attr(`[data-align="end"]`, "text-align: end"),
 			ds.Attr(`[data-numeric="true"]`, "font-variant-numeric: tabular-nums"),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: flex; justify-content: space-between; gap: var(--fw-space-sm); border-bottom: none; padding-block: var(--fw-space-2xs); text-align: end")...)),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, css.Before(ds.Decl("content: attr(data-label); font-weight: var(--fw-weight-semibold); color: var(--fw-muted); text-align: start")...))))
 	}}
 	tableHead = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.SrOnly)))
+		return ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.SrOnly)), css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, ds.SrOnly)))
 	}}
 	tableGroup = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)))
+		return ds.SX("", css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block")...)), css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, ds.Decl("display: block")...)))
 	}}
 	tableRow = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("transition: var(--fw-transition-fill)",
 			css.Media(ds.BelowMD, css.AttrSel(`[data-stack="true"]`, ds.Decl("display: block; padding-block: var(--fw-space-sm); border-bottom: var(--fw-line-subtle)")...)),
+			css.Media(below("--fw-bp-record"), css.AttrSel(`[data-stack="record"]`, ds.Decl("display: block; padding-block: var(--fw-pad-record); border-bottom: var(--fw-line-subtle)")...)),
 			ds.Attr(`[data-clickable="true"]`, "cursor: pointer"),
 			ds.Attr(`[data-stripe="true"]`, "background: var(--fw-surface)"),
 			ds.Hover("background: var(--fw-subtle-hover)"),
@@ -126,6 +165,14 @@ var (
 		return ds.SX("padding: var(--fw-space-lg); text-align: center; color: var(--fw-muted)")
 	}}
 )
+
+// noHead hides a table's headings from the eye and keeps them for the ear.
+func noHead(hide bool) h.Item {
+	if hide {
+		return ds.SrOnly
+	}
+	return h.Fragment()
+}
 
 // compareText orders numbers by value and everything else by its letters,
 // ignoring case.
@@ -261,6 +308,10 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	// A stacked table is restyled, which can drop its table semantics in some
 	// browsers, so the roles are written out.
 	stack := strconv.FormatBool(o.Stack)
+	if o.Stack && o.Ruled {
+		stack = "record"
+	}
+	ruled := strconv.FormatBool(o.Ruled)
 	as := func(role string) h.Item {
 		if o.Stack {
 			return h.Role(role)
@@ -307,7 +358,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		if c.Numeric && align == AlignStart {
 			align = AlignEnd
 		}
-		th := []h.Item{tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky)}
+		th := []h.Item{tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky), h.Attr("data-ruled", ruled)}
 		if !c.Sortable {
 			head = append(head, h.Th(append(th, c.Title.Node(ctx))...))
 			continue
@@ -382,9 +433,18 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		}
 		for _, c := range o.Columns {
 			align := c.Align
-			td := []h.Item{tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack)}
-			if o.Stack {
+			td := []h.Item{tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
+			if o.Stack && !o.Ruled {
 				td = append(td, c.Title.Attr(ctx, "data-label"))
+			}
+			if c.NoWrap {
+				td = append(td, h.Attr("data-nowrap", "true"))
+			}
+			if c.Look != LookText {
+				td = append(td, h.Attr("data-look", string(c.Look)))
+			}
+			if c.RowHeader {
+				td = append(td, h.Attr("scope", "row"), h.Attr("data-rowhead", "true"))
 			}
 			if c.Numeric {
 				td = append(td, h.Attr("data-numeric", "true"))
@@ -396,10 +456,17 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 			switch {
 			case c.Cell != nil:
 				td = append(td, c.Cell(ctx, row))
+			case c.Value != nil && c.Look == LookCode:
+				// The name is code, so it is marked up as code; the cell keeps its own line.
+				td = append(td, h.Code(tableCode.Sheet(), h.T(c.Value(row))))
 			case c.Value != nil:
 				td = append(td, h.T(c.Value(row)))
 			}
-			tr = append(tr, h.Td(td...))
+			if c.RowHeader {
+				tr = append(tr, h.Th(td...))
+			} else {
+				tr = append(tr, h.Td(td...))
+			}
 		}
 		return h.Tr(tr...)
 	})
@@ -417,7 +484,7 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		})))
 	})
 
-	table := []h.Item{tableStyle.Sheet(), o.SizeAttr()}
+	table := []h.Item{tableStyle.Sheet(), o.SizeAttr(), h.Attr("data-ruled", ruled)}
 	if o.Dense {
 		table = append(table, h.Attr("data-dense", "true"))
 	}
@@ -427,8 +494,8 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 		table = append(table, name.Attr(ctx, "aria-label"))
 	}
 	table = append(table, h.Attr("data-stack", stack), as("table"), text(ctx, o.Title, "caption", tableCaption.Sheet()),
-		h.Thead(tableHead.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), h.Tr(head...)), h.Tbody(tableGroup.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), status, body))
-	wrap := []h.Item{tableWrap.Sheet(), h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky)}
+		h.Thead(tableHead.Sheet(), noHead(o.NoHead), h.Attr("data-stack", stack), as("rowgroup"), h.Tr(head...)), h.Tbody(tableGroup.Sheet(), h.Attr("data-stack", stack), as("rowgroup"), status, body))
+	wrap := []h.Item{tableWrap.Sheet(), h.Role("region"), h.TabIndex(0), h.Attr("data-sticky", sticky), h.Attr("data-ruled", ruled)}
 	if !name.Zero() {
 		wrap = append(wrap, name.Attr(ctx, "aria-label"))
 	}

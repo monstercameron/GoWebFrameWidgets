@@ -11,11 +11,20 @@ package ds
 
 const widgetsThemedTable = ``
 
-const widgetsFixedTable = `--fw-text-brand|1.3125rem
+const widgetsFixedTable = `--fw-text-body|1rem
+--fw-text-flow|initial
+--fw-pad-page-head|2rem
+--fw-space-foot|0.15rem
+--fw-pad-flat-fill|0.05rem
+--fw-pad-foot|0.6rem 0.75rem
+--fw-leading-spec|1.1
+--fw-text-brand|1.3125rem
 --fw-text-hero|clamp(2.75rem, 6.4vw, 4.75rem)
 --fw-text-spec|1.5rem
 --fw-text-figure|1.375rem
 --fw-leading-hero|0.98
+--fw-leading-page|1.02
+--fw-tracking-page|-0.01em
 --fw-leading-snug|1.1
 --fw-leading-body|1.55
 --fw-space-rule|1.25rem
@@ -24,6 +33,8 @@ const widgetsFixedTable = `--fw-text-brand|1.3125rem
 --fw-space-copy|1.25rem
 --fw-space-cell|0.75rem
 --fw-space-nav|1.5rem
+--fw-space-actions|0.5rem
+--fw-space-brand|0.6rem
 --fw-pad-nav-link|0.4rem 0.7rem
 --fw-pad-nav-link-slim|0.4rem 0.3rem
 --fw-pad-code|var(--fw-space-md)
@@ -42,6 +53,40 @@ const widgetsFixedTable = `--fw-text-brand|1.3125rem
 --fw-size-hovercard|20rem
 --fw-size-code|24rem
 --fw-gutter-site|clamp(1rem, 4vw, 2.5rem)
+--fw-size-lamp|0.5rem
+--fw-opacity-lamp|0.18
+--fw-scale-lamp|1.4
+--fw-duration-lamp|900ms
+--fw-cols-strip|repeat(3, minmax(0, 1fr)) minmax(0, 1.45fr)
+--fw-bp-strip|77.5rem
+--fw-pad-cell-ruled|0.5rem 0.6rem
+--fw-pad-head-ruled|0.55rem 0.6rem
+--fw-pad-record|0.8rem
+--fw-pad-record-cell|0.1rem 0
+--fw-text-result|1.5rem
+--fw-size-col-key|30%
+--fw-pad-nav-narrow|0.2rem 0.2rem 0.475rem
+--fw-bp-key|56.25rem
+--fw-bp-record|40rem
+--fw-radius-xs|2px
+--fw-cols-index|44px minmax(0, 1fr) minmax(0, 0.9fr)
+--fw-cols-index-narrow|36px minmax(0, 1fr)
+--fw-pad-index|0.85rem 0.25rem
+--fw-space-index|0.25rem 1.25rem
+--fw-pad-tag|0.08rem 0.4rem
+--fw-bp-index|45rem
+--fw-space-links|1.25rem
+--fw-space-icon|0.45rem
+--fw-size-bar-button|34px
+--fw-size-bar-icon|14px
+--fw-pad-bar-button|0 0.7rem
+--fw-space-note|0.5rem
+--fw-pad-strip|0.6rem
+--fw-space-strip|0.1rem
+--fw-onblock-rule|rgba(220, 227, 223, 0.35)
+--fw-onblock-hover|rgba(220, 227, 223, 0.08)
+--fw-space-install|0.35rem
+--fw-space-install-start|0.85rem
 --fw-cols-hero|minmax(0, 6fr) minmax(0, 5fr)
 --fw-cols-spec|minmax(0, 3fr) minmax(0, 9fr)
 --fw-cols-two|repeat(2, minmax(0, 1fr))

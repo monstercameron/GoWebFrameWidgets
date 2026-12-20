@@ -114,7 +114,7 @@ return h.Main(
 | Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `TagInput`, `FileDrop`, `CopyField`, `ModeToggle` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar` |
-| Data | `DataTable`, `Table`, `List`, `Stat`, `StatGrid`, `Descriptions`, `Timeline`, `CodeBlock` |
+| Data | `DataTable`, `Table`, `List`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock` |
 | Layout | `AppShell`, `Container`, `Stack`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -210,7 +210,7 @@ The full definition of done, including the browser checks, is in
 | [`widgets`](widgets) | The widget library: overlays, menus, navigation, feedback, data, layout and forms, built from `kit` and the framework's `a11y` models, animated through `anim`. |
 | [`pages`](pages) | The Design tokens page, the control lab and the widget lab, plus their message catalogue. |
 | [`ui`](ui) | The application: routes, the top bar (built from `kit`), the news ledger and the merged i18n bundle. |
-| [`version`](version) | The semantic version, `0.11.0`. |
+| [`version`](version) | The semantic version, `0.12.0`. |
 | `cmd/`, `assets.go` | The client and server entry points, the static-hosting client (`cmd/pages`) and the embedded `dist`. |
 
 Dependencies point one way: `ds` ← `kit` ← `widgets` ← `pages` ← `ui`.

@@ -104,6 +104,7 @@ type ButtonOpts struct {
 	Variant Variant
 	Shape   Shape
 	Block   bool // fill the container width
+	Flat    bool // the instrument-panel look: no shadow, and a hover that recolours the fill instead of brightening it
 
 	// Motion.
 	HoverFX HoverFX
@@ -143,14 +144,14 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if ds.Dev {
 		warn("Button", o.Common, o.Label, o.problems())
 	}
-	if o.Variant < Primary || o.Variant > Danger {
+	if o.Variant < Primary || o.Variant > Outline {
 		o.Variant = Primary
 	}
 	var ref h.ElRef
 	reduced := anim.MotionPreference(ctx)
 	confirming := rx.New(false)
 
-	items := []h.Item{btnSheets[o.Variant], o.SizeAttr(), h.Ref(&ref)}
+	items := []h.Item{btnSheet(o.Variant), o.SizeAttr(), h.Ref(&ref)}
 	id := o.ID
 	if id == "" && !o.Description.Zero() {
 		id = o.ElementID(ctx, "btn") // the description has to be referenced by id
@@ -172,6 +173,9 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	}
 	if o.Block {
 		items = append(items, h.Attr("data-block", "true"))
+	}
+	if o.Flat {
+		items = append(items, h.Attr("data-flat", "true"))
 	}
 	if o.Shortcut != "" {
 		items = append(items, h.Attr("aria-keyshortcuts", o.Shortcut))

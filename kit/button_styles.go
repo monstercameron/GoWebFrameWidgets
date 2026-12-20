@@ -19,6 +19,9 @@ func btnFX() []css.Rule {
 	squash := css.Active(ds.Decl("transform: scale(var(--fw-scale-squash-x), var(--fw-scale-squash-y)); box-shadow: var(--fw-shadow-inset)")...)
 	return []css.Rule{
 		ds.Touch(),
+		// A flat button is the compact kind, so it keeps its own height on a touch
+		// screen; it is still above the 24 px that WCAG 2.2 asks for.
+		ds.Attr(`[data-flat="true"]`, "box-shadow: none; min-height: 0"),
 		ds.Attr(`[data-shape="pill"]`, "border-radius: var(--fw-radius-full)"),
 		ds.Attr(`[data-shape="square"]`, "border-radius: 0"),
 		css.AttrSel(`[data-hover="lift"]`, lift),
@@ -47,3 +50,19 @@ var (
 		return ds.SX("padding: 0 var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); border: var(--fw-border-width) solid currentColor; border-radius: var(--fw-radius-sm); opacity: var(--fw-opacity-hint)")
 	}}
 )
+
+// btnSheet is the sheet of a button variant. It is built on first use, so an
+// application pays only for the variants it renders.
+func btnSheet(v Variant) css.Sheet {
+	switch v {
+	case Secondary:
+		return cBtnSecondary.Sheet()
+	case Ghost:
+		return cBtnGhost.Sheet()
+	case Danger:
+		return cBtnDanger.Sheet()
+	case Outline:
+		return cBtnOutline.Sheet()
+	}
+	return cBtnPrimary.Sheet()
+}

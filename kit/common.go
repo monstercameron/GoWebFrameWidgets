@@ -26,6 +26,7 @@ const (
 	Secondary
 	Ghost
 	Danger
+	Outline // a flat button with only an outline, for a second action beside a Primary one
 )
 
 // Common holds the parameters every control shares.

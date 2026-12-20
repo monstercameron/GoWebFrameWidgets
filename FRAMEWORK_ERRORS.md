@@ -224,3 +224,14 @@ v1.6.27) are gone with their workarounds.
   token has to be concatenated: `"(width < " + ds.Value(token) + ")"`.
 - **Workaround:** build the query string from the token value.
 - **Fixed by:** typed width conditions, such as `css.MaxWidth(value)`.
+
+## FW-023: a document key listener cannot tell whether a field has the focus
+
+- **Where:** `pages/browse.go`, the `/` key that focuses the search
+- **Problem:** `h.Shortcut` always calls `PreventDefault`, so a `/` typed into a
+  text field would be lost, and `h.Event` carries neither the target element nor
+  a way to read `document.activeElement` outside `js/wasm`.
+- **Workaround:** `h.DelegateDocument` with a `body:not(:has(input:focus, ...))`
+  selector, so the handler only runs while no field has the focus.
+- **Fixed by:** `Event.Target()` (tag name and editable flag), or an
+  `h.Shortcut` option that skips events from editable targets.

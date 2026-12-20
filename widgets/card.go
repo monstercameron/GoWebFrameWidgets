@@ -305,8 +305,11 @@ type StatItem struct {
 	Label kit.Text
 	Value kit.Text
 	Unit  kit.Text
-	Note  kit.Text // a caption under the value that says what it counts
-	Attrs []h.Item // extra attributes of the cell, such as a test id
+	Note  kit.Text        // a caption under the value that says what it counts
+	Attrs []h.Item        // extra attributes of the cell, such as a test id
+	Kind  kit.Text        // a line in the code face above the figure, such as the type of the thing measured
+	Lamp  bool            // a lamp beside Kind that flashes each time Value changes
+	Lit   rx.Getter[bool] // with Lamp: the lamp stays lit while this is true, instead of flashing
 }
 
 // StatGridOpts parameterises StatGrid.
@@ -314,7 +317,8 @@ type StatGridOpts struct {
 	kit.Common
 	Label   kit.Text // names the group for screen readers
 	Items   []StatItem
-	Columns int // 2 to 4; 4 when unset. Phones always use 2
+	Columns int  // 2 to 4; 4 when unset. Phones always use 2
+	Strip   bool // three equal cells and a wider last one, two columns under the strip width
 }
 
 var (
@@ -322,12 +326,16 @@ var (
 		return sized("display: grid; grid-template-columns: var(--fw-cols-stats); gap: var(--fw-border-width); margin: 0; padding: 0; min-width: 0; background: var(--fw-border); border: var(--fw-line-rule); font-size: var(--c-text); color: var(--fw-fg)",
 			ds.Attr(`[data-columns="2"]`, "grid-template-columns: var(--fw-cols-two)"),
 			ds.Attr(`[data-columns="3"]`, "grid-template-columns: var(--fw-cols-three)"),
-			// Phones always get two columns, whether Columns is 2, 3 or left at 4.
+			ds.Attr(`[data-strip="true"]`, "grid-template-columns: var(--fw-cols-strip)"),
+			css.Media(below("--fw-bp-strip"), css.AttrSel(`[data-strip="true"]`, ds.Decl("grid-template-columns: var(--fw-cols-stats-narrow)")...)),
+			// Phones always get two columns, whether Columns is 2, 3 or left at 4. A strip
+			// already drops to two columns below --fw-bp-strip, which is wider than a phone.
 			css.Media(ds.BelowMD, append(ds.Decl("grid-template-columns: var(--fw-cols-stats-narrow)"),
 				css.AttrSel(`[data-columns]`, ds.Decl("grid-template-columns: var(--fw-cols-stats-narrow)")...))...))
 	}}
 	statsCell = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--fw-space-2xs); min-width: 0; margin: 0; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg)")
+		return ds.SX("display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--fw-space-2xs); min-width: 0; margin: 0; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg)",
+			ds.Attr(`[data-strip="true"]`, "padding: var(--fw-pad-strip); gap: var(--fw-space-strip)"))
 	}}
 	statsValue = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-figure); font-weight: var(--fw-weight-semibold); line-height: var(--fw-leading-snug); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric); overflow-wrap: anywhere")
@@ -335,8 +343,39 @@ var (
 	statsNote = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: block; font-family: var(--fw-font-body); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-regular); letter-spacing: normal; color: var(--fw-muted)")
 	}}
-	statsLabel = ds.Lazy{Build: func() css.Sheet { return ds.SX("font-size: var(--fw-text-sm); color: var(--fw-muted)") }}
+	statsLabel = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("font-size: var(--fw-text-sm); color: var(--fw-muted)", ds.Attr(`[data-strip="true"]`, "font-size: var(--fw-text-md); color: var(--fw-fg-soft)"))
+	}}
+	statsHead = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--fw-muted)")
+	}}
+	statsLamp = ds.Lazy{Build: func() css.Sheet {
+		return ds.SX("display: inline-block; flex: none; width: var(--fw-size-lamp); height: var(--fw-size-lamp); border-radius: 50%; background: var(--fw-red); opacity: var(--fw-opacity-lamp); animation: fw-lamp-a var(--fw-duration-lamp) ease-out",
+			ds.Attr(`[data-alt="true"]`, "animation-name: fw-lamp-b"),
+			ds.Attr(`[data-lit="true"]`, "opacity: 1; animation: none"),
+			ds.Calm())
+	}}
 )
+
+// lamp is the lamp of a stat cell. It flashes when the value changes, by
+// alternating between two identical keyframes so nothing is remounted, or stays
+// lit while lit reports true.
+func lamp(ctx context.Context, value kit.Text, lit rx.Getter[bool]) h.Node {
+	if lit != nil {
+		return h.Span(statsLamp.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-lit", func(t *rx.Track) string { return strconv.FormatBool(lit(t)) }))
+	}
+	get := value.Getter(ctx)
+	prev, flips, first := "", 0, true
+	alt := rx.NewMemo(ctx, func(t *rx.Track) int {
+		v := get(t)
+		if !first && v != prev {
+			flips++
+		}
+		first, prev = false, v
+		return flips
+	})
+	return h.Span(statsLamp.Sheet(), h.Aria("hidden", "true"), h.BindAttr("data-alt", func(t *rx.Track) string { return strconv.FormatBool(alt.Get(t)%2 == 1) }))
+}
 
 // StatGrid is the stat strip: figures in cells on hairline gaps inside one
 // framed grid. The value reads under its label for assistive technology and
@@ -357,7 +396,7 @@ func StatGrid(ctx context.Context, o StatGridOpts) h.Node {
 	if o.Columns >= 2 && o.Columns <= 3 {
 		items = append(items, h.Attr("data-columns", strconv.Itoa(o.Columns)))
 	}
-	items = append(items, h.Role("group"))
+	items = append(items, h.Role("group"), h.Attr("data-strip", strconv.FormatBool(o.Strip)))
 	if !o.Label.Zero() && o.AriaLabel.Zero() {
 		items = append(items, o.Label.Attr(ctx, "aria-label"))
 	}
@@ -369,7 +408,17 @@ func StatGrid(ctx context.Context, o StatGridOpts) h.Node {
 		if !it.Note.Zero() {
 			value = append(value, h.Span(statsNote.Sheet(), it.Note.Node(ctx)))
 		}
-		items = append(items, h.Div(append([]h.Item{statsCell.Sheet()}, append(it.Attrs, h.Elem("dt", statsLabel.Sheet(), it.Label.Node(ctx)), h.Elem("dd", value...))...)...))
+		strip := h.Attr("data-strip", strconv.FormatBool(o.Strip))
+		cell := append([]h.Item{statsCell.Sheet(), strip}, it.Attrs...)
+		cell = append(cell, h.Elem("dt", statsLabel.Sheet(), strip, it.Label.Node(ctx)), h.Elem("dd", value...))
+		if !it.Kind.Zero() || it.Lamp {
+			head := []h.Item{statsHead.Sheet(), h.Span(it.Kind.Node(ctx))}
+			if it.Lamp {
+				head = append(head, lamp(ctx, it.Value, it.Lit))
+			}
+			cell = append(cell, h.Div(head...))
+		}
+		items = append(items, h.Div(cell...))
 	}
 	return o.Themed(h.Elem("dl", items...), true)
 }

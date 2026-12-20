@@ -43,7 +43,7 @@ func TestWidgetsPageShowsEveryWidget(t *testing.T) {
 			t.Errorf("%s: got data-hidden %q, want %q for the overlay category", l.id, v, want)
 		}
 	}
-	if !strings.Contains(dom.Text(), "Showing") {
+	if !strings.Contains(dom.Text(), "wb.shown") && !strings.Contains(dom.Text(), "shown") {
 		t.Error("the page does not say how many widgets it shows")
 	}
 }

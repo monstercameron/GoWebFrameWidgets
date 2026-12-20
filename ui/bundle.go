@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"maps"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
@@ -27,7 +28,9 @@ func newBundle() *i18n.Bundle {
 				msgs[k] = v
 			}
 		}
-		b.AddCatalog(code, i18n.Catalog{Messages: msgs, Plurals: kit.Plurals(code)})
+		plurals := kit.Plurals(code)
+		maps.Copy(plurals, pages.Plurals(code))
+		b.AddCatalog(code, i18n.Catalog{Messages: msgs, Plurals: plurals})
 	}
 	if ds.Dev {
 		for _, l := range supportedLocales {

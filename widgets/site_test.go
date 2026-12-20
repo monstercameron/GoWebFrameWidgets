@@ -201,3 +201,24 @@ func TestBelowIsARangeQuery(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestPageHeaderAndHeroTitlesAreLevelOneHeadings(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		node func(context.Context) h.Node
+	}{
+		{"page header", func(ctx context.Context) h.Node {
+			return PageHeader(ctx, PageHeaderOpts{Title: kit.Lit("Demos")})
+		}},
+		{"hero", func(ctx context.Context) h.Node {
+			return Hero(ctx, HeroOpts{Title: kit.Lit("Web apps")})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dom := testkit.Mount(t, tc.node)
+			if html := dom.HTML(); !strings.Contains(html, "<h1") {
+				t.Errorf("got %q, want an h1 for the page title", html)
+			}
+		})
+	}
+}

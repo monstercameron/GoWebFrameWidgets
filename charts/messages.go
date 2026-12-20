@@ -4,7 +4,11 @@ import "github.com/monstercameron/GoWebFrameWidgets/kit"
 
 // init lets the English text stand in for the chart strings when an application
 // has not merged Catalog into its bundle.
-func init() { kit.Fallback("ch.", Catalog) }
+func init() { kit.Fallback("ch.", func(string) map[string]string { return CatalogEN() }) }
+
+// CatalogEN returns only the English chart strings. An English-only program
+// that merges it instead of Catalog links no other locale's table.
+func CatalogEN() map[string]string { return messagesEN }
 
 // Catalog returns the chart strings for a locale. Merge it into the
 // application's i18n bundle.

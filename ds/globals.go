@@ -11,6 +11,13 @@ import (
 // it to app.WithGlobalCSS. Config.Globals is the same for a tuned design.
 func Globals() []css.GlobalRule { return Config{}.Globals() }
 
+// lamp is the flash of a StatGrid lamp: lit and enlarged, then settling dark.
+func lamp(name string) css.GlobalRule {
+	return css.Keyframes(name,
+		css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(1), css.Transform("scale(var(--fw-scale-lamp))")}},
+		css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-lamp")), css.Transform("scale(1)")}})
+}
+
 // keyframes returns the animations the --fw-anim-* tokens name.
 func keyframes() []css.GlobalRule {
 	return []css.GlobalRule{
@@ -31,6 +38,9 @@ func keyframes() []css.GlobalRule {
 			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(1)}},
 			css.KeyframeStop{Offset: "50%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-pulse"))}},
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(1)}}),
+		// Two identical keyframes: alternating the name replays the lamp on
+		// every change without remounting the element.
+		lamp("fw-lamp-a"), lamp("fw-lamp-b"),
 		css.Keyframes("fw-dot",
 			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-dot")), css.Transform("scale(var(--fw-scale-dot))")}},
 			css.KeyframeStop{Offset: "40%", Rules: []css.Rule{css.Opacity(1), css.Transform("scale(1)")}},

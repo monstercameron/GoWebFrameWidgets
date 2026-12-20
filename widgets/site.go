@@ -51,10 +51,10 @@ var (
 	}}
 	navBarInner = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; column-gap: var(--fw-space-nav); min-height: var(--fw-size-bar); min-width: 0; max-width: var(--fw-size-page-site); box-sizing: border-box; padding-inline: var(--fw-gutter-site)",
-			css.Media(belowSplit, ds.Decl("padding-top: var(--fw-space-sm)")...))
+			css.Media(belowSplit, ds.Decl("padding-top: var(--fw-space-brand)")...))
 	}}
 	navBarBrand = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-sm); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)", ds.FocusRing)
+		return ds.SX("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)", ds.FocusRing)
 	}}
 	navBarMark = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("flex: none; width: var(--fw-size-bar-mark); height: var(--fw-size-bar-mark)")
@@ -64,7 +64,7 @@ var (
 	}}
 	navBarLinks = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("display: flex; flex: 1; justify-content: flex-end; align-items: center; gap: var(--fw-space-2xs); min-width: 0",
-			css.Media(belowSplit, ds.Decl("order: 3; flex: none; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-space-xs)")...))
+			css.Media(belowSplit, ds.Decl("order: 3; flex: none; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-pad-nav-narrow)")...))
 	}}
 	// navBarGap pushes the actions to the end once the links have their own row.
 	navBarGap = ds.Lazy{Build: func() css.Sheet {
@@ -77,7 +77,7 @@ var (
 			ds.Attr(`[aria-current="page"]`, "color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"), ds.FocusRing, ds.Touch())
 	}}
 	navBarActions = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline-start: var(--fw-space-xs)")
+		return ds.SX("display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline-start: var(--fw-space-actions)")
 	}}
 )
 
@@ -193,6 +193,8 @@ type FooterLink struct {
 	Label    kit.Text
 	Href     string // a path in this app or a full URL
 	External bool
+	NoMark   bool     // External without the drawn arrow
+	Attrs    []h.Item // extra attributes, such as listeners
 }
 
 // FooterOpts parameterises Footer.
@@ -211,15 +213,17 @@ var (
 		return ds.SX("display: grid; grid-template-columns: var(--fw-cols-cells); gap: var(--fw-border-width); background: var(--fw-border); border: var(--fw-line-rule)")
 	}}
 	footCell = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; padding: var(--fw-space-sm) var(--fw-space-cell); background: var(--fw-bg); overflow-wrap: break-word",
+		return ds.SX("display: flex; flex-direction: column; gap: var(--fw-space-foot); min-width: 0; padding: var(--fw-pad-foot); background: var(--fw-bg); overflow-wrap: break-word",
 			css.Media(atLeast("--fw-bp-title"), css.AttrSel(`[data-wide="true"]`, ds.Decl("grid-column: span 2")...)))
 	}}
 	footLabel = ds.Lazy{Build: func() css.Sheet { return ds.SX("margin: 0; font-size: var(--fw-text-xs); color: var(--fw-muted)") }}
 	footValue = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("margin: 0; font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-medium); font-variant-numeric: tabular-nums; letter-spacing: var(--fw-tracking-numeric)")
 	}}
+	// footItem makes the link a flex item, so it is a block with its own line height.
+	footItem  = ds.Lazy{Build: func() css.Sheet { return ds.SX("display: flex") }}
 	footLinks = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs) var(--fw-space-md); margin: 0; padding: 0; list-style: none; font-family: var(--fw-font-body); font-weight: var(--fw-weight-regular)")
+		return ds.SX("display: flex; flex-wrap: wrap; gap: var(--fw-space-links); margin: 0; padding: 0; list-style: none; font-family: var(--fw-font-body); font-weight: var(--fw-weight-regular)")
 	}}
 )
 
@@ -252,7 +256,7 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 		if len(c.Links) > 0 {
 			list := []h.Item{footLinks.Sheet(), footValue.Sheet()}
 			for _, l := range c.Links {
-				list = append(list, h.Li(kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size}, Label: l.Label, Href: l.Href, External: l.External})))
+				list = append(list, h.Li(footItem.Sheet(), kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size, Attrs: l.Attrs}, Label: l.Label, Href: l.Href, External: l.External, NoMark: l.NoMark, Inherit: true})))
 			}
 			cell = append(cell, h.Ul(list...))
 		}
@@ -283,7 +287,7 @@ var (
 		return ds.SX("display: flex; flex: 1; align-items: flex-start; min-width: 0", css.Media(belowSplit, ds.Decl("flex-direction: column; align-items: stretch")...))
 	}}
 	shellMain = ds.Lazy{Build: func() css.Sheet {
-		return ds.SX("flex: 1; min-width: 0; padding-block: var(--fw-space-column); outline: none")
+		return ds.SX("flex: 1; min-width: 0; padding-block: var(--fw-space-column); outline: none; font-size: var(--fw-text-body)")
 	}}
 	shellSkip = ds.Lazy{Build: func() css.Sheet {
 		return ds.SX("position: absolute; inset-inline-start: var(--fw-space-md); top: calc(-1 * var(--fw-size-bar)); z-index: var(--fw-z-toast)", css.Focus(ds.Decl("top: var(--fw-space-sm)")...))

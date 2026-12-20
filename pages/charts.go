@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -18,27 +19,9 @@ import (
 func ChartsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 	toasts, copy := copier(ctx)
 	theme := newThemeLab()
-	labs := chartLabs()
-	refs := make([]h.ElRef, len(labs))
-
-	entries := make([]h.Item, 0, len(labs)+1)
-	entries = append(entries, index.Sheet())
-	sections := make([]h.Item, 0, len(labs)+1)
-	sections = append(sections, controls.Sheet())
-	for i, l := range labs {
-		ref := &refs[i]
-		ctor := chartCtor(l)
-		entries = append(entries, h.Li(indexItem.Sheet(),
-			h.Button(indexBtn.Sheet(), h.Type("button"), h.Click(func() { ref.ScrollIntoView(h.ScrollOpts{Block: "start"}) }),
-				h.Span(indexName.Sheet(), h.T(l.name)), h.Span(indexCtor.Sheet(), h.T(ctor)))))
-		title := "chart-" + l.id + "-title"
-		sections = append(sections, h.Section(ctlSect.Sheet(), h.ID("chart-"+l.id), h.Aria("labelledby", title), h.Ref(ref),
-			h.Div(ctlHead.Sheet(),
-				h.H2(ctlTitle.Sheet(), h.ID(title), h.T(l.name)),
-				h.Code(ctlSig.Sheet(), h.T(ctor+"(ctx, "+ctor+"Opts{…}) h.Node")),
-				h.Span(ctlParams.Sheet(), h.Span(kit.Msg("ctl.params").Node(ctx)), h.Span(ds.TNum, h.T(strconv.Itoa(len(l.params)))))),
-			l.form(ctx, func(*rx.Track) bool { return true }, copy)))
-	}
+	labs := withKinds(chartLabs(), chartKindOf)
+	b := newBrowse(ctx, router.From(ctx), browseSpec{prefix: "chp", section: "chart", kinds: chartKinds, ctor: chartCtor,
+		sig: func(ctor string, _ *lab) string { return ctor + "(ctx, " + ctor + "Opts{…}) h.Node" }}, labs)
 
 	items := []h.Item{ctlPage.Sheet()}
 	items = append(items, theme.props(mode)...)
@@ -54,14 +37,16 @@ func ChartsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 			chartStats(ctx, len(labs))),
 		h.Div(bench.Sheet(),
 			h.Aside(side.Sheet(), kit.Msg("chp.side").Attr(ctx, "aria-label"),
+				b.searchBlock(ctx),
+				b.filterBlock(ctx),
 				h.Section(sideBlock.Sheet(), h.Aria("labelledby", "theme-title"),
 					h.H2(sideTitle.Sheet(), h.ID("theme-title"), kit.Msg("theme.title").Node(ctx)),
 					h.P(sideNote.Sheet(), kit.Msg("theme.note").Node(ctx)),
 					theme.form(ctx, copy)),
 				h.Nav(sideBlock.Sheet(), h.Aria("labelledby", "index-title"),
 					h.H2(sideTitle.Sheet(), h.ID("index-title"), kit.Msg("chp.index").Node(ctx)),
-					h.Ul(entries...))),
-			h.Div(sections...)),
+					b.index(ctx))),
+			b.sections(ctx, copy)),
 		toasts)
 	return h.Main(items...)
 }
