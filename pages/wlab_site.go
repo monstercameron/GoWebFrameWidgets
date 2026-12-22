@@ -23,6 +23,7 @@ var siteLinkHrefs = []string{"/", "/controls", "/widgets", "/charts", "/tokens"}
 func navBarLab() *lab {
 	params := []*param{
 		content("brand", "Brand", "GoWebFrameWerks"),
+		content("brandLabel", "BrandLabel", ""),
 		content("version", "Version", "v1.6"),
 		content("label", "Label", "Primary"),
 		toggle("noMark", "NoMark", false),
@@ -58,6 +59,9 @@ func navBarLab() *lab {
 				linkGap = &v
 			}
 			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
+			if v := l.s("brandLabel"); v != "" {
+				o.BrandLabel = kit.Lit(v)
+			}
 			if l.b("customMark") && !l.b("noMark") {
 				o.Mark = func(context.Context) h.Node { return h.Span(ds.Soft, h.Aria("hidden", "true"), h.T("FW")) }
 			}
@@ -75,6 +79,7 @@ func navBarLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("brand", "Brand")
+			g.str("brandLabel", "BrandLabel")
 			g.str("version", "Version")
 			g.str("label", "Label")
 			g.add("BrandHref", strconv.Quote(g.val("brandHref")))

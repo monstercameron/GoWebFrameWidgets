@@ -49,6 +49,7 @@ const (
 type NavBarOpts struct {
 	kit.Common
 	Brand      kit.Text
+	BrandLabel kit.Text                     // the brand link's name when not the visible text; must contain Brand (WCAG 2.5.3)
 	BrandHref  string                       // where the brand goes: a path or a full URL; "/" when unset
 	Mark       func(context.Context) h.Node // the logo; a dial gauge when nil
 	NoMark     bool
@@ -137,35 +138,20 @@ func dial() h.Node {
 // the links drop to their own scrolling row.
 func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	if ds.Dev {
-		var p []string
-		if o.Brand.Zero() && o.AriaLabel.Zero() {
-			p = append(p, "has no Brand")
-		}
-		ids := make([]string, len(o.Links))
-		for i, l := range o.Links {
-			ids[i] = l.ID
-			if l.Label.Zero() {
-				p = append(p, "Links["+strconv.Itoa(i)+"] has no Label")
-			}
-			if l.Href == "" && l.OnClick == nil {
-				p = append(p, "Links["+strconv.Itoa(i)+"] has no Href or OnClick")
-			}
-		}
-		p = append(p, unknownValue("NarrowMode", o.NarrowMode, NarrowScroll, NarrowWrap, NarrowDisclosure)...)
-		p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)
-		if o.LinkGap != nil {
-			p = append(p, unknownValue("LinkGap", *o.LinkGap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)...)
-		}
-		warn("NavBar", o.Common, append(p, duplicated("NavLink", ids)...))
+		warn("NavBar", o.Common, o.problems())
 	}
 	id := o.ElementID(ctx, "navbar")
 	mode := o.NarrowMode
 	menuOpen := signal(o.MenuOpen, false)
 	menuRef := &h.ElRef{}
 	home := cmp.Or(o.BrandHref, "/")
-	brand := []h.Item{navBarBrand.Sheet(), kit.Msg("wg.home").Attr(ctx, "aria-label")}
-	if !o.AriaLabel.Zero() {
-		brand = []h.Item{navBarBrand.Sheet(), o.AriaLabel.Attr(ctx, "aria-label")}
+	brand := []h.Item{navBarBrand.Sheet()}
+	switch {
+	case !o.BrandLabel.Zero():
+		brand = append(brand, o.BrandLabel.Attr(ctx, "aria-label"))
+	case o.Brand.Zero():
+		// A mark alone has no name of its own.
+		brand = append(brand, kit.Msg("wg.home").Attr(ctx, "aria-label"))
 	}
 	if !o.NoMark {
 		if o.Mark != nil {
@@ -177,6 +163,9 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	brand = append(brand, o.Brand.Node(ctx), text(ctx, o.Version, "span", navBarVer.Sheet()))
 	logo := router.Link(home, brand...)
 	name := o.Label
+	if !o.AriaLabel.Zero() {
+		name = o.AriaLabel
+	}
 	if name.Zero() {
 		name = kit.Msg("wg.nav.primary")
 	}

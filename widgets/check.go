@@ -7,6 +7,7 @@ package widgets
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 
@@ -133,6 +134,35 @@ func (o BreadcrumbsOpts) problems() []string {
 		}
 	}
 	return p
+}
+
+// problems lists the options of a NavBar that compile but cannot work.
+func (o NavBarOpts) problems() []string {
+	var p []string
+	if o.Brand.Zero() && o.BrandLabel.Zero() {
+		p = append(p, "has no Brand")
+	}
+	if brand, ok := o.Brand.Literal(); ok {
+		if label, ok := o.BrandLabel.Literal(); ok && !strings.Contains(label, brand) {
+			p = append(p, "BrandLabel "+strconv.Quote(label)+" does not contain the visible Brand "+strconv.Quote(brand)+"; the spoken name must include what is seen")
+		}
+	}
+	ids := make([]string, len(o.Links))
+	for i, l := range o.Links {
+		ids[i] = l.ID
+		if l.Label.Zero() {
+			p = append(p, "Links["+strconv.Itoa(i)+"] has no Label")
+		}
+		if l.Href == "" && l.OnClick == nil {
+			p = append(p, "Links["+strconv.Itoa(i)+"] has no Href or OnClick")
+		}
+	}
+	p = append(p, unknownValue("NarrowMode", o.NarrowMode, NarrowScroll, NarrowWrap, NarrowDisclosure)...)
+	p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)
+	if o.LinkGap != nil {
+		p = append(p, unknownValue("LinkGap", *o.LinkGap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)...)
+	}
+	return append(p, duplicated("NavLink", ids)...)
 }
 
 func (o PaginationOpts) problems() []string {

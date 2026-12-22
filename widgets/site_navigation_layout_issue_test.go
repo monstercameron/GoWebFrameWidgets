@@ -58,6 +58,32 @@ func TestNavBarDisclosureEscapeRestoresMenuFocus(t *testing.T) {
 	}
 }
 
+func TestNavBarBrandLinkNamedByItsVisibleText(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Common: kit.Common{AriaLabel: kit.Lit("Site")}, Brand: kit.Lit("Earl Cameron"), NoMark: true})
+	})
+	if _, ok := dom.QueryAll("header a")[0].Attr("aria-label"); ok {
+		t.Error("the brand link has an aria-label, so its visible name is replaced")
+	}
+	if got, _ := dom.QueryAll("nav")[0].Attr("aria-label"); got != "Site" {
+		t.Errorf("navigation name = %q, want the Common AriaLabel", got)
+	}
+
+	named := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Brand: kit.Lit("Earl Cameron"), BrandLabel: kit.Lit("Earl Cameron home"), NoMark: true})
+	})
+	if got, _ := named.QueryAll("header a")[0].Attr("aria-label"); got != "Earl Cameron home" {
+		t.Errorf("brand label = %q, want the BrandLabel", got)
+	}
+
+	mark := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{})
+	})
+	if got, _ := mark.QueryAll("header a")[0].Attr("aria-label"); got != "Home" {
+		t.Errorf("mark-only brand label = %q, want Home", got)
+	}
+}
+
 func TestNavRailCollapseFallbackAndCallback(t *testing.T) {
 	collapsed := rx.New(false)
 	changes := 0

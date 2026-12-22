@@ -7,6 +7,7 @@ const bodyFn = "func(context.Context) h.Node"
 var siteRef = map[string][]refRow{
 	"navbar": {
 		{"Brand", "kit.Text", "none", "The name beside the mark.", ""},
+		{"BrandLabel", "kit.Text", "none", "The brand link's accessible name when it is not the visible Brand text. It must contain the Brand text; unset, the Brand text is the name, or Home for a mark alone.", ""},
 		{"BrandHref", "string", `"/"`, "Where the brand goes: a path in this app or a full URL.", ""},
 		{"Mark", bodyFn, "a dial gauge", "Your own logo.", ""},
 		{"NoMark", "bool", "false", "Leaves out the mark.", ""},
