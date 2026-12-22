@@ -1,6 +1,7 @@
 package charts
 
 import (
+	"slices"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
@@ -171,6 +172,18 @@ func (s *stage) enter() {
 			k.el.unset("data-enter")
 		}
 	}
+}
+
+// watchEntrance ends the entrance if nothing plays once the page has drawn a frame.
+// On a page from a server it can be over before the chart is mounted, so that
+// nobody hears of its end.
+func (s *stage) watchEntrance() {
+	s.sched.Subscribe(func(float64) bool {
+		if !s.entered && s.root.adopt() && !slices.ContainsFunc(s.root.kids, func(k *shown) bool { return k.mark.draws && k.el.entering() }) {
+			s.enter()
+		}
+		return false
+	})
 }
 
 // children makes the elements inside on those of marks, in their order.

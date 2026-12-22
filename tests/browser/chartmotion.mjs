@@ -28,6 +28,7 @@ const server = createServer((req, res) => {
 })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
 const errors = []
+const slow = +process.env.SLOW || 1 // slows the page down, to look for tests that depend on time
 
 // What the tests use inside the page.
 const tools = () => {
@@ -81,7 +82,7 @@ try {
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const origin = "http://127.0.0.1:" + server.address().port
-  const open = async (query, options = {}) => {
+  const open = async (query, { still, ...options } = {}) => {
     const context = await browser.newContext({ viewport: { width: 1000, height: 900 }, reducedMotion: "no-preference", ...options })
     const page = await context.newPage()
     page.setDefaultTimeout(8000)
@@ -90,11 +91,26 @@ try {
       if (msg.type() === "error" || /panic:|fatal error:|unhandled error|gowebframewidgets:|Content Security Policy/.test(msg.text())) errors.push(query + ": " + msg.text())
     })
     await page.addInitScript(tools)
+    if (still) await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync("[data-enter] { animation: none !important }")
+      document.adoptedStyleSheets.push(sheet)
+    })
+    if (slow > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slow })
     await page.goto(origin + "/?" + query)
     await page.waitForFunction(() => window.__FW_WASM_READY__ && document.querySelector("#amount"), null, { timeout: 30000 })
-    await page.waitForTimeout(400) // the entrance, and the first width
+    if (!/hidden/.test(query)) await settled(page)
     return page
   }
+  // Waits until every chart has its width and the end of its entrance: no animation is
+  // left, and nothing that could play one again.
+  const settled = page => page.waitForFunction(() => {
+    const plots = [...document.querySelectorAll('[data-chart] [id$="-plot"]')]
+    return !document.getAnimations().length && !document.querySelector("g[data-enter]") && plots.every(p => Math.abs(p.querySelector("svg").viewBox.baseVal.width - p.clientWidth) <= 1)
+  }).catch(async e => {
+    const left = await page.evaluate(() => [...document.querySelectorAll("g[data-enter]")].map(g => g.closest("[data-chart]").id + ": " + g.getAnimations().length + " animations"))
+    throw new Error("the entrance does not end: " + JSON.stringify(left), { cause: e })
+  })
   const close = page => page.context().close()
   // Compares a chart with one that is mounted from the same data.
   const likeNew = async (page, id, why) => {
@@ -170,7 +186,7 @@ try {
     await likeNew(page, "line", "a drag")
     // A resize puts everything in its place at once.
     await page.setViewportSize({ width: 600, height: 900 })
-    await page.waitForFunction(() => t.plot("line").viewBox.baseVal.width < 620)
+    await page.waitForFunction(() => t.plot("line").viewBox.baseVal.width < 620 && Math.abs(t.plot("line").viewBox.baseVal.width - t.plot("line").parentNode.clientWidth) <= 1)
     const wide = await page.evaluate(async () => { const a = t.drawing("line"); await t.frame(); await t.frame(); return a === t.drawing("line") })
     assert.ok(wide, "a resize moves the marks")
     // So does another number of points.
@@ -271,9 +287,12 @@ try {
     const share = await page.evaluate(async () => {
       const parts = () => [...document.querySelectorAll('#share > div[aria-hidden="true"] > span')], before = parts(), width = before.map(e => e.getBoundingClientRect().width), text = document.activeElement.textContent
       t.amount(100)
-      for (let i = 0; i < 4; i++) await t.frame()
+      await t.frame()
+      // The transitions are stopped half way, so that a slow machine sees the same.
+      const ways = before.flatMap(e => e.getAnimations()).filter(a => a.transitionProperty === "flex-basis")
+      for (const a of ways) { a.pause(); a.currentTime = a.effect.getComputedTiming().duration / 2 }
       const mid = before.map(e => e.getBoundingClientRect().width)
-      await new Promise(r => setTimeout(r, 500))
+      for (const a of ways) a.finish()
       return { kept: parts().every((e, i) => e === before[i]) && before.length === 5, width, mid, end: before.map(e => e.getBoundingClientRect().width), focus: document.activeElement.id, changed: text !== document.activeElement.textContent }
     })
     assert.ok(share.kept && share.focus === "share-pick-1" && share.changed, "ShareBar: " + JSON.stringify(share))
@@ -352,11 +371,39 @@ try {
     await close(page)
   }
 
+  // No entrance plays under reduced motion, and none is left for later, as when the
+  // preference changes.
+  {
+    const page = await open("points=12&only=line,area,spark,range", { reducedMotion: "reduce" })
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await page.evaluate(async () => { t.amount(60); await t.rest("line") })
+    assert.deepEqual(await page.evaluate(() => drawn), [], "lines draw themselves in under reduced motion")
+    await close(page)
+  }
+  // An entrance that is over before the chart can hear of it, as on a page from the
+  // server, or that never runs, does not stay behind.
+  {
+    const page = await open("points=12&only=line,range", { still: true })
+    assert.deepEqual(await page.evaluate(() => drawn), [])
+    await close(page)
+  }
+  // A chart that is mounted out of sight has its entrance when it is first shown.
+  {
+    const page = await open("points=12&only=line&hidden=1")
+    await page.evaluate(async () => { for (let i = 0; i < 5; i++) await t.frame(); t.click("hide") })
+    await page.waitForFunction(() => drawn.length === 2)
+    await settled(page)
+    await page.evaluate(async () => { t.click("hide"); await t.frame(); await t.frame(); t.click("hide"); await t.frame(); await t.frame() })
+    assert.equal(await page.evaluate(() => drawn.length), 2, "a chart that is shown again draws itself in again")
+    await close(page)
+  }
+
   if (process.env.SHOTS) {
     for (const [name, query, width] of [["light", "", 1000], ["dark", "&mode=dark", 1000], ["contrast", "&mode=contrast", 1000], ["narrow", "", 360], ["arabic", "&locale=ar", 1000]]) {
       const page = await open("points=12" + query, { viewport: { width, height: 900 } })
       await page.evaluate(async () => { t.amount(70); for (let i = 0; i < 5; i++) await t.frame() })
-      await page.waitForTimeout(700)
+      for (const id of names) await page.evaluate(id => t.rest(id), id)
+      await settled(page)
       for (const id of [...names, "share"]) await page.locator("#wrap-" + id).screenshot({ path: join(process.env.SHOTS, "chartmotion-" + name + "-" + id + ".png") })
       await close(page)
     }

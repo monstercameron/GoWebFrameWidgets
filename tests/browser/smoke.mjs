@@ -1249,6 +1249,8 @@ try {
   await open(page, "/widgets")
   await widgetMotion(page)
   await open(page, "/charts")
+  // The entrances of a page from the server can end before the charts are mounted.
+  await page.waitForFunction(() => ![...document.querySelectorAll("g[data-enter]")].some(g => g.checkVisibility()))
   await chartMotion(page)
   await page.emulateMedia({ reducedMotion: "reduce" })
   await interactions(page)

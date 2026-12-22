@@ -362,11 +362,13 @@ func (f *frame) svg(ctx context.Context, m *model, first bool) h.Node {
 	}
 	marks := make([]h.Item, 0, len(m.body)+1)
 	own, way := rx.NewEqual(m.own, func(a, b []ownMark) bool { return len(a) == 0 && len(b) == 0 }), rx.New(1.0)
-	entered := func() {}
-	marks = append(marks, h.OnMount(func(ctx context.Context, el *h.ElRef) { f.follow(ctx, el, m, own, way, &entered) }))
+	var entered *func() // nil without an entrance
 	if draw != "" {
-		marks = append(marks, h.OnAnimationEnd(func(h.Event) { entered() }))
+		end := func() {}
+		entered = &end
+		marks = append(marks, h.OnAnimationEnd(func(h.Event) { end() }))
 	}
+	marks = append(marks, h.OnMount(func(ctx context.Context, el *h.ElRef) { f.follow(ctx, el, m, own, way, entered) }))
 	for _, k := range m.body {
 		marks = append(marks, k.node(draw))
 	}

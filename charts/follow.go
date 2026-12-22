@@ -39,7 +39,8 @@ type lag struct {
 
 // follow keeps the marks inside el, which show the model m, up to date. own are
 // the marks that the application draws and way how far they are from their last
-// place to the new one. entered is set to what ends the entrance.
+// place to the new one. entered, if not nil, is
+// set to what ends the entrance.
 func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signal[[]ownMark], way *rx.Signal[float64], entered *func()) {
 	root, ok := elemOf(el)
 	if !ok {
@@ -65,9 +66,17 @@ func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signa
 		f.lag.Set(cellBetween(from, to, by))
 	})
 	rx.OnCleanup(ctx, st.close)
-	*entered = st.enter
+	if entered != nil {
+		*entered = st.enter
+		st.watchEntrance()
+	} else {
+		st.entered = true
+	}
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		next, still := f.mm.Get(t), reduced(t)
+		if still {
+			st.enter()
+		}
 		if next == m {
 			if still {
 				st.finish()

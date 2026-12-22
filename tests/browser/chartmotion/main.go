@@ -235,7 +235,7 @@ func main() {
 		motion := kit.Motion{Preset: kit.MotionPreset(rc.PeekQuery("motion"))}
 		mode, locale := cmp.Or(rc.PeekQuery("mode"), "light"), cmp.Or(rc.PeekQuery("locale"), "en")
 		ctx = i18n.WithLocale(ctx, locale)
-		copies, hidden := rx.New(0), rx.New(false)
+		copies, hidden := rx.New(0), rx.New(rc.PeekQuery("hidden") != "")
 		button := func(id string, fn func()) h.Node { return h.Button(h.ID(id), h.Type("button"), h.T(id), h.Click(fn)) }
 		items := []h.Item{h.ID("main"), h.TabIndex(-1), h.Attr("dir", map[bool]string{true: "rtl", false: "ltr"}[locale == "ar"]),
 			h.Input(h.ID("amount"), h.Type("range"), h.Attr("min", "0"), h.Attr("max", "100"), h.Attr("step", "any"), h.Aria("label", "Amount"), h.BindFloatValue(s.amount)),

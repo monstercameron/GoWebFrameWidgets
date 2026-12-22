@@ -51,7 +51,8 @@ var (
 			css.AttrSel(`[data-disabled="true"]`, css.Decls("opacity: var(--fw-opacity-disabled)")))
 	}}
 	chSvg = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; width: 100%; height: auto; max-width: 100%; user-select: none; direction: ltr; font-family: var(--fw-font-body)"), css.AttrSel(`[data-enter="true"]`, css.Decls("animation: var(--fw-anim-fade)")), ds.Calm())
+		return css.Style(css.Decls("display: block; width: 100%; height: auto; max-width: 100%; user-select: none; direction: ltr; font-family: var(--fw-font-body)"),
+			css.Media("(prefers-reduced-motion: no-preference)", css.AttrSel(`[data-enter="true"]`, css.Decls("animation: var(--fw-anim-fade)"))))
 	}}
 	chSwatch = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("order: -1; flex: none; width: var(--fw-space-md); height: var(--fw-space-md); overflow: visible; transition: opacity var(--ch-time) var(--fw-ease)"),
@@ -83,10 +84,9 @@ var (
 	// outside the box that the insets are measured from.
 	chSeries = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(append(seriesRules(),
-			css.AttrSel(`[data-enter]`, css.Decls("animation: var(--fw-anim-draw)")),
+			css.Media("(prefers-reduced-motion: no-preference)", css.AttrSel(`[data-enter]`, css.Decls("animation: var(--fw-anim-draw)"))),
 			css.AttrSel(`[data-enter="ltr"]`, css.Decls("--ch-from: inset(-100vmax 100% -100vmax -100vmax)")),
-			css.AttrSel(`[data-enter="rtl"]`, css.Decls("--ch-from: inset(-100vmax -100vmax -100vmax 100%)")),
-			ds.Calm())...)
+			css.AttrSel(`[data-enter="rtl"]`, css.Decls("--ch-from: inset(-100vmax -100vmax -100vmax 100%)")))...)
 	}}
 	chLine = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("fill: none; stroke: var(--s); stroke-width: var(--fw-border-width-strong); stroke-dasharray: var(--d); stroke-linejoin: round; stroke-linecap: round"),

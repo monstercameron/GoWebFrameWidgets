@@ -29,6 +29,8 @@ func (e *fakeElem) set(name, value string) { e.writes++; e.attrs[name] = value }
 func (e *fakeElem) unset(name string)      { e.writes++; delete(e.attrs, name) }
 func (e *fakeElem) text(s string)          { e.writes++; e.content = s }
 
+func (e *fakeElem) entering() bool { return false }
+
 func (e *fakeElem) remove() {
 	if p := e.parent; p != nil {
 		p.kids = slices.DeleteFunc(p.kids, func(k *fakeElem) bool { return k == e })
