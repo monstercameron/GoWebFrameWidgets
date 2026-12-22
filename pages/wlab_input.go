@@ -268,6 +268,28 @@ func typedFormDemo(ctx context.Context) h.Node {
 		})))
 }
 
+// weekStartParam is the parameter of the calendars' WeekStart option.
+func weekStartParam() *param {
+	return choose("weekStart", "WeekStart", "nil", "nil", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+}
+
+// weekStart is the picked first day of the week, or nil.
+func (l *lab) weekStart() *time.Weekday {
+	for d := time.Sunday; d <= time.Saturday; d++ {
+		if d.String() == l.s("weekStart") {
+			return &d
+		}
+	}
+	return nil
+}
+
+// weekStart writes the WeekStart field when a day is picked.
+func (g *source) weekStart() {
+	if day := g.val("weekStart"); day != "nil" {
+		g.add("WeekStart", "func() *time.Weekday { d := time."+day+"; return &d }()")
+	}
+}
+
 func calendarLab() *lab {
 	params := []*param{
 		content("label", "Label", "Calibration date"),
@@ -277,7 +299,9 @@ func calendarLab() *lab {
 		toggle("readOnly", "Read only", false),
 		toggle("popup", "Popup", false),
 		toggle("monday", "Monday", true),
+		weekStartParam(),
 		toggle("weekSummary", "Week summary", false),
+		toggle("dayMetaFn", "DayMetaFn", false),
 		choose("placement", "Placement", "bottom-start", "bottom-start", "bottom", "bottom-end", "top-start", "top", "top-end", "right-start", "right", "right-end", "left-start", "left", "left-end").in("appearance"),
 		flagParam("range", "Min and Max", false, true).in("rules"),
 		flagParam("off", "Off: weekends", false, true).in("rules"),
@@ -291,7 +315,7 @@ func calendarLab() *lab {
 			view := rx.New(widgets.CalendarGrid)
 			month := rx.New("2026-12-01")
 			today := a11y.CalendarDate{Year: 2026, Month: time.December, Day: 19}
-			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Monday: l.b("monday"), Clearable: l.b("clearable"), Placement: calendarLabPlacement(l.s("placement")), ReadOnly: l.b("readOnly"), View: view, Month: month, Today: &today,
+			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Monday: l.b("monday"), WeekStart: l.weekStart(), Clearable: l.b("clearable"), Placement: calendarLabPlacement(l.s("placement")), ReadOnly: l.b("readOnly"), View: view, Month: month, Today: &today,
 				Events: []widgets.CalendarEvent{
 					{ID: "calibration", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.calibration")},
 					{ID: "inspection", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.inspection")},
@@ -333,7 +357,20 @@ func calendarLab() *lab {
 			if l.b("weekSummary") {
 				o.WeekContent = func(_ context.Context, _ a11y.CalendarDate) h.Node { return h.T("in 1,240, out 860") }
 			}
-			return widgets.Calendar(ctx, o)
+			if !l.b("dayMetaFn") {
+				return widgets.Calendar(ctx, o)
+			}
+			// The count is data that changes while the calendar stays on screen.
+			planned := rx.New(1)
+			o.DayMeta = nil
+			o.DayMetaFn = func(t *rx.Track, d a11y.CalendarDate) widgets.CalendarDayMeta {
+				if d.ISO() == "2026-12-10" {
+					return widgets.CalendarDayMeta{Count: planned.Get(t)}
+				}
+				return widgets.CalendarDayMeta{}
+			}
+			return h.Div(ds.ColStack, widgets.Calendar(ctx, o),
+				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Variant: kit.Secondary, Label: kit.Msg("w.calendar.plan"), OnClick: func() { planned.Set(planned.Peek() + 1) }}))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
@@ -352,6 +389,7 @@ func calendarLab() *lab {
 				g.add("Max", `"2027-01-15"`)
 			}
 			g.yes("monday", "Monday")
+			g.weekStart()
 			if g.has("weekSummary") {
 				g.add("WeekContent", "func(ctx context.Context, first a11y.CalendarDate) h.Node { return h.T(\"in 1,240, out 860\") }")
 			}
@@ -365,7 +403,17 @@ func calendarLab() *lab {
 				viewValue = "rx.New(widgets.CalendarAgenda)"
 			}
 			g.add("View", viewValue)
-			g.add("DayMeta", "func(d a11y.CalendarDate) widgets.CalendarDayMeta { if d.ISO() == \"2026-12-19\" { return widgets.CalendarDayMeta{Label: kit.Msg(\"wg.calendar.scheduled\"), Count: 2} }; return widgets.CalendarDayMeta{} }")
+			if g.has("dayMetaFn") {
+				g.add("DayMetaFn", `func() func(*rx.Track, a11y.CalendarDate) widgets.CalendarDayMeta {
+		planned := rx.New(1) // your own data; the day follows it
+		return func(t *rx.Track, d a11y.CalendarDate) widgets.CalendarDayMeta {
+			if d.ISO() == "2026-12-10" { return widgets.CalendarDayMeta{Count: planned.Get(t)} }
+			return widgets.CalendarDayMeta{}
+		}
+	}()`)
+			} else {
+				g.add("DayMeta", "func(d a11y.CalendarDate) widgets.CalendarDayMeta { if d.ISO() == \"2026-12-19\" { return widgets.CalendarDayMeta{Label: kit.Msg(\"wg.calendar.scheduled\"), Count: 2} }; return widgets.CalendarDayMeta{} }")
+			}
 			g.add("DayContent", "func(ctx context.Context, d a11y.CalendarDate) h.Node { if d.ISO() == \"2026-12-19\" { return h.Span(ds.Muted, h.T(\"\\u00b7\")) }; return h.Span() }")
 			g.add("FormatDate", "func(ctx context.Context, d a11y.CalendarDate) kit.Text { return kit.Lit(strconv.Itoa(d.Day) + \" \" + kit.Msg(\"wg.month.\"+strconv.Itoa(int(d.Month))).Resolve(ctx) + \" \" + strconv.Itoa(d.Year)) }")
 			placement := map[string]string{

@@ -154,7 +154,7 @@ var exampleArgs = map[string]string{
 	"widget_menu":             menuArgs,
 	"widget_menubar":          menuArgs + ", create, export, toggleFull func(), full toggle",
 	"widget_navbar":           ", modeToggle *widgets.ModeToggle",
-	"widget_navrail":          ", current text, title, help body",
+	"widget_navrail":          ", current text, title, help body, groups rx.Getter[[]widgets.NavGroup]",
 	"widget_pageheader":       ", buttons body",
 	"widget_pagination":       ", page *rx.Signal[int], pagesTotal rx.Getter[int]",
 	"widget_panel":            ", busy flag",
