@@ -9,6 +9,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `ConversationOpts.Layout`: with `ConversationPage` the page scrolls instead of a box. The conversation fills the window, a one-line composer that grows with its text sticks to the bottom edge above the safe area, a `BottomBar` and the on-screen keyboard, and following new messages and "Go to latest message" move the page. In a scrolling pane it fills and follows that pane. In an `AppShell`, set `MainPadding` to `PaddingNone` so that nothing is left under the composer. ([#222](https://github.com/monstercameron/GoWebFrameWidgets/issues/222))
 - `ConversationOpts.OnSubmit` takes the message and reports whether it was accepted; when it returns false the draft stays. `OnSend` works as before. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
 - `ConversationOpts.EnterSends` decides what Enter does in the draft, and Ctrl or Command with Enter always sends. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
 - `ConversationMessage` has an `Author`, a `Note` line, and `Actions` and a `Menu` drawn as quiet buttons under the message. `ConversationOpts.OnAction` reports the message and the action. A message that is updated while it streams keeps its buttons and their focus. ([#224](https://github.com/monstercameron/GoWebFrameWidgets/issues/224))
@@ -22,6 +23,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- The "Go to latest message" button of a `Conversation` is hidden while the latest message is in view, and hands its focus on when it goes. ([#222](https://github.com/monstercameron/GoWebFrameWidgets/issues/222))
 - `Conversation` no longer sends a draft of only white space, and its scrolling messages take the keyboard focus, so they scroll with the arrow keys in every browser. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
 
 ## [0.17.0] - 2026-12-22

@@ -7,7 +7,6 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
-	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
@@ -25,14 +24,13 @@ var conversationWhen = ds.Lazy{Build: func() css.Sheet {
 }}
 
 // conversationForm is the draft with its attachments, error, Send and Stop.
-// transcript takes the focus of a Stop button that leaves on a touch screen.
-func conversationForm(ctx context.Context, o ConversationOpts, label kit.Text, transcript *h.ElRef) h.Node {
-	coarse := observers.MatchMedia(ctx, ds.Coarse)
+// coarse says that the pointer is a finger, field is bound to the text field, and
+// handOver takes the focus of a button that leaves.
+func conversationForm(ctx context.Context, o ConversationOpts, label kit.Text, coarse rx.Getter[bool], field *h.ElRef, handOver func(from *h.ElRef)) h.Node {
 	enterSends := o.EnterSends
 	if enterSends == nil {
 		enterSends = func(t *rx.Track) bool { return !coarse(t) }
 	}
-	field, stop := &h.ElRef{}, &h.ElRef{}
 	attrs := append([]h.Item(nil), o.Attrs...)
 	attrs = append(attrs, h.Ref(field), h.BindAttr("enterkeyhint", func(t *rx.Track) string {
 		if enterSends(t) {
@@ -46,12 +44,23 @@ func conversationForm(ctx context.Context, o ConversationOpts, label kit.Text, t
 		e.PreventDefault()
 		conversationSend(o)
 	}))
-	composer := []h.Item{conversationComposer.Sheet()}
-	composer = append(composer, kit.TextField(ctx, kit.TextFieldOpts{
+	text := kit.TextFieldOpts{
 		Common: kit.Common{ID: o.ID, Size: o.Size, Disabled: o.Disabled, Mode: o.Mode, Description: o.Description, Attrs: attrs},
 		Label:  label, Value: o.Draft, Multiline: true, Rows: 3,
 		Placeholder: conversationText(ctx, o.Placeholder, "wg.conversation.placeholder"),
-	}))
+	}
+	page := o.Layout == ConversationPage
+	if page {
+		// The page needs the room: the name is only heard, and the field is as high
+		// as its text. Rows is for a browser that cannot grow a field.
+		text.AriaLabel, text.Label = label, kit.Text{}
+		text.Rows, text.AutoGrow = 2, true
+		text.Attrs = append(text.Attrs, conversationGrow.Sheet())
+	}
+	composer := []h.Item{conversationComposer.Sheet()}
+	if !page {
+		composer = append(composer, kit.TextField(ctx, text))
+	}
 	composer = append(composer, h.ForSlice(func(t *rx.Track) []ConversationAttachment {
 		if o.Attachments == nil {
 			return nil
@@ -66,29 +75,23 @@ func conversationForm(ctx context.Context, o ConversationOpts, label kit.Text, t
 	}
 	// Send keeps its place when Stop arrives, so a second press on it never stops
 	// the answer the first one asked for.
-	buttons := []h.Item{ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{feedback.Change(o.Common, o.Busy, "scale")}}, Busy: o.Busy, Label: conversationText(ctx, o.SendLabel, "wg.conversation.send"), OnClick: func() { conversationSend(o) }})}
+	buttons := []h.Item{kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{feedback.Change(o.Common, o.Busy, "scale")}}, Busy: o.Busy, Label: conversationText(ctx, o.SendLabel, "wg.conversation.send"), OnClick: func() { conversationSend(o) }})}
 	if o.OnCancel != nil {
-		running := conversationRunning(o)
+		running, stop := conversationRunning(o), &h.ElRef{}
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{conversationWhen.Sheet(), h.Ref(stop), h.BindBoolAttr("hidden", func(t *rx.Track) bool { return !running(t) })}},
 			Label: conversationText(ctx, o.CancelLabel, "wg.conversation.cancel"), Variant: kit.Secondary, OnClick: o.OnCancel}))
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			if !running(t) {
-				rx.AfterCommit(ctx, func() { passFocus(stop, conversationResting(field, transcript, coarse)) })
+				handOver(stop) // before the commit: the first layout after it drops the focus
 			}
 		})
 	}
-	composer = append(composer, h.Div(buttons...))
-	return h.Form(h.OnSubmit(func(e h.Event) { e.PreventDefault() }), h.Div(composer...))
-}
-
-// conversationResting is where the focus goes when the button that has it
-// leaves: the text field, or on a touch screen the transcript, because focusing
-// the field there would open the keyboard over the answer.
-func conversationResting(field, transcript *h.ElRef, coarse rx.Getter[bool]) *h.ElRef {
-	if coarse(rx.Untracked()) {
-		return transcript
+	if page {
+		composer = append(composer, h.Div(append([]h.Item{conversationLine.Sheet(), h.Div(conversationLineField.Sheet(), kit.TextField(ctx, text))}, buttons...)...))
+	} else {
+		composer = append(composer, h.Div(append([]h.Item{ds.RowWrap}, buttons...)...))
 	}
-	return field
+	return h.Form(h.OnSubmit(func(e h.Event) { e.PreventDefault() }), h.Div(composer...))
 }
 
 // conversationRunning reports whether there is something to stop: Busy when the

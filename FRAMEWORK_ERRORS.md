@@ -496,3 +496,18 @@ same file focuses the element that had the focus when selecting began, because
 the framework has no call that reads `document.activeElement` (see FW-054). Off the
 browser `widgets/selectionbar_native.go` does nothing. Remove them when the
 framework can set a root property from a signal and hand back the focused element.
+
+## FW-057 No visual viewport and no scroll observer for the page
+
+A `Conversation` in the page layout keeps its composer above the on-screen
+keyboard and follows new messages with the page's own scroller. The framework has
+no wrapper for `window.visualViewport`, which is the only thing that says what the
+keyboard covers, no scroll event for an ancestor that the widget did not render
+(`h.OnWindow` serves only the window), and no call that finds that ancestor or
+scrolls it without the app's smooth scrolling (see FW-044 and FW-055).
+`widgets/conversation_page_wasm.go` listens to the scroller and the visual viewport
+through `syscall/js`, and writes the lengths that CSS needs on the widget's own
+element through `ElRef.JS()` and `style.setProperty`. Off the browser
+`widgets/conversation_page_native.go` does nothing, and the styles alone place the
+composer. Replace it when the framework has a visual viewport getter and scroll
+getters for an element's scroller.

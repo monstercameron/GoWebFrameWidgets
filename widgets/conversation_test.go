@@ -272,7 +272,10 @@ func TestConversationProblems(t *testing.T) {
 	if got := (ConversationOpts{OnSend: send, OnSubmit: submit}).problems(); len(got) != 1 || !strings.Contains(got[0], "OnSubmit") {
 		t.Errorf("got problems %q, want one about OnSubmit and OnSend", got)
 	}
-	if got := (ConversationOpts{OnSend: send}).problems(); len(got) != 0 {
+	if got := (ConversationOpts{Layout: "window"}).problems(); len(got) != 1 || !strings.Contains(got[0], "Layout") {
+		t.Errorf("got problems %q, want one about Layout", got)
+	}
+	if got := (ConversationOpts{OnSend: send, Layout: ConversationPage}).problems(); len(got) != 0 {
 		t.Errorf("got problems %q, want none", got)
 	}
 }
@@ -375,4 +378,35 @@ func TestLatestEntriesReadNestedCallbacks(t *testing.T) {
 	}
 	list.Set(nil)
 	live[0].Children[0].OnSelect() // the entry is gone; nothing to call
+}
+
+func TestConversationLayouts(t *testing.T) {
+	tests := []struct {
+		layout         ConversationLayout
+		want, tabindex string
+		label          string
+	}{
+		{layout: ConversationPanel, want: "panel", tabindex: "0", label: "Thread"},
+		{layout: ConversationPage, want: "page", tabindex: "-1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+				return Conversation(ctx, ConversationOpts{Common: kit.Common{ID: "draft"}, Label: kit.Lit("Thread"), Layout: tt.layout})
+			})
+			log := dom.ByRole("log")
+			if got, _ := log.Attr("data-conversation"); got != tt.want {
+				t.Errorf("got the layout %q, want %q", got, tt.want)
+			}
+			if got, _ := log.Attr("tabindex"); got != tt.tabindex {
+				t.Errorf("got the transcript's tabindex %q, want %q", got, tt.tabindex)
+			}
+			if got := dom.QueryAll("label")[0].Text(); got != tt.label {
+				t.Errorf("got the visible label %q, want %q", got, tt.label)
+			}
+			if got, _ := dom.QueryAll("textarea")[0].Attr("aria-label"); tt.label == "" && got != "Thread" {
+				t.Errorf("got the field's name %q, want Thread", got)
+			}
+		})
+	}
 }

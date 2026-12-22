@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
@@ -67,6 +68,7 @@ type ConversationMessage struct {
 // ConversationOpts configures a streaming transcript and composer.
 type ConversationOpts struct {
 	kit.Common
+	Layout      ConversationLayout // ConversationPanel by default; ConversationPage is for a conversation that is the whole page
 	Label       kit.Text
 	Messages    rx.Getter[[]ConversationMessage]
 	Draft       *rx.Signal[string]
@@ -94,16 +96,19 @@ type ConversationOpts struct {
 }
 
 var conversationStyles = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-fg)"))
+	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-fg)"),
+		css.AttrSel(`[data-conversation="page"]`, css.Decls("position: relative; box-sizing: border-box; gap: 0; min-height: var(--w-conversation-fill, var(--fw-size-viewport)); padding-block-end: var(--w-conversation-room, 0rem)")))
 }}
 
 var conversationTranscript = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-height: var(--fw-size-panel); overflow: auto; overscroll-behavior: contain; overflow-anchor: auto; padding: var(--fw-space-xs)"),
+		css.AttrSel(`[data-conversation="page"]`, css.Decls("flex: 1 0 auto; max-height: none; overflow: visible; padding: var(--fw-space-sm) 0")),
 		ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")))
 }}
 
 // Conversation renders keyed messages, a draft composer and turn controls. The host owns
-// streaming, persistence, attachment bytes and rich-content sanitization.
+// streaming, persistence, attachment bytes and rich-content sanitization. A
+// conversation that is the whole page sets Layout to ConversationPage.
 func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 	if ds.Dev {
 		warn("Conversation", o.Common, o.problems())
@@ -115,7 +120,19 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 	if following == nil {
 		following = rx.New(true)
 	}
-	transcriptRef := &h.ElRef{}
+	page := o.Layout == ConversationPage
+	layout := "panel"
+	if page {
+		layout = "page"
+	}
+	rootRef, transcriptRef, dockRef := &h.ElRef{}, &h.ElRef{}, &h.ElRef{}
+	toLatest := func() {
+		if page {
+			scrollPageToLatest(transcriptRef, dockRef)
+			return
+		}
+		scrollTranscript(transcriptRef)
+	}
 
 	lastCompleted := ""
 	announcement := rx.New("")
@@ -140,7 +157,7 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 		if len(out) > 0 && following.Get(t) {
 			rx.AfterCommit(ctx, func() {
 				if following.Peek() {
-					scrollTranscript(transcriptRef)
+					toLatest()
 				}
 			})
 		}
@@ -161,21 +178,54 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		label = o.AriaLabel
 	}
-	latest := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Attrs: []h.Item{conversationWhen.Sheet(), h.BindBoolAttr("hidden", following.Get), feedback.Enter(o.Common, func(t *rx.Track) bool { return !following.Get(t) }, "rise")}},
+	// A button that leaves hands its focus to the text field, or on a touch screen
+	// to the transcript: focusing the field would open the keyboard over the answer.
+	coarse := observers.MatchMedia(ctx, ds.Coarse)
+	fieldRef, latestRef := &h.ElRef{}, &h.ElRef{}
+	handOver := func(from *h.ElRef) {
+		if coarse(rx.Untracked()) {
+			passFocus(from, transcriptRef)
+			return
+		}
+		passFocus(from, fieldRef)
+	}
+	latestAttrs := []h.Item{conversationWhen.Sheet(), h.Ref(latestRef), h.BindBoolAttr("hidden", following.Get), feedback.Enter(o.Common, func(t *rx.Track) bool { return !following.Get(t) }, "rise")}
+	if page {
+		latestAttrs = append(latestAttrs, conversationFloating.Sheet())
+	}
+	latest := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Attrs: latestAttrs},
 		Label: conversationText(ctx, o.LatestLabel, "wg.conversation.latest"), Variant: kit.Secondary,
-		OnClick: func() { following.Set(true) }})
-	transcript := h.Div(conversationTranscript.Sheet(), h.Ref(transcriptRef), h.Role("log"), h.TabIndex(0), label.Attr(ctx, "aria-label"),
-		h.OnScroll(func(e h.Event) {
-			following.Set(transcriptAtEnd(transcriptRef, e.ScrollTop()))
-		}),
+		OnClick: func() {
+			handOver(latestRef)
+			following.Set(true)
+		}})
+	log := []h.Item{conversationTranscript.Sheet(), h.Data("conversation", layout), h.Ref(transcriptRef), h.Role("log"), label.Attr(ctx, "aria-label"),
 		h.Aria("live", "off"),
 		h.ForSlice(messages, func(msg ConversationMessage) string { return msg.ID }, func(ConversationMessage, ConversationMessage) bool { return false }, func(rowCtx context.Context, item rx.Read[ConversationMessage], _ rx.Read[int]) h.Node {
 			return conversationRow(rowCtx, o, item)
 		}),
-	)
+	}
+	if page {
+		log = append(log, h.TabIndex(-1)) // takes the focus of a button that leaves, but scrolls with the page
+	} else {
+		log = append(log, h.TabIndex(0), h.OnScroll(func(e h.Event) {
+			following.Set(transcriptAtEnd(transcriptRef, e.ScrollTop()))
+		}))
+	}
 	announcementNode := h.Div(ds.SrOnly, h.Role("status"), h.Aria("live", "polite"), h.Text(announcement.Get))
-	return o.Themed(h.Div(append(o.MotionItems(), conversationStyles.Sheet(), transcript, latest, announcementNode,
-		conversationForm(ctx, o, label, transcriptRef))...), true)
+	form := conversationForm(ctx, o, label, coarse, fieldRef, handOver)
+	root := append(o.MotionItems(), conversationStyles.Sheet(), h.Data("conversation", layout), h.Ref(rootRef), h.Div(log...))
+	if page {
+		root = append(root, announcementNode,
+			h.Div(conversationDock.Sheet(), h.Ref(dockRef), h.Div(conversationFloat.Sheet(), latest), form),
+			h.OnMount(func(ctx context.Context, _ *h.ElRef) {
+				// The references inside are bound only once the whole tree is.
+				rx.AfterCommit(ctx, func() { followPage(ctx, rootRef, transcriptRef, dockRef, following) })
+			}))
+	} else {
+		root = append(root, latest, announcementNode, form)
+	}
+	return o.Themed(h.Div(root...), true)
 }
 
 func conversationText(ctx context.Context, value kit.Text, key string) kit.Text {

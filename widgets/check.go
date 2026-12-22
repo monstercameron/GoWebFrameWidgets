@@ -592,7 +592,7 @@ func (o DashboardFlowOpts) problems() []string {
 }
 
 func (o ConversationOpts) problems() []string {
-	var p []string
+	p := unknownValue("Layout", o.Layout, ConversationPanel, ConversationPage)
 	if o.OnSubmit != nil && o.OnSend != nil {
 		p = append(p, "OnSubmit and OnSend are both set; only OnSubmit is called")
 	}

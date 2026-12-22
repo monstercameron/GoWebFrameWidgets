@@ -5,14 +5,23 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
 
+// conversationPane stands in for the page in the lab's preview: it scrolls, and
+// the composer sticks to its bottom edge.
+var conversationPane = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("position: relative; height: var(--fw-size-panel); overflow-y: auto; min-width: 0; padding: 0 var(--fw-space-sm); background: var(--fw-bg); border: var(--fw-line-subtle)"))
+}}
+
 var conversationRef = []refRow{
+	{"Layout", "widgets.ConversationLayout", "ConversationPanel", "What scrolls. ConversationPanel scrolls the messages in a box. ConversationPage lets the page scroll: the conversation fills the window, or the pane it is in, and the composer sticks to the bottom edge, above the safe area, a BottomBar and the on-screen keyboard.", "layout"},
 	{"Label", "kit.Text", "Conversation", "Accessible name for the composer and transcript.", "label"},
 	{"Messages", "rx.Getter[[]widgets.ConversationMessage]", "nil", "Reactive keyed transcript. IDs must be unique and non-empty; Content is escaped plain text and Render accepts host-sanitized h.Node content. Author names a message (You, Assistant or System by Role when unset), Note is a quiet line under it, Actions are quiet buttons and Menu holds the rest.", "content"},
 	{"Draft", "*rx.Signal[string]", "kept inside", "Reactive draft shared with the host.", ""},
@@ -35,7 +44,9 @@ var conversationRef = []refRow{
 }
 
 func conversationLab() *lab {
+	layouts := map[string]string{"page": "widgets.ConversationPage"}
 	params := []*param{
+		choose("layout", "Layout", "", "", "page"),
 		textParam("label", "Label", "Conversation", true).in("content"),
 		textParam("content", "Streaming content", "The reader can keep their place while this answer streams.", true).in("content"),
 		textParam("author", "Author", "", true).in("content"),
@@ -68,7 +79,7 @@ func conversationLab() *lab {
 			}
 			msgs := rx.NewEqual([]widgets.ConversationMessage{{ID: "user-1", Role: widgets.ConversationUser, Content: "What happens while you write?"}, answer}, nil)
 			following := rx.New(l.b("following"))
-			o := widgets.ConversationOpts{Common: demo(l), Label: kit.Lit(l.s("label")), Messages: msgs.Get, Following: following, Error: kit.Lit(l.s("error"))}
+			o := widgets.ConversationOpts{Common: demo(l), Layout: widgets.ConversationLayout(l.s("layout")), Label: kit.Lit(l.s("label")), Messages: msgs.Get, Following: following, Error: kit.Lit(l.s("error"))}
 			if l.b("busy") {
 				o.Busy = rx.Const(true)
 			}
@@ -94,10 +105,14 @@ func conversationLab() *lab {
 			if l.b("onAction") {
 				o.OnAction = func(message, action string) { l.logf("OnAction: " + message + ", " + action) }
 			}
+			if o.Layout == widgets.ConversationPage {
+				return wide(conversationPane.Sheet(), widgets.Conversation(ctx, o))
+			}
 			return wide(widgets.Conversation(ctx, o))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
+			g.from("layout", "Layout", layouts)
 			status := "widgets.ConversationComplete"
 			if g.has("streaming") {
 				status = "widgets.ConversationStreaming"

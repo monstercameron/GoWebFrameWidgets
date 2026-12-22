@@ -66,6 +66,16 @@ func recordListRules() []css.GlobalRule {
 	}
 }
 
+// conversationRules keep what takes the focus in the messages of a
+// widgets.Conversation in the page layout clear of the composer that sticks to the
+// bottom edge. The margin belongs to whatever a host renders in a message, so it
+// is on every descendant.
+func conversationRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, `[data-conversation="page"][role="log"] *`, css.Decls("scroll-margin-bottom: calc(var(--w-conversation-dock, 0rem) + max(var(--w-conversation-bar, var(--w-bottom-bar-space, var(--fw-inset-bar))), var(--w-conversation-keyboard, 0rem)) + var(--fw-space-sm))")),
+	}
+}
+
 // recordRowLinkRules stretch the target of a RecordRow's title over the row's
 // text, which is its containing block, so it covers the text's height and stops
 // short of the row's other controls.
