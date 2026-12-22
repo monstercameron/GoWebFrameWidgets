@@ -288,3 +288,28 @@ func TestChangeReviewCatalogIsTranslated(t *testing.T) {
 		}
 	}
 }
+
+// Proposals come from outside, so an ID can be there twice, also after the first
+// render. The page stays up, and what is applied is what is shown.
+func TestChangeReviewLeavesOutARepeatedID(t *testing.T) {
+	changes := rx.NewEqual([]ProposedChange(nil), func(a, b []ProposedChange) bool { return false })
+	var applied []string
+	dom := mountReview(t, ChangeReviewOpts{Changes: changes.Get, OnApply: func(ids []string) { applied = ids }})
+	changes.Set([]ProposedChange{category("a", "First", "x", "y"), category("a", "Second", "x", "z"), category("b", "Third", "x", "y")})
+	dom.Flush()
+	if got := len(dom.QueryAll("li")); got != 2 {
+		t.Fatalf("rows: got %d, want 2", got)
+	}
+	if got := dom.Text(); !strings.Contains(got, "First") || strings.Contains(got, "Second") {
+		t.Errorf("got %q, want the first change with the ID and not the second", got)
+	}
+	buttons := dom.QueryAll("button")
+	apply := buttons[len(buttons)-1]
+	if got := apply.Text(); got != "Make 2 changes" {
+		t.Errorf("apply button: got %q, want %q", got, "Make 2 changes")
+	}
+	apply.Click()
+	if want := []string{"a", "b"}; !slices.Equal(applied, want) {
+		t.Errorf("applied: got %v, want %v", applied, want)
+	}
+}

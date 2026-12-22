@@ -25,7 +25,7 @@ type ChangedField struct {
 
 // ProposedChange is one change a ChangeReview offers to make.
 type ProposedChange struct {
-	ID      string         // identifies the change in Excluded and OnApply
+	ID      string         // identifies the change in Excluded and OnApply; a second change with an ID is left out
 	Title   kit.Text       // what it is about, which also names its checkbox
 	Detail  kit.Text       // a line under the title, such as where the change comes from
 	Fields  []ChangedField // what it replaces
@@ -102,6 +102,7 @@ func ChangeReview(ctx context.Context, o ChangeReviewOpts) h.Node {
 	if o.Changes == nil {
 		o.Changes = rx.Const([]ProposedChange(nil))
 	}
+	o.Changes = uniqueChanges(o.Changes)
 	o.Excluded = sliceSignal(o.Excluded)
 	id := o.ElementID(ctx, "changereview")
 	name := o.Label
@@ -163,6 +164,29 @@ func ChangeReview(ctx context.Context, o ChangeReviewOpts) h.Node {
 	}}))
 	items = append(items, h.Div(foot...), hint(ctx, o.Common, id))
 	return o.Themed(h.Div(items...), true)
+}
+
+// uniqueChanges leaves out a change whose ID an earlier one has. An answer belongs
+// to an ID, a list cannot hold one twice, and the count and OnApply must match what
+// is shown. Changes often come from outside, also after the first render, so the
+// mistake is reported whenever it arrives.
+func uniqueChanges(changes rx.Getter[[]ProposedChange]) rx.Getter[[]ProposedChange] {
+	return func(t *rx.Track) []ProposedChange {
+		all := changes(t)
+		seen := make(map[string]bool, len(all))
+		out := make([]ProposedChange, 0, len(all))
+		for _, c := range all {
+			if seen[c.ID] {
+				if ds.Dev {
+					ds.Warn("widgets.ChangeReview: change ID " + strconv.Quote(c.ID) + " is used more than once, so only the first change with it is shown.")
+				}
+				continue
+			}
+			seen[c.ID] = true
+			out = append(out, c)
+		}
+		return out
+	}
 }
 
 // redraw compares two items as different, so a row's bindings read the new one.
