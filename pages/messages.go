@@ -51,7 +51,8 @@ var messagesEN = map[string]string{
 	"lab.record.reset":     "Reset",
 	"lab.record.saved":     "Saved limit",
 	"w.title":              "Widgets", "w.lead": "Whole pieces of an interface: dialogs, menus, forms, tables. Pick one, adjust it, and copy the Go code.",
-	"w.lab": "Widget lab", "w.pick": "Widget", "w.copied": "Code copied", "w.copyfail": "Could not copy. Select the code and copy it by hand.",
+	"w.calendar.plan": "Plan one more event on 10 December",
+	"w.lab":           "Widget lab", "w.pick": "Widget", "w.copied": "Code copied", "w.copyfail": "Could not copy. Select the code and copy it by hand.",
 
 	"ctl.title": "Controls",
 
@@ -128,7 +129,8 @@ var messagesES = map[string]string{
 	"lab.record.reset":     "Restablecer",
 	"lab.record.saved":     "Límite guardado",
 	"w.title":              "Widgets", "w.lead": "Piezas completas de una interfaz: diálogos, menús, formularios, tablas. Elige una, ajústala y copia el código Go.",
-	"w.lab": "Laboratorio de widgets", "w.pick": "Widget", "w.copied": "Código copiado", "w.copyfail": "No se pudo copiar. Selecciona el código y cópialo a mano.",
+	"w.calendar.plan": "Programar otro evento el 10 de diciembre",
+	"w.lab":           "Laboratorio de widgets", "w.pick": "Widget", "w.copied": "Código copiado", "w.copyfail": "No se pudo copiar. Selecciona el código y cópialo a mano.",
 
 	"ctl.title": "Controles",
 
@@ -205,7 +207,8 @@ var messagesAR = map[string]string{
 	"lab.record.reset":     "إعادة تعيين",
 	"lab.record.saved":     "الحد المحفوظ",
 	"w.title":              "الأدوات", "w.lead": "أجزاء كاملة من الواجهة: مربعات حوار وقوائم ونماذج وجداول. اختر واحدة واضبطها وانسخ شيفرة Go.",
-	"w.lab": "مختبر الأدوات", "w.pick": "الأداة", "w.copied": "تم نسخ الشيفرة", "w.copyfail": "تعذر النسخ. حدد الشيفرة وانسخها يدويًا.",
+	"w.calendar.plan": "إضافة حدث آخر في 10 ديسمبر",
+	"w.lab":           "مختبر الأدوات", "w.pick": "الأداة", "w.copied": "تم نسخ الشيفرة", "w.copyfail": "تعذر النسخ. حدد الشيفرة وانسخها يدويًا.",
 
 	"ctl.title": "عناصر التحكم",
 

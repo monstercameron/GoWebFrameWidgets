@@ -711,6 +711,28 @@ widgets.Calendar(ctx, widgets.CalendarOpts{
 })
 ```
 
+## Day marks that follow the data
+
+`Calendar` reads `DayMeta` once, when it draws a month. When the numbers come
+from a query or change while the calendar is on screen, use `DayMetaFn`. It
+reads through a track, so the count and the accessible name of each day follow
+the data without drawing the calendar again, and the focus stays on the day or
+the month button. Give the calendar a `Month` signal and load the numbers for
+the month it holds.
+
+```go
+counts := rx.NewEqual(map[string]int{}, maps.Equal[map[string]int])
+widgets.Calendar(ctx, widgets.CalendarOpts{
+    Label: kit.Lit("To-dos"), Month: month,
+    DayMetaFn: func(t *rx.Track, day a11y.CalendarDate) widgets.CalendarDayMeta {
+        return widgets.CalendarDayMeta{Count: counts.Get(t)[day.ISO()]}
+    },
+})
+```
+
+`DayMetaFn` runs more than once for each day shown, so look the day up rather
+than compute it.
+
 ## Showing part of a list
 
 `List`, `IndexList` and `ShowMore` take a `Limit`. The first `Limit` rows show,

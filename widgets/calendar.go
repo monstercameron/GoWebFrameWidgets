@@ -29,7 +29,12 @@ type CalendarOpts struct {
 	Month      *rx.Signal[string] // displayed month, written as YYYY-MM-DD on its first day
 	Today      *a11y.CalendarDate
 	ReadOnly   bool
-	DayMeta    func(a11y.CalendarDate) CalendarDayMeta
+	DayMeta    func(a11y.CalendarDate) CalendarDayMeta // read once, when a month is drawn
+	// DayMetaFn is DayMeta for data that changes or arrives late. The mark and the
+	// accessible name of a day are read again whenever something it tracked changes,
+	// in place, so the focus stays where it is. It runs more than once for each day
+	// shown, so look the day up rather than compute it. It replaces DayMeta.
+	DayMetaFn  func(t *rx.Track, day a11y.CalendarDate) CalendarDayMeta
 	DayContent func(context.Context, a11y.CalendarDate) h.Node
 	WeekLabel  kit.Text // the header of the week column; zero reads "Week"
 	// WeekContent draws a summary for each week, such as its totals. It is built twice
@@ -281,21 +286,29 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 					row := make([]h.Item, 0, 7)
 					for _, c := range cells[week : week+7] {
 						out := strconv.FormatBool(!c.InMonth)
-						meta := CalendarDayMeta{}
-						if o.DayMeta != nil {
-							meta = o.DayMeta(c.Date)
+						drawn := CalendarDayMeta{}
+						if o.DayMeta != nil && o.DayMetaFn == nil {
+							drawn = o.DayMeta(c.Date)
 						}
-						if meta.Count == 0 {
-							meta.Count = counts[c.Date.ISO()]
+						metaOf := func(t *rx.Track) CalendarDayMeta {
+							meta := drawn
+							if o.DayMetaFn != nil {
+								meta = o.DayMetaFn(t, c.Date)
+							}
+							if meta.Count == 0 {
+								meta.Count = counts[c.Date.ISO()]
+							}
+							return meta
 						}
 						label := func(t *rx.Track) string {
 							locale(t)
+							meta := metaOf(t)
 							text := c.Date.ISO()
 							if o.FormatDate != nil {
 								text = o.FormatDate(ctx, c.Date).Resolve(ctx)
 							}
 							if !meta.Label.Zero() {
-								text += ", " + meta.Label.Resolve(ctx)
+								text += ", " + meta.Label.Getter(ctx)(t)
 							}
 							if o.Today != nil && o.Today.Equal(c.Date) {
 								text += ", " + kit.Msg("wg.calendar.today").Resolve(ctx)
@@ -327,8 +340,17 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 						if o.DayContent != nil {
 							children = append(children, o.DayContent(ctx, c.Date))
 						}
-						if meta.Count > 0 {
-							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.T(strconv.Itoa(meta.Count))))
+						count := func(t *rx.Track) string {
+							if n := metaOf(t).Count; n > 0 {
+								return strconv.Itoa(n)
+							}
+							return ""
+						}
+						// A mark that can change keeps its element, empty while there is nothing to count.
+						if o.DayMetaFn != nil {
+							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.Text(count)))
+						} else if n := count(rx.Untracked()); n != "" {
+							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.T(n)))
 						}
 						cellItems := []h.Item{calDay.Sheet(), o.SizeAttr(), h.Attr("data-out", out), h.Attr("data-today", strconv.FormatBool(o.Today != nil && o.Today.Equal(c.Date))), h.BindAttr("aria-label", label)}
 						row = append(row, h.Td(append(cellItems, children...)...))

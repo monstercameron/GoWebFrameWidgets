@@ -326,6 +326,9 @@ func (o CalendarOpts) problems() []string {
 	if o.WeekContent == nil && !o.WeekLabel.Zero() {
 		p = append(p, "WeekLabel is set but WeekContent is nil, so there is no week column")
 	}
+	if o.DayMeta != nil && o.DayMetaFn != nil {
+		p = append(p, "DayMeta and DayMetaFn are both set; DayMetaFn is used, so remove DayMeta")
+	}
 	if o.View != nil && o.View.Peek() > CalendarAgenda {
 		p = append(p, "View is not CalendarGrid or CalendarAgenda")
 	}
