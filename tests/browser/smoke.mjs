@@ -1052,11 +1052,16 @@ async function touchExamples() {
       assert.match(await log.innerText(), /OnAction\(transport, retry\)/)
       await $("#param-popover-customTrigger").tap()
       const pop = $("#demo-popover")
-      await pop.press("Enter")
-      assert.equal(await pop.getAttribute("aria-expanded"), "true")
-      const box = await $("#" + await pop.getAttribute("aria-controls")).boundingBox()
-      assert.ok(box && box.x >= -1 && box.x + box.width <= 376)
-      await page.keyboard.press("Escape")
+      // A second opening takes a different path from the first, so check both.
+      for (let i = 0; i < 2; i++) {
+        await pop.press("Enter")
+        assert.equal(await pop.getAttribute("aria-expanded"), "true")
+        const id = "#" + await pop.getAttribute("aria-controls")
+        const box = await $(id).boundingBox()
+        assert.ok(box && box.x >= -1 && box.x + box.width <= 376, `popover opening ${i + 1} is at ${JSON.stringify(box)}`)
+        await page.keyboard.press("Escape")
+        await $(id).waitFor({ state: "detached" })
+      }
       assert.ok(await pop.evaluate(el => el === document.activeElement))
       await $("#param-hovercard-triggerMode").getByText("press", {exact:true}).tap()
       const hover = $("#demo-hovercard")

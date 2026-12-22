@@ -412,3 +412,14 @@ elements by attribute, so `widgets/spotlight_wasm.go` calls
 `compareDocumentPosition` through `ElRef.JS()` and `syscall/js`. Off the browser
 `widgets/spotlight_native.go` returns the first reference. Use a framework
 document-order comparison, or a lookup by attribute, once one exists.
+
+## FW-052 Two overlay position updates in a row misplace the popup
+
+`PositionedOverlay.Update` measures the popup and takes away the offsets it last
+set, to find the containing block. The offsets are bound to the page and written
+a moment later, so a second `Update` before that measures the popup at its old
+place and moves it by the difference. Under reduced motion a popup is mounted
+and settled at once, which makes two updates, and in Arabic the popover opened
+off the left edge. `widgets/overlay_wasm.go` writes the offsets to the element
+through `ElRef.JS()` before each `Update`. Remove it when `Update` measures what
+it has applied.
