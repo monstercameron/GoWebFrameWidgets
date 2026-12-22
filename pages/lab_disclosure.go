@@ -24,6 +24,7 @@ func disclosureLab() *lab {
 		flagParam("open", "Open", false, true).in("states"),
 		choiceParam("mount", "Mount", "eager", true, "eager", "lazy-once", "dispose-on-close").in("behaviour"),
 		choiceParam("indicator", "Indicator", "start", true, "start", "end").in("appearance"),
+		flagParam("quiet", "Quiet", false, true).in("appearance"),
 		textParam("group", "Group", "", true).in("behaviour"),
 		callback("onToggle", "OnToggle"),
 		browser(onFocus, true), browser(onKey, false), browser(onClick, false), browser(onPointer, false),
@@ -39,7 +40,7 @@ func disclosureLab() *lab {
 		if l.s("indicator") == "end" {
 			indicator = kit.DisclosureIndicatorEnd
 		}
-		o := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Mount: mount, Indicator: indicator, Group: l.s("group"),
+		o := kit.DisclosureOpts{Common: withID(l.common(), "lab-disclosure"), Summary: l.text("summary"), Open: l.b("open"), Mount: mount, Indicator: indicator, Group: l.s("group"), Quiet: l.b("quiet"),
 			Body: func(context.Context) h.Node { return h.P(ds.Soft, flush.Sheet(), h.Text(l.sFn("body"))) }}
 		if l.b("onToggle") {
 			o.OnToggle = l.logBool("OnToggle")
@@ -71,6 +72,9 @@ func disclosureLab() *lab {
 		}
 		if l.sT(t, "indicator") == "end" {
 			g.add("Indicator", "kit.DisclosureIndicatorEnd")
+		}
+		if l.bT(t, "quiet") {
+			g.add("Quiet", "true")
 		}
 		if s := l.sT(t, "group"); s != "" {
 			g.add("Group", strconv.Quote(s))

@@ -499,6 +499,7 @@ var controlRef = map[string][]refRow{
 		{"State", "*rx.Signal[bool]", "nil", "Optional controlled open state, updated by keyboard and pointer toggles.", ""},
 		{"Mount", "kit.DisclosureMount", "DisclosureEager", "Eager, lazy once while preserving content, or dispose the body when closed.", "mount"},
 		{"Indicator", "kit.DisclosureIndicator", "DisclosureIndicatorStart", "Places the native marker at logical start or end.", "indicator"},
+		{"Quiet", "bool", "false", "The summary is text under a hairline, with no box, background or body inline padding. The marker takes the accent colour.", "quiet"},
 		{"Group", "string", `""`, "Disclosures sharing a group name open one at a time.", ""},
 		{"Body", bodyFn, "nil", "The content revealed.", ""},
 		{"OnToggle", "func(bool)", "nil", "Called when the body is shown (true) or hidden (false).", ""},

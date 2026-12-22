@@ -20,6 +20,7 @@ type DisclosureOpts struct {
 	State     *rx.Signal[bool]             // optional controlled open state
 	Mount     DisclosureMount              // body construction policy
 	Indicator DisclosureIndicator          // native marker placement
+	Quiet     bool                         // the summary is text under a hairline, with no box, background or body inline padding
 	Group     string                       // disclosures sharing a group name open one at a time
 	Body      func(context.Context) h.Node // the content revealed
 	OnToggle  func(open bool)              // the body was shown or hidden
@@ -71,6 +72,9 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	summary := []h.Item{discSummary.Sheet(), o.Summary.Node(ctx)}
+	if o.Quiet {
+		summary = append(summary, h.Attr("data-quiet", "true"))
+	}
 	// Native details has no disabled state. Keyboard activation of summary
 	// also synthesizes a click, so prevent its default in one place.
 	if o.Disabled != nil {
@@ -108,9 +112,16 @@ func Disclosure(ctx context.Context, o DisclosureOpts) h.Node {
 	if o.Indicator == DisclosureIndicatorEnd {
 		items = append(items, h.Attr("data-indicator", "end"))
 	}
+	if o.Quiet {
+		items = append(items, h.Attr("data-quiet", "true"))
+	}
 	items = append(items, o.Attrs...)
 	render := func(bodyCtx context.Context) h.Node {
-		return h.Div(discBody.Sheet(), slot(bodyCtx, o.Body))
+		body := []h.Item{discBody.Sheet(), slot(bodyCtx, o.Body)}
+		if o.Quiet {
+			body = append(body, h.Attr("data-quiet", "true"))
+		}
+		return h.Div(body...)
 	}
 	var body h.Node
 	switch o.Mount {
@@ -169,15 +180,19 @@ var (
 			css.AttrSel(`[data-motion="right"]`, css.Decls("--c-reveal-from: translateX(calc(-1 * var(--fw-motion-slide-sm)))")),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			css.AttrSel(`[open]`, css.Decls("border-color: var(--fw-fg); --c-summary-fill: var(--fw-surface)")),
+			// Quiet comes after [open] so its hairline keeps the token colour when open.
+			css.AttrSel(`[data-quiet="true"]`, css.Decls("border: 0; border-top: var(--fw-line-subtle); border-radius: 0; background: none")),
 			css.AttrSel(`[data-disabled="true"]`, css.Decls("transition: none; --c-summary-fill: transparent; --c-summary-hover: transparent")))
 	}}
 	discSummary = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--c-pad); font-weight: var(--fw-weight-semibold); cursor: pointer; background: var(--c-summary-fill, transparent)"),
 			css.AttrSel(`[data-indicator="end"]`, css.Decls("list-style-position: inside; text-align: end")),
 			motion(css.Transition("var(--fw-transition-fill)")),
+			css.AttrSel(`[data-quiet="true"]`, css.Decls("padding: var(--fw-space-2xs) 0; min-block-size: var(--c-icon); --c-summary-fill: transparent; --c-summary-hover: transparent")),
 			pointerHover(css.Decls("background: var(--c-summary-hover, var(--fw-surface-hover))")), ds.FocusRing, ds.Touch(), css.AttrSel(`[aria-disabled="true"]`, css.Decls("cursor: not-allowed; transition: none")))
 	}}
 	discBody = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("padding: var(--c-pad); border-top: var(--fw-line-subtle); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"))
+		return css.Style(css.Decls("padding: var(--c-pad); border-top: var(--fw-line-subtle); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"),
+			css.AttrSel(`[data-quiet="true"]`, css.Decls("padding-inline: 0; border-top: 0")))
 	}}
 )

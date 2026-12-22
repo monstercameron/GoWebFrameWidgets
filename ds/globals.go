@@ -16,6 +16,8 @@ func disclosureRules() []css.GlobalRule {
 	const media = "(prefers-reduced-motion: no-preference)"
 	const timing = " var(--c-reveal-time) var(--fw-ease)"
 	return []css.GlobalRule{
+		// A pseudo-element cannot be styled through css.AttrSel, so the quiet marker is global.
+		css.Global(css.LayerBase, `details[data-quiet="true"] > summary::marker`, css.Decls("color: var(--fw-blue)")),
 		css.GlobalMedia(css.LayerBase, media, "details[data-disclosure]::details-content",
 			css.Decls("display: grid; grid-template-rows: 0fr; opacity: 0; transform: var(--c-reveal-from); transform-origin: top center"),
 			css.Transition("grid-template-rows"+timing+", opacity"+timing+", transform"+timing+", content-visibility var(--c-reveal-time) allow-discrete")),
