@@ -192,6 +192,18 @@ try {
     assert.equal(await bare.focused(), "after")
     await bare.list.waitFor({ state: "detached" })
   })
+  await check("a slow press on a button under the open list is still a click", async () => {
+    await bare.at("", 0)
+    await bare.page.keyboard.type("acc")
+    const after = bare.page.locator("#after"), box = await after.boundingBox()
+    await after.evaluate(el => el.addEventListener("click", () => { el.dataset.clicked = "true" }))
+    await bare.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await bare.page.mouse.down()
+    await bare.page.waitForTimeout(150)
+    await bare.page.mouse.up()
+    assert.equal(await after.getAttribute("data-clicked"), "true")
+    await bare.list.waitFor({ state: "detached" })
+  })
   await bare.close()
 
   const all = await open("/all", 375)

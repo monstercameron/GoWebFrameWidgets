@@ -156,8 +156,8 @@ func expressionWordStart(s string, caret int) int {
 // expressionComplete puts token, the text of the variable id, at a UTF-8 byte
 // range. At a bare caret it replaces the word being typed: the one the
 // suggestions were filtered by, or one that a "$", a "${" or the beginning of
-// the token's own form already marks as a variable. The returned caret is
-// after the token.
+// the token's own form already marks as a variable, or the first words of a
+// token that has more than one. The returned caret is after the token.
 func expressionComplete(s string, start, end int, query, token, id string) (string, int) {
 	start = expressionClampBoundary(s, start)
 	end = max(start, expressionClampBoundary(s, end))
@@ -168,7 +168,11 @@ func expressionComplete(s string, start, end int, query, token, id string) (stri
 			opener, closer = token[:i], token[i+len(id):]
 		}
 		mark := expressionMark(s[:word], opener)
-		if mark != "" || query != "" && s[word:start] == query {
+		typed := expressionTyped(s[:start], token)
+		if typed <= start-word+len(mark) {
+			typed = 0
+		}
+		if typed > 0 || mark != "" || query != "" && s[word:start] == query {
 			for end < len(s) {
 				r, size := utf8.DecodeRuneInString(s[end:])
 				if !expressionWordRune(r) {
@@ -177,6 +181,10 @@ func expressionComplete(s string, start, end int, query, token, id string) (stri
 				end += size
 			}
 			// A form that was opened may be closed already.
+			if typed > 0 {
+				end += expressionTail(s[end:], token)
+				return s[:start-typed] + token + s[end:], start - typed + len(token)
+			}
 			if mark == opener && opener != "" && strings.HasPrefix(s[end:], closer) {
 				end += len(closer)
 			} else if mark == "${" && strings.HasPrefix(s[end:], "}") {
@@ -186,6 +194,31 @@ func expressionComplete(s string, start, end int, query, token, id string) (stri
 		}
 	}
 	return s[:start] + token + s[end:], start + len(token)
+}
+
+// expressionTyped is the length of the longest beginning of token, short of all
+// of it, that before ends with in any case: "net in" for "net income".
+func expressionTyped(before, token string) int {
+	for n := min(len(token)-1, len(before)); n > 0; n-- {
+		at := len(before) - n
+		if !utf8.RuneStart(token[n]) || !utf8.RuneStart(before[at]) || !strings.EqualFold(before[at:], token[:n]) {
+			continue
+		}
+		first, _ := utf8.DecodeRuneInString(token)
+		if expressionWordRune(first) && expressionWordStart(before, at) != at {
+			continue // the end of a longer word
+		}
+		return n
+	}
+	return 0
+}
+
+// expressionTail is how much of after closes the form of token already.
+func expressionTail(after, token string) int {
+	if tail := token[strings.LastIndexFunc(token, expressionWordRune)+1:]; strings.HasPrefix(after, tail) {
+		return len(tail)
+	}
+	return 0
 }
 
 // expressionMark is the longest sign of a variable at the end of before.
@@ -412,10 +445,20 @@ func (c *expressionCompleter) fieldItems() []h.Item {
 // leaving both ends the completion.
 func (c *expressionCompleter) around(field h.Node, label kit.Text) h.Node {
 	var cancel func()
+	pressed, left := false, false
+	leave := func() { cancel = rx.After(c.ctx, ds.Duration("--fw-delay-short"), c.dismiss) }
 	stay := func() {
+		left = false
 		if cancel != nil {
 			cancel()
 			cancel = nil
+		}
+	}
+	release := func() {
+		pressed = false
+		if left {
+			left = false
+			leave()
 		}
 	}
 	return h.Div(expressionPanel.Sheet(),
@@ -424,8 +467,15 @@ func (c *expressionCompleter) around(field h.Node, label kit.Text) h.Node {
 			// The next element takes the focus after this event, and a list that
 			// closed before then could not be it.
 			stay()
-			cancel = rx.After(c.ctx, ds.Duration("--fw-delay-short"), c.dismiss)
+			// A list that closed during a press would move the pressed button away
+			// from the pointer, and there would be no click.
+			if left = pressed; !left {
+				leave()
+			}
 		}),
+		h.OnWindow("pointerdown", func(h.Event) { pressed = true }, h.Capture()),
+		h.OnWindow("pointerup", func(h.Event) { release() }, h.Capture()),
+		h.OnWindow("pointercancel", func(h.Event) { release() }, h.Capture()),
 		field, h.If(c.isOpen, func(ctx context.Context) h.Node { return c.listbox(ctx, label) }), c.status())
 }
 

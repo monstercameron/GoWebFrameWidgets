@@ -252,6 +252,41 @@ try {
   })
   await pane.context.close()
 
+  const linked = await open("/panel", 800, 700)
+  await check("a page opened by a link in the app is at the latest message and follows", async () => {
+    await linked.page.evaluate(() => { location.hash = "/plain" })
+    await linked.page.locator('[data-conversation="page"]').first().waitFor()
+    await settle(linked.page)
+    await atLatest(linked.page)
+    assert.equal(await latest(linked.page).count(), 0)
+    await fire(linked.page, "fixture-stream")
+    await atLatest(linked.page)
+    await linked.page.evaluate(() => window.scrollTo(0, 0))
+    await latest(linked.page).waitFor()
+  })
+  await linked.context.close()
+
+  const split = await open("/split", 1000, 700)
+  await check("it follows the page when the pane around it stops scrolling, and back", async () => {
+    const s = split.page
+    await atLatest(s)
+    await s.setViewportSize({ width: 500, height: 700 })
+    await settle(s)
+    await atLatest(s)
+    await s.evaluate(() => window.scrollBy(0, -500))
+    await latest(s).waitFor()
+    await latest(s).click()
+    await settle(s)
+    await atLatest(s)
+    await s.setViewportSize({ width: 1000, height: 700 })
+    await settle(s)
+    await atLatest(s)
+    near(await bottom(dock(s)), await bottom(s.locator("#pane")), "the composer ends with the pane")
+    await s.locator("#pane").evaluate(e => { e.scrollTop -= 300 })
+    await latest(s).waitFor()
+  })
+  await split.context.close()
+
   const panel = await open("/panel", 1280, 720)
   const l = panel.page
   await l.addScriptTag({ content: axeSource })

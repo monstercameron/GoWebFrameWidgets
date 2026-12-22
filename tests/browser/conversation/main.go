@@ -2,7 +2,7 @@
 
 // Command conversation renders a Conversation in the page layout inside an AppShell
 // with a BottomBar (the page at "/"), without a shell ("/plain"), in a scrolling pane
-// ("/pane") and in the panel layout ("/panel"), so the browser suite can check what
+// ("/pane"), in one that scrolls in a wide window only ("/split") and in the panel layout ("/panel"), so the browser suite can check what
 // scrolls, where the composer sits, the keys, the focus and the messages' actions.
 // "/short" is the page at "/" with a conversation that does not fill the screen.
 // The suite plays the host with window events: fixture-stream makes the last answer
@@ -57,6 +57,10 @@ func main() {
 	mux.Handle("/plain", route(func(ctx context.Context) h.Node { return h.Main(thread(widgets.ConversationPage, 8)(ctx)) }))
 	mux.Handle("/pane", route(func(ctx context.Context) h.Node {
 		return h.Main(h.P(h.T("Over the pane")), h.Div(h.ID("pane"), css.Style(css.Decls("height: var(--fw-size-panel); overflow-y: auto")), thread(widgets.ConversationPage, 8)(ctx)))
+	}))
+	// The pane scrolls in a wide window and the page in a narrow one.
+	mux.Handle("/split", route(func(ctx context.Context) h.Node {
+		return h.Main(h.Div(h.ID("pane"), css.Style(css.Media("(min-width: 700px)", css.Decls("height: var(--fw-size-panel); overflow-y: auto"))), thread(widgets.ConversationPage, 8)(ctx)))
 	}))
 	mux.Handle("/panel", route(func(ctx context.Context) h.Node { return h.Main(thread(widgets.ConversationPanel, 8)(ctx)) }))
 

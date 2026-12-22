@@ -34,6 +34,11 @@ func TestExpressionCompleteReplacesTheWordAtTheCaret(t *testing.T) {
 		{"a call as the form", `var("ta|")`, "ta", `var("tax")`, `var("tax")|`},
 		{"a word after other letters", "🧮 + ñu|", "ñu", "tax", "🧮 + tax|"},
 		{"a selection keeps its surroundings", "in|co|me", "", "tax", "intax|me"},
+		{"a name of two words", "x + Net in|", "in", "net income", "x + net income|"},
+		{"the end of a longer word is not the name", "planet in|", "in", "net income", "planet net income|"},
+		{"a form around another name", "x + [Check|] + 1", "Check", "[Checking account]", "x + [Checking account]| + 1"},
+		{"two words in a form", "[Checking acc|", "acc", "[Checking account]", "[Checking account]|"},
+		{"a call that has the ID in its name", "tab(ta|)", "ta", "tab(ta1)", "tab(ta1)|"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			parts := strings.Split(tc.source, "|")

@@ -63,7 +63,9 @@ func followPage(ctx context.Context, root, transcript, dock *h.ElRef, following 
 	}
 	win := js.Global()
 	viewport := win.Get("visualViewport")
-	scroller, page := conversationScroller(node)
+	var scroller js.Value
+	var page bool
+	at := 0.0
 	style := node.Get("style")
 	last := map[string]string{}
 	set := func(name string, px float64) {
@@ -72,10 +74,19 @@ func followPage(ctx context.Context, root, transcript, dock *h.ElRef, following 
 			style.Call("setProperty", name, v)
 		}
 	}
-	if !page {
-		set("--w-conversation-bar", 0)
-	}
 	place := func() {
+		// A pane may scroll in a wide window only, so the scroller can change.
+		now, whole := conversationScroller(node)
+		if !now.Equal(scroller) {
+			scroller, page = now, whole
+			at = scroller.Get("scrollTop").Float()
+			if page {
+				delete(last, "--w-conversation-bar")
+				style.Call("removeProperty", "--w-conversation-bar")
+			} else {
+				set("--w-conversation-bar", 0)
+			}
+		}
 		view, top := win.Get("innerHeight").Float(), node.Call("getBoundingClientRect").Get("top").Float()+scroller.Get("scrollTop").Float()
 		bottom := view
 		if !page {
@@ -103,21 +114,37 @@ func followPage(ctx context.Context, root, transcript, dock *h.ElRef, following 
 	}
 	// Growing messages and a growing composer move the end without a scroll
 	// event, so only a scroll upwards says that the reader left it.
-	at := scroller.Get("scrollTop").Float()
+	arriving := true
 	scrolled := func() {
 		was := at
 		at = scroller.Get("scrollTop").Float()
+		if at == was {
+			return // something else scrolled
+		}
+		if arriving && page && at == 0 && following.Peek() {
+			// The router goes to the top of a page it has just opened. That is not
+			// the reader; a position it restores is.
+			scrollPageToLatest(transcript, dock)
+			return
+		}
 		if pageRemaining(transcript, dock) <= 1 {
 			following.Set(true)
 		} else if at < was {
 			following.Set(false)
 		}
 	}
-	source := scroller
-	if page {
-		source = win
-	}
-	listenPassive(ctx, source, "scroll", scrolled)
+	place()
+	// The next frame reports the scrolls made until now before it calls back.
+	arrived := js.FuncOf(func(js.Value, []js.Value) any {
+		arriving = false
+		return nil
+	})
+	frame := win.Call("requestAnimationFrame", arrived)
+	rx.OnCleanup(ctx, func() {
+		win.Call("cancelAnimationFrame", frame)
+		arrived.Release()
+	})
+	listenPassive(ctx, win, "scroll", scrolled)
 	listenPassive(ctx, win, "resize", settle)
 	if viewport.Truthy() {
 		listenPassive(ctx, viewport, "resize", settle)
@@ -162,10 +189,12 @@ func tailPadding(node, scroller js.Value) float64 {
 }
 
 // listenPassive calls fn for an event of a target that is not an element of the
-// widget, such as the visual viewport, until ctx ends.
+// widget, such as the visual viewport, until ctx ends. On the window it also
+// hears the events of elements that do not bubble, such as the scroll of a pane.
 func listenPassive(ctx context.Context, target js.Value, event string, fn func()) {
 	opts := js.Global().Get("Object").New()
 	opts.Set("passive", true)
+	opts.Set("capture", true)
 	handler := js.FuncOf(func(js.Value, []js.Value) any {
 		fn()
 		return nil
