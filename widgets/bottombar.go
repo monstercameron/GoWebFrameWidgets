@@ -62,27 +62,34 @@ var (
 	bottomBarCell = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; min-width: 0; margin: 0; padding: 0"))
 	}}
+	// The space at the sides only keeps two words apart when the bar is full. With
+	// room to spare, the share each column gets does that.
 	bottomBarItem = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-width: 0; height: 100%; margin: 0; padding: var(--fw-space-2xs) var(--fw-space-2xs) 0; font: inherit; font-size: var(--fw-text-xs); color: var(--fw-bar-fg); text-decoration: none; background: none; border: none; border-block-start: var(--fw-border-width-accent) solid transparent; border-radius: var(--fw-radius-sm); cursor: pointer"),
+		return css.Style(css.Decls("display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-width: 0; height: 100%; margin: 0; padding: var(--fw-space-2xs) calc(var(--fw-space-2xs) / 2) 0; font: inherit; font-size: var(--fw-text-xs); color: var(--fw-bar-fg); text-decoration: none; background: none; border: none; border-block-start: var(--fw-border-width-accent) solid transparent; border-radius: var(--fw-radius-sm); cursor: pointer"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover(css.Decls("background: var(--fw-bar-hover)")),
 			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-bar-accent)")),
 			css.AttrSel(`[aria-expanded="true"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-bar-accent)")),
 			ds.FocusRing, ds.Touch())
 	}}
+	// A drawn icon takes two lines of the label at most, and a taller one reaches
+	// over that evenly, so it does not push the label off the bar. The space around
+	// the drawing of an Icon of size sm is just that much.
 	bottomBarMark = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: relative; display: inline-grid; place-items: center; min-width: var(--fw-text-lg); font-size: var(--fw-text-lg); line-height: var(--fw-leading-none)"))
+		return css.Style(css.Decls("position: relative; display: inline-grid; place-items: center; align-content: center; max-height: calc(2 * var(--fw-text-xs)); min-width: var(--fw-text-lg); font-size: var(--fw-text-lg); line-height: var(--fw-leading-none)"))
 	}}
 	bottomBarBadge = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: absolute; inset-block-start: 0; inset-inline-start: calc(100% - var(--fw-space-xs)); min-width: var(--fw-size-badge); max-width: var(--fw-size-nav-rail-slim); overflow: hidden; padding: 0 var(--fw-space-2xs); border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); color: var(--fw-fg); font-size: var(--fw-text-xs); line-height: var(--fw-leading-none); text-align: center; text-overflow: ellipsis; white-space: nowrap"))
 	}}
-	// The label keeps the room of its semibold form, so no column moves when
-	// another entry becomes the current one. Its padding is the gap under the
-	// icon and the space at the lower edge, so what hangs under the line, such as
-	// the hamza of an alef, is not cut off.
+	// The label keeps the room of both its forms, so no column moves when another
+	// entry becomes the current one: the semibold form is usually the wider one,
+	// but not always where letters take whole pixels. Only its ends are cut, so what
+	// hangs under the line, such as the hamza of an alef, shows in any font. A
+	// browser without overflow: clip cuts at the padding instead.
 	bottomBarLabel = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: var(--fw-space-2xs); text-align: center; line-height: var(--fw-leading-none)"),
-			css.After(css.Decls("content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: var(--fw-weight-semibold)")))
+		const room = "content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: "
+		return css.Style(css.Decls("display: block; min-width: 0; max-width: 100%; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; padding-block: var(--fw-space-2xs); text-align: center; line-height: var(--fw-leading-none)"),
+			css.Before(css.Decls(room+"var(--fw-weight-regular)")), css.After(css.Decls(room+"var(--fw-weight-semibold)")))
 	}}
 )
 

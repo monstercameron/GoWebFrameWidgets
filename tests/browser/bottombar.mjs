@@ -1,8 +1,8 @@
 // Checks the BottomBar in Chromium: that it is fixed to the bottom edge and hidden from
 // the medium width up, that the page keeps its last row and footer clear of it at the end
 // of the scroll, that a toast sits above it, that it publishes its height and that the
-// items run right to left. Then, with five destinations: that every label shows whole at
-// 360 and 320, that the columns do not move with the current page, that long labels give way
+// items run right to left. Then, with five destinations and fonts of several widths: that
+// every label shows whole at 360 and 320 whenever the words fit, that the columns do not move with the current page, that long labels give way
 // before the short ones, and that a command is a link but never the current page. Set SHOTS
 // to a directory to keep pictures. Nothing leaves the machine: every other origin is refused.
 import assert from "node:assert/strict"
@@ -22,7 +22,14 @@ execFileSync("go", ["build", "-tags", "fwdev", "-o", wasm, "./bottombar"], { env
 const [app, exec, axeSource] = await Promise.all([readFile(wasm), readFile(join(goRoot, "lib", "wasm", "wasm_exec.js")), readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8")])
 const page0 = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Bottom bar</title><div id="app"></div><script src="/exec.js"></script>' +
   '<script>const go = new Go(); WebAssembly.instantiateStreaming(fetch("/app.wasm"), go.importObject).then(r => go.run(r.instance))</script>'
-const files = { "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec] }
+// The library's font at three widths, so that the measurements do not depend on the machine.
+const widths = { Fixed: 100, Wide: 122, Widest: 145 }
+const barlow = await Promise.all([400, 600].map(weight => readFile(new URL(`../../public/fonts/barlow-latin-${weight}-normal.woff2`, import.meta.url))))
+const faces = Object.entries(widths).flatMap(([name, adjust]) => [400, 600].map(weight =>
+  `@font-face { font-family: ${name}; font-weight: ${weight}; size-adjust: ${adjust}%; src: url(/barlow-${weight}.woff2) }`)).join("\n") +
+  // A font whose heavier weight is the narrower one, as rounding to whole pixels can make it.
+  "@font-face { font-family: Swapped; font-weight: 400; src: url(/barlow-600.woff2) } @font-face { font-family: Swapped; font-weight: 600; src: url(/barlow-400.woff2) }"
+const files = { "/barlow-400.woff2": ["font/woff2", barlow[0]], "/barlow-600.woff2": ["font/woff2", barlow[1]], "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec] }
 const server = createServer((req, res) => {
   const [type, body] = files[new URL(req.url, "http://127.0.0.1").pathname] || ["text/html", page0]
   res.writeHead(200, { "Content-Type": type, "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'" })
@@ -135,7 +142,7 @@ try {
 
   // Five destinations, with a finger.
   const settle = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 60)))))
-  async function five(words, width, { height = 740, insets, rootSize } = {}) {
+  async function five(words, width, { height = 740, insets, rootSize, font = "Fixed" } = {}) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: "reduce" })
     await context.route(/.*/, route => route.request().url().startsWith(origin) ? route.continue() : route.abort())
     const page = await context.newPage()
@@ -152,6 +159,8 @@ try {
       if (rtl) document.documentElement.dir = "rtl"
       if (size) document.documentElement.style.fontSize = size
     }, [words === "ar", rootSize])
+    await page.addStyleTag({ content: `${faces}\n#five { font-family: ${font === "sans-serif" ? font : `"${font}", sans-serif`} !important }` })
+    await page.evaluate(f => Promise.all([400, 600].map(w => document.fonts.load(`${w} 12px "${f}"`))), font)
     await settle(page)
     return { context, page }
   }
@@ -159,8 +168,24 @@ try {
     const target = li.firstElementChild, label = target.lastElementChild, badge = target.firstElementChild.children[1]
     const range = document.createRange()
     range.selectNodeContents(label)
+    const wide = Math.max(...[400, 600].map(weight => {
+      const natural = document.createElement("span")
+      natural.textContent = label.textContent
+      natural.style.cssText = "position: absolute; white-space: nowrap; font-weight: " + weight
+      label.after(natural)
+      const { width } = natural.getBoundingClientRect()
+      natural.remove()
+      return width
+    }))
+    // Where the ink of the letters is. The line is as tall as the
+    // text is large, and the font's own ascent and descent are centred on it.
+    const css = getComputedStyle(label), pen = document.createElement("canvas").getContext("2d")
+    pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`
+    const m = pen.measureText(label.textContent)
+    const base = label.getBoundingClientRect().top + parseFloat(css.paddingTop) + (parseFloat(css.fontSize) + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2
+    const ink = [base - m.actualBoundingBoxAscent, base + m.actualBoundingBoxDescent]
     const box = r => ({ left: r.left, right: r.right, width: r.width, height: r.height })
-    return { name: label.textContent, target: box(target.getBoundingClientRect()), label: box(label.getBoundingClientRect()), words: box(range.getBoundingClientRect()),
+    return { name: label.textContent, wide, ink, overflowY: css.overflowY, target: box(target.getBoundingClientRect()), label: box(label.getBoundingClientRect()), words: box(range.getBoundingClientRect()),
       icon: box(target.firstElementChild.firstElementChild.getBoundingClientRect()), badge: badge && box(badge.getBoundingClientRect()), cut: label.scrollWidth > label.clientWidth }
   }))
   const go = async (page, path) => { await page.evaluate(p => { location.hash = "#" + p }, path); await page.waitForFunction(p => document.getElementById("where").textContent.startsWith(p.split("?")[0]) && document.getElementById("where").textContent.endsWith("?" + (p.split("?")[1] || "")), path); await settle(page) }
@@ -170,16 +195,43 @@ try {
     assert.ok(Math.min(...list.map(e => e.target.left)) >= -0.5 && Math.max(...list.map(e => e.target.right)) <= width + 0.5, "an entry is off the screen")
   }
 
-  for (const width of [360, 320]) for (const words of ["en", "es", "ar"]) {
-    await check(`every label is whole at ${width} in ${words}, on every page`, async () => {
-      const { context, page } = await five(words, width)
+  // What the columns should be, from the widths of the words as this machine draws them: when
+  // the words fit, each has its word and an equal share of the rest. When they do not, the
+  // longest give way to one common width. A word counts at the wider of its two weights, with half a
+  // space-2xs at each side, and never for less than the touch target.
+  const layout = (list, width) => {
+    const need = list.map(e => Math.max(44, e.wide + 4, e.icon.width + 4)), sum = need.reduce((a, b) => a + b, 0)
+    if (sum <= width) return { fits: true, sum, want: need.map(n => n + (width - sum) / need.length) }
+    let low = 44, high = width
+    for (let i = 0; i < 50; i++) {
+      const cap = (low + high) / 2
+      if (need.reduce((a, n) => a + Math.min(n, cap), 0) > width) high = cap
+      else low = cap
+    }
+    return { fits: false, sum, want: need.map(n => Math.min(n, low)) }
+  }
+  // Barlow, the library's own font, at three widths and with its weights swapped, then whatever the machine has. FONTS adds
+  // installed fonts, separated by commas.
+  const fonts = [...Object.keys(widths), "Swapped", "sans-serif", ...(process.env.FONTS || "").split(",").filter(Boolean)]
+  // Known fonts give known results, so these cannot be excused by a word that is too wide.
+  const whole = (font, words, width) => words !== "ar" && (font === "Fixed" || font === "Wide" || width === 360 && words === "en")
+  for (const font of fonts) for (const width of [360, 320]) for (const words of ["en", "es", "ar"]) {
+    await check(`the columns follow the words at ${width} in ${words} with ${font}, on every page`, async () => {
+      const { context, page } = await five(words, width, { font })
       let first
       for (const path of ["", "/transactions", "/budgets"]) {
         await go(page, "/bar/" + words + path)
         const list = await entries(page)
-        assert.deepEqual(list.filter(e => e.cut || e.words.width > e.label.width + 0.5).map(e => e.name), [], "labels cut on " + path)
-        assert.deepEqual(list.filter(e => e.words.height > e.label.height).map(e => e.name), [], "letters cut below the line")
-        for (const e of list) assert.ok(e.target.width >= 44 && e.target.height >= 44, `${e.name} is ${e.target.width} x ${e.target.height}`)
+        const bar = await page.evaluate(() => (({ height, bottom }) => ({ height, bottom }))(document.getElementById("five").getBoundingClientRect()))
+        const { fits, sum, want } = layout(list, width)
+        if (font in widths && whole(font, words, width)) assert.ok(fits, `the words need ${sum}`)
+        list.forEach((e, i) => {
+          assert.ok(Math.abs(e.target.width - want[i]) <= 1, `${e.name} is ${e.target.width} wide, want ${want[i]}`)
+          assert.ok(e.target.width >= 44 && e.target.height >= 44, `${e.name} is ${e.target.width} x ${e.target.height}`)
+          if (fits || e.wide + 4 <= Math.max(...want) - 1) assert.ok(!e.cut && e.words.width <= e.label.width + 0.5, `${e.name} is cut on ${path}, the words need ${sum}`)
+          assert.ok(e.target.height <= bar.height && e.ink[1] <= bar.bottom + 0.5, `${e.name} is ${e.target.height} high with letters down to ${e.ink[1]}, in a bar of ${bar.height} that ends at ${bar.bottom}`)
+          assert.equal(e.overflowY, "visible", "a label must not cut what hangs under the line")
+        })
         inside(list, width)
         const lefts = list.map(e => e.target.left)
         first ||= lefts
@@ -192,7 +244,7 @@ try {
         })
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page scrolls sideways")
       }
-      await shot(page, words + "-" + width)
+      await shot(page, [words, width, font.replaceAll(" ", "-")].join("-"))
       await context.close()
     })
   }

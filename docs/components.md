@@ -638,8 +638,9 @@ router link, marked `aria-current="page"` on its page and the pages below it) or
 (a button; `Open` sets `aria-expanded`). Put it in `AppShellOpts.BottomBar`.
 
 The columns follow the labels: each is as wide as its word plus an equal share of
-the space that is left, and at least a touch target wide. When the labels do not
-all fit, the longest is shortened with an ellipsis first. The columns stay where
+the space that is left, and at least a touch target wide. Whether all the labels fit
+depends on the words and the font; when they do not, the longest are shortened with
+an ellipsis first. The columns stay where
 they are when another entry becomes the current one.
 
 At most one link is current: the one whose path is nearest to the page. Between
