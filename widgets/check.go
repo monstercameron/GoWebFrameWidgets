@@ -188,15 +188,16 @@ func (o PaginationOpts) problems() []string {
 }
 
 func (o StepperOpts) problems() []string {
+	p := unknownValue("Compact", o.Compact, StepperCompactNever, StepperCompactNarrow, StepperCompactAlways)
 	if len(o.Steps) == 0 {
-		return []string{"Steps is empty"}
+		return append(p, "Steps is empty")
 	}
 	for i, s := range o.Steps {
 		if s.Title.Zero() {
-			return []string{"Steps[" + strconv.Itoa(i) + "] has no Title"}
+			return append(p, "Steps["+strconv.Itoa(i)+"] has no Title")
 		}
 	}
-	return nil
+	return p
 }
 
 func (o ToolbarOpts) problems() []string {

@@ -494,3 +494,13 @@ same file focuses the element that had the focus when selecting began, because
 the framework has no call that reads `document.activeElement` (see FW-054). Off the
 browser `widgets/selectionbar_native.go` does nothing. Remove them when the
 framework can set a root property from a signal and hand back the focused element.
+
+## FW-057 A stepper cannot be told which steps are completed
+
+`a11y.Stepper` marks a step completed only through `CompleteCurrent`, for the
+active step, and has no way to take it back. Its linear order check reads that
+private list, so a step the application's data says is done neither shows as
+completed nor opens the next one. `widgets/stepper_line.go` (`stepGate`) runs the
+model without `Linear`, checks the order against `Step.Done` itself, and builds the
+attributes of `Stepper.Step` again, because those carry the model's own check. Use
+a completion getter on `a11y.StepDef` or `a11y.StepperOptions` once there is one.
