@@ -244,7 +244,7 @@ func (c *cart) refLabel(label string, y float64) []*mark {
 	if y-mt.tick/2 < 0 {
 		y += mt.tick + 2*mt.tight
 	}
-	w := textW(label, mt.tick)
+	w := textMax(label, mt.tick)
 	x, anchor, left := c.r-mt.tight, "end", c.r-mt.tight-w
 	if c.e.rtl {
 		x, anchor, left = c.l+mt.tight, "start", c.l+mt.tight
@@ -258,7 +258,7 @@ func (c *cart) refLabelX(label string, x float64) []*mark {
 	if label == "" {
 		return nil
 	}
-	w := textW(label, mt.tick)
+	w := textMax(label, mt.tick)
 	anchor, left := "start", x+mt.tight
 	x += mt.tight
 	if left+w > c.e.w && left-2*mt.tight-w >= 0 {
@@ -269,7 +269,7 @@ func (c *cart) refLabelX(label string, x float64) []*mark {
 }
 
 func (c *cart) refText(label string, x, y float64, anchor string, left, w float64) []*mark {
-	c.taken = append(c.taken, box{left, y - mt.tick/2, left + w, y + mt.tick/2})
+	c.taken = append(c.taken, box{left, y - mt.tick*lineBox/2, left + w, y + mt.tick*lineBox/2})
 	return []*mark{txt(st(chRefTx.Sheet()), x, y, anchor, label)}
 }
 

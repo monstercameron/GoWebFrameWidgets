@@ -2,7 +2,8 @@
 // one in Chromium at 1280 and 320 px, under a strict CSP with a nonce:
 // marks stand on their points, labels stay in the plot and apart, the shaded side
 // ends at the axis, gradients belong to one chart, and every mark is also told in
-// words. With SHOTS=<dir> it also writes a screenshot of each chart.
+// words. The page does it all in the stock font, in one as wide as DejaVu Sans and in a
+// condensed one, all served by the suite, so the fonts of the machine do not matter. With SHOTS=<dir> it also writes a screenshot of each chart.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { once } from "node:events"
@@ -17,11 +18,26 @@ const goRoot = execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim(
 const wasm = join(dir, "app.wasm")
 execFileSync("go", ["build", "-tags", "fwdev", "-o", wasm, "./chartmarks"], { env: { ...process.env, GOOS: "js", GOARCH: "wasm" }, stdio: "inherit" })
 const [app, exec] = await Promise.all([readFile(wasm), readFile(join(goRoot, "lib", "wasm", "wasm_exec.js"))])
-const page0 = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Chart marks</title><div id="app"></div><script src="/exec.js" nonce="n1"></script><script src="/boot.js" nonce="n1"></script>'
+// The charts ask for Barlow first, so each font goes by that name. The wide one is
+// Barlow stretched to the width of the bold DejaVu Sans, at its usual height.
+const fonts = {
+  stock: { file: "barlow-latin-", rules: "" },
+  wide: { file: "barlow-latin-", rules: "size-adjust: 135%; ascent-override: 74%; descent-override: 18%; line-gap-override: 0%;" },
+  narrow: { file: "barlow-condensed-latin-", rules: "" },
+}
+const page0 = font => '<!doctype html><html lang="en"><link rel="stylesheet" href="/' + font + '.css"><meta name="viewport" content="width=device-width"><title>Chart marks</title><div id="app"></div><script src="/exec.js" nonce="n1"></script><script src="/boot.js" nonce="n1"></script>'
 const boot = 'const go = new Go(); WebAssembly.instantiateStreaming(fetch("/app.wasm"), go.importObject).then(r => go.run(r.instance))'
 const files = { "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec], "/boot.js": ["text/javascript", boot] }
+for (const weight of [500, 600]) for (const name of ["barlow-latin-", "barlow-condensed-latin-"]) {
+  const file = name + weight + "-normal.woff2"
+  files["/" + file] = ["font/woff2", await readFile(new URL("../../public/fonts/" + file, import.meta.url))]
+}
+for (const [name, { file, rules }] of Object.entries(fonts)) {
+  files["/" + name + ".css"] = ["text/css", [500, 600].map(weight => `@font-face { font-family: "Barlow"; font-weight: ${weight}; src: url("/${file}${weight}-normal.woff2") format("woff2"); ${rules} }`).join("\n")]
+}
 const server = createServer((req, res) => {
-  const [type, body] = files[new URL(req.url, "http://127.0.0.1").pathname] || ["text/html", page0]
+  const url = new URL(req.url, "http://127.0.0.1")
+  const [type, body] = files[url.pathname] || ["text/html", page0(url.searchParams.get("font"))]
   res.writeHead(200, { "Content-Type": type, "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'nonce-n1'; img-src 'self' data:" })
   res.end(body)
 })
@@ -61,7 +77,8 @@ try {
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const origin = "http://127.0.0.1:" + server.address().port
-  for (const width of [1280, 320]) {
+  const wide = {}
+  for (const font of Object.keys(fonts)) for (const width of [1280, 320]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } })
     const page = await context.newPage()
     page.setDefaultTimeout(8000)
@@ -69,15 +86,21 @@ try {
     page.on("console", msg => {
       if (msg.type() === "error" || /panic:|fatal error:|unhandled error|gowebframewidgets:|Content Security Policy/.test(msg.text())) errors.push(msg.text())
     })
-    await page.goto(origin + "/")
+    await page.goto(origin + "/?font=" + font)
     await page.waitForFunction(() => window.__FW_WASM_READY__, null, { timeout: 30000 })
     await page.locator("#stack-plot svg").first().waitFor()
+    await page.evaluate(() => Promise.all([500, 600].map(weight => document.fonts.load(weight + " 12px Barlow"))))
+    wide[font] = await page.evaluate(() => {
+      const c = document.createElement("canvas").getContext("2d")
+      c.font = "600 12px Barlow"
+      return c.measureText("Mark number 1").width
+    })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), width + "px: the page scrolls sideways")
     // The chart draws again once its width is measured.
     await page.waitForFunction(() => document.querySelectorAll("#light-plot > svg").length === 1 && Math.abs(document.querySelector("#light-plot svg").viewBox.baseVal.width - document.querySelector("#light-plot").clientWidth) < 2)
 
     for (const id of ["light", "dark", "contrast", "arabic"]) {
-      const name = id + " at " + width, c = await read(page, id)
+      const name = id + " in " + font + " at " + width, c = await read(page, id)
       // Five drops and the lowest point, each on its day.
       assert.equal(c.marks.length, 6, name + ": marks")
       assert.equal(c.marks.filter(m => m.own).length, 5, name + ": drops")
@@ -111,13 +134,13 @@ try {
     assert.equal(edges.marks.length, 3)
     // Both upper labels do not fit side by side on a phone; the first one stays.
     assert.deepEqual(edges.labels.map(l => /first|lowest|last/.exec(l.text)[0]), width > 320 ? ["first", "lowest", "last"] : ["first", "lowest"], width + "px: the labels at the edges")
-    for (const l of edges.labels) { inside(l, edges, "edges at " + width); assert.ok(l.x >= edges.left - 1, l.text + " covers the axis") }
-    apart(edges.labels, "edges")
+    for (const l of edges.labels) { inside(l, edges, "edges in " + font + " at " + width); assert.ok(l.x >= edges.left - 1, l.text + " covers the axis") }
+    apart(edges.labels, "edges in " + font + " at " + width)
     const crowd = await read(page, "crowd")
     assert.equal(crowd.marks.length, 9)
-    assert.ok(crowd.labels.length >= 1 && (width > 320 ? crowd.labels.length >= 6 : crowd.labels.length < 9), "crowd at " + width + ": " + crowd.labels.length + " labels")
-    for (const l of crowd.labels) inside(l, crowd, "crowd at " + width)
-    apart(crowd.labels, "crowd at " + width)
+    assert.ok(crowd.labels.length >= 1 && (width > 320 ? crowd.labels.length >= 6 : crowd.labels.length < 9), "crowd in " + font + " at " + width + ": " + crowd.labels.length + " labels")
+    for (const l of crowd.labels) inside(l, crowd, "crowd in " + font + " at " + width)
+    apart(crowd.labels, "crowd in " + font + " at " + width)
     assert.equal(new Set(crowd.marks.map(m => m.d.replace(/[\d.\s-]/g, ""))).size >= 3, true, "tones differ in shape")
     const auto = await page.locator("#crowd-auto").textContent()
     assert.ok(auto.includes("Mark number 8") && !auto.includes("Mark number 9") && auto.includes("More marks are in the data table."), auto)
@@ -128,6 +151,19 @@ try {
     assert.equal(stack.fades.length, 2)
     assert.ok(stack.marks[0].y < stack.bottom / 4, "the mark is at the top of the stack")
     assert.match(await page.locator("#stack-table").textContent(), /15 \(75%\) \(Holiday\)/)
+
+    // The tooltip of a point with two marks is cut to the widest tooltip, 16rem. Its box is
+    // sized for the stock font, so only there and in a narrower one is the box the limit.
+    const low = (await read(page, "light")).marks.find(m => m.tone === "warning")
+    const plot = await page.locator("#light-plot").evaluate(e => { e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { x: b.x, y: b.y } })
+    await page.mouse.move(plot.x + low.x, plot.y + low.y)
+    await page.waitForFunction(() => [...document.querySelectorAll("#light-plot text")].some(e => /^Balance: \$320 \(/.test(e.textContent)))
+    const tip = await page.evaluate(() => {
+      const text = [...document.querySelectorAll("#light-plot text")].find(e => /^Balance: /.test(e.textContent)), b = text.getBBox()
+      return { text: text.textContent, end: b.x + b.width, box: +text.parentNode.querySelector("rect").getAttribute("width") }
+    })
+    assert.ok(tip.end <= (font === "wide" ? 256 : tip.box), font + " at " + width + ": the tooltip leaves its box " + JSON.stringify(tip))
+    await page.mouse.move(0, 0)
 
     if (width === 1280) {
       // Hiding a series takes its marks, its fill and its fading away; showing it brings them back.
@@ -153,11 +189,13 @@ try {
     }
     if (process.env.SHOTS) {
       for (const id of ["light", "dark", "contrast", "arabic", "edges", "crowd", "stack"]) {
-        await page.locator("#wrap-" + id).screenshot({ path: join(process.env.SHOTS, "chartmarks-" + id + "-" + width + ".png") })
+        await page.locator("#wrap-" + id).screenshot({ path: join(process.env.SHOTS, "chartmarks-" + id + "-" + font + "-" + width + ".png") })
       }
     }
     await context.close()
   }
+  // DejaVu Sans needs 104 px for that text, so the wide run is as hard as it is.
+  assert.ok(wide.narrow < wide.stock && wide.stock < 90 && wide.wide > 100, "the fonts did not load: " + JSON.stringify(wide))
   assert.deepEqual(errors, [], "console errors, warnings or page errors")
   console.log("chartmarks: ok")
 } finally {

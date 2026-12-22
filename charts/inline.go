@@ -59,12 +59,13 @@ func inlineRoom(labels []endLabel, width, height float64) (float64, bool) {
 	if len(labels) == 0 || len(labels) > inlineMax {
 		return 0, false
 	}
-	widest := 0.0
+	usual, widest := 0.0, 0.0
 	for _, l := range labels {
-		widest = math.Max(widest, textW(l.text, mt.tick))
+		usual, widest = math.Max(usual, textW(l.text, mt.tick)), math.Max(widest, textMax(l.text, mt.tick))
 	}
-	room := widest + mt.gap
-	return room, room*4 <= width && float64(len(labels))*endLabelGap() <= height
+	room := usual + mt.gap
+	// In a wide font the labels may also use the padding at the chart's edge.
+	return math.Max(room, widest+mt.gap-mt.pad), room*4 <= width && float64(len(labels))*endLabelGap() <= height
 }
 
 // endLabelGap is the least distance between the centres of two labels.

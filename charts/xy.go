@@ -406,8 +406,12 @@ func (x *xyChart) build(e *env) *model {
 					val += " (" + weightTitle + ": " + e.value(weight) + ")"
 				}
 			}
-			val = e.marked(data[i], p.index, val)
-			row = append(row, cell{x: px[j].x, y: sy.at(y), head: head, line: name + ": " + val, say: e.say(head, name, val), series: i, index: p.index, seriesKey: data[i].Key, valid: true, val: p.Y, xval: p.X, weight: weight, hasWeight: hasWeight})
+			line := name + ": " + val
+			if marked := e.marked(data[i], p.index, val); marked != val {
+				// The tooltip has a widest size: the marks give way, never the value.
+				line, val = fit(name+": "+marked, math.Max(mt.tipMax-2*mt.tipPd, textMax(line, mt.label)), mt.label), marked
+			}
+			row = append(row, cell{x: px[j].x, y: sy.at(y), head: head, line: line, say: e.say(head, name, val), series: i, index: p.index, seriesKey: data[i].Key, valid: true, val: p.Y, xval: p.X, weight: weight, hasWeight: hasWeight})
 		}
 		m.grid = append(m.grid, row)
 	}

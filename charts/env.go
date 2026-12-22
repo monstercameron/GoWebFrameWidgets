@@ -54,9 +54,73 @@ var mt = metrics{
 	},
 }
 
-// textW estimates the width of s in px at a font size.
+// textW estimates the width of s in px at a font size: the average of the stock
+// font, for layout with some slack. A fallback font can be a third wider; use
+// textMax where text must not reach something else.
 func textW(s string, font float64) float64 {
 	return float64(utf8.RuneCountInString(s)) * font * mt.glyph
+}
+
+// textMax is the room s can take in px at a font size, in the widest fonts a page
+// is likely to fall back to. The server and the browser must place text alike, and
+// neither knows the font, so what must not overlap keeps this much clear.
+func textMax(s string, font float64) float64 {
+	w := 0.0
+	for _, r := range s {
+		w += runeMax(r)
+	}
+	return w * font
+}
+
+// runeMax is the advance of r in ems, from the bold DejaVu Sans, which is about as
+// wide as Verdana. Scripts outside Latin have a rounded average, and East Asian
+// letters fill the em.
+func runeMax(r rune) float64 {
+	switch {
+	case r >= 0x1F000:
+		return 1.4 // emoji
+	case r >= 0x1100 && r < 0x1200, r >= 0x2E80:
+		return 1
+	case r >= 0x250:
+		return 0.85
+	case r >= 0xC0 && r < 0xDF:
+		return 0.85
+	}
+	switch r {
+	case 'W', 'm', 'M', '%', '@', '\u00BC', '\u00BD', '\u00BE', '\u00C6', '\u00E6', '\u00A9', '\u00AE':
+		return 1.11
+	case 'w', '&':
+		return 0.95
+	case 'D', 'G', 'H', 'N', 'O', 'Q', 'U', '#', '+', '<', '=', '>', '^', '~', '\u00B1', '\u00D7', '\u00F7':
+		return 0.85
+	case 'A', 'B', 'C', 'K', 'P', 'R', 'S', 'V', 'X', 'Y', 'Z':
+		return 0.8
+	case ' ', 'i', 'j', 'l', 'I', 'J', ',', '.', '/', ':', ';', '|', '\u00A0', '\u00B7':
+		return 0.4
+	case '!', '(', ')', '[', ']', '-', '\'', 'f', 'r', 't':
+		return 0.5
+	}
+	if r < 0x20 || r >= 0x100 {
+		return 0.85
+	}
+	return 0.75
+}
+
+// fit shortens s with an ellipsis until it stays within px in any font.
+func fit(s string, px, font float64) string {
+	if textMax(s, font) <= px {
+		return s
+	}
+	left := px/font - runeMax('\u2026')
+	for i, r := range s {
+		if left -= runeMax(r); left < 0 {
+			if i == 0 {
+				return ""
+			}
+			return strings.TrimSpace(s[:i]) + "\u2026"
+		}
+	}
+	return s
 }
 
 // env is what a chart builds from: the width it was measured at, which series

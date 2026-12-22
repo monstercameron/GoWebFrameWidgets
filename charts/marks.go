@@ -44,6 +44,9 @@ type Mark struct {
 // them all.
 const describedMarks = 8
 
+// lineBox is the height of a line of text as a multiple of its font size.
+const lineBox = 1.2
+
 // box is an area of the plot that a label must not cover.
 type box struct{ x0, y0, x1, y1 float64 }
 
@@ -110,7 +113,7 @@ func placeMarks(e *env, c *cart, s Series, series, slot int, pts []indexedPoint,
 		m := placedMark{Mark: k, key: datumKey(s.Key, series) + indexKey(" ", k.Index), slot: slot, at: q}
 		m.low = len(px) > 1 && (j == 0 || px[j-1].y <= q.y) && (j == len(px)-1 || px[j+1].y <= q.y)
 		if !k.HideLabel && !k.Label.Zero() {
-			m.label = truncate(e.tx(k.Label), math.Min(c.r-c.l, mt.tipMax), mt.tick)
+			m.label = fit(e.tx(k.Label), math.Min(c.r-c.l, mt.tipMax), mt.tick)
 		}
 		out = append(out, m)
 	}
@@ -228,12 +231,25 @@ func markLabels(e *env, c *cart, marks []placedMark, lines [][]pt) []*mark {
 				m.clear = math.Max(m.clear, o.reach())
 			}
 		}
-		b, ok := placeLabel(m, box{c.l, c.t, c.r, c.b}, taken, lines, e.rtl)
+		b, side, ok := placeLabel(m, box{c.l, c.t, c.r, c.b}, taken, lines, e.rtl)
 		if !ok {
 			continue
 		}
 		taken = append(taken, b)
-		text := txt(st(chValTx.Sheet()), (b.x0+b.x1)/2, (b.y0+b.y1)/2, "middle", m.label, m.key, moving, at("data-mark-label", strconv.Itoa(m.Index)))
+		// The box is as wide as the widest font needs, so a label beside its point
+		// starts at the point's end of it.
+		x, anchor := (b.x0+b.x1)/2, "middle"
+		if side != 0 {
+			x, anchor = b.x0, "start"
+			if side < 0 {
+				x = b.x1
+			}
+			// The start of right-to-left text is its right end.
+			if (side < 0) != e.rtl {
+				anchor = "end"
+			}
+		}
+		text := txt(st(chValTx.Sheet()), x, (b.y0+b.y1)/2, anchor, m.label, m.key, moving, at("data-mark-label", strconv.Itoa(m.Index)))
 		if e.rtl {
 			// A label that mixes words and figures reads in the page's order.
 			text.put(at("direction", "rtl"))
@@ -258,9 +274,10 @@ func toneShape(t Tone) MarkerShape {
 
 // placeLabel finds room for a mark's label inside the plot: above or below the
 // point, then beside it. A place that meets something taken is out; of the
-// rest, the first one that the fewest lines run through wins.
-func placeLabel(m placedMark, plot box, taken []box, lines [][]pt, rtl bool) (box, bool) {
-	w, hgt := textW(m.label, mt.tick), mt.tick*1.2
+// rest, the first one that the fewest lines run through wins. side is -1 for a
+// label to the left of the point, 1 to the right and 0 above or below.
+func placeLabel(m placedMark, plot box, taken []box, lines [][]pt, rtl bool) (at box, side int, ok bool) {
+	w, hgt := textMax(m.label, mt.tick), mt.tick*lineBox
 	off := m.clear + mt.tight
 	above, below := pt{m.at.x, m.at.y - off - hgt/2}, pt{m.at.x, m.at.y + off + hgt/2}
 	after, before := pt{m.at.x + off + w/2, m.at.y}, pt{m.at.x - off - w/2, m.at.y}
@@ -270,7 +287,7 @@ func placeLabel(m placedMark, plot box, taken []box, lines [][]pt, rtl bool) (bo
 	if rtl {
 		after, before = before, after
 	}
-	best, found, fewest := box{}, false, 0
+	fewest := 0
 	for i, p := range [4]pt{above, below, after, before} {
 		if i < 2 {
 			p.x = math.Max(math.Min(p.x, plot.x1-w/2), plot.x0+w/2)
@@ -294,11 +311,17 @@ func placeLabel(m placedMark, plot box, taken []box, lines [][]pt, rtl bool) (bo
 				}
 			}
 		}
-		if !found || n < fewest {
-			best, found, fewest = b, true, n
+		if !ok || n < fewest {
+			at, side, ok, fewest = b, 0, true, n
+			if i > 1 {
+				side = 1
+				if p.x < m.at.x {
+					side = -1
+				}
+			}
 		}
 	}
-	return best, found
+	return at, side, ok
 }
 
 // flatten is the straight segments a curve runs along, near enough to keep a

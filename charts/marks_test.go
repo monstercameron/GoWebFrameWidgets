@@ -131,6 +131,18 @@ func TestMarkSitsOnTheStackedEdge(t *testing.T) {
 	}
 }
 
+func TestTooltipOfManyMarksStaysInItsBox(t *testing.T) {
+	s := Series{Name: kit.Lit("Balance"), Points: []Point{{X: 1, Y: 320}}, Marks: []Mark{{Label: kit.Lit("Insurance")}, {Label: kit.Lit("The lowest of the month")}}}
+	x := &xyChart{series: rx.Const([]Series{s})}
+	c := x.build(&env{ctx: t.Context(), t: rx.Untracked(), w: 640, locale: "en", id: "s"}).grid[0][0]
+	if !strings.HasPrefix(c.line, "Balance: 320 (") || !strings.HasSuffix(c.line, "\u2026") || textMax(c.line, mt.label) > mt.tipMax-2*mt.tipPd {
+		t.Errorf("got tooltip %q, want the value and a cut at the tooltip's width", c.line)
+	}
+	if !strings.Contains(c.say, "The lowest of the month") {
+		t.Errorf("announcement %q is cut too", c.say)
+	}
+}
+
 func TestPlaceLabel(t *testing.T) {
 	plot := box{0, 0, 300, 200}
 	mark := func(x, y float64, low bool) placedMark {
@@ -152,14 +164,49 @@ func TestPlaceLabel(t *testing.T) {
 		{"off a line", mark(150, 100, false), nil, [][]pt{{{0, 82}, {300, 82}}}, func(b box) bool { return b.y0 > 100 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b, ok := placeLabel(tc.mark, plot, tc.taken, tc.lines, false)
+			b, _, ok := placeLabel(tc.mark, plot, tc.taken, tc.lines, false)
 			if !ok || !tc.want(b) {
 				t.Errorf("got %+v, %v", b, ok)
 			}
 		})
 	}
-	if b, ok := placeLabel(mark(150, 100, false), plot, []box{plot}, nil, false); ok {
+	if b, _, ok := placeLabel(mark(150, 100, false), plot, []box{plot}, nil, false); ok {
 		t.Errorf("got %+v in a full plot, want no label", b)
+	}
+}
+
+func TestTextMaxCoversWideFonts(t *testing.T) {
+	// The advances at 12 px of semibold DejaVu Sans, the default font of many Linux
+	// systems, as Chromium measures them.
+	for _, tc := range []struct {
+		text string
+		want float64
+	}{{"Mark number 1", 104.0}, {"The very first reading", 148.0}, {"Lowest $320", 84.0}, {"Amount to keep", 109.0}, {"WARMING MAXIMUM", 138.0}, {"illicit 1,111.11", 95.0}} {
+		if got := textMax(tc.text, 12); got < tc.want || got > tc.want*1.15 {
+			t.Errorf("%q: got room for %v px, want %v to 15%% more", tc.text, got, tc.want)
+		}
+		short := fit(tc.text, tc.want/2, 12)
+		if !strings.HasSuffix(short, "\u2026") || textMax(short, 12) > tc.want/2 {
+			t.Errorf("%q: cut to %q, which is wider than %v", tc.text, short, tc.want/2)
+		}
+	}
+	if got := textMax("\u6700\u4f4e", 12); got != 24 {
+		t.Errorf("got %v for two East Asian letters, want 24", got)
+	}
+}
+
+func TestSideLabelStartsAtItsPoint(t *testing.T) {
+	plot, above := box{0, 0, 400, 200}, box{100, 0, 300, 92}
+	below := box{100, 108, 300, 200}
+	m := placedMark{at: pt{200, 100}, label: "Lowest", clear: 6}
+	for _, tc := range []struct {
+		rtl  bool
+		want int
+	}{{false, 1}, {true, -1}} {
+		b, side, ok := placeLabel(m, plot, []box{above, below}, nil, tc.rtl)
+		if !ok || side != tc.want || math.Min(math.Abs(b.x0-200), math.Abs(b.x1-200)) > 6+mt.tight+0.01 {
+			t.Errorf("rtl %v: got %+v on side %d, %v, want side %d next to the point", tc.rtl, b, side, ok, tc.want)
+		}
 	}
 }
 
