@@ -11,6 +11,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Changed
 
+- The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+
 ### Fixed
 
 ## [0.17.0] - 2026-12-22

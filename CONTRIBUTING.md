@@ -9,7 +9,7 @@ pull request what you checked in the browser.
 Requirements: Go 1.25 or newer, and a Chromium, Firefox or Safari browser.
 
 ```sh
-go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.11.0
+go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.16.0
 fw dev        # builds the client and serves http://127.0.0.1:3000
 ```
 

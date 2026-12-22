@@ -21,7 +21,7 @@ density and motion through Go options without writing CSS.
 
 ## Use it in your app
 
-Requires **Go 1.25+** and **GoWebFrameWerks v1.11.0+**. Run this in your Go module.
+Requires **Go 1.25+** and **GoWebFrameWerks v1.16.0+**. Run this in your Go module.
 
 ```sh
 go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.17.0
@@ -157,7 +157,7 @@ Run the showcase with the CLI matching the framework version in [go.mod](go.mod)
 ```sh
 git clone https://github.com/monstercameron/GoWebFrameWidgets.git
 cd GoWebFrameWidgets
-go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.11.0
+go install github.com/monstercameron/GoWebFrameWerks/cmd/fw@v1.16.0
 fw dev
 ```
 

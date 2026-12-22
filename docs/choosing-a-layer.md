@@ -32,4 +32,4 @@ connect the framework adapters directly to your controls.
 
 ## Compatibility
 
-The development branch requires GoWebFrameWerks v1.11.0. Check both selected versions with `go list -m github.com/monstercameron/GoWebFrameWerks github.com/monstercameron/GoWebFrameWidgets`. Use keyed option literals and read the [changelog](../CHANGELOG.md) before upgrading a pre-1.0 dependency.
+The development branch requires GoWebFrameWerks v1.16.0. Check both selected versions with `go list -m github.com/monstercameron/GoWebFrameWerks github.com/monstercameron/GoWebFrameWidgets`. Use keyed option literals and read the [changelog](../CHANGELOG.md) before upgrading a pre-1.0 dependency.
