@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -156,6 +157,23 @@ func TestNavBarUnsetLinkIDsAreNotReportedAsDuplicates(t *testing.T) {
 	o := NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{{Label: kit.Lit("A"), Href: "/a"}, {Label: kit.Lit("B"), Href: "/b"}}}
 	if got := o.problems(); len(got) != 0 {
 		t.Errorf("links without IDs reported %q, want no problems", got)
+	}
+}
+
+func TestNavBarBrandTokensAndNarrowSize(t *testing.T) {
+	var base, narrow string
+	for _, rule := range navBarBrand.Sheet().StyleEntries() {
+		if strings.Contains(rule.CSS, "--fw-text-brand-narrow") {
+			narrow = rule.CSS
+		} else if strings.Contains(rule.CSS, "--fw-weight-brand") {
+			base = rule.CSS
+		}
+	}
+	if !strings.Contains(base, "font-size:var(--fw-text-brand)") || strings.Contains(base, "--fw-text-brand-narrow") {
+		t.Errorf("brand base rule %q, want the wide size token only", base)
+	}
+	if !strings.Contains(narrow, "@media") || !strings.Contains(narrow, ds.Value("--fw-bp-split")) {
+		t.Errorf("brand narrow rule %q, want it under the split media query", narrow)
 	}
 }
 

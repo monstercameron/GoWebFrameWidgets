@@ -92,7 +92,7 @@ var (
 			css.Media(belowSplit, css.Decls("padding-top: var(--fw-space-brand)")))
 	}}
 	navBarBrand = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), ds.FocusRing)
+		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-brand); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), css.Media(belowSplit, css.Decls("font-size: var(--fw-text-brand-narrow)")), ds.FocusRing)
 	}}
 	navBarMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-size-bar-mark); height: var(--fw-size-bar-mark)"))

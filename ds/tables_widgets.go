@@ -19,6 +19,8 @@ const widgetsFixedTable = `--fw-text-body|1rem
 --fw-pad-foot|0.6rem 0.75rem
 --fw-leading-spec|1.1
 --fw-text-brand|1.3125rem
+--fw-text-brand-narrow|1.3125rem
+--fw-weight-brand|600
 --fw-text-hero|clamp(2.75rem, 6.4vw, 4.75rem)
 --fw-text-spec|1.5rem
 --fw-text-figure|1.375rem
