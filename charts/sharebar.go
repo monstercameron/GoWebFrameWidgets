@@ -143,7 +143,8 @@ func (o ShareBarOpts) list(ctx context.Context, id string, m *shareModel) h.Node
 		pick := func() { o.OnPick(p.id) }
 		entries = append(entries, h.Li(chShareItem.Sheet(),
 			kit.Button(ctx, kit.ButtonOpts{
-				Common:  kit.Common{ID: id + "-pick-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: o.Disabled, Attrs: []h.Item{h.Span(swatch...)}},
+				Common:  kit.Common{ID: id + "-pick-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: o.Disabled},
+				Leading: func(context.Context) h.Node { return h.Span(swatch...) },
 				Label:   kit.Lit(p.label),
 				Variant: kit.Ghost,
 				OnClick: pick,
