@@ -10,13 +10,16 @@ breaking change is a minor bump and is listed under **Breaking**.
 ### Added
 
 - widgets.CalendarOpts.DayMetaFn is DayMeta for data that changes or arrives after the month is drawn: the count and the accessible name of a day follow what it tracks, in place, so the focus stays on the day or the month button. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))
+- WeekStart on CalendarOpts, DateRangePickerOpts and PeriodPickerOpts starts the week on any day, such as time.Saturday. Nil keeps today's behaviour, which follows Monday where there is one. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 
 ### Changed
 
+- The message `wg.calendar.events` moved from widgets.Catalog to widgets.Plurals. An application that translates it itself gives its plural forms in `i18n.Catalog.Plurals`; one that has not merged widgets.Plurals reads the built-in English, Spanish and Arabic forms. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Fixed
 
+- Calendar names a day with one event "1 event" instead of "1 events", and uses the plural forms of Spanish and Arabic. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - A computed label (`kit.Fn`) in CalendarDayMeta keeps the accessible name of its day up to date instead of being read once. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))
 
 ## [0.17.0] - 2026-12-22

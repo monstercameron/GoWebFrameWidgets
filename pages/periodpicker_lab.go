@@ -20,6 +20,7 @@ func periodPickerLab() *lab {
 		choose("layout", "Layout", "stacked", "stacked", "inline"),
 		toggle("formatPeriod", "Format period", false),
 		toggle("custom", "Custom range", true),
+		weekStartParam(),
 	}
 	return widgetLab("input", "periodpicker", "PeriodPicker", events(params, "OnChange"),
 		func(ctx context.Context, l *lab) h.Node {
@@ -42,7 +43,7 @@ func periodPickerLab() *lab {
 				}},
 			}
 			o := widgets.PeriodPickerOpts{Common: demo(l), Label: l.text("label"), Value: value, Presets: presets,
-				ReferenceDay: a11y.CalendarDate{Year: 2024, Month: 2, Day: 29}, Granularity: granularity, Custom: l.b("custom")}
+				ReferenceDay: a11y.CalendarDate{Year: 2024, Month: 2, Day: 29}, Granularity: granularity, Custom: l.b("custom"), WeekStart: l.weekStart()}
 			o.FormatDate = func(_ context.Context, d a11y.CalendarDate) kit.Text { return kit.Lit(d.ISO()) }
 			o.Layout = map[string]widgets.PeriodLayout{"stacked": widgets.PeriodStacked, "inline": widgets.PeriodInline}[l.s("layout")]
 			if l.b("formatPeriod") {
@@ -83,6 +84,7 @@ func periodPickerLab() *lab {
 				}`)
 			}
 			g.yes("custom", "Custom")
+			g.weekStart()
 			g.on("OnChange", "func(p widgets.Period) { /* reload once with the complete period */ }")
 			return g.call("PeriodPicker", "PeriodPickerOpts")
 		})
@@ -102,6 +104,7 @@ func periodPickerRef() []refRow {
 		{"Min", "string", `""`, "Inclusive earliest allowed date.", ""},
 		{"Max", "string", `""`, "Inclusive latest allowed date.", ""},
 		{"Custom", "bool", "false", "Adds a custom range editor; incomplete edits stay local drafts.", ""},
+		{"WeekStart", "*time.Weekday", "nil (Sunday)", "First day of the week in the custom range's calendar. PeriodWeek still steps by seven days.", "weekStart"},
 		{"CancelLabel", "kit.Text", `"Cancel changes"`, "Names the custom draft cancel action.", ""},
 		{"OnChange", "func(widgets.Period)", "nil", "One complete interval was committed.", ""},
 		{"OnCancel", "func()", "nil", "The visitor discarded an incomplete custom edit.", ""},

@@ -2,7 +2,8 @@
 
 // Command calendar renders a Calendar whose day counts arrive after the month is drawn,
 // so that the browser suite can check that the marks and the accessible names follow the
-// data while the focus stays on the day or the month button. The query sets the locale.
+// data while the focus stays on the day or the month button. A PeriodPicker shares its first weekday. The
+// query sets the locale and, with start, that weekday as a number.
 package main
 
 import (
@@ -43,16 +44,25 @@ func main() {
 			i18n.SetLocale(ctx, locale)
 		}
 		i18n.SyncDocumentLang(ctx)
+		var weekStart *time.Weekday
+		if n, err := strconv.Atoi(r.Query(rx.Untracked(), "start")); err == nil {
+			day := time.Weekday(n)
+			weekStart = &day
+		}
 		today := a11y.CalendarDate{Year: 2026, Month: time.December, Day: 21}
 		counts := rx.NewEqual(map[string]int{}, maps.Equal[map[string]int])
 		return h.Main(ds.Page(), h.ID("main"), h.TabIndex(-1), h.Attr("data-theme", "light"), h.H1(h.T("Calendar")),
 			// The suite plays the server: it writes the counts here, without focusing it.
 			h.Input(h.ID("counts"), h.Aria("label", "Counts"), h.OnInput(func(e h.Event) { counts.Set(parseCounts(e.Value())) })),
 			widgets.Calendar(ctx, widgets.CalendarOpts{
-				Common: kit.Common{ID: "todos"}, Label: kit.Lit("To-dos"), Month: rx.New("2026-12-01"), Today: &today,
+				Common: kit.Common{ID: "todos"}, Label: kit.Lit("To-dos"), Month: rx.New("2026-12-01"), Today: &today, WeekStart: weekStart,
 				DayMetaFn: func(t *rx.Track, day a11y.CalendarDate) widgets.CalendarDayMeta {
 					return widgets.CalendarDayMeta{Count: counts.Get(t)[day.ISO()]}
 				},
+			}),
+			widgets.PeriodPicker(ctx, widgets.PeriodPickerOpts{
+				Common: kit.Common{ID: "period"}, Label: kit.Lit("Period"), Custom: true, WeekStart: weekStart,
+				Value: rx.New(widgets.Period{Start: "2026-12-01", End: "2026-12-31"}),
 			}),
 		)
 	})

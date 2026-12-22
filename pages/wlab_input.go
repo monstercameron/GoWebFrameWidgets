@@ -268,6 +268,28 @@ func typedFormDemo(ctx context.Context) h.Node {
 		})))
 }
 
+// weekStartParam is the parameter of the calendars' WeekStart option.
+func weekStartParam() *param {
+	return choose("weekStart", "WeekStart", "nil", "nil", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+}
+
+// weekStart is the picked first day of the week, or nil.
+func (l *lab) weekStart() *time.Weekday {
+	for d := time.Sunday; d <= time.Saturday; d++ {
+		if d.String() == l.s("weekStart") {
+			return &d
+		}
+	}
+	return nil
+}
+
+// weekStart writes the WeekStart field when a day is picked.
+func (g *source) weekStart() {
+	if day := g.val("weekStart"); day != "nil" {
+		g.add("WeekStart", "func() *time.Weekday { d := time."+day+"; return &d }()")
+	}
+}
+
 func calendarLab() *lab {
 	params := []*param{
 		content("label", "Label", "Calibration date"),
@@ -277,6 +299,7 @@ func calendarLab() *lab {
 		toggle("readOnly", "Read only", false),
 		toggle("popup", "Popup", false),
 		toggle("monday", "Monday", true),
+		weekStartParam(),
 		toggle("weekSummary", "Week summary", false),
 		toggle("dayMetaFn", "DayMetaFn", false),
 		choose("placement", "Placement", "bottom-start", "bottom-start", "bottom", "bottom-end", "top-start", "top", "top-end", "right-start", "right", "right-end", "left-start", "left", "left-end").in("appearance"),
@@ -292,7 +315,7 @@ func calendarLab() *lab {
 			view := rx.New(widgets.CalendarGrid)
 			month := rx.New("2026-12-01")
 			today := a11y.CalendarDate{Year: 2026, Month: time.December, Day: 19}
-			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Monday: l.b("monday"), Clearable: l.b("clearable"), Placement: calendarLabPlacement(l.s("placement")), ReadOnly: l.b("readOnly"), View: view, Month: month, Today: &today,
+			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Monday: l.b("monday"), WeekStart: l.weekStart(), Clearable: l.b("clearable"), Placement: calendarLabPlacement(l.s("placement")), ReadOnly: l.b("readOnly"), View: view, Month: month, Today: &today,
 				Events: []widgets.CalendarEvent{
 					{ID: "calibration", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.calibration")},
 					{ID: "inspection", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.inspection")},
@@ -366,6 +389,7 @@ func calendarLab() *lab {
 				g.add("Max", `"2027-01-15"`)
 			}
 			g.yes("monday", "Monday")
+			g.weekStart()
 			if g.has("weekSummary") {
 				g.add("WeekContent", "func(ctx context.Context, first a11y.CalendarDate) h.Node { return h.T(\"in 1,240, out 860\") }")
 			}

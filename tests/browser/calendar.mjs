@@ -1,6 +1,7 @@
 // Checks in Chromium that the day marks of Calendar follow data that arrives late or
 // changes: the count and the accessible name change in place, the focus stays on the
-// month button or the day, and axe finds nothing. Set SHOTS to a folder outside the
+// month button or the day, and axe finds nothing. Also the first day of the week, for
+// the headers and the Home and End keys, and the plural forms in Arabic. Set SHOTS to a folder outside the
 // repository to save pictures of it in each colour mode, width and direction.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -102,13 +103,43 @@ try {
     assert.deepEqual(result, [], "axe violations in the calendar")
   })
 
+  await check("weeks start on Saturday: headers, first column, Home and End", async () => {
+    const page = await open("?start=6")
+    for (const id of ["todos", "period"]) {
+      assert.equal(await page.locator(`#${id} th`).first().innerText(), "Sa", `${id}: first header`)
+      assert.equal(await page.locator(`#${id} td[data-date]`).first().getAttribute("data-date"), "2026-11-28", `${id}: first day`)
+      await page.locator(`#${id} [data-date="2026-12-09"]`).focus()
+      for (const [key, want] of [["Home", "2026-12-05"], ["End", "2026-12-11"]]) {
+        await page.keyboard.press(key)
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.date), want, `${id}: after ${key}`)
+      }
+    }
+    await page.close()
+  })
+
+  await check("start=0 is Sunday, and Arabic has a form for each count", async () => {
+    const page = await open("?locale=ar&start=0")
+    assert.equal(await page.evaluate(() => document.documentElement.dir), "rtl")
+    assert.equal(await page.locator("#todos td[data-date]").first().getAttribute("data-date"), "2026-11-29")
+    await send(page, { "2026-12-01": 1, "2026-12-02": 2, "2026-12-03": 3, "2026-12-04": 11 })
+    await page.waitForFunction(() => /حدثًا/.test(document.querySelector('#todos [data-date="2026-12-04"]').ariaLabel))
+    const names = await page.locator("#todos [data-date]").evaluateAll(cells => cells.map(c => c.ariaLabel).filter(n => n.includes(", ") && !n.startsWith("2026-12-21")))
+    assert.deepEqual(names, ["2026-12-01, حدث واحد", "2026-12-02, حدثان", "2026-12-03, 3 أحداث", "2026-12-04, 11 حدثًا"])
+    await page.close()
+  })
+
   if (process.env.SHOTS) {
-    for (const width of [375, 1280]) for (const query of ["", "?locale=ar"]) {
+    for (const width of [375, 1280]) for (const query of ["", "?locale=ar&start=6"]) {
       const shot = await open(query, width)
+      await shot.emulateMedia({ reducedMotion: "reduce" })
       await send(shot, { "2026-12-03": 1, "2026-12-08": 2, "2026-12-21": 12, "2026-12-24": 3 })
       for (const mode of ["light", "dark", "contrast"]) {
-        await shot.evaluate(mode => { document.querySelector("[data-theme]").dataset.theme = mode }, mode)
-        await shot.screenshot({ path: join(process.env.SHOTS, `calendar-${width}-${mode}${query ? "-ar" : ""}.png`) })
+        await shot.evaluate(mode => {
+          const main = document.querySelector("main")
+          main.dataset.theme = mode
+          main.style.background = "var(--fw-bg)"
+        }, mode)
+        await shot.screenshot({ path: join(process.env.SHOTS, `calendar-${width}-${mode}${query ? "-ar-saturday" : ""}.png`), fullPage: true })
       }
       await shot.close()
     }

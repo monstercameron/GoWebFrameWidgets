@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
@@ -44,10 +45,12 @@ type CalendarOpts struct {
 	Events      []CalendarEvent
 	View        *rx.Signal[CalendarView]
 	Min, Max    string
-	Monday      bool                              // weeks start on Monday instead of Sunday
-	Off         func(date a11y.CalendarDate) bool // days that cannot be picked
-	Popup       bool                              // a button that opens the calendar
-	OnChange    func(date string)
+	Monday      bool // weeks start on Monday instead of Sunday; WeekStart takes any day
+	// WeekStart is the first day of the week, such as time.Saturday. Nil follows Monday.
+	WeekStart *time.Weekday
+	Off       func(date a11y.CalendarDate) bool // days that cannot be picked
+	Popup     bool                              // a button that opens the calendar
+	OnChange  func(date string)
 }
 
 // CalendarDayMeta adds a short accessible label and a compact count to a day.
@@ -141,10 +144,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		}
 		return nil
 	}
-	first := time.Sunday
-	if o.Monday {
-		first = time.Monday
-	}
+	first := firstWeekday(o.WeekStart, o.Monday)
 	syncing := false
 	var picked func()
 	var picker *a11y.DatePicker
@@ -314,7 +314,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 								text += ", " + kit.Msg("wg.calendar.today").Resolve(ctx)
 							}
 							if meta.Count > 0 {
-								text += ", " + kit.Msg("wg.calendar.events", i18n.Int("count", meta.Count)).Resolve(ctx)
+								text += ", " + calendarEventCount(ctx, meta.Count)
 							}
 							return text
 						}
@@ -438,6 +438,39 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 	wrap := []h.Item{fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr()}
 	wrap = append(wrap, dismissal(open.Peek, func() { open.Set(false) }, anchor)...)
 	return o.Themed(h.Span(append(wrap, trigger, panel)...), false)
+}
+
+// firstWeekday is the first column of a month grid. A pointer tells Sunday,
+// which is zero, from a WeekStart that is not set. A value outside the week
+// wraps around, as it does in the framework's date picker.
+func firstWeekday(start *time.Weekday, monday bool) time.Weekday {
+	switch {
+	case start != nil:
+		return (*start%7 + 7) % 7
+	case monday:
+		return time.Monday
+	}
+	return time.Sunday
+}
+
+// widgetPlurals holds this package's own plural forms, for an application that
+// has not merged Plurals into its bundle.
+var widgetPlurals = sync.OnceValue(func() *i18n.Bundle {
+	b := i18n.NewBundle("en")
+	for _, locale := range []string{"en", "es", "ar"} {
+		b.AddPlurals(locale, Plurals(locale))
+	}
+	return b
+})
+
+// calendarEventCount is a day's count in words, such as "1 event". The digits
+// are the ones the day shows.
+func calendarEventCount(ctx context.Context, n int) string {
+	const key = "wg.calendar.events"
+	if s := i18n.Plural(ctx, key, float64(n), i18n.Int("count", n)); s != key {
+		return s
+	}
+	return i18n.Plural(i18n.WithBundle(ctx, widgetPlurals()), key, float64(n), i18n.Int("count", n))
 }
 
 // weekColumn widens the grid for a week column and marks it. It adds nothing
