@@ -544,6 +544,17 @@ On a move handle, press Space, use the arrows to pick a destination and
 press Enter to move or Escape to cancel. The **Move to** menu appends a card
 to another lane. `ToIndex` is the final zero-based position after removal.
 
+Pass `Lane` (a `*rx.Signal[string]` holding a lane ID) to show one lane at a
+time below the medium breakpoint. A switch above the board names each lane and
+its card count, such as "High, 3 cards", and wraps its chips at 320px. The
+other lanes are hidden with CSS, so they are out of the accessibility tree and
+no arrow key can drop a card on them, but they stay in every card's **Move to**
+menu. After a move from the shown lane the board stays on it, the live region
+says where the card went, and the focus goes to the next card (the previous one
+when it was last, the switch when the lane is empty). A `Lane` value that names
+no lane shows the first lane. With `Lane` nil the lanes stack as before, and
+above the breakpoint every lane shows.
+
 In `ExpressionEditor`, Ctrl+Space focuses a matching identifier and Enter
 completes it. Supply diagnostic ranges as UTF-8 byte offsets. The editor
 converts them to browser selection offsets and restores selections on undo

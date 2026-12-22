@@ -20,11 +20,15 @@ func showMoreMessages(locale string) map[string]string {
 func Plurals(locale string) map[string]i18n.PluralForms {
 	switch locale {
 	case "es":
-		return map[string]i18n.PluralForms{"wg.showmore": {One: "Mostrar {count} más", Other: "Mostrar {count} más"}}
+		return map[string]i18n.PluralForms{"wg.showmore": {One: "Mostrar {count} más", Other: "Mostrar {count} más"},
+			"wg.board.cards": {One: "{lane}, {count} tarjeta", Other: "{lane}, {count} tarjetas"}}
 	case "ar":
 		return map[string]i18n.PluralForms{"wg.showmore": {
 			One: "عرض عنصر إضافي واحد", Two: "عرض عنصرين إضافيين",
-			Few: "عرض {count} عناصر إضافية", Many: "عرض {count} عنصرًا إضافيًا", Other: "عرض {count} عنصر إضافي"}}
+			Few: "عرض {count} عناصر إضافية", Many: "عرض {count} عنصرًا إضافيًا", Other: "عرض {count} عنصر إضافي"},
+			"wg.board.cards": {Zero: "{lane}، لا بطاقات", One: "{lane}، بطاقة واحدة", Two: "{lane}، بطاقتان",
+				Few: "{lane}، {count} بطاقات", Many: "{lane}، {count} بطاقة", Other: "{lane}، {count} بطاقة"}}
 	}
-	return map[string]i18n.PluralForms{"wg.showmore": {One: "Show {count} more", Other: "Show {count} more"}}
+	return map[string]i18n.PluralForms{"wg.showmore": {One: "Show {count} more", Other: "Show {count} more"},
+		"wg.board.cards": {One: "{lane}, {count} card", Other: "{lane}, {count} cards"}}
 }

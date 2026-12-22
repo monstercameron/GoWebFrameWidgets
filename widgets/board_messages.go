@@ -22,6 +22,7 @@ func BoardCatalog(locale string) map[string]string {
 			"wg.board.task4": "Esbozar el informe", "wg.board.task5": "Recopilar ejemplos",
 			"wg.board.announceList": "{item}, posición {position} de {total}",
 			"wg.board.announceCard": "{item}, {lane}, posición {position} de {total}",
+			"wg.board.laneSwitch":   "Mostrar carril",
 		}
 	case "ar":
 		return map[string]string{
@@ -37,6 +38,7 @@ func BoardCatalog(locale string) map[string]string {
 			"wg.board.task4": "إعداد مخطط التقرير", "wg.board.task5": "جمع الأمثلة",
 			"wg.board.announceList": "{item}، الموضع {position} من {total}",
 			"wg.board.announceCard": "{item}، {lane}، الموضع {position} من {total}",
+			"wg.board.laneSwitch":   "عرض المسار",
 		}
 	default:
 		return map[string]string{
@@ -52,6 +54,7 @@ func BoardCatalog(locale string) map[string]string {
 			"wg.board.task4": "Outline the report", "wg.board.task5": "Gather examples",
 			"wg.board.announceList": "{item}, position {position} of {total}",
 			"wg.board.announceCard": "{item}, {lane}, position {position} of {total}",
+			"wg.board.laneSwitch":   "Show lane",
 		}
 	}
 }

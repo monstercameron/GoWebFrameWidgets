@@ -14,15 +14,19 @@ import (
 )
 
 func boardLab() *lab {
-	active := rx.New("")
-	return widgetLab("layout", "board", "Board", events([]*param{toggle("rtl", "RTL", false), choiceParam("grouping", "Group by", "status", true, "status", "priority")}, "OnMove"),
+	active, lane := rx.New(""), rx.New("")
+	return widgetLab("layout", "board", "Board", events([]*param{toggle("rtl", "RTL", false), toggle("lane", "Lane switch (narrow)", false), choiceParam("grouping", "Group by", "status", true, "status", "priority")}, "OnMove"),
 		func(ctx context.Context, l *lab) h.Node {
 			lanes := rx.NewEqual(boardDemoLanes(l.s("grouping")), nil)
 			previous := rx.NewEqual([]widgets.BoardLane[string](nil), nil)
 			key := func(s string) string { return s }
 			common := demo(l)
+			var shown *rx.Signal[string]
+			if l.b("lane") {
+				shown = lane
+			}
 			board := widgets.Board(ctx, widgets.BoardOpts[string]{
-				Common: common, Label: kit.Msg("wg.board.label"), LanesFn: lanes.Get, Active: active, RTL: l.b("rtl"),
+				Common: common, Label: kit.Msg("wg.board.label"), LanesFn: lanes.Get, Active: active, Lane: shown, RTL: l.b("rtl"),
 				Key: key, Card: func(ctx context.Context, s string) h.Node { return h.Span(kit.Msg("wg.board." + s).Node(ctx)) },
 				HandleLabel: func(s string) kit.Text {
 					return kit.Fn(func(t *rx.Track) string {
@@ -70,6 +74,10 @@ previous := rx.NewEqual([]widgets.BoardLane[string](nil), nil)
 key := func(id string) string { return id }
 active := rx.New("")
 `
+			if g.has("lane") {
+				prefix += "lane := rx.New(\"\") // below the medium breakpoint, the lane shown\n"
+				g.add("Lane", "lane")
+			}
 			g.add("Label", `kit.Msg("wg.board.label")`)
 			g.add("LanesFn", "lanes.Get")
 			g.add("Active", "active")
@@ -117,6 +125,7 @@ func boardRef() []refRow {
 		{"MoveLabel", "kit.Text", "Move to", "Accessible name of the per-card menu for moving directly to a lane.", ""},
 		{"Empty", "kit.Text", "empty", "Content shown inside an empty lane and drop target.", ""},
 		{"Stacked", "bool", "false", "Use one lane column at every width.", ""},
+		{"Lane", "*rx.Signal[string]", "nil (stacked)", "Lane ID shown below the medium breakpoint, chosen by a switch that names each lane and its card count. Other lanes stay in the move menu; an unknown ID shows the first lane.", "lane"},
 		{"RTL", "bool", "false", "Reverse horizontal arrow movement when lanes follow right-to-left order.", "rtl"},
 		{"AllowMove", "func(widgets.BoardMove) bool", "nil", "Rejects a proposed move when it returns false.", ""},
 		{"OnMove", "func(widgets.BoardMove)", "nil", "Proposed controlled move, including source and destination lane and index.", "onMove"},

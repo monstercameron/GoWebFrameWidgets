@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -48,6 +49,11 @@ type BoardOpts[T any] struct {
 	AllowMove   func(BoardMove) bool
 	OnMove      func(BoardMove)
 	Announce    func(item T, lane kit.Text, position, total int) kit.Text
+	// Lane is the lane shown below the medium breakpoint, where a switch above the
+	// board names each lane and its card count. The other lanes are hidden there,
+	// but stay in every card's move menu. A value that names no lane shows the
+	// first lane. Nil keeps the lanes stacked. Above the breakpoint every lane shows.
+	Lane *rx.Signal[string]
 }
 
 var boardStyle = ds.Lazy{Build: func() css.Sheet {
@@ -55,7 +61,18 @@ var boardStyle = ds.Lazy{Build: func() css.Sheet {
 }}
 
 var boardLaneStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-sm); border: var(--fw-line-default); border-radius: var(--fw-radius-md); background: var(--fw-surface-alt)"))
+	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-sm); border: var(--fw-line-default); border-radius: var(--fw-radius-md); background: var(--fw-surface-alt)"),
+		css.Media(ds.BelowMD, css.AttrSel(`[data-shown="false"]`, css.Decls("display: none"))))
+}}
+
+// boardLanesStyle wraps the lane switch and the board when Lane is set. The
+// switch is only for phones.
+var boardLanesStyle = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-md); min-width: 0"))
+}}
+
+var boardSwitchStyle = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("min-width: 0"), css.Media(ds.AtMD, css.Decls("display: none")))
 }}
 
 var boardLaneHeadStyle = ds.Lazy{Build: func() css.Sheet {
@@ -78,8 +95,10 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 	announce := rx.New("")
 	root := box(ctx, o.Common, id, boardStyle.Sheet())
 	root = append(root, h.Attr("data-stacked", strconv.FormatBool(o.Stacked)), h.Role("region"), o.Label.Attr(ctx, "aria-label"))
+	var lanes rx.Getter[[]BoardLane[T]] = func(*rx.Track) []BoardLane[T] { return o.Lanes }
+	switchFocus := new(bool)
 	if o.LanesFn == nil {
-		root = append(root, boardRender(ctx, o, id, announce))
+		root = append(root, boardRender(ctx, o, id, announce, switchFocus))
 	} else {
 		if o.Active == nil {
 			o.Active = rx.New("")
@@ -87,6 +106,7 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 		// Changes to an item's content can retain all lane and card keys. Rebuild
 		// from each published snapshot while keeping the live region mounted.
 		snapshots := rx.NewMemoEqual(ctx, nil, o.LanesFn)
+		lanes = snapshots.Get
 		version := rx.New(uint64(0))
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			snapshots.Get(t)
@@ -95,14 +115,100 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 		root = append(root, h.Key(version.Get, func(ctx context.Context, _ uint64) h.Node {
 			current := o
 			current.Lanes = snapshots.Peek()
-			return boardRender(ctx, current, id, announce)
+			return boardRender(ctx, current, id, announce, switchFocus)
 		}))
 	}
 	root = append(root, h.Span(ds.SrOnly, h.Role("status"), h.Aria("atomic", "true"), h.Text(announce.Get)))
-	return o.Themed(h.Div(root...), true)
+	board := o.Themed(h.Div(root...), true)
+	if o.Lane == nil {
+		return board
+	}
+	return h.Div(boardLanesStyle.Sheet(), h.Div(boardSwitchStyle.Sheet(), boardSwitch(ctx, o, id, lanes, switchFocus)), board)
 }
 
-func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce *rx.Signal[string]) h.Node {
+// boardSwitch is the control that picks the lane shown below the medium
+// breakpoint. It reads the lane through boardLaneID, so a value that names no
+// lane shows (and presses) the first one.
+func boardSwitch[T any](ctx context.Context, o BoardOpts[T], id string, lanes rx.Getter[[]BoardLane[T]], focus *bool) h.Node {
+	shown := rx.New(boardLaneID(o.Lane.Peek(), lanes(rx.Untracked())))
+	rx.WatchSync(ctx, func(t *rx.Track) { shown.Set(boardLaneID(o.Lane.Get(t), lanes(t))) })
+	return kit.Segmented(ctx, kit.SegmentedOpts{
+		Common: kit.Common{ID: id + "-lanes"}, Label: kit.Msg("wg.board.laneSwitch"), Value: shown, Wrap: true,
+		OnChange: func(v string) { o.Lane.Set(v) },
+		OptionsFn: func(t *rx.Track) []kit.Option {
+			current := boardLaneID(o.Lane.Peek(), lanes(rx.Untracked()))
+			var options []kit.Option
+			for _, lane := range lanes(t) {
+				name := boardLaneCount(ctx, lane.Label.Resolve(ctx), len(lane.Items))
+				option := kit.Option{Value: lane.ID, Label: kit.Lit(name)}
+				if *focus && lane.ID == current {
+					// An emptied lane has no card to take the focus.
+					option.Attrs = []h.Item{h.OnMount(func(_ context.Context, ref *h.ElRef) {
+						*focus = false
+						ref.Focus()
+					})}
+				}
+				options = append(options, option)
+			}
+			return options
+		},
+	})
+}
+
+// boardLaneID is the lane a Lane value shows: the lane with that ID, else the first.
+func boardLaneID[T any](want string, lanes []BoardLane[T]) string {
+	for _, lane := range lanes {
+		if lane.ID == want {
+			return want
+		}
+	}
+	if len(lanes) > 0 {
+		return lanes[0].ID
+	}
+	return ""
+}
+
+// boardLaneCount is a lane's name and card count, such as "High, 3 cards".
+func boardLaneCount(ctx context.Context, lane string, n int) string {
+	if s := i18n.Plural(ctx, "wg.board.cards", float64(n), i18n.Str("lane", lane)); s != "wg.board.cards" {
+		return s
+	}
+	forms := Plurals("en")["wg.board.cards"]
+	form := forms.Other
+	if n == 1 {
+		form = forms.One
+	}
+	return strings.NewReplacer("{lane}", lane, "{count}", strconv.Itoa(n)).Replace(form)
+}
+
+// boardLaneDisplayed reports whether a lane takes room on the page, which a
+// lane hidden below the breakpoint does not.
+func boardLaneDisplayed(ref *h.ElRef) bool {
+	r := ref.BoundingRect()
+	return r.Width > 0 || r.Height > 0
+}
+
+// boardNeighbour is the card that takes the focus when the card at index leaves
+// a lane of n cards: the next one, the previous one when it was last, or -1.
+func boardNeighbour(index, n int) int {
+	if index+1 < n {
+		return index + 1
+	}
+	return index - 1
+}
+
+// boardVisibleLane steps from lane in a direction to the nearest lane for which
+// visible is true. It stays on lane when there is none.
+func boardVisibleLane(lane, step, count int, visible func(int) bool) int {
+	for next := lane + step; step != 0 && next >= 0 && next < count; next += step {
+		if visible(next) {
+			return next
+		}
+	}
+	return lane
+}
+
+func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce *rx.Signal[string], switchFocus *bool) h.Node {
 	if ds.Dev {
 		warn("Board", o.Common, boardProblems(o))
 	}
@@ -171,8 +277,19 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 			message = o.Announce(item, o.Lanes[toLane].Label, toIndex+1, total)
 		}
 		clear(false)
+		*switchFocus = false
 		if o.LanesFn != nil {
-			activeKey.Set(cardID)
+			focusKey := cardID
+			if o.Lane != nil && fromLane != toLane && !boardLaneDisplayed(laneRefs[toLane]) {
+				// The card went to a lane that is hidden: the focus stays in this one.
+				focusKey = ""
+				if next := boardNeighbour(fromIndex, len(o.Lanes[fromLane].Items)); next >= 0 && o.Key != nil {
+					focusKey = o.Key(o.Lanes[fromLane].Items[next])
+				} else {
+					*switchFocus = true
+				}
+			}
+			activeKey.Set(focusKey)
 		}
 		announce.Set(message.Resolve(ctx))
 		if o.OnMove != nil {
@@ -239,7 +356,7 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 					}
 					for dest, ref := range laneRefs {
 						r := ref.BoundingRect()
-						if e.ClientX() < r.Left || e.ClientX() > r.Right || e.ClientY() < r.Top || e.ClientY() > r.Bottom {
+						if r.Width == 0 || e.ClientX() < r.Left || e.ClientX() > r.Right || e.ClientY() < r.Top || e.ClientY() > r.Bottom {
 							continue
 						}
 						at := len(o.Lanes[dest].Items)
@@ -294,8 +411,9 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 							step = -1
 						}
 						if e.Key() == "ArrowLeft" || e.Key() == "ArrowRight" {
-							step = boardLaneStep(e.Key(), o.RTL)
-							next, at := boardMoveTarget(boardLaneLengths(o.Lanes), targetLane.Peek(), targetIndex.Peek(), step, 0)
+							from := targetLane.Peek()
+							step = boardVisibleLane(from, boardLaneStep(e.Key(), o.RTL), len(o.Lanes), func(li int) bool { return o.Lane == nil || boardLaneDisplayed(laneRefs[li]) }) - from
+							next, at := boardMoveTarget(boardLaneLengths(o.Lanes), from, targetIndex.Peek(), step, 0)
 							targetLane.Set(next)
 							targetIndex.Set(at)
 						} else {
@@ -355,7 +473,13 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 				return "false"
 			}), h.Button(handle...), h.Div(card), menu))
 		}
-		root = append(root, h.Section(boardLaneStyle.Sheet(), h.H2(boardLaneHeadStyle.Sheet(), lane.Label.Node(ctx), h.Span(h.Attr("aria-label", strconv.Itoa(len(lane.Items))), h.T(strconv.Itoa(len(lane.Items))))), h.Ul(cards...)))
+		section := []h.Item{boardLaneStyle.Sheet()}
+		if o.Lane != nil {
+			section = append(section, h.BindAttr("data-shown", func(t *rx.Track) string {
+				return strconv.FormatBool(boardLaneID(o.Lane.Get(t), o.Lanes) == lane.ID)
+			}))
+		}
+		root = append(root, h.Section(append(section, h.H2(boardLaneHeadStyle.Sheet(), lane.Label.Node(ctx), h.Span(h.Attr("aria-label", strconv.Itoa(len(lane.Items))), h.T(strconv.Itoa(len(lane.Items))))), h.Ul(cards...))...))
 	}
 	return h.Fragment(root...)
 }
