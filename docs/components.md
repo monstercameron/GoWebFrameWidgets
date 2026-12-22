@@ -14,7 +14,7 @@
 | Kind | Widgets |
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
-| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` `LanguageSwitch`, `NewBackToTop` |
+| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` `LanguageSwitch`, `NewBackToTop` `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
@@ -1020,3 +1020,33 @@ Leave `Scroller` empty when the window scrolls. A pane that scrolls must have
 The button sits above the safe area and above a bottom bar: the bar sets
 `--w-bottom-bar-space` on the page root, and the button reads it, with zero as
 the fallback.
+
+## On this page
+
+`NewSectionNav` is an index of the sections of a long page, beside the content
+on a wide screen and a row that scrolls sideways on a phone. Its links are
+fragment links, so they work before the client loads. Once the client runs, the
+link of the section being read gets `aria-current="location"`: the section that
+crosses a line a third of the way down the scroller, or the last section once all
+of it is in view, so a short final section is read at the end of the page.
+`Mark` sets the section's ID and watches it.
+
+```go
+sections := []widgets.SectionLink{
+	{ID: "summary", Label: kit.Lit("Summary")},
+	{ID: "findings", Label: kit.Lit("Findings")},
+}
+nav := widgets.NewSectionNav(ctx, sections, widgets.SectionNavOpts{Scroller: "report"})
+
+// Beside the content:
+nav.Node(ctx, kit.Lit("On this page"))
+
+// On each section, in page order:
+h.Section(nav.Mark("summary"), h.H2(kit.Lit("Summary")))
+```
+
+Following a link scrolls the section into view, moves focus to it and sets the
+fragment, as the browser does. Modifier clicks stay native. `Current(t)` returns
+the section being read, for other parts of the page. Use fragment links only on
+a page whose router does not use the fragment; a hash-routed app cannot have
+both. `Scroller` works as it does for `BackToTop`.

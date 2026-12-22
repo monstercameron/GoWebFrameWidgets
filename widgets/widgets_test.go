@@ -83,6 +83,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Avatar":           func() h.Node { return Avatar(ctx, AvatarOpts{}) },
 		"Badge":            func() h.Node { return Badge(ctx, BadgeOpts{}) },
 		"BackToTop":        func() h.Node { return NewBackToTop(ctx, BackToTopOpts{}).Button(ctx, kit.Lit("Back to top")) },
+		"SectionNav":       func() h.Node { return NewSectionNav(ctx, nil, SectionNavOpts{}).Node(ctx, kit.Lit("On this page")) },
 		"Breadcrumbs":      func() h.Node { return Breadcrumbs(ctx, BreadcrumbsOpts{}) },
 		"Calendar":         func() h.Node { return Calendar(ctx, CalendarOpts{}) },
 		"CommandPalette":   func() h.Node { return CommandPalette(ctx, CommandOpts{}) },

@@ -194,6 +194,9 @@ var widgetRef = map[string][]refRow{
 		{"NoLoop", "bool", "false", "Arrow keys stop at the ends.", ""},
 		{"OnAction", "func(string)", "nil", "A button was pressed, by ID.", ""},
 	},
+	"sectionnav": {
+		{"Scroller", "string", `""`, "The ID of the pane that scrolls, when it is not the window. The pane must be positioned.", ""},
+	},
 	"backtotop": {
 		{"Scroller", "string", `""`, "The ID of the pane that scrolls, when it is not the window. The pane must be positioned.", ""},
 	},

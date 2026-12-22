@@ -426,10 +426,23 @@ it has applied.
 
 ## FW-0XX Focus that does not scroll
 
+## FW-0XX Focus that does not scroll, and no scroll setter
+
 `h.ElRef.Focus` moves focus, and the browser scrolls the element into view at
 once. It has no option for `preventScroll`, so a smooth scroll to an element
 would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`
 (`scrollToMark`) scrolls the mark with `scrollIntoView` and then focuses it with
-`focus({preventScroll: true})`, calling the element through `ElRef.JS()` and
-`syscall/js`. Use an `ElRef` focus option that takes `preventScroll` once the
-framework has one.
+`focus({preventScroll: true})`. `widgets/sectionnav_wasm.go` (`followSection`)
+does the same for a section, after it sets the fragment with `location.hash`.
+Both call the element through `ElRef.JS()` and `syscall/js`. The scroller that
+an index or button names by ID is found with `document.getElementById` in
+`widgets/scroller_wasm.go` (`scrollerRoot`), because the framework has no lookup
+of an element by ID.
+
+`widgets/sectionnav_wasm.go` (`keepLinkInRow`) also needs to set the scroll
+position of the index row, which `h.ElRef` cannot do, so it writes `scrollLeft`
+through `syscall/js`. It moves the row by the distance the link is outside it,
+which is the same in both text directions.
+
+Use an `ElRef` focus option that takes `preventScroll`, and an `ElRef` scroll
+setter, once the framework has them.

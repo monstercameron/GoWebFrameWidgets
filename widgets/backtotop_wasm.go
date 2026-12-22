@@ -32,12 +32,7 @@ func watchBackToTop(ctx context.Context, el *h.ElRef, scroller string, shown *rx
 	if !ok {
 		return
 	}
-	var root any
-	if scroller != "" {
-		if pane := js.Global().Get("document").Call("getElementById", scroller); !pane.IsNull() && !pane.IsUndefined() {
-			root = pane
-		}
-	}
+	root := scrollerRoot(scroller)
 	reveal := strconv.FormatFloat(ds.Pixels("--fw-size-backtotop-reveal"), 'f', -1, 64)
 	above := observers.ObserveIntersection(ctx, node, observers.IntersectionOpts{Root: root, RootMargin: reveal + "px 0px 0px 0px"})
 	within := observers.ObserveIntersection(ctx, node, observers.IntersectionOpts{Root: root, RootMargin: strconv.Itoa(farAbove) + "px 0px 0px 0px"})

@@ -2,7 +2,7 @@
 
 // Command scroll renders the scroll widgets on a long page, with the window as the
 // scroller or, with ?scroller=pane, a pane, so the browser suite can check where
-// they show, where they go and where focus lands.
+// they show, where they go, where focus lands and which section is current.
 package main
 
 import (
@@ -27,24 +27,57 @@ var paneSheet = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("position: relative; height: 100vh; overflow: auto"))
 }}
 
+// stageSheet puts the index beside the content, and above it on a phone.
+var stageSheet = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: flex; align-items: flex-start; gap: var(--fw-space-md)"),
+		css.Media(ds.BelowMD, css.Decls("flex-direction: column")))
+}}
+
+// sections are the page's sections in order. The last one is short, so it can only
+// become current at the end of the scroll.
+var sections = []widgets.SectionLink{
+	{ID: "summary", Label: kit.Lit("Summary")},
+	{ID: "background", Label: kit.Lit("Background and method")},
+	{ID: "findings", Label: kit.Lit("Findings")},
+	{ID: "notes", Label: kit.Lit("Notes and sources")},
+}
+
 func main() {
 	mux := router.New()
 	mux.HandleIndex(func(ctx context.Context, rc *router.Context) h.Node {
 		pane := rc.PeekQuery("scroller") == "pane"
-		scroller := ""
+		scroller, contentID := "", "content"
 		if pane {
-			scroller = "pane"
+			scroller, contentID = "pane", "pane"
 		}
 		top := widgets.NewBackToTop(ctx, widgets.BackToTopOpts{Common: kit.Common{ID: "top"}, Scroller: scroller})
-		items := []h.Item{top.Top(), h.Button(h.T("First item"))}
-		for i := 1; i <= 200; i++ {
-			items = append(items, h.P(h.T("Row "+strconv.Itoa(i))))
+		nav := widgets.NewSectionNav(ctx, sections, widgets.SectionNavOpts{Common: kit.Common{ID: "index"}, Scroller: scroller})
+
+		// ?short=1 gives every section one row, so the whole page fits the viewport.
+		short := rc.PeekQuery("short") == "1"
+		body := []h.Item{top.Top(), h.Button(h.T("First item"))}
+		for i, s := range sections {
+			rows := 60
+			if i == len(sections)-1 {
+				rows = 2
+			}
+			if short {
+				rows = 1
+			}
+			part := []h.Item{nav.Mark(s.ID), h.H2(s.Label.Node(ctx))}
+			for r := 1; r <= rows; r++ {
+				part = append(part, h.P(h.T(s.ID+" row "+strconv.Itoa(r))))
+			}
+			body = append(body, h.Section(part...))
 		}
-		back := top.Button(ctx, kit.Lit("Back to top"))
+		attrs := []h.Item{h.ID(contentID)}
 		if pane {
-			return h.Main(h.ID("main"), h.TabIndex(-1), h.Div(append([]h.Item{h.ID("pane"), paneSheet.Sheet()}, items...)...), back)
+			attrs = append(attrs, paneSheet.Sheet())
 		}
-		return h.Main(append([]h.Item{h.ID("main"), h.TabIndex(-1)}, append(items, back)...)...)
+		content := h.Div(append(attrs, body...)...)
+		return h.Main(h.ID("main"), h.TabIndex(-1),
+			h.Div(stageSheet.Sheet(), nav.Node(ctx, kit.Lit("On this page")), content),
+			top.Button(ctx, kit.Lit("Back to top")))
 	})
 	b := i18n.NewBundle("en")
 	catalog := maps.Clone(kit.Catalog("en"))
