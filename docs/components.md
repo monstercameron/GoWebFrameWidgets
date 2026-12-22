@@ -993,6 +993,12 @@ edge and is announced as marked, so it does not rely on colour. Lines whose
 text is all `inserted` or all `deleted` take the change backgrounds, as a diff
 lexer writes them.
 
+## Drawn icons in a rail
+
+`NavItem.Leading` draws a destination's own icon, such as an SVG, in place of
+the `Icon` glyph. It is hidden from assistive technology, so the item keeps its
+label as its name, and a collapsed `NavRail` narrows to it.
+
 ## Back to top
 
 A long list in a pane or on the page needs a way back to its start.
@@ -1026,8 +1032,8 @@ the fallback.
 `NewSectionNav` is an index of the sections of a long page, beside the content
 on a wide screen and a row that scrolls sideways on a phone. Its links are
 fragment links, so they work before the client loads. Once the client runs, the
-link of the section being read gets `aria-current="location"`: the section that
-crosses a line a third of the way down the scroller, or the last section once all
+link of the section being read gets `aria-current="location"`: the last
+section whose start is above a line a third of the way down the scroller, or the last section once all
 of it is in view, so a short final section is read at the end of the page.
 `Mark` sets the section's ID and watches it.
 

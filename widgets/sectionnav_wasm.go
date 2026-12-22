@@ -4,6 +4,7 @@ package widgets
 
 import (
 	"context"
+	"strconv"
 	"syscall/js"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -11,28 +12,23 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 )
 
-// sectionBand is the reading line, written as insets of the root. The root is shrunk to
-// the strip a third of the way down its height, so a section that crosses the line
-// is intersecting, and only one does at a time.
-const sectionBand = "-33% 0px -66% 0px"
+// sectionStarted insets the root to the part above the reading line, a third of
+// the way down its height, and reaches far above the view. A section is in it once
+// its start has passed the line, however far the reader has gone on or jumped.
+var sectionStarted = strconv.Itoa(farAbove) + "px 0px -66% 0px"
 
-// watchSection sets band to id when the section crosses the reading line. The
-// section stays the one being read in the space before the next one; only going
-// back up above the first section leaves none. It keeps whole true while the section is wholly in view, when whole is not nil. It
-// observes the section, not the scroll, so nothing is measured per scroll frame.
-func watchSection(ctx context.Context, el *h.ElRef, scroller string, band *rx.Signal[string], id string, first bool, whole *rx.Signal[bool]) {
+// watchSection keeps started true while the section's start is above the reading
+// line, and whole true while the section is wholly in view, when whole is not nil.
+// It observes the section, not the scroll, so nothing is measured per scroll frame.
+func watchSection(ctx context.Context, el *h.ElRef, scroller string, started, whole *rx.Signal[bool]) {
 	node, ok := el.JS()
 	if !ok {
 		return
 	}
 	root := scrollerRoot(scroller)
-	across := observers.ObserveIntersection(ctx, node, observers.IntersectionOpts{Root: root, RootMargin: sectionBand})
+	above := observers.ObserveIntersection(ctx, node, observers.IntersectionOpts{Root: root, RootMargin: sectionStarted})
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		if across(t).IsIntersecting {
-			band.Set(id)
-		} else if first && band.Peek() == id && belowReadingLine(node, root) {
-			band.Set("")
-		}
+		started.Set(above(t).IsIntersecting)
 	})
 	if whole == nil {
 		return
@@ -41,18 +37,6 @@ func watchSection(ctx context.Context, el *h.ElRef, scroller string, band *rx.Si
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		whole.Set(all(t).Ratio >= 1)
 	})
-}
-
-// belowReadingLine reports whether a section that has just left the reading line
-// is below it, which is so when the reader went up.
-func belowReadingLine(node js.Value, root any) bool {
-	top, height := 0.0, js.Global().Get("innerHeight").Float()
-	if pane, ok := root.(js.Value); ok {
-		box := pane.Call("getBoundingClientRect")
-		top, height = box.Get("top").Float(), box.Get("height").Float()
-	}
-	box := node.Call("getBoundingClientRect")
-	return (box.Get("top").Float()+box.Get("bottom").Float())/2 > top+height/3
 }
 
 // followSection sets the fragment to the section's ID, as a click on a fragment link

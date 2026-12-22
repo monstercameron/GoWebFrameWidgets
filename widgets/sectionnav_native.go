@@ -11,7 +11,7 @@ import (
 
 // watchSection does nothing off the browser: no section is read, so the server's
 // HTML marks none as current.
-func watchSection(context.Context, *h.ElRef, string, *rx.Signal[string], string, bool, *rx.Signal[bool]) {
+func watchSection(context.Context, *h.ElRef, string, *rx.Signal[bool], *rx.Signal[bool]) {
 }
 
 // followSection does nothing off the browser: there is no page to move.

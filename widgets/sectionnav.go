@@ -60,15 +60,16 @@ var sectionFocus = ds.Lazy{Build: func() css.Sheet {
 // scrolls the section into view, moves focus to it and updates the fragment as
 // the browser does. A section must be marked with Mark, which sets its ID.
 //
-// The section being read is the one that crosses a line a third of the way down
-// the scroller. The last section is read instead once all of it is in view, which
+// The section being read is the last one whose start is above a line a third of the
+// way down the scroller, so the space after a section still belongs to it. The last section is read instead once all of it is in view, which
 // is how a short final section becomes current at the end of the page. Both are
 // watched with IntersectionObserver, so nothing is measured per scroll frame.
 type SectionNav struct {
 	opts  SectionNavOpts
 	links []SectionLink
-	// band is the section that last crossed the reading line, or "" above the first.
-	band *rx.Signal[string]
+	// started holds, for each link, whether the start of its section is above the
+	// reading line.
+	started []*rx.Signal[bool]
 	// firstWhole and lastWhole report whether the first and the last section are
 	// wholly in view.
 	firstWhole, lastWhole *rx.Signal[bool]
@@ -89,13 +90,17 @@ func NewSectionNav(ctx context.Context, links []SectionLink, o SectionNavOpts) *
 		}
 		warn("SectionNav", o.Common, p)
 	}
-	return &SectionNav{opts: o, links: links, band: rx.New(""), firstWhole: rx.New(false), lastWhole: rx.New(false)}
+	started := make([]*rx.Signal[bool], len(links))
+	for i := range started {
+		started[i] = rx.New(false)
+	}
+	return &SectionNav{opts: o, links: links, started: started, firstWhole: rx.New(false), lastWhole: rx.New(false)}
 }
 
 // Current is the ID of the section being read, or "" before the client has
 // watched the page. The last section is read once all of it is in view, unless
-// the first is too: then the page fits and the section on the reading line is
-// read, so the reader at the top is not told they are at the end.
+// the first is too: then the page fits and the reading line decides, so the
+// reader at the top is not told they are at the end.
 func (n *SectionNav) Current(t *rx.Track) string {
 	if len(n.links) == 0 {
 		return ""
@@ -103,7 +108,13 @@ func (n *SectionNav) Current(t *rx.Track) string {
 	if n.lastWhole.Get(t) && !n.firstWhole.Get(t) {
 		return n.links[len(n.links)-1].ID
 	}
-	return n.band.Get(t)
+	current := ""
+	for i, l := range n.links {
+		if n.started[i].Get(t) {
+			current = l.ID
+		}
+	}
+	return current
 }
 
 // Mark makes the element a section named id: it sets the ID and tabindex -1,
@@ -111,17 +122,18 @@ func (n *SectionNav) Current(t *rx.Track) string {
 // Mark is an item of the section's own attributes, as h.ID is.
 func (n *SectionNav) Mark(id string) h.Item {
 	return h.Group(h.ID(id), h.TabIndex(-1), sectionFocus.Sheet(), h.OnMount(func(ctx context.Context, el *h.ElRef) {
-		if n.index(id) < 0 {
+		i := n.index(id)
+		if i < 0 {
 			return
 		}
 		var whole *rx.Signal[bool]
 		switch {
 		case n.last(id):
 			whole = n.lastWhole
-		case n.index(id) == 0:
+		case i == 0:
 			whole = n.firstWhole
 		}
-		watchSection(ctx, el, n.opts.Scroller, n.band, id, n.index(id) == 0, whole)
+		watchSection(ctx, el, n.opts.Scroller, n.started[i], whole)
 	}))
 }
 
