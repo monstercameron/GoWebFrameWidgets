@@ -141,15 +141,15 @@ func (o BoxPlotOpts) build(e *env) *model {
 		y := cat.center(i)
 		x0, x1 := c.fx(sx.at(s.Min)), c.fx(sx.at(s.Max))
 		q1, med, q3 := c.fx(sx.at(s.Q1)), c.fx(sx.at(s.Median)), c.fx(sx.at(s.Q3))
-		c.add(h.G(chSeries.Sheet(), seriesAttr(i),
-			h.Line(chLine.Sheet(), atf("x1", x0), atf("x2", x1), atf("y1", y), atf("y2", y)),
-			h.Line(chLine.Sheet(), atf("x1", x0), atf("x2", x0), atf("y1", y-mt.point*2), atf("y2", y+mt.point*2)),
-			h.Line(chLine.Sheet(), atf("x1", x1), atf("x2", x1), atf("y1", y-mt.point*2), atf("y2", y+mt.point*2)),
-			h.SVGRect(chSolid.Sheet(), atf("x", math.Min(q1, q3)), atf("y", y-mt.point*3), atf("width", math.Abs(q3-q1)), atf("height", mt.point*6)),
-			h.Line(chNeedle.Sheet(), atf("x1", med), atf("x2", med), atf("y1", y-mt.point*3), atf("y2", y+mt.point*3))))
-		for _, outlier := range s.Outliers {
+		c.add(mGroup(st(chSeries.Sheet()), seriesAttr(i), indexKey("box", i), moving,
+			mLine(st(chLine.Sheet()), atf("x1", x0), atf("x2", x1), atf("y1", y), atf("y2", y)),
+			mLine(st(chLine.Sheet()), atf("x1", x0), atf("x2", x0), atf("y1", y-mt.point*2), atf("y2", y+mt.point*2)),
+			mLine(st(chLine.Sheet()), atf("x1", x1), atf("x2", x1), atf("y1", y-mt.point*2), atf("y2", y+mt.point*2)),
+			mRect(st(chSolid.Sheet()), atf("x", math.Min(q1, q3)), atf("y", y-mt.point*3), atf("width", math.Abs(q3-q1)), atf("height", mt.point*6)),
+			mLine(st(chNeedle.Sheet()), atf("x1", med), atf("x2", med), atf("y1", y-mt.point*3), atf("y2", y+mt.point*3))))
+		for j, outlier := range s.Outliers {
 			if finite(outlier) {
-				c.add(h.Circle(chMark.Sheet(), atf("cx", c.fx(sx.at(outlier))), atf("cy", y), atf("r", mt.point)))
+				c.add(mCircle(st(chMark.Sheet()), indexKey("out"+strconv.Itoa(i)+".", j), moving, atf("cx", c.fx(sx.at(outlier))), atf("cy", y), atf("r", mt.point)))
 			}
 		}
 		value := e.msg("ch.box.min") + " " + fv(s.Min) + ", " + e.msg("ch.box.q1") + " " + fv(s.Q1) + ", " + e.msg("ch.box.median") + " " + fv(s.Median) + ", " + e.msg("ch.box.q3") + " " + fv(s.Q3) + ", " + e.msg("ch.box.max") + " " + fv(s.Max)
@@ -239,7 +239,6 @@ func boxPlotTable(e *env, data []FiveNumberSummary, labels []string, fv func(flo
 		t.rows = append(t.rows, row)
 		t.cells = append(t.cells, cells)
 	}
-	t.seal()
 	return t
 }
 

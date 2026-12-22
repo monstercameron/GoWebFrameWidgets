@@ -128,7 +128,6 @@ func (o PieOpts) build(e *env) *model {
 		}
 		m.table.cells = append(m.table.cells, []cell{{series: 0, index: i, key: key, selected: e.selectedKey(key), head: names[i], say: e.say(names[i], "", fv(v)), val: v}})
 	}
-	m.table.seal()
 	kind := "pie"
 	if o.Donut {
 		kind = "donut"
@@ -136,7 +135,7 @@ func (o PieOpts) build(e *env) *model {
 	m.desc = e.msg("ch.auto", "kind", e.msg("ch.kind."+kind), "n", strconv.Itoa(len(vals)), "min", fv(minOf(vals)), "max", fv(maxOf(vals)))
 	if total <= 0 {
 		m.empty = true
-		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []*mark{txt(st(chEmpty.Sheet()), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 
@@ -164,7 +163,7 @@ func (o PieOpts) build(e *env) *model {
 		r0 = r1 * ringRatio
 	}
 	var row []cell
-	body := make([]h.Item, 0, len(vals)+4)
+	body := make([]*mark, 0, len(vals)+4)
 	type labelBox struct{ left, right, top, bottom float64 }
 	labelBoxes := make([]labelBox, 0, len(vals))
 	angle := 0.0
@@ -175,14 +174,14 @@ func (o PieOpts) build(e *env) *model {
 		span := v / total * 2 * math.Pi
 		a0, a1 := angle, angle+span
 		angle = a1
-		d := arcPath(cx, cy, r0, r1, a0, a1)
+		slice := atShape(arcShape{cx, cy, r0, r1, a0, a1})
 		key := ""
 		if i < len(keys) {
 			key = keys[i]
 		}
-		body = append(body, h.G(chSeries.Sheet(), seriesAttr(slots[i]),
-			h.Path(chSolid.Sheet(), at("data-selected", strconv.FormatBool(e.selectedKey(key))), at("d", d)),
-			h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, slots[i])+")"))))
+		body = append(body, mGroup(st(chSeries.Sheet()), seriesAttr(slots[i]), datumKey(key, i), moving,
+			mPath(st(chSolid.Sheet()), at("data-selected", strconv.FormatBool(e.selectedKey(key))), slice),
+			mPath(st(chHatch.Sheet()), slice, at("fill", "url(#"+hatchID(e.id, slots[i])+")"))))
 		mid := (a0 + a1) / 2
 		anchor := polar(cx, cy, (r0+r1)/2, mid)
 		share := v / total
@@ -225,12 +224,12 @@ func (o PieOpts) build(e *env) *model {
 				}
 			}
 			if !collides {
-				body = append(body, txt(chTick.Sheet(), p.x, p.y, side, labelText))
+				body = append(body, txt(st(chTick.Sheet()), p.x, p.y, side, labelText, datumKey(key, i), moving))
 				labelBoxes = append(labelBoxes, box)
 			}
 		}
 		shareText := e.percent(share)
-		row = append(row, cell{x: anchor.x, y: anchor.y, hl: d, head: names[i], line: fv(v) + " (" + shareText + ")",
+		row = append(row, cell{x: anchor.x, y: anchor.y, hl: slice.value, head: names[i], line: fv(v) + " (" + shareText + ")",
 			say: e.say(names[i], "", fv(v)+", "+shareText), series: i, index: i, key: key, valid: true, val: v})
 	}
 	if o.Donut && r0 > mt.big {
@@ -238,7 +237,7 @@ func (o PieOpts) build(e *env) *model {
 		if o.CenterLabel.Zero() {
 			caption = e.msg("ch.total")
 		}
-		body = append(body, txt(chBig.Sheet(), cx, cy-mt.tick/2, "middle", fv(total)), txt(chTick.Sheet(), cx, cy+mt.big/2, "middle", caption))
+		body = append(body, txt(st(chBig.Sheet()), cx, cy-mt.tick/2, "middle", fv(total)), txt(st(chTick.Sheet()), cx, cy+mt.big/2, "middle", caption))
 	}
 	m.body = body
 	m.grid = [][]cell{row}
@@ -322,7 +321,6 @@ func (o SparklineOpts) build(e *env) *model {
 		}
 		m.table.rows = append(m.table.rows, []string{strconv.Itoa(i + 1), fv(v)})
 	}
-	m.table.seal()
 	if len(pts) == 0 {
 		m.empty = true
 		m.desc = e.msg("ch.empty")
@@ -351,11 +349,11 @@ func (o SparklineOpts) build(e *env) *model {
 		px[j] = pt{x, sy.at(y)}
 		row[j] = cell{x: px[j].x, y: px[j].y, head: strconv.Itoa(int(p.X)), line: fv(p.Y), say: e.say(strconv.Itoa(int(p.X)), name, fv(p.Y)), index: int(p.X) - 1, valid: true, val: p.Y}
 	}
-	g := []h.Item{chSeries.Sheet(), seriesAttr(0)}
+	g := mGroup(st(chSeries.Sheet()), seriesAttr(0), moving, drawing)
 	if o.Area {
-		g = append(g, h.Path(chArea.Sheet(), at("d", areaPath(px, o.Curve, m.h-pad, nil))))
+		g.put(mPath(st(chArea.Sheet()), at("d", areaPath(px, o.Curve, m.h-pad, nil))))
 	}
-	g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))))
+	g.put(mPath(st(chLine.Sheet()), at("d", linePath(px, o.Curve))))
 	mode := o.Markers
 	if mode == SparkMarkersAuto {
 		mode = SparkMarkersLast
@@ -392,9 +390,9 @@ func (o SparklineOpts) build(e *env) *model {
 				shape, palette = MarkerCircle, 0
 			}
 		}
-		g = append(g, h.Path(chMark.Sheet(), at("data-on", "true"), at("data-s", strconv.Itoa(palette+1)), at("d", markerStylePath(0, shape, px[i].x, px[i].y, mt.point*1.2))))
+		g.put(mPath(st(chMark.Sheet()), indexKey("i", i), at("data-on", "true"), at("data-s", strconv.Itoa(palette+1)), at("d", markerStylePath(0, shape, px[i].x, px[i].y, mt.point*1.2))))
 	}
-	m.body = []h.Item{h.G(g...)}
+	m.body = []*mark{g}
 	m.grid = [][]cell{row}
 	return m
 }

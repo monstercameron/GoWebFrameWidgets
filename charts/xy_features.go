@@ -4,8 +4,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-
-	"github.com/monstercameron/GoWebFrameWerks/h"
 )
 
 func lineSegments(s Series) [][]indexedPoint {
@@ -74,9 +72,9 @@ func (s LineStyle) areaFill() areaFill {
 }
 
 // attrs are the attributes that select the strength's opacity.
-func (f areaFill) attrs() []h.Item {
+func (f areaFill) attrs() attrList {
 	if f.strength == FillSubtle || f.strength == FillStrong {
-		return []h.Item{at("data-fill", strconv.Itoa(int(f.strength)))}
+		return attrList{at("data-fill", strconv.Itoa(int(f.strength)))}
 	}
 	return nil
 }
@@ -89,8 +87,8 @@ func fadeID(id string, series int) string { return id + "-fade-" + strconv.Itoa(
 // upper edge of the area and low the lower one in a stack; without low the area
 // ends at base. A fade is strongest where the area is furthest from zero, on
 // either side of it, or in a stack at the highest point of the band.
-func (f areaFill) nodes(id string, series, slot int, d string, top, low []pt, base float64) []h.Item {
-	hatch := h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(id, slot)+")"))
+func (f areaFill) nodes(id string, series, slot int, d string, top, low []pt, base float64) []*mark {
+	hatch := mPath(st(chHatch.Sheet()), at("d", d), at("fill", "url(#"+hatchID(id, slot)+")"))
 	y0, y1 := math.Inf(1), math.Inf(-1)
 	for _, p := range top {
 		y0, y1 = math.Min(y0, p.y), math.Max(y1, p.y)
@@ -103,29 +101,22 @@ func (f areaFill) nodes(id string, series, slot int, d string, top, low []pt, ba
 	}
 	y0, y1 = math.Min(y0, base), math.Max(y1, base)
 	if !f.fade || !(y1 > y0) {
-		return []h.Item{h.Path(append([]h.Item{chArea.Sheet(), at("d", d)}, f.attrs()...)...), hatch}
+		return []*mark{mPath(st(chArea.Sheet()), at("d", d), f.attrs()), hatch}
 	}
-	stop := func(offset float64, end bool) h.Item {
-		i := append([]h.Item{chFade.Sheet(), at("offset", strconv.FormatFloat(offset, 'f', 4, 64))}, f.attrs()...)
-		if end {
-			i = append(i, at("data-end", "true"))
-		}
-		return el("stop", i...)
+	stop := func(key string, offset float64) *mark {
+		return el("stop", st(chFade.Sheet()), markKey(key), at("offset", strconv.FormatFloat(offset, 'f', 4, 64)), f.attrs())
 	}
-	grad := []h.Item{at("id", fadeID(id, series)), at("gradientUnits", "userSpaceOnUse"), at("x1", "0"), at("x2", "0"), atf("y1", y0), atf("y2", y1)}
+	grad := []part{at("id", fadeID(id, series)), at("gradientUnits", "userSpaceOnUse"), at("x1", "0"), at("x2", "0"), atf("y1", y0), atf("y2", y1)}
 	if base > y0 {
-		grad = append(grad, stop(0, false))
+		grad = append(grad, stop("start", 0))
 	}
-	grad = append(grad, stop((base-y0)/(y1-y0), true))
+	zero := stop("zero", (base-y0)/(y1-y0))
+	zero.put(at("data-end", "true"))
+	grad = append(grad, zero)
 	if base < y1 {
-		grad = append(grad, stop(1, false))
+		grad = append(grad, stop("end", 1))
 	}
-	return []h.Item{h.Defs(el("linearGradient", grad...)), h.Path(at("d", d), at("stroke", "none"), at("data-fade", "true"), at("fill", "url(#"+fadeID(id, series)+")")), hatch}
-}
-
-// styleSeriesAttr is the palette and line attributes of a series' line.
-func styleSeriesAttr(style LineStyle, slot int) []h.Item {
-	return append([]h.Item{seriesAttr(slot)}, styleLineAttrs(style)...)
+	return []*mark{el("defs", el("linearGradient", grad...)), mPath(markKey("fade"), at("d", d), at("stroke", "none"), at("data-fade", "true"), at("fill", "url(#"+fadeID(id, series)+")")), hatch}
 }
 
 func markerRadius(weight float64, style MarkerStyle, base float64) float64 {

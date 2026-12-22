@@ -137,3 +137,30 @@ func TestShareBarNamesAnUnlabelledPart(t *testing.T) {
 		t.Errorf("an unlabelled part is not named by its position: %s", html)
 	}
 }
+
+func TestShareBarFollowsItsDataAndTakesRepeatedIDs(t *testing.T) {
+	shares := rx.NewEqual([]Share{{ID: "a", Label: kit.Lit("A"), Value: 1}, {ID: "a", Label: kit.Lit("B"), Value: 3}}, func(a, b []Share) bool { return false })
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return ShareBar(ctx, ShareBarOpts{Label: kit.Lit("Spend"), Shares: shares.Get, OnPick: func(string) {}})
+	})
+	for _, step := range []struct {
+		shares []Share
+		want   []string
+	}{
+		{shares.Peek(), []string{"A: 1, 25%", "B: 3, 75%"}},
+		{[]Share{{ID: "b", Label: kit.Lit("B"), Value: 1}, {ID: "a", Label: kit.Lit("A"), Value: 1, Tone: ToneDanger}}, []string{"B: 1, 50%", "A: 1, 50%", `data-tone="danger"`}},
+		{nil, []string{"No data to show"}},
+		{[]Share{{ID: "c", Label: kit.Lit("C"), Value: 2}}, []string{"C: 2, 100%"}},
+	} {
+		shares.Set(step.shares)
+		html := dom.HTML()
+		for _, want := range step.want {
+			if !strings.Contains(html, want) {
+				t.Errorf("markup lacks %q after %d shares", want, len(step.shares))
+			}
+		}
+		if got := strings.Count(html, "<button"); got != len(step.shares) {
+			t.Errorf("got %d buttons, want %d", got, len(step.shares))
+		}
+	}
+}

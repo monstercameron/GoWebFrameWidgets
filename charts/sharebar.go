@@ -89,10 +89,13 @@ func ShareBar(ctx context.Context, o ShareBarOpts) h.Node {
 		}
 		items = append(items, h.Div(caption...))
 	}
-	items = append(items, h.ForSlice(func(t *rx.Track) []*shareModel { return []*shareModel{model.Get(t)} },
-		func(m *shareModel) *shareModel { return m }, func(a, b *shareModel) bool { return a == b },
-		func(ctx context.Context, row rx.Read[*shareModel], _ rx.Read[int]) h.Node {
-			return o.body(ctx, id, row.Peek())
+	// The strip and the list stay mounted while the data changes; only the empty
+	// state takes their place.
+	filled := func(t *rx.Track) bool { return model.Get(t).total > 0 }
+	items = append(items,
+		h.If(filled, func(ctx context.Context) h.Node { return o.body(ctx, id, model.Get) }),
+		h.If(func(t *rx.Track) bool { return !filled(t) }, func(context.Context) h.Node {
+			return h.P(chShareEmpty.Sheet(), h.Text(func(t *rx.Track) string { return model.Get(t).empty }))
 		}))
 	items = append(items, o.MotionItems()...)
 	items = append(items, o.Attrs...)
@@ -111,20 +114,19 @@ func (o ShareBarOpts) problems() []string {
 	return append(p, unknownEnum("Legend", int(o.Legend), int(LegendInline))...)
 }
 
-// body draws the strip and the list for one build of the data.
-func (o ShareBarOpts) body(ctx context.Context, id string, m *shareModel) h.Node {
-	if m.total <= 0 {
-		return h.P(chShareEmpty.Sheet(), h.T(m.empty))
+// body draws the strip and the list.
+func (o ShareBarOpts) body(ctx context.Context, id string, model rx.Getter[*shareModel]) h.Node {
+	drawn := func(t *rx.Track) []sharePart {
+		return slices.DeleteFunc(slices.Clone(model(t).parts), func(p sharePart) bool { return p.frac <= 0 })
 	}
-	strip := []h.Item{chShareBar.Sheet(), h.Aria("hidden", "true")}
-	for _, p := range m.parts {
-		if p.frac > 0 {
-			strip = append(strip, h.Span(chSharePart.Sheet(), chSeries.Sheet(), chShareTone.Sheet(), shareColour(p),
-				css.BindPercent("--c-share", rx.Const(p.frac*100))))
-		}
-	}
-	bar := h.Div(strip...)
-	list := o.list(ctx, id, m)
+	length := strconv.FormatInt(motionLength(o.Motion).Milliseconds(), 10) + "ms"
+	bar := h.Div(chShareBar.Sheet(), h.Aria("hidden", "true"), css.BindProp("--ch-move", rx.Const(length)),
+		h.ForSlice(drawn, func(p sharePart) markKey { return p.key }, func(a, b sharePart) bool { return a == b },
+			func(_ context.Context, part rx.Read[sharePart], _ rx.Read[int]) h.Node {
+				return h.Span(append(shareColour(part), chSharePart.Sheet(),
+					css.BindPercent("--c-share", func(t *rx.Track) float64 { return part.Get(t).frac * 100 }))...)
+			}))
+	list := o.list(ctx, id, model)
 	switch legendOr(o.Legend) {
 	case LegendTop:
 		return h.Fragment(list, bar)
@@ -134,39 +136,47 @@ func (o ShareBarOpts) body(ctx context.Context, id string, m *shareModel) h.Node
 	return h.Fragment(bar, list)
 }
 
-// list is the legend: one entry for each part, in order.
-func (o ShareBarOpts) list(ctx context.Context, id string, m *shareModel) h.Node {
-	entries := []h.Item{chShareList.Sheet(), h.Role("list"), kit.Msg("ch.share.list").Attr(ctx, "aria-label")}
-	for i, p := range m.parts {
-		swatch := []h.Item{chShareSwatch.Sheet(), chSeries.Sheet(), chShareTone.Sheet(), shareColour(p), h.Aria("hidden", "true")}
-		if o.OnPick == nil {
-			entries = append(entries, h.Li(chShareItem.Sheet(), h.Span(swatch...), h.Span(h.T(p.label))))
-			continue
-		}
-		pick := func() { o.OnPick(p.id) }
-		entries = append(entries, h.Li(chShareItem.Sheet(),
-			kit.Button(ctx, kit.ButtonOpts{
-				Common:  kit.Common{ID: id + "-pick-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: o.Disabled},
-				Leading: func(context.Context) h.Node { return h.Span(swatch...) },
-				Label:   kit.Lit(p.label),
-				Variant: kit.Ghost,
-				OnClick: pick,
-			})))
-	}
-	return h.Ul(entries...)
+// list is the legend: one entry for each part, in order. An entry belongs to its
+// place in the list, so a focused button keeps the focus whatever the data does.
+func (o ShareBarOpts) list(ctx context.Context, id string, model rx.Getter[*shareModel]) h.Node {
+	return h.Ul(chShareList.Sheet(), h.Role("list"), kit.Msg("ch.share.list").Attr(ctx, "aria-label"),
+		h.ForSlice(func(t *rx.Track) []sharePart { return model(t).parts }, func(p sharePart) int { return p.place }, func(a, b sharePart) bool { return a == b },
+			func(ctx context.Context, part rx.Read[sharePart], _ rx.Read[int]) h.Node {
+				swatch := func(context.Context) h.Node {
+					return h.Span(append(shareColour(part), chShareSwatch.Sheet(), h.Aria("hidden", "true"))...)
+				}
+				label := func(t *rx.Track) string { return part.Get(t).label }
+				if o.OnPick == nil {
+					return h.Li(chShareItem.Sheet(), swatch(ctx), h.Span(h.Text(label)))
+				}
+				return h.Li(chShareItem.Sheet(),
+					kit.Button(ctx, kit.ButtonOpts{
+						Common:  kit.Common{ID: id + "-pick-" + strconv.Itoa(part.Peek().place), Size: kit.SizeSm, Disabled: o.Disabled},
+						Leading: swatch,
+						Label:   kit.Fn(label),
+						Variant: kit.Ghost,
+						OnClick: func() { o.OnPick(part.Peek().id) },
+					}))
+			}))
 }
 
-// shareColour is the part's colour: its palette slot, or its tone.
-func shareColour(p sharePart) h.Item {
-	if p.tone != "" {
-		return h.Attr("data-tone", string(p.tone))
-	}
-	return seriesAttr(p.slot)
+// shareColour colours an element as the part: its palette slot, or its tone.
+func shareColour(part rx.Read[sharePart]) []h.Item {
+	return []h.Item{chSeries.Sheet(), chShareTone.Sheet(),
+		h.BindAttr("data-s", func(t *rx.Track) string {
+			if p := part.Get(t); p.tone == "" {
+				return slotName(p.slot)
+			}
+			return ""
+		}),
+		h.BindAttr("data-tone", func(t *rx.Track) string { return string(part.Get(t).tone) })}
 }
 
 // sharePart is one part of a built ShareBar.
 type sharePart struct {
 	id    string
+	key   markKey // its identity in the strip: its ID, or else its place
+	place int     // where it is in the list
 	label string  // the legend entry: name, text and percentage
 	frac  float64 // the part's fraction of the whole, which sizes the strip
 	slot  int     // the palette slot, 0 to 7
@@ -198,6 +208,7 @@ func buildShares(e *env, list []Share, slots *slotter) *shareModel {
 	slot := slots.assign(keys, nil)
 	percents := sharePercents(values)
 	m := &shareModel{total: total, empty: e.msg("ch.empty")}
+	seen := make(map[markKey]bool, len(list))
 	for i, s := range list {
 		name := e.msg("ch.share.part", "n", strconv.Itoa(i+1))
 		if !s.Label.Zero() {
@@ -207,7 +218,11 @@ func buildShares(e *env, list []Share, slots *slotter) *shareModel {
 		if !s.Text.Zero() {
 			text = e.tx(s.Text)
 		}
-		p := sharePart{id: s.ID, label: e.msg("ch.share.entry", "name", name, "text", text, "share", e.whole(percents[i])), slot: slot[i]}
+		p := sharePart{id: s.ID, place: i, label: e.msg("ch.share.entry", "name", name, "text", text, "share", e.whole(percents[i])), slot: slot[i]}
+		if p.key = datumKey(s.ID, i); seen[p.key] {
+			p.key = indexKey("i", i)
+		}
+		seen[p.key] = true
 		if total > 0 {
 			p.frac = values[i] / total
 		}
@@ -296,7 +311,8 @@ var (
 		return css.Style(css.Decls("display: flex; width: 100%; height: var(--fw-chart-share-height); min-width: 0; overflow: hidden; border-radius: var(--fw-radius-sm)"))
 	}}
 	chSharePart = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("flex: 0 1 var(--c-share); min-width: var(--fw-chart-share-min); box-sizing: border-box; border: var(--fw-border-width) solid var(--fw-bg); background: var(--s)"))
+		return css.Style(css.Decls("flex: 0 1 var(--c-share); min-width: var(--fw-chart-share-min); box-sizing: border-box; border: var(--fw-border-width) solid var(--fw-bg); background: var(--s)"),
+			css.Media("(prefers-reduced-motion: no-preference)", css.Decls("transition: flex-basis var(--ch-move) var(--fw-ease-out)")))
 	}}
 	chShareTone = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.AttrSel(`[data-tone="good"]`, css.Decls("--s: var(--fw-emerald)")),

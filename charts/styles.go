@@ -78,8 +78,17 @@ var (
 		return css.Style(css.Decls("stroke: var(--fw-chart-axis); stroke-width: var(--fw-border-width); shape-rendering: crispEdges; fill: none"))
 	}}
 
-	chSeries = ds.Lazy{Build: func() css.Sheet { return css.Style(seriesRules()...) }}
-	chLine   = ds.Lazy{Build: func() css.Sheet {
+	// A series that draws itself in is uncovered in the reading direction: over time,
+	// for a line. The room above and below is for strokes and markers, which reach
+	// outside the box that the insets are measured from.
+	chSeries = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(append(seriesRules(),
+			css.AttrSel(`[data-enter]`, css.Decls("animation: var(--fw-anim-draw)")),
+			css.AttrSel(`[data-enter="ltr"]`, css.Decls("--ch-from: inset(-100vmax 100% -100vmax -100vmax)")),
+			css.AttrSel(`[data-enter="rtl"]`, css.Decls("--ch-from: inset(-100vmax -100vmax -100vmax 100%)")),
+			ds.Calm())...)
+	}}
+	chLine = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("fill: none; stroke: var(--s); stroke-width: var(--fw-border-width-strong); stroke-dasharray: var(--d); stroke-linejoin: round; stroke-linecap: round"),
 			css.AttrSel(`[data-weight="1"]`, css.Decls("stroke-width: var(--fw-border-width)")),
 			css.AttrSel(`[data-weight="2"]`, css.Decls("stroke-width: var(--fw-border-width-accent)")),

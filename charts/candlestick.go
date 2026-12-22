@@ -124,7 +124,6 @@ func (c *candlestickChart) build(e *env) *model {
 		cart.emptyNote(m.w, m.h, e.msg("ch.empty"))
 		m.body = cart.body
 		m.table = tableData{corner: e.msg("ch.candle.date"), head: []string{e.msg("ch.candle.open"), e.msg("ch.candle.high"), e.msg("ch.candle.low"), e.msg("ch.candle.close"), e.msg("ch.candle.volume"), e.msg("ch.candle.direction")}}
-		m.table.seal()
 		return m
 	}
 	// Preserve chronological order, while equal timestamps retain input order.
@@ -171,7 +170,7 @@ func (c *candlestickChart) build(e *env) *model {
 	cart.valueAxis(yTicks, sy, format, "", true)
 	cart.numberAxis(xTicks, sx, func(v float64) string { return e.timeLabel(v, xstep) }, e.msg("ch.candle.time"), false)
 	if c.showVolume {
-		cart.add(h.Line(chAxis.Sheet(), atf("x1", cart.l), atf("x2", cart.r), atf("y1", priceBottom), atf("y2", priceBottom)))
+		cart.add(mLine(st(chAxis.Sheet()), atf("x1", cart.l), atf("x2", cart.r), atf("y1", priceBottom), atf("y2", priceBottom)))
 	}
 	m.plot = [4]float64{cart.l, cart.t, cart.r, priceBottom}
 	m.body = append(m.body, cart.body...)
@@ -204,14 +203,15 @@ func (c *candlestickChart) build(e *env) *model {
 		}
 		stroke := "var(--fw-chart-1)"
 		left := x - bodyW/2
-		m.body = append(m.body,
-			h.Line(atf("x1", x), atf("x2", x), atf("y1", sy.at(item.High)), atf("y2", sy.at(item.Low)), at("stroke", stroke), at("stroke-width", num(ds.Pixels("--fw-border-width-strong")))),
-			h.SVGRect(atf("x", left), atf("y", math.Min(yOpen, yClose)), atf("width", bodyW), atf("height", math.Max(math.Abs(yClose-yOpen), mt.point)), at("fill", fill), at("stroke", stroke), at("stroke-width", num(ds.Pixels("--fw-border-width")))),
-			txt(chTick.Sheet(), x, sy.at(item.High)-mt.tight, "middle", glyph))
+		candle := mGroup(datumKey(item.Key, i), moving,
+			mLine(atf("x1", x), atf("x2", x), atf("y1", sy.at(item.High)), atf("y2", sy.at(item.Low)), at("stroke", stroke), at("stroke-width", num(ds.Pixels("--fw-border-width-strong")))),
+			mRect(atf("x", left), atf("y", math.Min(yOpen, yClose)), atf("width", bodyW), atf("height", math.Max(math.Abs(yClose-yOpen), mt.point)), at("fill", fill), at("stroke", stroke), at("stroke-width", num(ds.Pixels("--fw-border-width")))),
+			txt(st(chTick.Sheet()), x, sy.at(item.High)-mt.tight, "middle", glyph))
 		if c.showVolume && vmax > 0 && item.Volume > 0 {
 			barY := volumeScale.at(item.Volume)
-			m.body = append(m.body, h.SVGRect(atf("x", left), atf("y", barY), atf("width", bodyW), atf("height", math.Max(cart.b-barY, mt.point)), at("fill", fill), at("stroke", stroke), at("stroke-width", num(ds.Pixels("--fw-border-width")))))
+			candle.put(mRect(atf("x", left), atf("y", barY), atf("width", bodyW), atf("height", math.Max(cart.b-barY, mt.point)), at("fill", fill), at("stroke", stroke), at("stroke-width", num(ds.Pixels("--fw-border-width")))))
 		}
+		m.body = append(m.body, candle)
 		date := timeFull(float64(item.Time.Unix()))
 		volume := e.msg("ch.candle.noVolume")
 		if c.showVolume {
@@ -231,9 +231,8 @@ func (c *candlestickChart) build(e *env) *model {
 		if e.rtl {
 			anchor, labelX = "end", cart.r-mt.tight
 		}
-		m.body = append(m.body, txt(chAxisTx.Sheet(), labelX, volumeTop+mt.label/2, anchor, e.msg("ch.candle.volume")))
+		m.body = append(m.body, txt(st(chAxisTx.Sheet()), labelX, volumeTop+mt.label/2, anchor, e.msg("ch.candle.volume")))
 	}
-	m.table.seal()
 	m.desc = e.msg("ch.candle.summary", "count", strconv.Itoa(len(valid)), "first", timeFull(times[0]), "last", timeFull(times[len(times)-1]))
 	return m
 }

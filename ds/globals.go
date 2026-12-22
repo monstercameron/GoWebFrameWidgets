@@ -136,6 +136,11 @@ func keyframes() []css.GlobalRule {
 		css.Keyframes("fw-fade",
 			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(0)}},
 			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Opacity(1)}}),
+		// The element says where it starts, as a clip-path. It ends uncovered, with
+		// room for what it draws outside its box.
+		css.Keyframes("fw-draw",
+			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Decls("clip-path: var(--ch-from)")}},
+			css.KeyframeStop{Offset: "100%", Rules: []css.Rule{css.Decls("clip-path: inset(-100vmax)")}}),
 		css.Keyframes("fw-pulse",
 			css.KeyframeStop{Offset: "0%", Rules: []css.Rule{css.Opacity(1)}},
 			css.KeyframeStop{Offset: "50%", Rules: []css.Rule{css.Opacity(Number("--fw-opacity-pulse"))}},

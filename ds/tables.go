@@ -184,6 +184,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-anim-pop|fw-pop var(--fw-duration-moderate) var(--fw-ease-spring) backwards
 --fw-anim-rise|fw-rise var(--fw-duration-base) var(--fw-ease-out) backwards
 --fw-anim-fade|fw-fade var(--fw-duration-base) var(--fw-ease) backwards
+--fw-anim-draw|fw-draw var(--fw-duration-long) var(--fw-ease-in-out) backwards
 --fw-anim-spin|fw-spin var(--fw-duration-spin) linear infinite
 --fw-anim-pulse|fw-pulse var(--fw-duration-pulse) var(--fw-ease-in-out) infinite
 --fw-bp-sm|30rem

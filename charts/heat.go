@@ -93,11 +93,10 @@ func (o HeatmapOpts) build(e *env) *model {
 		}
 		m.table.rows = append(m.table.rows, line)
 	}
-	m.table.seal()
 	if cols == 0 || nrows == 0 || math.IsInf(lo, 1) {
 		m.empty = true
 		m.desc = e.msg("ch.empty")
-		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []*mark{txt(st(chEmpty.Sheet()), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 	m.desc = e.msg("ch.auto", "kind", e.msg("ch.kind.heat"), "n", strconv.Itoa(cols*nrows), "min", fv(lo), "max", fv(hi))
@@ -155,18 +154,27 @@ func (o HeatmapOpts) build(e *env) *model {
 	if e.rtl {
 		labelX, labelAnchor = r+tickLen()+mt.tight, "start"
 	}
-	var body []h.Item
+	var body []*mark
 	missingPattern := e.id + "-heat-missing"
 	if o.MissingStyle == HeatMissingHatch {
-		body = append(body, h.Defs(el("pattern", at("id", missingPattern), at("patternUnits", "userSpaceOnUse"), atf("width", mt.hatch), atf("height", mt.hatch),
-			at("patternTransform", "rotate(45)"), h.Line(at("x1", "0"), at("y1", "0"), at("x2", "0"), atf("y2", mt.hatch), at("stroke", "var(--fw-fg-soft)"), at("stroke-width", num(mt.hatch/3))))))
+		body = append(body, el("defs", el("pattern", at("id", missingPattern), at("patternUnits", "userSpaceOnUse"), atf("width", mt.hatch), atf("height", mt.hatch),
+			at("patternTransform", "rotate(45)"), mLine(at("x1", "0"), at("y1", "0"), at("x2", "0"), atf("y2", mt.hatch), at("stroke", "var(--fw-fg-soft)"), at("stroke-width", num(mt.hatch/3))))))
+	}
+	// The cells share a few colours, and making a style is slow next to drawing a cell.
+	fills := make(map[string]part)
+	fillOf := func(color string) part {
+		if fills[color] == nil {
+			fills[color] = st(css.Style(css.Decls("fill: var(" + color + "); stroke: var(--fw-bg); stroke-width: var(--fw-border-width)")))
+		}
+		return fills[color]
 	}
 	grid := make([][]cell, nrows)
 	for y := 0; y < nrows; y++ {
-		body = append(body, txt(chTick.Sheet(), labelX, t+chh*(float64(y)+0.5), labelAnchor, truncate(yl[y], side-tickLen()-mt.gap, mt.tick)))
+		body = append(body, txt(st(chTick.Sheet()), labelX, t+chh*(float64(y)+0.5), labelAnchor, truncate(yl[y], side-tickLen()-mt.gap, mt.tick)))
 		grid[y] = make([]cell, cols)
 		for x := 0; x < cols; x++ {
 			v, ok := value(y, x)
+			id := indexKey(strconv.Itoa(y)+",", x)
 			x0 := l + cw*float64(x)
 			cx0 := math.Min(fx(x0), fx(x0+cw))
 			share := heatShare(v, lo, hi, scale, o.Center)
@@ -186,7 +194,6 @@ func (o HeatmapOpts) build(e *env) *model {
 			if !ok {
 				color, share = heatColor(HeatColorBlue), 0
 			}
-			cellStyle := css.Style(css.Decls("fill: var(" + color + "); stroke: var(--fw-bg); stroke-width: var(--fw-border-width)"))
 			opacity := mt.heatLow + (1-mt.heatLow)*share
 			if scale == HeatDiverging && ok {
 				extent := math.Max(o.Center-lo, hi-o.Center)
@@ -198,15 +205,15 @@ func (o HeatmapOpts) build(e *env) *model {
 			if !ok {
 				opacity = 0
 			}
-			body = append(body, h.SVGRect(cellStyle, atf("x", cx0), atf("y", t+chh*float64(y)), atf("width", cw), atf("height", chh), at("fill-opacity", num(opacity))))
+			body = append(body, mRect(fillOf(color), id, moving, atf("x", cx0), atf("y", t+chh*float64(y)), atf("width", cw), atf("height", chh), atf("fill-opacity", opacity)))
 			if !ok && o.MissingStyle == HeatMissingHatch {
-				body = append(body, h.SVGRect(css.Style(css.Decls("pointer-events: none")), atf("x", cx0), atf("y", t+chh*float64(y)), atf("width", cw), atf("height", chh), at("fill", "url(#"+missingPattern+")")))
+				body = append(body, mRect(st(css.Style(css.Decls("pointer-events: none"))), id+"-missing", atf("x", cx0), atf("y", t+chh*float64(y)), atf("width", cw), atf("height", chh), at("fill", "url(#"+missingPattern+")")))
 			}
 			text := ""
 			if ok {
 				text = fv(v)
 				if o.ShowValues && cw > textW(text, mt.tick)+mt.gap && chh > mt.tick+mt.gap {
-					body = append(body, txt(chValTx.Sheet(), cx0+cw/2, t+chh*(float64(y)+0.5), "middle", text))
+					body = append(body, txt(st(chValTx.Sheet()), cx0+cw/2, t+chh*(float64(y)+0.5), "middle", text, id))
 				}
 			}
 			head := yl[y] + " / " + xl[x]
@@ -224,7 +231,7 @@ func (o HeatmapOpts) build(e *env) *model {
 		centres[x] = fx(l + cw*(float64(x)+0.5))
 	}
 	for _, a := range thinLabels(xl, centres, mt.tick, mt.gap, 0, m.w) {
-		body = append(body, txt(chTick.Sheet(), a.x, b+mt.gap+mt.tick/2, "middle", a.text))
+		body = append(body, txt(st(chTick.Sheet()), a.x, b+mt.gap+mt.tick/2, "middle", a.text))
 	}
 	// The colour key: a ramp from low to high with its end values.
 	ky := m.h - keyH/2 - mt.tight
@@ -237,7 +244,7 @@ func (o HeatmapOpts) build(e *env) *model {
 		g1, g2 = "1", "0"
 	}
 	gid := e.id + "-heatkey"
-	stops := []h.Item{heatStop("0", lowColor, num(mt.heatLow))}
+	stops := []part{heatStop("0", lowColor, num(mt.heatLow))}
 	if scale == HeatDiverging {
 		stops = append(stops, heatStop(fg((o.Center-lo)/(hi-lo)), neutralColor, "1"))
 	}
@@ -246,10 +253,10 @@ func (o HeatmapOpts) build(e *env) *model {
 		highOpacity = num(mt.heatLow)
 	}
 	stops = append(stops, heatStop("1", highColor, highOpacity))
-	gradientItems := []h.Item{at("id", gid), at("x1", g1), at("x2", g2), at("y1", "0"), at("y2", "0")}
+	gradientItems := []part{at("id", gid), at("x1", g1), at("x2", g2), at("y1", "0"), at("y2", "0")}
 	gradientItems = append(gradientItems, stops...)
-	body = append(body, h.Defs(el("linearGradient", gradientItems...)),
-		h.SVGRect(css.Style(css.Decls("stroke: var(--fw-bg); stroke-width: var(--fw-border-width)")), atf("x", kl), atf("y", ky-keyH/4), atf("width", keyW), atf("height", keyH/2), at("fill", "url(#"+gid+")"), at("fill-opacity", "1")))
+	body = append(body, el("defs", el("linearGradient", gradientItems...)),
+		mRect(st(css.Style(css.Decls("stroke: var(--fw-bg); stroke-width: var(--fw-border-width)"))), atf("x", kl), atf("y", ky-keyH/4), atf("width", keyW), atf("height", keyH/2), at("fill", "url(#"+gid+")"), at("fill-opacity", "1")))
 	// End labels: outside the ramp when it is beside them, else at the row's ends.
 	lowX, highX, lowA, highA := kl-mt.gap, kl+keyW+mt.gap, "end", "start"
 	if e.rtl {
@@ -261,13 +268,13 @@ func (o HeatmapOpts) build(e *env) *model {
 			lowX, highX, lowA, highA = m.w-mt.tight, mt.tight, "end", "start"
 		}
 	}
-	body = append(body, txt(chTick.Sheet(), lowX, labelY, lowA, key.low), txt(chTick.Sheet(), highX, labelY, highA, key.high))
+	body = append(body, txt(st(chTick.Sheet()), lowX, labelY, lowA, key.low), txt(st(chTick.Sheet()), highX, labelY, highA, key.high))
 	m.body, m.grid, m.plot = body, grid, [4]float64{l, t, r, b}
 	return m
 }
 
-func heatStop(offset, color, opacity string) h.Item {
-	return h.SVGStop(heatColorStyle(color), at("offset", offset), at("stop-opacity", opacity))
+func heatStop(offset, color, opacity string) part {
+	return el("stop", st(heatColorStyle(color)), at("offset", offset), at("stop-opacity", opacity))
 }
 
 func heatColorStyle(color string) css.Sheet {

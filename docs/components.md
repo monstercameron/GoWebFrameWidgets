@@ -240,7 +240,7 @@ amount := kit.Money(ctx, kit.MoneyOpts{
 | Editing and validation | Error messages, reveal buttons, completed codes and committed slider readouts respond. Dragging and typing stay immediate. |
 | Popups, menus, tabs, steps, galleries | The opened surface or newly selected content transitions. Nested menus fade on exit to preserve placement. |
 | Sorting, paging, transfers, uploads | Feedback targets sort indicators, the selected page, transfer status or the changed upload. |
-| Charts | The active overlay responds to pointer and keyboard entry. Legend switches affect their swatches. Gauge uses spring motion for live values. |
+| Charts | The active overlay responds to pointer and keyboard entry. Legend switches affect their swatches. Marks move to new data, and lines draw themselves in; see [Charts](#charts). Gauge uses spring motion for live values. |
 
 An explicit preset also plays on mount. Change `Replay` to repeat the entrance
 without replacing the element, losing input or resetting focus.
@@ -1514,6 +1514,27 @@ moved apart, and the legend above the plot returns where the labels do not fit
 or when there are more than four series. Series cannot be hidden while the
 labels show. Other charts treat `LegendInline` as `LegendAuto`.
 
+Every chart keeps its marks in the page while its data changes, so you can drive
+one from a slider: a new value for each frame mounts nothing, and the keyboard
+position, the tooltip and the focus stay. What stands for data moves to its new
+place over `--fw-duration-long`, and a change on the way starts from where it is:
+
+| Charts | What moves |
+| --- | --- |
+| `Line`, `Area`, `Sparkline`, `RangeBand`, `Radar`, the lines of `Combo` | Each point of the line, with its area, markers and `Marks`. With another number of points, or gaps in other places, the chart jumps. |
+| `Bar`, `Histogram`, `Waterfall`, `Funnel`, `BoxPlot`, `Candlestick`, `Treemap`, the bars of `Combo` | Place and size of each shape, with its label. |
+| `Scatter` | Each point. |
+| `Pie`, `Sankey` | The angles of the slices; the nodes and links. |
+| `Heatmap` | The strength of each cell's colour. A cell that changes to another colour does so at once. |
+| `ShareBar` | The width of each part. |
+| `Gauge` | The needle, with a spring. |
+
+Axes, grid lines, tick labels and `Annotations` stay mounted and change at once. A
+resize jumps, and so do an empty chart that gets data, reduced motion and
+`MotionNone`. `Motion.Speed` changes how long the way takes. Marks are matched by
+the `Key` of a series, category or candle, by `Keys` in `Bar` or an `ID`, and else by
+position: set them when the order can change.
+
 With `XScale: charts.XTime`, the tooltip, the announcement and the data table
 leave the time out when every point is at midnight UTC. `FormatXFull` sets how
 a time is written in those three places, while `FormatX` keeps the axis; with
@@ -1523,7 +1544,8 @@ only `FormatX` set, it serves both.
 position in `Points` as you pass them, whatever their order. A mark is a small
 shape at the point; `Tone` gives it a colour and a shape of its own, and `Draw`
 replaces it with your own SVG, with the point as the origin and `currentColor` as
-the mark's colour. `Label` is printed where it covers no other label or mark, and
+the mark's colour. `Draw` runs again when the data changes, and the drawing goes with
+its point. `Label` is printed where it covers no other label or mark, and
 is always part of the point's tooltip, announcement and table cell and of the
 chart's description. Set `HideLabel` when the drawing needs no words.
 

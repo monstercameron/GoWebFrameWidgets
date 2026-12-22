@@ -73,6 +73,38 @@ type env struct {
 	id       string // the figure id, which the hatch patterns live under
 	rtl      bool
 	slots    *slotter // the chart's palette slots, shared by every build
+	texts    *texts   // the numbers and dates of this chart in words, shared by every build
+}
+
+// texts keeps formatted values. The browser formats them outside Go, which costs
+// more than everything else a build does, and most of a chart's values are the
+// same in the next build.
+type texts struct {
+	locale string
+	known  map[textKey]string
+}
+
+type textKey struct {
+	kind  byte
+	value float64
+}
+
+// maxTexts bounds what a chart that is fed for hours keeps.
+const maxTexts = 1 << 12
+
+func (c *texts) get(locale string, k textKey, format func() string) string {
+	if c == nil {
+		return format()
+	}
+	if s, ok := c.known[k]; ok && c.locale == locale {
+		return s
+	}
+	if c.known == nil || c.locale != locale || len(c.known) >= maxTexts {
+		c.locale, c.known = locale, make(map[textKey]string)
+	}
+	s := format()
+	c.known[k] = s
+	return s
 }
 
 // seriesSlots gives the series of this build their palette slots. Every view
@@ -129,7 +161,9 @@ func (e *env) number(v float64, dec int) string {
 			break
 		}
 	}
-	return intl.FormatNumber(e.locale, v, intl.NumberOptions{MinimumFractionDigits: need, MaximumFractionDigits: need})
+	return e.texts.get(e.locale, textKey{'0' + byte(need), v}, func() string {
+		return intl.FormatNumber(e.locale, v, intl.NumberOptions{MinimumFractionDigits: need, MaximumFractionDigits: need})
+	})
 }
 
 // value formats a data value for a tooltip or table: up to two decimals.
@@ -142,7 +176,9 @@ func (e *env) percent(f float64) string {
 	if math.Mod(tenths, 10) == 0 {
 		need = 0
 	}
-	return intl.FormatNumber(e.locale, tenths/1000, intl.NumberOptions{Style: "percent", MinimumFractionDigits: need, MaximumFractionDigits: need})
+	return e.texts.get(e.locale, textKey{'%', tenths}, func() string {
+		return intl.FormatNumber(e.locale, tenths/1000, intl.NumberOptions{Style: "percent", MinimumFractionDigits: need, MaximumFractionDigits: need})
+	})
 }
 
 // tickFormatter returns the default axis label format for ticks step apart.
@@ -169,11 +205,13 @@ func (e *env) timeLabel(v, step float64) string {
 // timeFull formats a time for tooltips, announcements and the table: the date
 // alone when dateOnly, otherwise to the minute.
 func (e *env) timeFull(dateOnly bool) func(float64) string {
-	opts := intl.DateTimeOptions{DateStyle: "medium", TimeStyle: "short", TimeZone: "UTC"}
+	opts, kind := intl.DateTimeOptions{DateStyle: "medium", TimeStyle: "short", TimeZone: "UTC"}, byte('t')
 	if dateOnly {
-		opts.TimeStyle = ""
+		opts.TimeStyle, kind = "", 'd'
 	}
-	return func(v float64) string { return intl.FormatDateTime(e.locale, time0(v), opts) }
+	return func(v float64) string {
+		return e.texts.get(e.locale, textKey{kind, v}, func() string { return intl.FormatDateTime(e.locale, time0(v), opts) })
+	}
 }
 
 // fullX is the format of x in tooltips, announcements and the table. The
@@ -214,17 +252,8 @@ func (e *env) say(head, name, value string) string {
 
 // ---- svg helpers ---------------------------------------------------------------
 
-func at(k, v string) h.Item             { return h.Attr(k, v) }
-func atf(k string, v float64) h.Item    { return h.Attr(k, num(v)) }
-func el(tag string, i ...h.Item) h.Node { return h.Elem(tag, i...) }
-
-// txt is an SVG text element.
-func txt(style h.Item, x, y float64, anchor, s string) h.Node {
-	return h.Elem("text", style, atf("x", x), atf("y", y), at("text-anchor", anchor), at("dominant-baseline", "central"), h.T(s))
-}
-
-// seriesAttr is the data-s number of a palette slot (0 to 7).
-func seriesAttr(slot int) h.Item { return h.Attr("data-s", strconv.Itoa(slot%8+1)) }
+// hnum is a numeric attribute of an element that the framework renders.
+func hnum(k string, v float64) h.Item { return h.Attr(k, num(v)) }
 
 func seriesIdentity(key, name string, i int) string {
 	if key != "" {

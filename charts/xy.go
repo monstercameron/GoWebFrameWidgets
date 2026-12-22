@@ -318,14 +318,13 @@ func (x *xyChart) build(e *env) *model {
 		}
 		slot := m.legend[i].slot
 		fill := x.fillOf(i)
-		g := []h.Item{chSeries.Sheet(), seriesAttr(slot)}
-		if x.kind == xyArea && (x.fill == FillSubtle || x.fill == FillStrong) {
-			g = append(g, at("data-fill", strconv.Itoa(int(x.fill))))
-		}
+		g := mGroup(st(chSeries.Sheet()), datumKey(data[i].Key, i), moving)
+		g.draws = x.kind != xyScatter
+		var lineStyle attrList
 		if x.kind == xyLine && i < len(x.lineStyles) {
-			g = []h.Item{chSeries.Sheet()}
-			g = append(g, styleSeriesAttr(x.lineStyles[i], slot)...)
+			lineStyle = styleLineAttrs(x.lineStyles[i])
 		}
+		g.put(seriesAttr(slot), lineStyle)
 		switch x.kind {
 		case xyArea:
 			var low []pt
@@ -336,11 +335,16 @@ func (x *xyChart) build(e *env) *model {
 				}
 			}
 			d := areaPath(px, x.curve, base, low)
-			g = append(g, fill.nodes(f0(e), i, slot, d, px, low, base)...)
-			g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
+			g.put(fill.attrs())
+			for _, k := range fill.nodes(e.id, i, slot, d, px, low, base) {
+				g.put(k)
+			}
+			g.put(mPath(st(chLine.Sheet()), at("d", linePath(px, x.curve))))
 		case xyLine:
 			if fill.on {
-				g = append(g, fill.nodes(f0(e), i, slot, x.underLine(c, data[i], px, sx, sy, base), px, nil, base)...)
+				for _, k := range fill.nodes(e.id, i, slot, x.underLine(c, data[i], px, sx, sy, base), px, nil, base) {
+					g.put(k)
+				}
 			}
 			if x.gapPolicy == GapBreak {
 				for _, segment := range lineSegments(data[i]) {
@@ -349,19 +353,11 @@ func (x *xyChart) build(e *env) *model {
 						sp = append(sp, pt{c.fx(sx.at(p.X)), sy.at(p.Y)})
 					}
 					if len(sp) > 0 {
-						lineAttrs := []h.Item{at("d", linePath(sp, x.curve))}
-						if i < len(x.lineStyles) {
-							lineAttrs = append(lineAttrs, styleLineAttrs(x.lineStyles[i])...)
-						}
-						g = append(g, h.Path(append([]h.Item{chLine.Sheet()}, lineAttrs...)...))
+						g.put(mPath(st(chLine.Sheet()), at("d", linePath(sp, x.curve)), lineStyle))
 					}
 				}
 			} else {
-				lineAttrs := []h.Item{at("d", linePath(px, x.curve))}
-				if i < len(x.lineStyles) {
-					lineAttrs = append(lineAttrs, styleLineAttrs(x.lineStyles[i])...)
-				}
-				g = append(g, h.Path(append([]h.Item{chLine.Sheet()}, lineAttrs...)...))
+				g.put(mPath(st(chLine.Sheet()), at("d", linePath(px, x.curve)), lineStyle))
 			}
 		}
 		if len(px) <= 80 || x.markers || x.kind == xyScatter || x.kind == xyLine && x.gapPolicy == GapBreak {
@@ -375,11 +371,11 @@ func (x *xyChart) build(e *env) *model {
 				if i < len(weights) && pts[j].index < len(weights[i]) {
 					radius = markerRadius(weights[i][pts[j].index], style, radius)
 				}
-				g = append(g, h.Path(chMark.Sheet(), at("data-on", shown), at("d", markerStylePath(i, style.Shape, q.x, q.y, radius))))
+				g.put(mPath(st(chMark.Sheet()), indexKey("i", pts[j].index), at("data-on", shown), at("d", markerStylePath(i, style.Shape, q.x, q.y, radius))))
 			}
 		}
-		c.add(h.G(g...))
-		marks = append(marks, placeMarks(e, c, data[i], slot, pts, px)...)
+		c.add(g)
+		marks = append(marks, placeMarks(e, c, data[i], i, slot, pts, px)...)
 		if x.kind != xyScatter {
 			lines = append(lines, flatten(px, x.curve))
 		}
@@ -416,7 +412,9 @@ func (x *xyChart) build(e *env) *model {
 		m.grid = append(m.grid, row)
 	}
 	c.add(refs...)
-	c.add(markNodes(e, c, marks, lines)...)
+	c.add(pointMarks(marks)...)
+	c.add(markLabels(e, c, marks, lines)...)
+	m.own = ownMarks(marks)
 	if m.inline {
 		c.add(inlineNodes(c, ends)...)
 	}
@@ -428,13 +426,13 @@ func (x *xyChart) build(e *env) *model {
 		}
 		keyY := m.h - mt.tick - mt.tight
 		keyX := m.w - mt.pad*7
-		items := []h.Item{chTick.Sheet(), txt(chTick.Sheet(), keyX, keyY, "start", label)}
+		key := mGroup(st(chTick.Sheet()), txt(st(chTick.Sheet()), keyX, keyY, "start", label))
 		for j, weight := range []float64{1, 4, 9} {
 			r := markerRadius(weight, MarkerStyle{}, mt.point*1.2)
 			cx := keyX + mt.tickX*float64(j+1)/2
-			items = append(items, h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(0, cx, keyY-mt.tick, r))), txt(chTick.Sheet(), cx, keyY-mt.tick*2, "middle", strconv.FormatFloat(weight, 'f', 0, 64)))
+			key.put(mPath(st(chMark.Sheet()), at("data-on", "true"), at("d", marker(0, cx, keyY-mt.tick, r))), txt(st(chTick.Sheet()), cx, keyY-mt.tick*2, "middle", strconv.FormatFloat(weight, 'f', 0, 64)))
 		}
-		m.body = append(m.body, h.G(items...))
+		m.body = append(m.body, key)
 	}
 	if len(shares) > 0 {
 		x.decorateTable(e, &m.table, data, func(i, index int, text string) string {
@@ -540,7 +538,6 @@ func (x *xyChart) decorateTable(e *env, table *tableData, data []Series, write f
 			}
 		}
 	}
-	table.seal()
 }
 
 // stylePalettes is the palette each series' line or marker style pins, 0 for
@@ -567,7 +564,6 @@ func (x *xyChart) markerStylesAt(i int) MarkerStyle {
 
 // f0 is the figure id the hatch patterns live under; builders get it through
 // the environment so patterns resolve inside the right figure.
-func f0(e *env) string { return e.id }
 
 // describe is the automatic description: what kind of chart, how much data and
 // the range of the values.
@@ -648,7 +644,6 @@ func (x *xyChart) table(e *env, data []Series, all [][]indexedPoint, weights [][
 			}
 		}
 	}
-	t.seal()
 	return t
 }
 

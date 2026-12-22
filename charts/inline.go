@@ -3,8 +3,6 @@ package charts
 import (
 	"math"
 	"slices"
-
-	"github.com/monstercameron/GoWebFrameWerks/h"
 )
 
 // inlineMax is the most series that are labelled at the end of their lines;
@@ -15,6 +13,7 @@ const inlineMax = 4
 type endLabel struct {
 	text string  // the name and the formatted last value
 	y    float64 // where the line ends, in plot px
+	key  markKey
 }
 
 // endLabels is the label of each shown series: its name and the value of its
@@ -27,7 +26,7 @@ func endLabels(legend []legendItem, all [][]indexedPoint, visible []int, yAt fun
 			j--
 		}
 		if j >= 0 {
-			out = append(out, endLabel{text: legend[i].name + " " + format(all[i][j].Y), y: sy.at(yAt(i, j))})
+			out = append(out, endLabel{text: legend[i].name + " " + format(all[i][j].Y), y: sy.at(yAt(i, j)), key: indexKey("end", i)})
 		}
 	}
 	return out
@@ -36,7 +35,7 @@ func endLabels(legend []legendItem, all [][]indexedPoint, visible []int, yAt fun
 // inlineNodes draws the labels beside the plot's end, moved apart where they
 // would overlap and kept inside the plot. The end is on the left in
 // right-to-left locales, where the plot is mirrored.
-func inlineNodes(c *cart, labels []endLabel) []h.Item {
+func inlineNodes(c *cart, labels []endLabel) []*mark {
 	want := make([]float64, len(labels))
 	for i, l := range labels {
 		want[i] = l.y
@@ -46,9 +45,9 @@ func inlineNodes(c *cart, labels []endLabel) []h.Item {
 	if c.e.rtl {
 		x, anchor = c.l-mt.gap, "end"
 	}
-	out := make([]h.Item, len(labels))
+	out := make([]*mark, len(labels))
 	for i, l := range labels {
-		out[i] = txt(chEndTx.Sheet(), x, ys[i], anchor, l.text)
+		out[i] = txt(st(chEndTx.Sheet()), x, ys[i], anchor, l.text, l.key, moving)
 	}
 	return out
 }

@@ -74,7 +74,7 @@ try {
     await page.locator("#stack-plot svg").first().waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), width + "px: the page scrolls sideways")
     // The chart draws again once its width is measured.
-    await page.waitForFunction(() => document.querySelectorAll("#light-plot svg").length === 1 && Math.abs(document.querySelector("#light-plot svg").viewBox.baseVal.width - document.querySelector("#light-plot").clientWidth) < 2)
+    await page.waitForFunction(() => document.querySelectorAll("#light-plot > svg").length === 1 && Math.abs(document.querySelector("#light-plot svg").viewBox.baseVal.width - document.querySelector("#light-plot").clientWidth) < 2)
 
     for (const id of ["light", "dark", "contrast", "arabic"]) {
       const name = id + " at " + width, c = await read(page, id)

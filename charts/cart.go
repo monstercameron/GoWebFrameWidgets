@@ -3,7 +3,7 @@ package charts
 import (
 	"math"
 
-	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 )
 
 // cart draws the frame of a cartesian chart: grid, axes, tick labels and axis
@@ -12,7 +12,7 @@ import (
 type cart struct {
 	e          *env
 	l, t, r, b float64
-	body       []h.Item
+	body       []*mark
 	taken      []box // the reference labels, which mark labels keep clear of
 }
 
@@ -26,7 +26,7 @@ func (c *cart) fx(x float64) float64 {
 	return x
 }
 
-func (c *cart) add(i ...h.Item) { c.body = append(c.body, i...) }
+func (c *cart) add(i ...*mark) { c.body = append(c.body, i...) }
 
 // tickLen is the length of an axis tick mark.
 func tickLen() float64 { return mt.tight }
@@ -68,26 +68,26 @@ func (c *cart) valueAxis(ticks []float64, sy linear, label func(float64) string,
 	for _, v := range ticks {
 		y := sy.at(v)
 		if grid {
-			c.add(h.Line(chGrid.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y)))
+			c.add(mLine(st(chGrid.Sheet()), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y)))
 		}
-		c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
-			txt(chTick.Sheet(), axisX+dir*(tickLen()+mt.tight), y, anchor, label(v)))
+		c.add(mLine(st(chAxis.Sheet()), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
+			txt(st(chTick.Sheet()), axisX+dir*(tickLen()+mt.tight), y, anchor, label(v)))
 	}
-	c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
+	c.add(mLine(st(chAxis.Sheet()), atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
 	if title != "" {
 		tx := mt.label / 2
 		if c.e.rtl {
 			tx = c.e.w - mt.label/2
 		}
 		ty := (c.t + c.b) / 2
-		c.add(h.Elem("text", chAxisTx.Sheet(), atf("x", tx), atf("y", ty), at("text-anchor", "middle"), at("dominant-baseline", "central"),
-			at("transform", turn(-quarter, tx, ty)), h.T(title)))
+		c.add(el("text", st(chAxisTx.Sheet()), atf("x", tx), atf("y", ty), at("text-anchor", "middle"), at("dominant-baseline", "central"),
+			at("transform", turn(-quarter, tx, ty)), markText(title)))
 	}
 }
 
 // baseline draws the horizontal axis line along the bottom.
 func (c *cart) baseline() {
-	c.add(h.Line(chAxis.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", c.b), atf("y2", c.b)))
+	c.add(mLine(st(chAxis.Sheet()), atf("x1", c.l), atf("x2", c.r), atf("y1", c.b), atf("y2", c.b)))
 }
 
 // numberAxis draws the horizontal axis for numbers or times.
@@ -97,16 +97,16 @@ func (c *cart) numberAxis(ticks []float64, sx linear, label func(float64) string
 	for _, v := range ticks {
 		x := c.fx(sx.at(v))
 		if grid {
-			c.add(h.Line(chGrid.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b)))
+			c.add(mLine(st(chGrid.Sheet()), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b)))
 		}
-		c.add(h.Line(chAxis.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
+		c.add(mLine(st(chAxis.Sheet()), atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
 		s := label(v)
 		w := textW(s, mt.tick)
 		if math.Abs(x-last) < w+mt.gap {
 			continue // two labels would touch: keep the first
 		}
 		last = x
-		c.add(txt(chTick.Sheet(), x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", s))
+		c.add(txt(st(chTick.Sheet()), x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", s))
 	}
 	c.xTitle(title)
 }
@@ -125,18 +125,18 @@ func (c *cart) bandAxis(labels []string, b band, title string) {
 	}
 	for i, s := range labels {
 		x := c.fx(b.center(i))
-		c.add(h.Line(chAxis.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
+		c.add(mLine(st(chAxis.Sheet()), atf("x1", x), atf("x2", x), atf("y1", c.b), atf("y2", c.b+tickLen())))
 		if i%stride != 0 {
 			continue
 		}
-		c.add(txt(chTick.Sheet(), x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", truncate(s, b.step()*float64(stride), mt.tick)))
+		c.add(txt(st(chTick.Sheet()), x, c.b+tickLen()+mt.gap+mt.tick/2, "middle", truncate(s, b.step()*float64(stride), mt.tick)))
 	}
 	c.xTitle(title)
 }
 
 func (c *cart) xTitle(title string) {
 	if title != "" {
-		c.add(txt(chAxisTx.Sheet(), (c.l+c.r)/2, c.e.height()-mt.label/2, "middle", title))
+		c.add(txt(st(chAxisTx.Sheet()), (c.l+c.r)/2, c.e.height()-mt.label/2, "middle", title))
 	}
 }
 
@@ -149,10 +149,10 @@ func (c *cart) rowAxis(labels []string, b band) {
 	}
 	for i, s := range labels {
 		y := b.center(i)
-		c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
-			txt(chTick.Sheet(), axisX+dir*(tickLen()+mt.tight), y, anchor, truncate(s, math.Abs(axisX-c.sideEdge()), mt.tick)))
+		c.add(mLine(st(chAxis.Sheet()), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)),
+			txt(st(chTick.Sheet()), axisX+dir*(tickLen()+mt.tight), y, anchor, truncate(s, math.Abs(axisX-c.sideEdge()), mt.tick)))
 	}
-	c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
+	c.add(mLine(st(chAxis.Sheet()), atf("x1", axisX), atf("x2", axisX), atf("y1", c.t), atf("y2", c.b)))
 }
 
 // sideEdge is the outer edge of the label margin.
@@ -172,8 +172,8 @@ func (c *cart) bottomAxis(ticks []float64, sx linear, label func(float64) string
 // px; either may be nil when the chart has no such axis. What lies outside the
 // plot is not drawn. It returns the labels, for the caller to add at once or
 // over the data.
-func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) []h.Item {
-	var labels []h.Item
+func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) []*mark {
+	var labels []*mark
 	const slack = 0.5 // rounding must not drop a line on the plot's edge
 	for _, a := range list {
 		if !finite(a.At) || !finite(a.To) {
@@ -183,11 +183,11 @@ func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) []h.Item {
 		if !a.Label.Zero() {
 			label = e.tx(a.Label)
 		}
-		tone := func(style h.Item, i ...h.Item) []h.Item {
+		tone := func(style css.Sheet, p ...part) []part {
 			if a.Tone != "" {
-				i = append(i, at("data-tone", string(a.Tone)))
+				p = append(p, at("data-tone", string(a.Tone)))
 			}
-			return append([]h.Item{style}, i...)
+			return append([]part{st(style)}, p...)
 		}
 		lo, hi := a.span()
 		switch {
@@ -202,10 +202,10 @@ func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) []h.Item {
 			}
 			top, bot := math.Max(math.Min(y, y2), c.t), math.Min(math.Max(y, y2), c.b)
 			if bot > top {
-				c.body = append([]h.Item{h.SVGRect(tone(chBand.Sheet(), atf("x", c.l), atf("y", top), atf("width", c.r-c.l), atf("height", bot-top))...)}, c.body...)
+				c.body = append([]*mark{mRect(tone(chBand.Sheet(), atf("x", c.l), atf("y", top), atf("width", c.r-c.l), atf("height", bot-top))...)}, c.body...)
 			}
 			if line {
-				c.add(h.Line(tone(chRef.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y))...))
+				c.add(mLine(tone(chRef.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y))...))
 				labels = append(labels, c.refLabel(label, y)...)
 			} else if bot > top {
 				labels = append(labels, c.refLabel(label, top)...)
@@ -221,10 +221,10 @@ func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) []h.Item {
 			}
 			left, right := math.Max(math.Min(x, x2), c.l), math.Min(math.Max(x, x2), c.r)
 			if right > left {
-				c.body = append([]h.Item{h.SVGRect(tone(chBand.Sheet(), atf("x", left), atf("y", c.t), atf("width", right-left), atf("height", c.b-c.t))...)}, c.body...)
+				c.body = append([]*mark{mRect(tone(chBand.Sheet(), atf("x", left), atf("y", c.t), atf("width", right-left), atf("height", c.b-c.t))...)}, c.body...)
 			}
 			if line {
-				c.add(h.Line(tone(chRef.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b))...))
+				c.add(mLine(tone(chRef.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b))...))
 				labels = append(labels, c.refLabelX(label, x)...)
 			} else if right > left {
 				labels = append(labels, c.refLabelX(label, left)...)
@@ -236,7 +236,7 @@ func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) []h.Item {
 
 // refLabel puts a reference label just above its line, at the end of the plot,
 // or below the line where the plot has no room above it.
-func (c *cart) refLabel(label string, y float64) []h.Item {
+func (c *cart) refLabel(label string, y float64) []*mark {
 	if label == "" {
 		return nil
 	}
@@ -254,7 +254,7 @@ func (c *cart) refLabel(label string, y float64) []h.Item {
 
 // refLabelX puts a reference label at the top of its line, on the other side of
 // the line where it would run out of the chart.
-func (c *cart) refLabelX(label string, x float64) []h.Item {
+func (c *cart) refLabelX(label string, x float64) []*mark {
 	if label == "" {
 		return nil
 	}
@@ -268,12 +268,12 @@ func (c *cart) refLabelX(label string, x float64) []h.Item {
 	return c.refText(label, x, c.t+mt.tick/2+mt.tight, anchor, left, w)
 }
 
-func (c *cart) refText(label string, x, y float64, anchor string, left, w float64) []h.Item {
+func (c *cart) refText(label string, x, y float64, anchor string, left, w float64) []*mark {
 	c.taken = append(c.taken, box{left, y - mt.tick/2, left + w, y + mt.tick/2})
-	return []h.Item{txt(chRefTx.Sheet(), x, y, anchor, label)}
+	return []*mark{txt(st(chRefTx.Sheet()), x, y, anchor, label)}
 }
 
 // emptyNote is the message drawn when there is nothing to plot.
 func (c *cart) emptyNote(w, hgt float64, msg string) {
-	c.body = append(c.body, txt(chEmpty.Sheet(), w/2, hgt/2, "middle", msg))
+	c.body = append(c.body, txt(st(chEmpty.Sheet()), w/2, hgt/2, "middle", msg))
 }

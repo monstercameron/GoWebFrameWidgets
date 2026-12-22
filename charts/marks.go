@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
@@ -34,7 +35,8 @@ type Mark struct {
 	// Draw replaces the shape with SVG of your own. The origin is the point, a
 	// unit is a CSS pixel, and currentColor is the mark's colour. Labels keep
 	// clear of a drawing that stays within --fw-space-md of the point. It is
-	// decoration: the pointer and assistive technology do not reach it.
+	// decoration: the pointer and assistive technology do not reach it. It runs
+	// again when the chart's data or width changes; the drawing goes with its point.
 	Draw func(ctx context.Context) h.Node
 }
 
@@ -66,6 +68,7 @@ func (b box) crossed(p, q pt) bool {
 // placedMark is a mark whose point is in the plot.
 type placedMark struct {
 	Mark
+	key   markKey // its series and its point
 	slot  int
 	at    pt
 	low   bool // the line comes down to the point, so its label reads best below
@@ -83,7 +86,7 @@ func (p placedMark) reach() float64 {
 
 // placeMarks finds the drawn points of a series' marks. px are the positions of
 // pts.
-func placeMarks(e *env, c *cart, s Series, slot int, pts []indexedPoint, px []pt) []placedMark {
+func placeMarks(e *env, c *cart, s Series, series, slot int, pts []indexedPoint, px []pt) []placedMark {
 	if len(s.Marks) == 0 {
 		return nil
 	}
@@ -104,7 +107,7 @@ func placeMarks(e *env, c *cart, s Series, slot int, pts []indexedPoint, px []pt
 		if q.x < c.l-slack || q.x > c.r+slack || q.y < c.t-slack || q.y > c.b+slack {
 			continue
 		}
-		m := placedMark{Mark: k, slot: slot, at: q}
+		m := placedMark{Mark: k, key: datumKey(s.Key, series) + indexKey(" ", k.Index), slot: slot, at: q}
 		m.low = len(px) > 1 && (j == 0 || px[j-1].y <= q.y) && (j == len(px)-1 || px[j+1].y <= q.y)
 		if !k.HideLabel && !k.Label.Zero() {
 			m.label = truncate(e.tx(k.Label), math.Min(c.r-c.l, mt.tipMax), mt.tick)
@@ -114,23 +117,107 @@ func placeMarks(e *env, c *cart, s Series, slot int, pts []indexedPoint, px []pt
 	return out
 }
 
-// markNodes draws the marks over the series, then their labels over the marks.
-func markNodes(e *env, c *cart, marks []placedMark, lines [][]pt) []h.Item {
-	out := make([]h.Item, 0, 2*len(marks))
+// pointMarks draws the marks that have a shape of the chart's own.
+func pointMarks(marks []placedMark) []*mark {
+	out := make([]*mark, 0, len(marks))
+	for _, m := range marks {
+		if m.Draw != nil {
+			continue
+		}
+		g := mGroup(st(chPoint.Sheet()), at("data-mark", strconv.Itoa(m.Index)), atPlace(m.at),
+			mPath(st(chPointShape.Sheet()), at("d", markerStylePath(0, toneShape(m.Tone), 0, 0, mt.pointActive))))
+		if m.Tone != "" {
+			g.put(at("data-tone", string(m.Tone)))
+		}
+		out = append(out, mGroup(st(chSeries.Sheet()), m.key, moving, seriesAttr(m.slot), g))
+	}
+	return out
+}
+
+// ownMark is a mark that the application draws. The framework renders it, so it
+// is not among the marks of a stage.
+type ownMark struct {
+	placedMark
+	seq  int
+	from pt // where it stood before the data changed
+}
+
+func ownMarks(marks []placedMark) []ownMark {
+	var out []ownMark
+	for _, m := range marks {
+		if m.Draw != nil {
+			out = append(out, ownMark{placedMark: m, from: m.at})
+		}
+	}
+	return out
+}
+
+// place is where the mark is a fraction of its way.
+func (m ownMark) place(by float64) pt {
+	return pt{lerp(m.from.x, m.at.x, by), lerp(m.from.y, m.at.y, by)}
+}
+
+// moveOwn starts the marks of the application where the last ones with the same
+// key are, and reports whether any has a way to go.
+func moveOwn(last, next []ownMark, by float64) bool {
+	moves := false
+	for i := range next {
+		for _, m := range last {
+			if m.key == next[i].key {
+				next[i].from = m.place(by)
+				moves = moves || next[i].from != next[i].at
+				break
+			}
+		}
+	}
+	return moves
+}
+
+// ownLayer draws the marks of the application. Draw closes over the
+// application's data, so each model draws them anew; way is how far they are from
+// their last place to the new one. Each is an svg of its own inside the chart's,
+// because a list there cannot start with another SVG element (FW-060).
+func ownLayer(list rx.Getter[[]ownMark], way rx.Getter[float64]) h.Node {
+	type key struct {
+		name string
+		n    int
+		seq  int
+	}
+	type row struct {
+		key
+		ownMark
+	}
+	rows := func(t *rx.Track) []row {
+		marks := list(t)
+		out, seen := make([]row, len(marks)), map[markKey]int{}
+		for i, m := range marks {
+			out[i] = row{key{string(m.key), seen[m.key], m.seq}, m}
+			seen[m.key]++
+		}
+		return out
+	}
+	return h.G(h.ForSlice(rows, func(r row) key { return r.key }, func(a, b row) bool { return a.key == b.key },
+		func(ctx context.Context, r rx.Read[row], _ rx.Read[int]) h.Node {
+			m := r.Peek()
+			g := []h.Item{chSeries.Sheet(), chPoint.Sheet(), seriesAttr(m.slot).item(), h.Attr("data-mark", strconv.Itoa(m.Index)),
+				h.BindAttr("transform", func(t *rx.Track) string { return atPlace(m.place(way(t))).value })}
+			if m.Tone != "" {
+				g = append(g, h.Attr("data-tone", string(m.Tone)))
+			}
+			if n := m.Draw(ctx); n != nil {
+				g = append(g, n)
+			}
+			return h.Svg(h.Attr("overflow", "visible"), h.G(g...))
+		}))
+}
+
+// markLabels draws the labels of the marks, over the marks.
+func markLabels(e *env, c *cart, marks []placedMark, lines [][]pt) []*mark {
+	out := make([]*mark, 0, len(marks))
 	taken := append([]box(nil), c.taken...)
 	for _, m := range marks {
 		r := m.reach()
 		taken = append(taken, box{m.at.x - r, m.at.y - r, m.at.x + r, m.at.y + r})
-		g := []h.Item{chSeries.Sheet(), chPoint.Sheet(), seriesAttr(m.slot), at("data-mark", strconv.Itoa(m.Index)), at("transform", "translate("+num(m.at.x)+" "+num(m.at.y)+")")}
-		if m.Tone != "" {
-			g = append(g, at("data-tone", string(m.Tone)))
-		}
-		if m.Draw == nil {
-			g = append(g, h.Path(chPointShape.Sheet(), at("d", markerStylePath(0, toneShape(m.Tone), 0, 0, mt.pointActive))))
-		} else if n := m.Draw(e.ctx); n != nil {
-			g = append(g, n)
-		}
-		out = append(out, h.G(g...))
 	}
 	for _, m := range marks {
 		if m.label == "" {
@@ -146,12 +233,12 @@ func markNodes(e *env, c *cart, marks []placedMark, lines [][]pt) []h.Item {
 			continue
 		}
 		taken = append(taken, b)
-		text := []h.Item{chValTx.Sheet(), at("data-mark-label", strconv.Itoa(m.Index)), atf("x", (b.x0+b.x1)/2), atf("y", (b.y0+b.y1)/2), at("text-anchor", "middle"), at("dominant-baseline", "central")}
+		text := txt(st(chValTx.Sheet()), (b.x0+b.x1)/2, (b.y0+b.y1)/2, "middle", m.label, m.key, moving, at("data-mark-label", strconv.Itoa(m.Index)))
 		if e.rtl {
 			// A label that mixes words and figures reads in the page's order.
-			text = append(text, at("direction", "rtl"))
+			text.put(at("direction", "rtl"))
 		}
-		out = append(out, h.Elem("text", append(text, h.T(m.label))...))
+		out = append(out, text)
 	}
 	return out
 }

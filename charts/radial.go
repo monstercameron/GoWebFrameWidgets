@@ -114,11 +114,10 @@ func (o RadarOpts) build(e *env) *model {
 			}
 		}
 	}
-	m.table.seal()
 	m.desc = (&barChart{kind: "radar"}).describe(e, data)
 	if n < 3 || len(visible) == 0 {
 		m.empty = true
-		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []*mark{txt(st(chEmpty.Sheet()), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 	if finite(o.Max) && o.Max > 0 {
@@ -147,7 +146,7 @@ func (o RadarOpts) build(e *env) *model {
 		return polar(cx, cy, r*spokeFraction(v, axisDomain(k)), 2*math.Pi*float64(k)/float64(n))
 	}
 
-	var body []h.Item
+	var body []*mark
 	for _, v := range rings[1:] {
 		if v > top {
 			continue
@@ -156,11 +155,11 @@ func (o RadarOpts) build(e *env) *model {
 		for k := range ring {
 			ring[k] = at2(k, v)
 		}
-		body = append(body, h.Path(chGrid.Sheet(), at("d", polyPath(ring))))
+		body = append(body, mPath(st(chGrid.Sheet()), at("d", polyPath(ring))))
 	}
 	for k := 0; k < n; k++ {
 		end := at2(k, top)
-		body = append(body, h.Line(chGrid.Sheet(), atf("x1", cx), atf("y1", cy), atf("x2", end.x), atf("y2", end.y)))
+		body = append(body, mLine(st(chGrid.Sheet()), atf("x1", cx), atf("y1", cy), atf("x2", end.x), atf("y2", end.y)))
 		lab := polar(cx, cy, r+mt.gap, 2*math.Pi*float64(k)/float64(n))
 		anchor := "middle"
 		switch s := math.Sin(2 * math.Pi * float64(k) / float64(n)); {
@@ -173,10 +172,10 @@ func (o RadarOpts) build(e *env) *model {
 		if o.AxisLabels == LabelWrap {
 			lines := radarLabelLines(axes[k], maxLabel, mt.tick)
 			for i, line := range lines {
-				body = append(body, txt(chTick.Sheet(), lab.x, lab.y+(float64(i)-float64(len(lines)-1)/2)*mt.tick, anchor, line))
+				body = append(body, txt(st(chTick.Sheet()), lab.x, lab.y+(float64(i)-float64(len(lines)-1)/2)*mt.tick, anchor, line))
 			}
 		} else {
-			body = append(body, txt(chTick.Sheet(), lab.x, lab.y, anchor, truncate(axes[k], maxLabel, mt.tick)))
+			body = append(body, txt(st(chTick.Sheet()), lab.x, lab.y, anchor, truncate(axes[k], maxLabel, mt.tick)))
 		}
 	}
 	rows := make([][]cell, 0, len(visible))
@@ -199,11 +198,11 @@ func (o RadarOpts) build(e *env) *model {
 		}
 		d := polyPath(pts)
 		slot := m.legend[i].slot
-		g := []h.Item{chSeries.Sheet(), seriesAttr(slot), h.Path(chPoly.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, slot)+")"))}
+		g := mGroup(st(chSeries.Sheet()), seriesAttr(slot), datumKey(s.Key, i), moving, mPath(st(chPoly.Sheet()), at("d", d)), mPath(st(chHatch.Sheet()), at("d", d), at("fill", "url(#"+hatchID(e.id, slot)+")")))
 		for _, p := range pts {
-			g = append(g, h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(i, p.x, p.y, mt.point*1.2))))
+			g.put(mPath(st(chMark.Sheet()), at("data-on", "true"), at("d", marker(i, p.x, p.y, mt.point*1.2))))
 		}
-		body = append(body, h.G(g...))
+		body = append(body, g)
 		rows = append(rows, row)
 	}
 	m.body, m.grid = body, rows
@@ -375,11 +374,10 @@ func (o FunnelOpts) build(e *env) *model {
 		}
 		m.table.rows = append(m.table.rows, []string{names[i], fv(v), funnelMetricValue(e, vals, i, o.Metric)})
 	}
-	m.table.seal()
 	m.desc = e.msg("ch.auto", "kind", e.msg("ch.kind.funnel"), "n", strconv.Itoa(len(vals)), "min", fv(minOf(vals)), "max", fv(maxOf(vals)))
 	if len(vals) == 0 || first <= 0 {
 		m.empty = true
-		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []*mark{txt(st(chEmpty.Sheet()), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 	gap := mt.tight
@@ -444,22 +442,22 @@ func (o FunnelOpts) build(e *env) *model {
 			}
 			textMax = maxW / 2
 		}
-		labelItems := []h.Item{h.Path(chSolid.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))}
+		stage := mGroup(st(chSeries.Sheet()), seriesAttr(i), indexKey("i", i), moving, mPath(st(chSolid.Sheet()), at("d", d)), mPath(st(chHatch.Sheet()), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")")))
 		if placement == FunnelLabelOutside {
 			lines := radarLabelLines(names[i], textMax, mt.tick)
 			if len(lines) > 2 {
 				lines = []string{truncate(names[i], textMax, mt.tick)}
 			}
 			for lineIndex, line := range lines {
-				labelItems = append(labelItems, txt(chValTx.Sheet(), labelX, y0+stageH/2+(float64(lineIndex)-float64(len(lines))/2)*mt.tick, anchor, line))
+				stage.put(txt(st(chValTx.Sheet()), labelX, y0+stageH/2+(float64(lineIndex)-float64(len(lines))/2)*mt.tick, anchor, line))
 			}
-			labelItems = append(labelItems, txt(chValTx.Sheet(), labelX, y0+stageH/2+mt.tick, anchor, truncate(fv(v)+" · "+metric, textMax, mt.tick)))
+			stage.put(txt(st(chValTx.Sheet()), labelX, y0+stageH/2+mt.tick, anchor, truncate(fv(v)+" · "+metric, textMax, mt.tick)))
 		} else {
-			labelItems = append(labelItems,
-				txt(chValTx.Sheet(), labelX, y0+stageH/2-mt.tick/2, anchor, truncate(names[i], textMax, mt.tick)),
-				txt(chValTx.Sheet(), labelX, y0+stageH/2+mt.tick/2+mt.tight, anchor, fv(v)+" · "+metric))
+			stage.put(
+				txt(st(chValTx.Sheet()), labelX, y0+stageH/2-mt.tick/2, anchor, truncate(names[i], textMax, mt.tick)),
+				txt(st(chValTx.Sheet()), labelX, y0+stageH/2+mt.tick/2+mt.tight, anchor, fv(v)+" · "+metric))
 		}
-		m.body = append(m.body, h.G(append([]h.Item{chSeries.Sheet(), seriesAttr(i)}, labelItems...)...))
+		m.body = append(m.body, stage)
 		row[i] = cell{x: cx, y: y0 + stageH/2, hl: d, head: names[i], line: fv(v) + " (" + metric + ")",
 			say: e.say(names[i], "", fv(v)+", "+metric), series: i, index: i, valid: true, val: v}
 	}

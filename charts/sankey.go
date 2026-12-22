@@ -173,9 +173,8 @@ func (o SankeyOpts) build(e *env) *model {
 		if len(issues) > 0 {
 			m.desc = e.msg("ch.sankey.issues", "n", strconv.Itoa(len(issues)))
 		}
-		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", m.desc)}
+		m.body = []*mark{txt(st(chEmpty.Sheet()), m.w/2, m.h/2, "middle", m.desc)}
 		m.empty = true
-		m.table.seal()
 		return m
 	}
 
@@ -223,8 +222,8 @@ func (o SankeyOpts) build(e *env) *model {
 		mid := (a.x + b.x) / 2
 		d := "M " + num(a.x) + " " + num(a.y) + " C " + num(mid) + " " + num(a.y) + " " + num(mid) + " " + num(b.y) + " " + num(b.x) + " " + num(b.y)
 		thick := max(2, mt.label*1.5*link.Value/peak)
-		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(slotOf[link.Source]),
-			h.Path(at("d", d), at("fill", "none"), at("stroke", "var(--s)"), atf("stroke-width", thick), at("stroke-opacity", "var(--fw-opacity-pulse)"))))
+		m.body = append(m.body, mGroup(st(chSeries.Sheet()), seriesAttr(slotOf[link.Source]), markKey(link.Source+"\x00"+link.Target), moving,
+			mPath(at("d", d), at("fill", "none"), at("stroke", "var(--s)"), atf("stroke-width", thick), at("stroke-opacity", "var(--fw-opacity-pulse)"))))
 		from, to, value := labels[link.Source], labels[link.Target], fv(link.Value)
 		say := e.msg("ch.sankey.link", "source", from, "target", to, "value", value)
 		c := cell{x: mid, y: (a.y + b.y) / 2, hl: d, head: from, line: to + " " + value, say: say, index: i, val: link.Value, valid: true, key: strconv.Itoa(i)}
@@ -243,12 +242,11 @@ func (o SankeyOpts) build(e *env) *model {
 			}
 		}
 		label := truncate(labels[n.ID], max(mt.label, step-mt.gap), mt.tick)
-		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(nodeSlots[i]),
-			h.SVGRect(chSolid.Sheet(), atf("x", p.x-mt.tight), atf("y", p.y-mt.label), atf("width", 2*mt.tight), atf("height", 2*mt.label))),
-			txt(chTick.Sheet(), p.x, p.y-mt.label-mt.gap, anchor, label))
+		m.body = append(m.body, mGroup(st(chSeries.Sheet()), seriesAttr(nodeSlots[i]), markKey(n.ID), moving,
+			mRect(st(chSolid.Sheet()), atf("x", p.x-mt.tight), atf("y", p.y-mt.label), atf("width", 2*mt.tight), atf("height", 2*mt.label))),
+			txt(st(chTick.Sheet()), p.x, p.y-mt.label-mt.gap, anchor, label, markKey(n.ID), moving))
 	}
 	m.grid = [][]cell{row}
-	m.table.seal()
 	m.desc = e.msg("ch.sankey.table")
 	return m
 }

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
 // cell is one value a reader can land on: a point, a bar, a slice. The grid of
@@ -47,45 +47,45 @@ type tableData struct {
 	head   []string
 	rows   [][]string
 	cells  [][]cell
-	key    string // changes whenever the content does
 }
 
-func (t *tableData) seal() {
-	var b strings.Builder
-	b.WriteString(t.corner)
-	for _, s := range t.head {
-		b.WriteByte(0)
-		b.WriteString(s)
-	}
-	for _, r := range t.rows {
-		b.WriteByte(1)
-		for _, s := range r {
-			b.WriteByte(0)
-			b.WriteString(s)
-		}
-	}
-	for _, row := range t.cells {
-		for _, c := range row {
-			b.WriteByte(2)
-			b.WriteString(c.key)
-			if c.selected {
-				b.WriteByte(1)
-			} else {
-				b.WriteByte(0)
+// shape changes when the table needs other elements: with the number of its rows
+// and columns, and with the cells that can be a button.
+func (t *tableData) shape() string {
+	b := make([]byte, 0, 8+4*len(t.rows))
+	b = strconv.AppendInt(b, int64(len(t.head)), 10)
+	for i, r := range t.rows {
+		b = strconv.AppendInt(append(b, ' '), int64(len(r)), 10)
+		for j := range r {
+			if j > 0 && t.cellAt(i, j-1).named() {
+				b = strconv.AppendInt(append(b, ','), int64(j), 10)
 			}
 		}
 	}
-	t.key = b.String()
+	return string(b)
 }
+
+// cellAt is the cell of a row and a column, or an empty one.
+func (t *tableData) cellAt(row, col int) cell {
+	if row < len(t.cells) && col >= 0 && col < len(t.cells[row]) {
+		return t.cells[row][col]
+	}
+	return cell{}
+}
+
+// named reports whether the cell stands for a datum that can be activated.
+func (c cell) named() bool { return c.key != "" || c.head != "" }
 
 // model is everything one render of a chart needs.
 type model struct {
 	w, h   float64
-	body   []h.Item     // the svg's children: grid, axes, series
+	body   []*mark      // the svg's children: grid, axes, series
+	own    []ownMark    // the marks that the application draws, over the body
 	grid   [][]cell     // rows of cells: a row for each visible series
 	legend []legendItem // every series, shown or hidden
 	table  tableData
-	seq    int    // which build this is; the plot is remounted when it changes
+	seq    int    // which build this is
+	size   drawn  // what the marks were laid out for
 	desc   string // the automatic description, read after the name
 	empty  bool
 	inline bool // the series are labelled at their line ends, so there is no legend
@@ -99,8 +99,13 @@ type model struct {
 	markOn bool // markers are always visible
 }
 
-// KeyString names this build for the keyed plot region.
-func (m *model) KeyString() string { return strconv.Itoa(m.seq) }
+// drawn is what a model was laid out for besides its data. When it changes, the
+// marks jump to their new places.
+type drawn struct {
+	w    float64
+	size kit.Size
+	rtl  bool
+}
 
 // legendKey changes when the legend's buttons do.
 func (m *model) legendKey() string {
