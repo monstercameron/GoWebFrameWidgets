@@ -692,6 +692,47 @@ the price cell without rebuilding an unrelated status filter. Changing the
 query, sort or facet can still scan the full source. See the
 [10,000-bill benchmarks](measurement-matrix.md#keyed-table-updates).
 
+## Records that contain records
+
+`SubRows` gives a `DataTable` rows below its rows, to any depth. Each parent
+gets a button that shows them, and `ExpandedIDs` holds the keys of the open
+ones. `Key` must be unique over every level.
+
+```go
+expanded := rx.NewEqual([]string{"food"}, slices.Equal[[]string])
+table := widgets.DataTable(ctx, widgets.DataTableOpts[Category]{
+    Title: kit.Lit("Spending"), Rows: categories,
+    Key:     func(c Category) string { return c.ID },
+    SubRows: func(c Category) []Category { return c.Subcategories },
+    ExpandedIDs: expanded,
+    Columns: []widgets.Column[Category]{
+        {ID: "name", Title: kit.Lit("Category"), Value: categoryName, Cell: nameLinkAndNote},
+        {ID: "amount", Title: kit.Lit("Amount"), Value: amount, Numeric: true, Sortable: true},
+        {ID: "actions", Title: kit.Lit("Actions"), Cell: categoryMenu},
+    },
+})
+```
+
+- The button and the indent are in the column marked `RowHeader`, or else the
+  first. Its `Value` names the button, also when `Cell` draws the name.
+- Sorting orders the rows of each parent among themselves.
+- A search or filter keeps the rows above a match and shows them open while it
+  lasts, without a change to `ExpandedIDs`. A parent that matches the search
+  keeps the rows below it.
+- `PageSize` counts top-level rows. The line above the table counts the rows of
+  every level, and footers add up the top-level rows alone, since a parent's
+  amount usually includes the rows below it.
+- Each row is chosen by itself. "Select all" takes the rows that are drawn, and
+  a row stays chosen when its parent closes.
+- On phones a nested row is stacked like any other and indented as a whole.
+
+It is a plain table with `aria-expanded` buttons, not a `treegrid`: links, menus
+and buttons in the cells stay in the tab order and keep their own keys.
+
+For names without controls in a row, use `Tree`. Its nodes take a `Detail` line,
+read-only `Trailing` content such as an amount, and an `Href`, which makes the
+row a link. A link is followed and not selected.
+
 ## Totals beside each week
 
 `Calendar` takes `WeekContent` to draw a summary for each week, such as the

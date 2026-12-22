@@ -9,11 +9,16 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- DataTable: `SubRows` nests rows below rows to any depth, behind a button on each parent, and `ExpandedIDs` and `OnToggle` control and report the open ones. Sorting stays within a parent, a search or filter keeps the rows above a match, pages count top-level rows, and nested rows are indented records on phones. Links, menus and buttons in the rows stay in the tab order. ([#229](https://github.com/monstercameron/GoWebFrameWidgets/issues/229))
+- TreeItem: `Href` makes a node a link that can be opened in a new tab, `Detail` adds a quiet second line, and `Trailing` draws read-only content such as an amount at the end of the row. ([#229](https://github.com/monstercameron/GoWebFrameWidgets/issues/229))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Fixed
+
+- Table and DataTable with `OnRowClick`: Enter on a link, button or menu inside a row activates that control. The row took the key and the control did nothing. ([#229](https://github.com/monstercameron/GoWebFrameWidgets/issues/229))
 
 ## [0.17.0] - 2026-12-22
 

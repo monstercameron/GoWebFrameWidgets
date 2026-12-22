@@ -5,6 +5,7 @@ package pages
 import (
 	"context"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -440,6 +441,7 @@ func dataTableLab() *lab {
 		toggle("controlledSort", "Sort", false),
 		toggle("controlledWidths", "Widths", false),
 		toggle("noStack", "NoStack", false),
+		toggle("subRows", "SubRows", false),
 		toggle("facet", "Columns.Facet", true),
 		toggle("actions", "Actions", true),
 		flagParam("searchable", "Searchable", true, true).in("behaviour"),
@@ -447,7 +449,7 @@ func dataTableLab() *lab {
 		flagParam("noRows", "No rows", false, true).in("states"),
 		flagParam("loading", "Loading", false, false).in("states"),
 	}
-	return widgetLab("data", "datatable", "DataTable", events(params, "OnSort", "OnSelect", "OnRowClick", "OnPage", "OnFilter", "OnSearch", "OnWidthsChange", "OnAction"),
+	return widgetLab("data", "datatable", "DataTable", events(params, "OnSort", "OnSelect", "OnRowClick", "OnPage", "OnFilter", "OnSearch", "OnWidthsChange", "OnAction", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			rows := readings
 			if l.b("noRows") {
@@ -474,6 +476,15 @@ func dataTableLab() *lab {
 				o.Title = billLabel(ctx, l, "title", "Readings")
 				o.Empty = billLabel(ctx, l, "empty", "No readings")
 				o.Source = billHistory(ctx, o.Columns, l.b("noRows"))
+			}
+			if l.b("subRows") && l.s("source") != "keyed" {
+				o.SubRows = func(r reading) []reading { return readingParts[r.ID] }
+				o.ExpandedIDs = rx.NewEqual([]string{"r01"}, slices.Equal[[]string])
+				if l.b("onToggle") {
+					o.OnToggle = func(key string, expanded bool) {
+						l.logf("OnToggle(" + strconv.Quote(key) + ", " + strconv.FormatBool(expanded) + ")")
+					}
+				}
 			}
 			if l.b("facetValues") {
 				facets := map[string]*rx.Signal[string]{"gauge": rx.New(facetValue(l.s("facetGauge"))), "state": rx.New(facetValue(l.s("facetState")))}
@@ -571,6 +582,11 @@ func dataTableLab() *lab {
 				g.add("Busy", "rx.New(true).Get")
 			}
 			g.yes("noStack", "NoStack")
+			if g.has("subRows") && g.val("source") != "keyed" {
+				g.add("SubRows", "func(r Reading) []Reading { return parts[r.ID] } // the rows below r, nil for none")
+				g.add("ExpandedIDs", "expanded // *rx.Signal[[]string]")
+				g.on("OnToggle", "func(key string, expanded bool) { /* a row opened or closed */ }")
+			}
 			if g.has("facetValues") {
 				g.add("FacetValues", `map[string]*rx.Signal[string]{"gauge": gaugeFilter, "state": stateFilter}`)
 			}
