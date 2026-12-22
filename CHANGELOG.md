@@ -38,6 +38,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `RadioGroup` and `CheckboxGroup` with `RadioStack`, the default, draw an option's `Description` below its label and read it with the option; only `RadioCards` did. Options that already carry a description, also in a `Form`'s radio field, now show it: remove it to keep the old look. `RadioInline` has no room for descriptions, and a development build says so. ([#227](https://github.com/monstercameron/GoWebFrameWidgets/issues/227))
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 - `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
+- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Fixed
 
@@ -53,11 +55,6 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `MatrixTable` row labels scroll under the heading instead of over it, the period headings scroll under the corner, cells no longer show through the heading of the current period, and `MatrixCell.Detail` meets AA contrast on that period's tint. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
 - `RadioGroup` and `CheckboxGroup`: an option with a description is named after its label only, so a screen reader reads the description once, and tests find the option by its label. A live option without a description no longer points at an empty one. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
 - The mark of an option in `RadioGroup` and `CheckboxGroup` keeps its size beside a text that wraps; it was squeezed to a narrow oval. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
-- `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
-- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
-
-### Fixed
-
 - `ImageGallery` crops its thumbnails with the default `Fit` instead of stretching them. ([#232](https://github.com/monstercameron/GoWebFrameWidgets/issues/232))
 
 ## [0.17.0] - 2026-12-22
