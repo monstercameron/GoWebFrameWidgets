@@ -261,6 +261,7 @@ func calendarLab() *lab {
 		toggle("readOnly", "Read only", false),
 		toggle("popup", "Popup", false),
 		toggle("monday", "Monday", true),
+		toggle("weekSummary", "Week summary", false),
 		choose("placement", "Placement", "bottom-start", "bottom-start", "bottom", "bottom-end", "top-start", "top", "top-end", "right-start", "right", "right-end", "left-start", "left", "left-end").in("appearance"),
 		flagParam("range", "Min and Max", false, true).in("rules"),
 		flagParam("off", "Off: weekends", false, true).in("rules"),
@@ -313,6 +314,9 @@ func calendarLab() *lab {
 			if l.b("onChange") {
 				o.OnChange = l.logValue("OnChange")
 			}
+			if l.b("weekSummary") {
+				o.WeekContent = func(_ context.Context, _ a11y.CalendarDate) h.Node { return h.T("in 1,240, out 860") }
+			}
 			return widgets.Calendar(ctx, o)
 		},
 		func(t *rx.Track, l *lab) string {
@@ -332,6 +336,9 @@ func calendarLab() *lab {
 				g.add("Max", `"2027-01-15"`)
 			}
 			g.yes("monday", "Monday")
+			if g.has("weekSummary") {
+				g.add("WeekContent", "func(ctx context.Context, first a11y.CalendarDate) h.Node { return h.T(\"in 1,240, out 860\") }")
+			}
 			if g.has("off") {
 				g.add("Off", "func(d a11y.CalendarDate) bool { return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday }")
 			}

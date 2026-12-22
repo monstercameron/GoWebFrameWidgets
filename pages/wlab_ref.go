@@ -290,6 +290,8 @@ var widgetRef = map[string][]refRow{
 	"calendar": {
 		{"Label", "kit.Text", "none", "Accessible name and visible caption.", ""},
 		{"Clearable", "bool", "false", "Adds a Clear date action; an externally emptied Value also clears the active day.", ""},
+		{"WeekLabel", "kit.Text", "Week", "Header of the week column that WeekContent adds.", ""},
+		{"WeekContent", "func(context.Context, a11y.CalendarDate) h.Node", "nil", "A summary for each week, such as its totals, given the first date shown in that row. It sits in a week column, and under its week on phones. It is not a day: it takes no focus and the arrow, Home and End keys skip it.", "weekSummary"},
 		{"ClearLabel", "kit.Text", `"Clear date"`, "Names the clear action.", ""},
 		{"FormatDate", "func(context.Context, a11y.CalendarDate) kit.Text", "ISO date", "Formats the popup trigger without changing the ISO Value.", ""},
 		{"Placement", "a11y.Placement", "a11y.BottomStart", "Preferred popup placement; it flips to stay on screen.", ""},

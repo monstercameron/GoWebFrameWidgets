@@ -558,6 +558,25 @@ the price cell without rebuilding an unrelated status filter. Changing the
 query, sort or facet can still scan the full source. See the
 [10,000-bill benchmarks](measurement-matrix.md#keyed-table-updates).
 
+## Totals beside each week
+
+`Calendar` takes `WeekContent` to draw a summary for each week, such as the
+money in and out that week. The grid gets an eighth column, headed by
+`WeekLabel`, and on phones each summary moves to a full-width line under its
+week. `WeekContent` gets the first date shown in its row, which follows
+`Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
+End keys step over it. Without `WeekContent` the calendar is unchanged.
+`WeekContent` is built twice for each week, once for the column and once for
+the phone line, so its output must not use element IDs.
+
+```go
+widgets.Calendar(ctx, widgets.CalendarOpts{
+    Label: kit.Lit("Cash"), DayContent: dayNet,
+    WeekLabel: kit.Lit("Week"),
+    WeekContent: func(ctx context.Context, first a11y.CalendarDate) h.Node { return weekNet(ctx, first) },
+})
+```
+
 ## Showing part of a list
 
 `List`, `IndexList` and `ShowMore` take a `Limit`. The first `Limit` rows show,

@@ -31,13 +31,18 @@ type CalendarOpts struct {
 	ReadOnly   bool
 	DayMeta    func(a11y.CalendarDate) CalendarDayMeta
 	DayContent func(context.Context, a11y.CalendarDate) h.Node
-	Events     []CalendarEvent
-	View       *rx.Signal[CalendarView]
-	Min, Max   string
-	Monday     bool                              // weeks start on Monday instead of Sunday
-	Off        func(date a11y.CalendarDate) bool // days that cannot be picked
-	Popup      bool                              // a button that opens the calendar
-	OnChange   func(date string)
+	WeekLabel  kit.Text // the header of the week column; zero reads "Week"
+	// WeekContent draws a summary for each week, such as its totals. It is built twice
+	// per week, once for the column and once for the phone line, so it must not put an
+	// element ID in its output.
+	WeekContent func(ctx context.Context, first a11y.CalendarDate) h.Node
+	Events      []CalendarEvent
+	View        *rx.Signal[CalendarView]
+	Min, Max    string
+	Monday      bool                              // weeks start on Monday instead of Sunday
+	Off         func(date a11y.CalendarDate) bool // days that cannot be picked
+	Popup       bool                              // a button that opens the calendar
+	OnChange    func(date string)
 }
 
 // CalendarDayMeta adds a short accessible label and a compact count to a day.
@@ -86,6 +91,24 @@ var (
 	}}
 	calCount = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("font-size: var(--fw-text-xs); line-height: var(--fw-leading-none); color: var(--fw-muted)"))
+	}}
+	// calWide widens the grid for the week column; the attribute makes it win over calStyle's width.
+	calWide = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.AttrSel(`[data-week-summary="true"]`, css.Decls("width: var(--fw-size-calendar-week)")))
+	}}
+	calWeekHead = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("width: var(--fw-size-calendar-week-col); text-align: end"), css.Media(ds.BelowMD, css.Decls("display: none")))
+	}}
+	calWeekCell = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("width: var(--fw-size-calendar-week-col); padding: var(--fw-space-2xs); text-align: end; font-size: var(--fw-text-sm); color: var(--fw-fg-soft); font-variant-numeric: tabular-nums; overflow-wrap: break-word"),
+			css.Media(ds.BelowMD, css.Decls("display: none")))
+	}}
+	// calWeekLine is the summary under its week on phones: a row across the seven days.
+	calWeekLine = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: none"), css.Media(ds.BelowMD, css.Decls("display: table-row")))
+	}}
+	calWeekLineCell = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("padding: var(--fw-space-2xs) var(--fw-space-xs) var(--fw-space-xs); text-align: start; font-size: var(--fw-text-sm); color: var(--fw-fg-soft); overflow-wrap: break-word"))
 	}}
 	calDay = ds.Lazy{Build: func() css.Sheet {
 		return kit.SizedSheet(css.Decls("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums"),
@@ -240,6 +263,13 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 			n := (int(first) + i) % 7
 			days = append(days, h.Th(calDow.Sheet(), h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return word(t, "wg.day."+strconv.Itoa(n)) })))
 		}
+		if o.WeekContent != nil {
+			label := o.WeekLabel
+			if label.Zero() {
+				label = kit.Msg("wg.calendar.week")
+			}
+			days = append(days, h.Th(calDow.Sheet(), calWeekHead.Sheet(), h.Attr("scope", "col"), h.Attr("data-week-part", "head"), label.Node(ctx)))
+		}
 		weeks := h.ForSlice(func(t *rx.Track) []string {
 			return []string{picker.ViewMonth(t).ISO()}
 		},
@@ -303,7 +333,18 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 						cellItems := []h.Item{calDay.Sheet(), o.SizeAttr(), h.Attr("data-out", out), h.Attr("data-today", strconv.FormatBool(o.Today != nil && o.Today.Equal(c.Date))), h.BindAttr("aria-label", label)}
 						row = append(row, h.Td(append(cellItems, children...)...))
 					}
+					// The summary is a row header, not a day: it has no date and takes no focus.
+					var line h.Node
+					if o.WeekContent != nil {
+						start := cells[week].Date
+						row = append(row, h.Td(calWeekCell.Sheet(), h.Attr("role", "rowheader"), h.Attr("data-week-part", "cell"), o.WeekContent(ctx, start)))
+						line = h.Tr(calWeekLine.Sheet(), h.Attr("data-week-part", "line"),
+							h.Td(calWeekLineCell.Sheet(), h.Attr("role", "rowheader"), h.Attr("colspan", "7"), h.Attr("data-week-part", "line-cell"), o.WeekContent(ctx, start)))
+					}
 					rows = append(rows, h.Tr(row...))
+					if line != nil {
+						rows = append(rows, line)
+					}
 				}
 				return h.Tbody(rows...)
 			})
@@ -343,6 +384,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 
 	items := box(ctx, o.Common, id, calStyle.Sheet())
 	items = append(items, h.Role("group"))
+	items = append(items, weekColumn(o)...)
 	if !o.Popup {
 		if !name.Zero() {
 			items = append(items, name.Attr(ctx, "aria-label"), h.Span(ds.Strong, name.Node(ctx)))
@@ -366,7 +408,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		OnClick: func() { open.Set(!open.Peek()) },
 	})
 	panel := anim.Presence(open.Get, o.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast")))), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
-		attrs := []h.Item{calPop.Sheet(), calStyle.Sheet(), o.SizeAttr(), h.Role("dialog"), h.Aria("labelledby", id+"-month")}
+		attrs := append([]h.Item{calPop.Sheet(), calStyle.Sheet(), o.SizeAttr(), h.Role("dialog"), h.Aria("labelledby", id+"-month")}, weekColumn(o)...)
 		placement := o.Placement
 		attrs = append(attrs, place(ctx, phase, anchor, placement, false)...)
 		return h.Div(append(attrs, body(ctx))...)
@@ -374,4 +416,13 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 	wrap := []h.Item{fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr()}
 	wrap = append(wrap, dismissal(open.Peek, func() { open.Set(false) }, anchor)...)
 	return o.Themed(h.Span(append(wrap, trigger, panel)...), false)
+}
+
+// weekColumn widens the grid for a week column and marks it. It adds nothing
+// when there is no week column, so the HTML of a plain calendar does not change.
+func weekColumn(o CalendarOpts) []h.Item {
+	if o.WeekContent == nil {
+		return nil
+	}
+	return []h.Item{calWide.Sheet(), h.Attr("data-week-summary", "true")}
 }

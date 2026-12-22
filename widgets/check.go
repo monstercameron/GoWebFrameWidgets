@@ -319,6 +319,9 @@ func (o CalendarOpts) problems() []string {
 		eventIDs = append(eventIDs, event.ID)
 	}
 	p = append(p, duplicated("CalendarEvent", eventIDs)...)
+	if o.WeekContent == nil && !o.WeekLabel.Zero() {
+		p = append(p, "WeekLabel is set but WeekContent is nil, so there is no week column")
+	}
 	if o.View != nil && o.View.Peek() > CalendarAgenda {
 		p = append(p, "View is not CalendarGrid or CalendarAgenda")
 	}
