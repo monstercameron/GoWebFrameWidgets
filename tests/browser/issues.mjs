@@ -72,7 +72,7 @@ try {
   })
   await check("#144 signal leaves the palette red", async () => {
     const value = name => wide.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name)
-    assert.equal(await value("--fw-signal"), "#1D2327")
+    assert.equal(await value("--fw-signal"), await value("--fw-fg"))
     assert.equal(await value("--fw-red"), "#D2291C")
   })
   await check("#149 skip link", async () => {
@@ -171,7 +171,7 @@ try {
     assert.ok(offset < 1.5, "label is off centre by " + offset)
   })
   await check("#143 narrow brand size", async () => {
-    assert.equal(await phone.getByRole("link", { name: "Earl Cameron" }).evaluate(el => getComputedStyle(el).fontSize), "16px")
+    assert.equal(await phone.getByRole("link", { name: "Earl Cameron" }).evaluate(el => getComputedStyle(el).fontSize), "15px")
   })
   await check("#166 Escape closes the menu", async () => {
     const menu = p("#bar-menu")

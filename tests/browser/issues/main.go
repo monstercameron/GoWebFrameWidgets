@@ -41,7 +41,7 @@ func main() {
 	catalog := maps.Clone(kit.Catalog("en"))
 	maps.Copy(catalog, widgets.Catalog("en"))
 	b.AddCatalog("en", i18n.Catalog{Messages: catalog, Plurals: kit.Plurals("en")})
-	theme := ds.Config{Signal: ds.Pair{Light: "#1D2327"}, Tokens: []ds.Token{{Name: "--fw-weight-brand", Light: "400"}, {Name: "--fw-text-brand-narrow", Light: "1rem"}}}
+	theme := ds.Config{Signal: ds.Pair{Light: ds.Value("--fw-fg")}, Tokens: []ds.Token{{Name: "--fw-weight-brand", Light: "var(--fw-weight-regular)"}, {Name: "--fw-text-brand-narrow", Light: "var(--fw-text-base)"}}}
 	if err := app.New(mux, app.WithGlobalCSS(theme.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en"}, Bundle: b})).Mount("#app"); err != nil {
 		println(err.Error())
 	}
@@ -77,7 +77,7 @@ func buttons(ctx context.Context) h.Node {
 }
 
 // narrow is tight enough that the affixes used to break inside a word.
-var narrow = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("max-width: 14rem")) }}
+var narrow = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("max-width: var(--fw-size-popup)")) }}
 
 func fields(ctx context.Context) h.Node {
 	return h.Section(narrow.Sheet(),
