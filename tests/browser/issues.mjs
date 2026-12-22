@@ -256,6 +256,91 @@ try {
       assert.equal(await focused(phone), "bar-menu")
     }
   })
+  const site = await open(1120)
+  await site.evaluate(() => { location.hash = "#/sections" })
+  await site.locator("#site").waitFor()
+  await check("#139 section links and scroll spy", async () => {
+    const marked = () => site.locator("#site-links [aria-current]").evaluateAll(els => els.filter(el => el.getAttribute("aria-current")).map(el => el.id + " " + el.getAttribute("aria-current")))
+    const at = async (y, want) => {
+      await site.evaluate(top => scrollTo(0, top), y)
+      for (let i = 0; i < 40 && String(await marked()) !== want; i++) await site.waitForTimeout(50)
+      assert.equal(String(await marked()), want)
+    }
+    const top = await site.locator("#rehearsal").evaluate(el => el.getBoundingClientRect().top + scrollY)
+    await at(top, "to-rehearsal location")
+    await at(1e6, "to-correspondence location")
+  })
+  await check("#154 links never cover the brand, and the fold moves", async () => {
+    await site.evaluate(() => scrollTo(0, 0))
+    for (const width of [1110, 1200, 1440]) {
+      await site.setViewportSize({ width, height: 800 })
+      const brand = await site.getByRole("link", { name: "Earl Cameron Orchestra" }).boundingBox()
+      for (const link of await site.locator("#site-links a").all()) {
+        const box = await link.boundingBox()
+        assert.ok(box.x >= brand.x + brand.width || box.y >= brand.y + brand.height, "a link covers the brand at " + width)
+        assert.ok(box.x + box.width <= width, "a link leaves the page at " + width)
+      }
+      assert.ok(!await site.locator("#site-menu").isVisible())
+    }
+    await site.setViewportSize({ width: 1060, height: 800 })
+    assert.ok(await site.locator("#site-menu").isVisible(), "the bar does not fold below Breakpoints.Split")
+  })
+  // glyphs returns, for every glyph, its box, its running animations and the
+  // look of each part.
+  const glyphs = page => page.locator('[id^="host-"] svg').evaluateAll(els => els.map(el => ({
+    name: el.dataset.glyph, width: el.getBoundingClientRect().width,
+    drawn: [...el.querySelectorAll("path, circle, rect")].some(s => { const b = s.getBBox(); return b.width + b.height > 0 }),
+    running: el.getAnimations({ subtree: true }).filter(a => a instanceof CSSAnimation && a.playState === "running").length,
+    endless: el.getAnimations({ subtree: true }).some(a => a instanceof CSSAnimation && a.effect.getComputedTiming().iterations === Infinity),
+    parts: [...el.querySelectorAll("[data-p]")].map(n => { const c = getComputedStyle(n); return c.transform + c.opacity + c.d + c.strokeDashoffset + c.scale + c.rotate + c.translate }).join(),
+  })))
+  const openGlyphs = async options => {
+    const page = await open(1280, options)
+    await page.evaluate(() => { location.hash = "#/glyphs" })
+    await page.locator("#glyphs").waitFor()
+    return page
+  }
+  const press = (page, id) => page.evaluate(i => document.querySelector("#" + i).click(), id)
+  const art = await openGlyphs()
+  await check("#157 to #164 every glyph draws and plays its own animation", async () => {
+    const still = await glyphs(art)
+    assert.equal(still.length, 47)
+    for (const g of still) assert.ok(g.width > 0 && g.drawn && !g.running, g.name + " " + JSON.stringify(g))
+    for (const { name } of still) {
+      await art.locator("#host-" + name).hover()
+      assert.ok((await glyphs(art)).find(g => g.name === name).running, name + " does not play when its button is hovered")
+    }
+    await art.mouse.move(0, 0)
+    await press(art, "loop")
+    for (const g of await glyphs(art)) assert.ok(g.endless, g.name + " does not loop")
+    for (const anim of ["spin", "pulse", "pop", "bounce", "shake", "wiggle", "float", "draw", "fade"]) {
+      await press(art, "anim-" + anim)
+      await art.waitForFunction(a => document.querySelector("#host-menu svg").dataset.anim === a, anim)
+      for (const g of await glyphs(art)) assert.ok(g.endless, g.name + " does not play " + anim)
+    }
+  })
+  await check("#157 names, sizes and mirroring", async () => {
+    assert.equal(await art.getByRole("img", { name: "Alerts" }).count(), 1)
+    assert.equal(await art.locator("#inline").getAttribute("aria-hidden"), "true")
+    assert.notEqual(await css(art, "#named [data-accent-part]", "stroke"), await css(art, "#named", "stroke"))
+    await press(art, "arabic")
+    await art.locator('#host-arrow-right svg[data-mirror="true"]').waitFor()
+    assert.equal(await css(art, "#host-arrow-right svg", "scale"), "-1 1")
+    assert.equal(await css(art, "#host-check svg", "scale"), "none")
+  })
+  const calm = await openGlyphs({ reducedMotion: "reduce" })
+  await check("#157 to #164 reduced motion keeps the states and drops the motion", async () => {
+    await press(calm, "loop")
+    const before = await glyphs(calm)
+    for (const g of before) assert.ok(!g.running && !g.endless, g.name + " moves under reduced motion")
+    await press(calm, "active")
+    await calm.locator('#host-menu svg[data-active="true"]').waitFor()
+    const after = await glyphs(calm)
+    for (const name of ["menu", "chevron", "play", "eye"]) {
+      assert.notEqual(after.find(g => g.name === name).parts, before.find(g => g.name === name).parts, name + " looks the same while Active")
+    }
+  })
+  if (process.env.GLYPH_SHOT) await calm.screenshot({ path: process.env.GLYPH_SHOT, fullPage: true })
   assert.deepEqual(errors, [], "browser errors")
   console.log("Reported issues passed")
 } finally {

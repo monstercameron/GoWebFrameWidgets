@@ -18,6 +18,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph/all"
 )
 
 func main() {
@@ -36,13 +38,15 @@ func main() {
 				buttons(ctx), fields(ctx), described(ctx), code(ctx), pictures(ctx), languages(ctx),
 				kit.Disclosure(ctx, kit.DisclosureOpts{Common: kit.Common{ID: "quiet"}, Quiet: true, Summary: kit.Lit("How it works"), Body: func(context.Context) h.Node { return h.P(h.T("Body")) }})))
 	})
+	mux.Handle("/sections", sections)
+	mux.Handle("/glyphs", glyphs)
 	mux.Handle("/away", func(context.Context, *router.Context) h.Node { return h.P(h.ID("away"), h.T("Away")) })
 	b := i18n.NewBundle("en")
 	catalog := maps.Clone(kit.Catalog("en"))
 	maps.Copy(catalog, widgets.Catalog("en"))
 	b.AddCatalog("en", i18n.Catalog{Messages: catalog, Plurals: kit.Plurals("en")})
-	theme := ds.Config{Signal: ds.Pair{Light: ds.Value("--fw-fg")}, Tokens: []ds.Token{{Name: "--fw-weight-brand", Light: "var(--fw-weight-regular)"}, {Name: "--fw-text-brand-narrow", Light: "var(--fw-text-base)"}}}
-	if err := app.New(mux, app.WithGlobalCSS(theme.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: b})).Mount("#app"); err != nil {
+	theme := ds.Config{Signal: ds.Pair{Light: ds.Value("--fw-fg")}, Breakpoints: ds.Breakpoints{Split: ds.Value("--fw-bp-title")}, Tokens: []ds.Token{{Name: "--fw-weight-brand", Light: "var(--fw-weight-regular)"}, {Name: "--fw-text-brand-narrow", Light: "var(--fw-text-base)"}}}
+	if err := app.New(mux, app.WithGlobalCSS(append(theme.Globals(), all.Globals()...)...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: b})).Mount("#app"); err != nil {
 		println(err.Error())
 	}
 }
@@ -127,4 +131,34 @@ func languages(ctx context.Context) h.Node {
 		widgets.LanguageSwitch(ctx, widgets.LanguageSwitchOpts{Common: kit.Common{ID: "lang-links"}, Locales: locales, Href: href}),
 		widgets.LanguageSwitch(ctx, widgets.LanguageSwitchOpts{Common: kit.Common{ID: "lang-select"}, Locales: locales, Href: href, Variant: widgets.LanguageSelect}),
 		widgets.LanguageSwitch(ctx, widgets.LanguageSwitchOpts{Common: kit.Common{ID: "lang-place"}, Locales: []string{"en", "es"}, Compact: true}))
+}
+
+// sections is a one-page site: long links that crowd the brand, and a spy.
+func sections(ctx context.Context, _ *router.Context) h.Node {
+	var links []widgets.NavLink
+	var body []h.Item
+	for _, id := range []string{"repertoire", "rehearsal", "recordings", "programme", "engagements", "correspondence"} {
+		links = append(links, widgets.NavLink{ID: "to-" + id, Label: kit.Lit("The " + id), Href: "/sections#" + id})
+		body = append(body, h.Section(h.ID(id), tall.Sheet(), h.H2(h.T(id))))
+	}
+	return h.Div(widgets.NavBar(ctx, widgets.NavBarOpts{Common: kit.Common{ID: "site"}, Brand: kit.Lit("Earl Cameron Orchestra"), Links: links, ScrollSpy: true, NarrowMode: widgets.NarrowDisclosure}), h.Main(body...))
+}
+
+// glyphs draws every glyph in a button of its own, with one switch for each option.
+func glyphs(ctx context.Context, _ *router.Context) h.Node {
+	anim, trigger, active := rx.New(glyph.AnimSpecial), rx.New(glyph.OnHover), rx.New(false)
+	set := func(id string, f func()) h.Node { return h.Button(h.ID(id), h.Click(f), h.T(id)) }
+	items := []h.Item{h.ID("glyphs"),
+		set("loop", func() { trigger.Set(glyph.Loop) }), set("hover", func() { trigger.Set(glyph.OnHover) }), set("on-active", func() { trigger.Set(glyph.OnActive) }),
+		set("active", func() { active.Set(!active.Peek()) }), set("arabic", func() { i18n.SetLocale(ctx, "ar") }),
+		glyph.Glyph(ctx, glyph.Opts{Common: kit.Common{ID: "named"}, Symbol: glyph.Bell, Label: kit.Lit("Alerts"), Weight: glyph.Bold, AccentTone: glyph.Red}),
+		glyph.Glyph(ctx, glyph.Opts{Common: kit.Common{ID: "inline"}, Symbol: glyph.External, Decorative: true, Inline: true}),
+	}
+	for _, a := range []glyph.Anim{glyph.AnimSpin, glyph.AnimPulse, glyph.AnimPop, glyph.AnimBounce, glyph.AnimShake, glyph.AnimWiggle, glyph.AnimFloat, glyph.AnimDraw, glyph.AnimFade} {
+		items = append(items, set("anim-"+string(a), func() { anim.Set(a) }))
+	}
+	for _, s := range all.All() {
+		items = append(items, h.Button(h.ID("host-"+s.Describe().Name), glyph.Glyph(ctx, glyph.Opts{Common: kit.Common{Size: kit.SizeLg}, Symbol: s, Decorative: true, AnimFn: anim.Get, TriggerFn: trigger.Get, Active: active.Get})))
+	}
+	return h.Main(items...)
 }
