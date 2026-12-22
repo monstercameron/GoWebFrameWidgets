@@ -121,11 +121,15 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 	locale := i18n.Locale(ctx)
 	labels := make(map[string]kit.Text)
 	links := make(map[string]bool)
+	// Every row has its element from the start: a change of the selection can read
+	// the map on another goroutine while the rows are drawn.
+	rowRefs := make(map[string]*h.ElRef)
 	var model func(nodes []TreeItem) []a11y.TreeNode
 	model = func(nodes []TreeItem) []a11y.TreeNode {
 		out := make([]a11y.TreeNode, len(nodes))
 		for i, n := range nodes {
 			labels[n.ID] = n.Label
+			rowRefs[n.ID] = &h.ElRef{}
 			if n.linked() {
 				links[n.ID] = true
 			}
@@ -150,7 +154,6 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 	}
 	var syncing bool
 	var tree *a11y.TreeView
-	rowRefs := make(map[string]*h.ElRef)
 	var onSelect func(id string, selected bool)
 	if o.OnSelect != nil || o.SelectedIDs != nil {
 		onSelect = func(id string, selected bool) {
@@ -313,17 +316,12 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 			if n.Icon != "" {
 				row = append(row, glyph(n.Icon))
 			}
-			ref := rowRefs[n.ID]
-			if ref == nil {
-				ref = &h.ElRef{}
-				rowRefs[n.ID] = ref
-			}
 			text := []h.Item{grow.Sheet(), n.Label.Node(ctx)}
 			if !n.Detail.Zero() {
 				row = append(row, h.Attr("data-detail", "true"))
 				text = append(text, h.T(" "), h.Span(treeDetail.Sheet(), n.Detail.Node(ctx)))
 			}
-			row = append(row, h.Ref(ref), h.Span(text...))
+			row = append(row, h.Ref(rowRefs[n.ID]), h.Span(text...))
 			if n.Trailing != nil {
 				row = append(row, h.T(" "), h.Span(treeTrailing.Sheet(), n.Trailing(ctx)))
 			}

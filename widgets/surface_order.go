@@ -28,8 +28,10 @@ var openSurfaces = struct {
 type surfaceOrder struct {
 	runtime *rx.Runtime
 	place   *rx.Signal[int] // how many surfaces it is above
-	open    bool
-	parts   int // the parts on screen: the backdrop and the panel, also while they leave
+	// openSurfaces guards the two below: a server can draw a part while a signal
+	// opens or closes the surface on another goroutine.
+	open  bool
+	parts int // the parts on screen: the backdrop and the panel, also while they leave
 }
 
 // The holder is a stacking context of its own, so its popups stay with it. The highest
@@ -43,12 +45,13 @@ func newSurfaceOrder(ctx context.Context, isOpen rx.Getter[bool]) *surfaceOrder 
 	s := &surfaceOrder{place: rx.New(0)}
 	s.runtime, _ = rx.RuntimeFromContext(ctx)
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		was := s.open
-		s.open = isOpen(t)
-		if s.open && !was {
-			s.move(true)
-		} else if !s.open && s.parts == 0 {
-			s.move(false)
+		open := isOpen(t)
+		openSurfaces.Lock()
+		opens, leaves := open && !s.open, !open && s.parts == 0
+		s.open = open
+		openSurfaces.Unlock()
+		if opens || leaves {
+			s.move(opens)
 		}
 	})
 	rx.OnCleanup(ctx, func() { s.move(false) })
@@ -63,10 +66,15 @@ func (s *surfaceOrder) holder() h.Item {
 // part keeps the place of the surface until what ctx owns has left the screen, so one
 // that fades out does not drop below the next.
 func (s *surfaceOrder) part(ctx context.Context) {
-	s.parts++
+	count := func(by int) (gone bool) {
+		openSurfaces.Lock()
+		defer openSurfaces.Unlock()
+		s.parts += by
+		return s.parts == 0 && !s.open
+	}
+	count(1)
 	rx.OnCleanup(ctx, func() {
-		s.parts--
-		if s.parts == 0 && !s.open {
+		if count(-1) {
 			s.move(false)
 		}
 	})
