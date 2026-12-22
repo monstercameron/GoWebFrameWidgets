@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -22,6 +23,7 @@ var imageAspectCode = map[string]string{
 func imageLab() *lab {
 	return newLab("image", "Image", []*param{
 		textParam("src", "Src", "/image-gallery/landscape-01.svg", true).in("content"),
+		flagParam("preview", "Preview", false, true).in("content"),
 		textParam("darkSrc", "DarkSrc", "/image-gallery/landscape-02.svg", true).in("content"),
 		textParam("narrowSrc", "NarrowSrc", "", true).in("content"),
 		textParam("alt", "Alt", "Coastal ridge at morning", false).in("content"),
@@ -58,16 +60,20 @@ func imageLab() *lab {
 		if l.b("onError") {
 			o.OnError = func() { l.logf("OnError()") }
 		}
-		return kit.Image(ctx, o)
+		if !l.b("preview") {
+			return kit.Image(ctx, o)
+		}
+		picture := newDevicePicture(ctx)
+		o.Src, o.DarkSrc, o.NarrowSrc, o.Priority, o.Preview = "", "", "", false, picture.url.Get
+		return h.Div(ds.ColStack, picture.field(ctx, "lab-image-file"), kit.Image(ctx, o))
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
-		g.add("Src", strconv.Quote(l.sT(t, "src")))
-		if d := l.sT(t, "darkSrc"); d != "" {
-			g.add("DarkSrc", strconv.Quote(d))
-		}
-		if n := l.sT(t, "narrowSrc"); n != "" {
-			g.add("NarrowSrc", strconv.Quote(n))
+		preview := l.bT(t, "preview")
+		if preview {
+			g.add("Preview", "picture.Get")
+		} else {
+			l.imageSources(t, g)
 		}
 		if l.bT(t, "decorative") {
 			g.add("Decorative", "true")
@@ -91,7 +97,7 @@ func imageLab() *lab {
 		case "top":
 			g.add("Position", "kit.ImagePositionTop")
 		}
-		if l.bT(t, "priority") {
+		if l.bT(t, "priority") && !preview {
 			g.add("Priority", "true")
 		}
 		if l.bT(t, "dimInDark") {
@@ -99,6 +105,21 @@ func imageLab() *lab {
 		}
 		l.addCallback(t, g, "onLoad", "OnLoad", "func() { /* the picture loaded */ }")
 		l.addCallback(t, g, "onError", "OnError", "func() { /* the picture failed */ }")
-		return g.render("kit.Image(ctx, kit.ImageOpts")
+		code := g.render("kit.Image(ctx, kit.ImageOpts")
+		if preview {
+			return deviceFileCode + devicePictureCode + "\n" + code
+		}
+		return code
 	})
+}
+
+// imageSources adds the addresses of the pictures to the generated code.
+func (l *lab) imageSources(t *rx.Track, g *literal) {
+	g.add("Src", strconv.Quote(l.sT(t, "src")))
+	if d := l.sT(t, "darkSrc"); d != "" {
+		g.add("DarkSrc", strconv.Quote(d))
+	}
+	if n := l.sT(t, "narrowSrc"); n != "" {
+		g.add("NarrowSrc", strconv.Quote(n))
+	}
 }

@@ -40,6 +40,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"RecordRow":        func() h.Node { return RecordRow(ctx, RecordRowOpts{}) },
 		"SelectionBar":     func() h.Node { return SelectionBar(ctx, SelectionBarOpts{}) },
 		"ReviewQueue":      func() h.Node { return ReviewQueue(ctx, ReviewQueueOpts{}) },
+		"ChangeReview":     func() h.Node { return ChangeReview(ctx, ChangeReviewOpts{}) },
 		"RuleBuilder":      func() h.Node { return RuleBuilder(ctx, RuleBuilderOpts{}) },
 		"StatusPipeline":   func() h.Node { return StatusPipeline(ctx, StatusPipelineOpts{}) },
 		"TransferList":     func() h.Node { return TransferList(ctx, TransferListOpts{}) },
@@ -162,7 +163,8 @@ func TestTwoOfAWidgetShareNoIDs(t *testing.T) {
 // Space between widgets belongs to whatever lays them out. A menu's separator
 // and a tree's guide line are spaced inside their own widget.
 func TestWidgetsSetNoMargins(t *testing.T) {
-	margin := regexp.MustCompile(`margin[a-z-]*:\s*([^;"]+)`)
+	// scroll-margin adds no space: it only says where a scroll to the element stops.
+	margin := regexp.MustCompile(`(?:^|[^a-z-])margin[a-z-]*:\s*([^;"]+)`)
 	files, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)

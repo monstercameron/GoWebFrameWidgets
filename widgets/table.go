@@ -317,11 +317,24 @@ func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	if ds.Dev {
 		warn("Table", o.Common, o.problems())
 	}
-	node, _ := table(ctx, o, tableRecords(ctx, o.Source), nil, nil)
+	node, _ := table(ctx, o, tableRecords(ctx, o.Source), nil, nil, nil)
 	return node
 }
 
-func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]], facets []tableFacet[T], size *rx.Signal[string]) (h.Node, rx.Getter[int]) {
+// tableKey stands in for a missing Key: rows that read alike share one.
+func tableKey[T any](columns []Column[T]) func(row T) string {
+	return func(row T) string {
+		var b strings.Builder
+		for _, c := range columns {
+			if c.Value != nil {
+				b.WriteString(c.Value(row) + "\x00")
+			}
+		}
+		return b.String()
+	}
+}
+
+func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]], facets []tableFacet[T], size *rx.Signal[string], nest *tableNest[T]) (h.Node, rx.Getter[int]) {
 	id := o.ElementID(ctx, "table")
 	if o.Busy != nil {
 		previous := o.Disabled
@@ -344,22 +357,19 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 	o.Query = signal(o.Query, "")
 	o.Selected = sliceSignal(o.Selected)
 	if o.Key == nil {
-		o.Key = func(row T) string {
-			var b strings.Builder
-			for _, c := range o.Columns {
-				if c.Value != nil {
-					b.WriteString(c.Value(row) + "\x00")
-				}
-			}
-			return b.String()
-		}
+		o.Key = tableKey(o.Columns)
 	}
 	order := newTableSort(ctx, o)
-	result := tableView(ctx, o, records, facets, size, order)
+	var result tableResult[T]
+	if nest != nil {
+		result = nest.view(ctx, o, facets, size, order)
+	} else {
+		result = tableView(ctx, o, records, facets, size, order)
+	}
 	visible, count, offset := result.visible, result.count, result.offset
 	window := newTableWindow(ctx, o, visible, offset)
 	if o.Selection != SelectNone {
-		reconcileTableSelection(ctx, o, records)
+		reconcileTableSelection(ctx, o, records, nest)
 	}
 	selected := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) map[string]bool {
 		keys := o.Selected.Get(t)
@@ -490,13 +500,16 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 	body := h.ForSlice(rows, func(r tableRecord[T]) string { return r.key }, func(a, b tableRecord[T]) bool {
 		// Equal keys in the same snapshot are the same row, even after a sort.
 		if a.read != nil || b.read != nil {
-			return a.key == b.key
+			return a.key == b.key && sameNesting(a.nest, b.nest)
 		}
-		return a.source == b.source
+		return a.source == b.source && sameNesting(a.nest, b.nest)
 	}, func(ctx context.Context, item rx.Read[tableRecord[T]], at rx.Read[int]) h.Node {
 		k := item.Peek().key
 		chosen := func(t *rx.Track) bool { return selected.Get(t)[k] }
 		tr := []h.Item{tableRow.Sheet(), as("row"), h.Attr("data-stack", stack)}
+		if nest != nil {
+			tr = append(tr, nest.row(item))
+		}
 		if o.WindowRows > 0 {
 			tr = append(tr, h.Attr("data-windowed", "true"), h.TabIndex(-1),
 				h.OnFocus(func(h.Event) { window.focus = window.span.Peek().Start + at.Peek() }),
@@ -515,8 +528,9 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 			tr = append(tr, h.BindAttr("aria-selected", flag(chosen)))
 		}
 		if o.OnRowClick != nil {
+			var self h.ElRef
 			enabled := func(t *rx.Track) bool { return !o.IsDisabled(t) }
-			tr = append(tr, h.BindAttr("data-clickable", flag(enabled)), h.BindAttr("aria-disabled", flag(o.IsDisabled)),
+			tr = append(tr, h.Ref(&self), h.BindAttr("data-clickable", flag(enabled)), h.BindAttr("aria-disabled", flag(o.IsDisabled)),
 				h.BindAttr("tabindex", func(t *rx.Track) string {
 					if enabled(t) {
 						return "0"
@@ -528,7 +542,8 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 						o.OnRowClick(tableRecordValue(item.Peek(), rx.Untracked()))
 					}
 				}), h.OnKeyDown(func(e h.Event) {
-					if e.Key() == "Enter" && enabled(rx.Untracked()) {
+					// Enter belongs to the link or button in a cell that has the focus.
+					if e.Key() == "Enter" && enabled(rx.Untracked()) && !self.Find(":focus").IsConnected() {
 						e.PreventDefault()
 						o.OnRowClick(tableRecordValue(item.Peek(), rx.Untracked()))
 					}
@@ -546,7 +561,7 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 				}
 				return kit.Msg("wg.selectrow", i18n.Str("row", name)).Getter(ctx)(t)
 			}
-			tr = append(tr, h.Td(tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-windowed", strconv.FormatBool(o.WindowRows > 0)),
+			tr = append(tr, h.Td(tableTd.Sheet(), nestSelect(nest != nil && o.Stack), as("cell"), h.Attr("data-stack", stack), h.Attr("data-windowed", strconv.FormatBool(o.WindowRows > 0)),
 				h.Input(tableCheck.Sheet(), h.Type(kind), o.SizeAttr(), h.DisabledIf(o.Disabled),
 					h.BindAttr("aria-label", label), h.BindCheckedFn(chosen, func(on bool) { choose(k, on) }),
 					h.OnClick(func(e h.Event) { e.StopPropagation() }),
@@ -556,7 +571,7 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 						}
 					}))))
 		}
-		for _, c := range o.Columns {
+		for ci, c := range o.Columns {
 			align := c.Align
 			td := []h.Item{tableTd.Sheet(), as("cell"), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
 			if o.WindowRows > 0 {
@@ -582,6 +597,15 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 				}
 			}
 			td = append(td, h.Attr("data-align", string(align)))
+			if nest != nil && o.Stack {
+				part := "value"
+				if ci == nest.column {
+					part = "name"
+					td = append(td, h.Attr("data-plain", strconv.FormatBool(c.Cell == nil)))
+				}
+				td = append(td, nestTd.Sheet(), h.Attr("data-nest", part))
+			}
+			content := len(td)
 			switch {
 			case c.Cell != nil:
 				// Cell takes a value, so only its subtree needs a fresh owner on a
@@ -610,6 +634,9 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 			}
 			if o.WindowRows > 0 && c.Cell != nil {
 				td[len(td)-1] = h.Div(tableWindowContent.Sheet(), td[len(td)-1])
+			}
+			if nest != nil && ci == nest.column {
+				td = append(td[:content:content], nest.cell(ctx, o, item, td[content:]...))
 			}
 			if c.RowHeader {
 				tr = append(tr, h.Th(td...))

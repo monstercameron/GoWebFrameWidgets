@@ -2,7 +2,11 @@
 
 package widgets
 
-import "syscall/js"
+import (
+	"syscall/js"
+
+	"github.com/monstercameron/GoWebFrameWerks/h"
+)
 
 // focusHolder is the element that has the focus now.
 type focusHolder struct{ el js.Value }
@@ -23,4 +27,12 @@ func (f focusHolder) takeBack() {
 		return
 	}
 	f.el.Call("focus")
+}
+
+// focusInPlace focuses el and leaves every scroll position as it is, for a focus
+// that is given back rather than moved by the user.
+func focusInPlace(el *h.ElRef) {
+	if node, ok := el.JS(); ok {
+		node.Call("focus", map[string]any{"preventScroll": true})
+	}
 }

@@ -23,14 +23,16 @@ type DateRangePickerOpts struct {
 	Start            *rx.Signal[string] // the first day of the range; nil keeps it inside
 	End              *rx.Signal[string] // the last day; empty while only the first is chosen
 	Min, Max         string
-	MinDays, MaxDays int                               // inclusive calendar days; zero leaves the bound unset
-	Monday           bool                              // weeks start on Monday instead of Sunday
-	Off              func(date a11y.CalendarDate) bool // days that cannot be picked
-	ExcludeOffDays   bool                              // reject ranges crossing an Off day
-	OnInvalidRange   func(start, end string, reason RangeError)
-	RangeStyle       RangeStyle
-	NoClear          bool                    // leaves out the Clear button
-	OnChange         func(start, end string) // each time the range changes; end is empty until the second pick
+	MinDays, MaxDays int  // inclusive calendar days; zero leaves the bound unset
+	Monday           bool // weeks start on Monday instead of Sunday; WeekStart takes any day
+	// WeekStart is the first day of the week, such as time.Saturday. Nil follows Monday.
+	WeekStart      *time.Weekday
+	Off            func(date a11y.CalendarDate) bool // days that cannot be picked
+	ExcludeOffDays bool                              // reject ranges crossing an Off day
+	OnInvalidRange func(start, end string, reason RangeError)
+	RangeStyle     RangeStyle
+	NoClear        bool                    // leaves out the Clear button
+	OnChange       func(start, end string) // each time the range changes; end is empty until the second pick
 }
 
 // RangeError identifies why a proposed date range was rejected.
@@ -101,10 +103,7 @@ func dateRangePicker(ctx context.Context, o DateRangePickerOpts, announceComplet
 		}
 		return nil
 	}
-	first := time.Sunday
-	if o.Monday {
-		first = time.Monday
-	}
+	first := firstWeekday(o.WeekStart, o.Monday)
 	report := func() {
 		if o.OnChange != nil {
 			o.OnChange(start.Peek(), end.Peek())

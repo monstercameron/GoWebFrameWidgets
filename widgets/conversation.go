@@ -2,12 +2,12 @@ package widgets
 
 import (
 	"context"
-	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
@@ -59,54 +59,60 @@ type ConversationMessage struct {
 	Status      ConversationStatus
 	Attachments []ConversationAttachment
 	Error       kit.Text
+	Author      kit.Text    // who wrote it: shown over the message, and the name of its article; "You", "Assistant" or "System" by Role when unset
+	Note        kit.Text    // a quiet line under the message, such as the time or where it was worked out
+	Actions     []Action    // quiet buttons under the message; the zero Variant is kit.Ghost here
+	Menu        []MenuEntry // the rest of the commands, behind one button
 }
 
 // ConversationOpts configures a streaming transcript and composer.
 type ConversationOpts struct {
 	kit.Common
-	Label              kit.Text
-	Messages           rx.Getter[[]ConversationMessage]
-	Draft              *rx.Signal[string]
-	Attachments        rx.Getter[[]ConversationAttachment]
-	Following          *rx.Signal[bool] // nil follows new output until the reader moves away
-	Busy               rx.Getter[bool]
-	Error              kit.Text
-	Placeholder        kit.Text
-	SendLabel          kit.Text
-	CancelLabel        kit.Text
-	RetryLabel         kit.Text
-	LatestLabel        kit.Text
-	OnSend             func(text string, attachments []ConversationAttachment)
-	OnCancel           func()
+	Layout      ConversationLayout // ConversationPanel by default; ConversationPage is for a conversation that is the whole page
+	Label       kit.Text
+	Messages    rx.Getter[[]ConversationMessage]
+	Draft       *rx.Signal[string]
+	Attachments rx.Getter[[]ConversationAttachment]
+	Following   *rx.Signal[bool] // nil follows new output until the reader moves away
+	Busy        rx.Getter[bool]
+	Error       kit.Text
+	Placeholder kit.Text
+	SendLabel   kit.Text
+	CancelLabel kit.Text
+	RetryLabel  kit.Text
+	LatestLabel kit.Text
+	// EnterSends decides what Enter does in the draft; Shift+Enter always makes a
+	// new line, and Ctrl or Command with Enter always sends. Nil sends with a mouse
+	// and makes a new line on a touch screen, whose keyboard has no Shift+Enter.
+	EnterSends rx.Getter[bool]
+	// OnSubmit takes the message and reports whether it was accepted. When it
+	// returns false the draft stays. It is called in place of OnSend.
+	OnSubmit           func(text string, attachments []ConversationAttachment) bool
+	OnSend             func(text string, attachments []ConversationAttachment) // like OnSubmit, for a host that takes every message
+	OnCancel           func()                                                  // the Stop button, shown while Busy, or without Busy while a message streams
 	OnRetry            func(messageID string)
 	OnRemoveAttachment func(id string)
+	OnAction           func(messageID, actionID string) // a button or a menu entry of a message ran
 }
 
 var conversationStyles = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-fg)"))
+	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-fg)"),
+		css.AttrSel(`[data-conversation="page"]`, css.Decls("position: relative; box-sizing: border-box; gap: 0; min-height: var(--w-conversation-fill, var(--fw-size-viewport)); padding-block-end: var(--w-conversation-room, 0rem)")))
 }}
 
 var conversationTranscript = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-height: var(--fw-size-panel); overflow: auto; overscroll-behavior: contain; overflow-anchor: auto; padding: var(--fw-space-xs)"))
-}}
-
-var conversationMessage = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; align-self: flex-start; gap: var(--fw-space-xs); min-width: 0; max-width: 100%; padding: var(--fw-pad-control-md); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); overflow-wrap: anywhere"),
-		css.AttrSel(`[data-role="user"]`, css.Decls("align-self: flex-end; background: var(--fw-accent-tint)")),
-		css.AttrSel(`[data-role="system"]`, css.Decls("background: var(--fw-surface-alt)")))
-}}
-
-var conversationCopy = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0"))
-}}
-
-var conversationComposer = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0"))
+	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-height: var(--fw-size-panel); overflow: auto; overscroll-behavior: contain; overflow-anchor: auto; padding: var(--fw-space-xs)"),
+		css.AttrSel(`[data-conversation="page"]`, css.Decls("flex: 1 0 auto; max-height: none; overflow: visible; padding: var(--fw-space-sm) 0")),
+		ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")))
 }}
 
 // Conversation renders keyed messages, a draft composer and turn controls. The host owns
-// streaming, persistence, attachment bytes and rich-content sanitization.
+// streaming, persistence, attachment bytes and rich-content sanitization. A
+// conversation that is the whole page sets Layout to ConversationPage.
 func Conversation(ctx context.Context, o ConversationOpts) h.Node {
+	if ds.Dev {
+		warn("Conversation", o.Common, o.problems())
+	}
 	if o.Draft == nil {
 		o.Draft = rx.New("")
 	}
@@ -114,7 +120,19 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 	if following == nil {
 		following = rx.New(true)
 	}
-	transcriptRef := &h.ElRef{}
+	page := o.Layout == ConversationPage
+	layout := "panel"
+	if page {
+		layout = "page"
+	}
+	rootRef, transcriptRef, dockRef := &h.ElRef{}, &h.ElRef{}, &h.ElRef{}
+	toLatest := func() {
+		if page {
+			scrollPageToLatest(transcriptRef, dockRef)
+			return
+		}
+		scrollTranscript(transcriptRef)
+	}
 
 	lastCompleted := ""
 	announcement := rx.New("")
@@ -139,7 +157,7 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 		if len(out) > 0 && following.Get(t) {
 			rx.AfterCommit(ctx, func() {
 				if following.Peek() {
-					scrollTranscript(transcriptRef)
+					toLatest()
 				}
 			})
 		}
@@ -160,113 +178,54 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		label = o.AriaLabel
 	}
-	attrs := append([]h.Item(nil), o.Attrs...)
-	attrs = append(attrs, h.OnKeyDown(func(e h.Event) {
-		if !conversationShouldSend(e.Key(), e.ShiftKey(), e.IsComposing()) {
+	// A button that leaves hands its focus to the text field, or on a touch screen
+	// to the transcript: focusing the field would open the keyboard over the answer.
+	coarse := observers.MatchMedia(ctx, ds.Coarse)
+	fieldRef, latestRef := &h.ElRef{}, &h.ElRef{}
+	handOver := func(from *h.ElRef) {
+		if coarse(rx.Untracked()) {
+			passFocus(from, transcriptRef)
 			return
 		}
-		e.PreventDefault()
-		conversationSend(o)
-	}))
-	composer := []h.Item{conversationComposer.Sheet()}
-	composer = append(composer, kit.TextField(ctx, kit.TextFieldOpts{
-		Common: kit.Common{ID: o.ID, Size: o.Size, Disabled: o.Disabled, Mode: o.Mode, Description: o.Description, Attrs: attrs},
-		Label:  label, Value: o.Draft, Multiline: true, Rows: 3,
-		Placeholder: conversationText(ctx, o.Placeholder, "wg.conversation.placeholder"),
-	}))
-	composer = append(composer, h.ForSlice(func(t *rx.Track) []ConversationAttachment {
-		if o.Attachments == nil {
-			return nil
-		}
-		return o.Attachments(t)
-	}, func(a ConversationAttachment) string { return a.ID }, nil, func(rowCtx context.Context, item rx.Read[ConversationAttachment], _ rx.Read[int]) h.Node {
-		a := item.Get(rx.Untracked())
-		return conversationAttachment(rowCtx, a, o.OnRemoveAttachment)
-	}))
-	if !o.Error.Zero() {
-		composer = append(composer, h.P(ds.Status, h.Role("alert"), o.Error.Node(ctx)))
+		passFocus(from, fieldRef)
 	}
-	buttons := []h.Item{}
-	if o.OnCancel != nil {
-		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled}, Label: conversationText(ctx, o.CancelLabel, "wg.conversation.cancel"), Variant: kit.Secondary, OnClick: o.OnCancel}))
+	latestAttrs := []h.Item{conversationWhen.Sheet(), h.Ref(latestRef), h.BindBoolAttr("hidden", following.Get), feedback.Enter(o.Common, func(t *rx.Track) bool { return !following.Get(t) }, "rise")}
+	if page {
+		latestAttrs = append(latestAttrs, conversationFloating.Sheet())
 	}
-	buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{feedback.Change(o.Common, o.Busy, "scale")}}, Busy: o.Busy, Label: conversationText(ctx, o.SendLabel, "wg.conversation.send"), OnClick: func() { conversationSend(o) }}))
-	composer = append(composer, h.Div(append([]h.Item{ds.RowWrap}, buttons...)...))
-
-	latest := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Attrs: []h.Item{h.BindBoolAttr("hidden", following.Get), feedback.Enter(o.Common, func(t *rx.Track) bool { return !following.Get(t) }, "rise")}},
+	latest := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Attrs: latestAttrs},
 		Label: conversationText(ctx, o.LatestLabel, "wg.conversation.latest"), Variant: kit.Secondary,
-		OnClick: func() { following.Set(true) }})
-	transcript := h.Div(conversationTranscript.Sheet(), h.Ref(transcriptRef), h.Role("log"), h.Aria("label", label.Resolve(ctx)),
-		h.OnScroll(func(e h.Event) {
-			following.Set(transcriptAtEnd(transcriptRef, e.ScrollTop()))
-		}),
+		OnClick: func() {
+			handOver(latestRef)
+			following.Set(true)
+		}})
+	log := []h.Item{conversationTranscript.Sheet(), h.Data("conversation", layout), h.Ref(transcriptRef), h.Role("log"), label.Attr(ctx, "aria-label"),
 		h.Aria("live", "off"),
 		h.ForSlice(messages, func(msg ConversationMessage) string { return msg.ID }, func(ConversationMessage, ConversationMessage) bool { return false }, func(rowCtx context.Context, item rx.Read[ConversationMessage], _ rx.Read[int]) h.Node {
-			msg := item.Get(rx.Untracked())
-			items := []h.Item{conversationMessage.Sheet(), h.BindAttr("data-role", func(t *rx.Track) string { return string(item.Get(t).Role) }), h.Attr("data-message-id", msg.ID)}
-			if msg.Render != nil {
-				items = append(items, msg.Render(rowCtx))
-			} else {
-				items = append(items, h.Div(conversationCopy.Sheet(), h.Text(func(t *rx.Track) string { return item.Get(t).Content })))
-			}
-			items = append(items, h.If(func(t *rx.Track) bool { return item.Get(t).Status == ConversationFailed }, func(ctx context.Context) h.Node {
-				failed := item.Get(rx.Untracked())
-				alertItems := []h.Item{ds.Status, h.Role("alert"), h.Text(func(t *rx.Track) string { return item.Get(t).Error.Getter(ctx)(t) })}
-				if o.OnRetry != nil {
-					alertItems = append(alertItems, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size}, Label: conversationText(ctx, o.RetryLabel, "wg.conversation.retry"), Variant: kit.Ghost, OnClick: func() { o.OnRetry(failed.ID) }}))
-				}
-				return h.P(alertItems...)
-			}))
-			items = append(items, h.If(func(t *rx.Track) bool { return item.Get(t).Status == ConversationStreaming }, func(ctx context.Context) h.Node {
-				return h.Span(ds.Muted, conversationText(ctx, kit.Text{}, "wg.conversation.streaming").Node(ctx))
-			}))
-			items = append(items, h.If(func(t *rx.Track) bool { return item.Get(t).Status == ConversationCancelled }, func(ctx context.Context) h.Node {
-				return h.Span(ds.Muted, conversationText(ctx, kit.Text{}, "wg.conversation.cancelled").Node(ctx))
-			}))
-			items = append(items, h.ForSlice(func(t *rx.Track) []ConversationAttachment { return item.Get(t).Attachments },
-				func(a ConversationAttachment) string { return a.ID }, nil,
-				func(ctx context.Context, a rx.Read[ConversationAttachment], _ rx.Read[int]) h.Node {
-					return conversationAttachment(ctx, a.Get(rx.Untracked()), nil)
-				}))
-			return h.Article(items...)
+			return conversationRow(rowCtx, o, item)
 		}),
-	)
+	}
+	if page {
+		log = append(log, h.TabIndex(-1)) // takes the focus of a button that leaves, but scrolls with the page
+	} else {
+		log = append(log, h.TabIndex(0), h.OnScroll(func(e h.Event) {
+			following.Set(transcriptAtEnd(transcriptRef, e.ScrollTop()))
+		}))
+	}
 	announcementNode := h.Div(ds.SrOnly, h.Role("status"), h.Aria("live", "polite"), h.Text(announcement.Get))
-	return o.Themed(h.Div(append(o.MotionItems(), conversationStyles.Sheet(), transcript, latest, announcementNode,
-		h.Form(h.OnSubmit(func(e h.Event) { e.PreventDefault() }), h.Div(composer...)))...), true)
-}
-
-func conversationSend(o ConversationOpts) {
-	value := o.Draft.Peek()
-	if value == "" || o.OnSend == nil || o.Busy != nil && o.Busy(rx.Untracked()) {
-		return
+	form := conversationForm(ctx, o, label, coarse, fieldRef, handOver)
+	root := append(o.MotionItems(), conversationStyles.Sheet(), h.Data("conversation", layout), h.Ref(rootRef), h.Div(log...))
+	if page {
+		root = append(root, announcementNode,
+			h.Div(conversationDock.Sheet(), h.Ref(dockRef), h.Div(conversationFloat.Sheet(), latest), form),
+			h.OnMount(func(ctx context.Context, _ *h.ElRef) {
+				// The references inside are bound only once the whole tree is.
+				rx.AfterCommit(ctx, func() { followPage(ctx, rootRef, transcriptRef, dockRef, following) })
+			}))
+	} else {
+		root = append(root, latest, announcementNode, form)
 	}
-	o.OnSend(value, conversationAttachments(o.Attachments))
-	o.Draft.Set("")
-}
-
-func conversationShouldSend(key string, shift, composing bool) bool {
-	return key == "Enter" && !shift && !composing
-}
-
-func conversationAttachments(getter rx.Getter[[]ConversationAttachment]) []ConversationAttachment {
-	if getter == nil {
-		return nil
-	}
-	return getter(rx.Untracked())
-}
-
-func conversationAttachment(ctx context.Context, attachment ConversationAttachment, remove func(string)) h.Node {
-	items := []h.Item{h.Span(attachment.Name.Node(ctx))}
-	if !attachment.Size.Zero() {
-		items = append(items, attachment.Size.Node(ctx))
-	}
-	if remove != nil {
-		items = append(items, kit.Button(ctx, kit.ButtonOpts{Label: kit.Fn(func(t *rx.Track) string {
-			return strings.ReplaceAll(ConversationCatalog(i18n.Locale(ctx)(t))["wg.conversation.remove"], "{item}", attachment.Name.Resolve(ctx))
-		}), Variant: kit.Ghost, OnClick: func() { remove(attachment.ID) }}))
-	}
-	return h.Div(append([]h.Item{ds.RowWrap}, items...)...)
+	return o.Themed(h.Div(root...), true)
 }
 
 func conversationText(ctx context.Context, value kit.Text, key string) kit.Text {

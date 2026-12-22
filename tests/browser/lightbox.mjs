@@ -193,6 +193,8 @@ try {
     await check("the viewer passes accessibility rules with a picture open", async () => {
       await page.locator("#prose-link").click()
       await loaded(page, "/full/wide-a.svg")
+      // The viewer fades in: axe would read a colour halfway through.
+      await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== "running"))
       await page.addScriptTag({ content: axe })
       const failures = await page.evaluate(async () => {
         const result = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] } })

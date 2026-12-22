@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `ChangeReview`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -327,9 +327,57 @@ breakpoint, and `DimInDark` darkens a picture in dark mode through
 `--fw-filter-dim`. `Decorative` replaces an empty `Alt` for a picture that
 carries no meaning. The frame around the pictures takes `Motion` and `Attrs`.
 
+### Pictures from the person's own device
+
+A chosen, dropped or stored file has no address, so it has no `Src`. Show it
+with an `h.PreviewURL` instead. Browsers block such a picture under the default
+Content-Security-Policy, so pass `app.WithImagePreviews()` to the application's
+`Handler`, or add `img-src 'self' blob:` to a policy of your own.
+
+`kit.ImageOpts.Preview` takes the URL as a getter. While it is zero, on the
+server and until you have the file, the picture keeps its place. You own the
+URL: it is revoked when the scope it was made in ends. An effect gives each
+file its own scope:
+
+```go
+picture := rx.New(h.PreviewURL{})
+rx.Effect(ctx, func(ctx context.Context, t *rx.Track) {
+	var url h.PreviewURL
+	if f := file.Get(t); f != nil {
+		url = f.PreviewURL(ctx) // revoked when file changes or the page is left
+	}
+	picture.Set(url)
+})
+kit.Image(ctx, kit.ImageOpts{Preview: picture.Get, Alt: kit.Lit("Receipt"), Width: 1200, Height: 1600})
+```
+
+`LightboxImage.Load` and `GalleryImage.Load` fetch the full size when the viewer
+shows the picture or preloads it as a neighbour, never on the server:
+
+```go
+widgets.GalleryImage{
+	ThumbPreview: thumb.Get, // for the grid; its place is kept while it is zero
+	Load: func(ctx context.Context) (h.PreviewURL, error) {
+		receipt, err := store.Open(ctx, id) // an h.PreviewSource; may take a while
+		if err != nil {
+			return h.PreviewURL{}, err // the viewer says the picture could not be loaded
+		}
+		return h.NewPreviewURL(ctx, receipt), nil // the viewer revokes it
+	},
+	Alt: kit.Lit("Receipt from the station cafe"),
+}
+```
+
+Make the URL in the context `Load` is given. The viewer cancels that context and
+revokes the URL when the picture is neither shown nor a neighbour, or when the
+viewer has closed, and calls `Load` again when it needs the picture again. A
+picture that failed is tried again when the viewer comes back to it. A lightbox
+`Trigger` for such a picture is a button, because there is no file to link to.
+
 ## Typed forms
 
-Merge `widgets.Catalog` alongside `kit.Catalog` for widget text. Overlays
+Merge `widgets.Catalog` alongside `kit.Catalog` for widget text, and
+`widgets.Plurals` alongside `kit.Plurals` for its counts. Overlays
 render into an element with `id="modal-root"`, or at the end of the body.
 
 For an invoice editor, import `validate` and `rx` from GoWebFrameWerks. The save callback receives the record, and the numeric adapter keeps partial edits out of it.
@@ -525,6 +573,9 @@ Set `Index` and `Open` to hold the state in your own signals, or call
 report the picture and the open state. `widgets.ImageGallery` uses the same
 viewer for its grid, with `GalleryImage.Thumb` as the grid's own source.
 
+A picture without an address takes a `Load` instead of `Src`: see
+[Pictures from the person's own device](#pictures-from-the-persons-own-device).
+
 ## Boards and editors
 
 For a controlled `Board[T]`, pass `LanesFn: lanes.Get` and a stable `Key` that
@@ -582,8 +633,19 @@ container, or of the window, scrolls it by up to a quarter of
 `--fw-size-sortable-edge` in each frame. The controls are at least
 `--fw-touch-target` tall and wide, and wrap below the handle on a 320px screen.
 
-In `ExpressionEditor`, Ctrl+Space focuses a matching identifier and Enter
-completes it. Supply diagnostic ranges as UTF-8 byte offsets. The editor
+`ExpressionEditor` offers its variables in one listbox under the field. While
+a word is typed, the arrow keys highlight a match and Enter inserts it at the
+caret in place of the word; the field keeps the focus. With nothing highlighted
+Enter is a new line, and Escape gives the arrow keys back to the text.
+Ctrl+Space highlights the first match, and Tab moves to the list itself. A
+variable is inserted as `${id}`; for a language with plain names set
+`Token: func(v widgets.ExpressionIdentifier) string { return v.ID }`. For a
+long list set `MaxSuggestions`, which keeps the best matches and says how many
+more there are, and `SuggestEmpty` to a false value, which opens the list only
+while a word is typed. `IdentifiersFn` follows variables that change. Merge
+`widgets.Plurals` into the bundle for the translated counts.
+
+Supply diagnostic ranges as UTF-8 byte offsets. The editor
 converts them to browser selection offsets and restores selections on undo
 and redo. Set `Debounce` to delay `Preview(ctx, draft)`. Honor `ctx.Done()`
 during expensive work. Editing or unmounting cancels the request and late
@@ -591,7 +653,13 @@ results are discarded. The application owns evaluation.
 
 `NodeEditor` supports keyboard connections and an inspector for selecting
 nodes and removing edges. Save the graph with `NodeEditorRef.Snapshot()`
-and reopen it with `Restore`. For independent processing stages, give each
+and reopen it with `Restore`. `Lines: EditorLinesDrawn` draws the connections
+behind the nodes, for people who look; screen readers keep the inspector, which
+names each connection by its two nodes. `EditorNode.Detail` is a quiet second
+line under the label. `Compact`, an `rx.Getter[bool]`, shows one column in the
+order of the connections, with ports and moves on the selected node only: pass
+`observers.MatchMedia(ctx, ds.BelowMD)` for phones. A toolbar of your own binds
+its buttons to `NodeEditorRef.CanUndo` and `CanRedo`. For independent processing stages, give each
 `StatusPipeline` stage its own state and local retry action. If the
 group label becomes blank, the pipeline uses `Common.AriaLabel` and then
 the localized "Stage status". `Spinner` and `Skeleton` use the localized
@@ -599,7 +667,7 @@ the localized "Stage status". `Spinner` and `Skeleton` use the localized
 
 Show a graph that must not change with `NodeEditor` and `ReadOnly`, an
 `rx.Getter[bool]`. It keeps full contrast and still pans, zooms and selects
-nodes, but moving, connecting, removing and undo are refused, and the
+nodes, but moving, connecting, removing, undo and redo are refused, and the
 editing controls are not rendered. `Restore` still loads a graph. Use it when a flow branches. For a
 flow that does not branch, `FlowSteps` draws an ordered list top to bottom
 with a line between steps. Each step names its kind (start, action,
@@ -692,13 +760,54 @@ the price cell without rebuilding an unrelated status filter. Changing the
 query, sort or facet can still scan the full source. See the
 [10,000-bill benchmarks](measurement-matrix.md#keyed-table-updates).
 
+## Records that contain records
+
+`SubRows` gives a `DataTable` rows below its rows, to any depth. Each parent
+gets a button that shows them, and `ExpandedIDs` holds the keys of the open
+ones. `Key` must be unique over every level.
+
+```go
+expanded := rx.NewEqual([]string{"food"}, slices.Equal[[]string])
+table := widgets.DataTable(ctx, widgets.DataTableOpts[Category]{
+    Title: kit.Lit("Spending"), Rows: categories,
+    Key:     func(c Category) string { return c.ID },
+    SubRows: func(c Category) []Category { return c.Subcategories },
+    ExpandedIDs: expanded,
+    Columns: []widgets.Column[Category]{
+        {ID: "name", Title: kit.Lit("Category"), Value: categoryName, Cell: nameLinkAndNote},
+        {ID: "amount", Title: kit.Lit("Amount"), Value: amount, Numeric: true, Sortable: true},
+        {ID: "actions", Title: kit.Lit("Actions"), Cell: categoryMenu},
+    },
+})
+```
+
+- The button and the indent are in the column marked `RowHeader`, or else the
+  first. Its `Value` names the button, also when `Cell` draws the name.
+- Sorting orders the rows of each parent among themselves.
+- A search or filter keeps the rows above a match and shows them open while it
+  lasts, without a change to `ExpandedIDs`. A parent that matches the search
+  keeps the rows below it.
+- `PageSize` counts top-level rows. The line above the table counts the rows of
+  every level, and footers add up the top-level rows alone, since a parent's
+  amount usually includes the rows below it.
+- Each row is chosen by itself. "Select all" takes the rows that are drawn, and
+  a row stays chosen when its parent closes.
+- On phones a nested row is stacked like any other and indented as a whole.
+
+It is a plain table with `aria-expanded` buttons, not a `treegrid`: links, menus
+and buttons in the cells stay in the tab order and keep their own keys.
+
+For names without controls in a row, use `Tree`. Its nodes take a `Detail` line,
+read-only `Trailing` content such as an amount, and an `Href`, which makes the
+row a link. A link is followed and not selected.
+
 ## Totals beside each week
 
 `Calendar` takes `WeekContent` to draw a summary for each week, such as the
 money in and out that week. The grid gets an eighth column, headed by
 `WeekLabel`, and on phones each summary moves to a full-width line under its
 week. `WeekContent` gets the first date shown in its row, which follows
-`Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
+`WeekStart` or `Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
 End keys step over it. Without `WeekContent` the calendar is unchanged.
 `WeekContent` is built twice for each week, once for the column and once for
 the phone line, so its output must not use element IDs.
@@ -710,6 +819,44 @@ widgets.Calendar(ctx, widgets.CalendarOpts{
     WeekContent: func(ctx context.Context, first a11y.CalendarDate) h.Node { return weekNet(ctx, first) },
 })
 ```
+
+## The first day of the week
+
+`Calendar`, `DateRangePicker` and `PeriodPicker` start the week on Sunday.
+`Monday`, on the first two, starts it on Monday, and `WeekStart` on any day, for
+people whose week starts on Saturday or who choose the day themselves. It is a
+pointer because `time.Sunday` is zero.
+
+```go
+first := time.Saturday
+widgets.Calendar(ctx, widgets.CalendarOpts{Label: kit.Lit("Visit"), Popup: true, WeekStart: &first})
+```
+
+`kit.DateField` opens the browser's own calendar, whose first day follows the
+browser's language and cannot be set. Use `Calendar` with `Popup`, as above, where
+the application decides.
+
+## Day marks that follow the data
+
+`Calendar` reads `DayMeta` once, when it draws a month. When the numbers come
+from a query or change while the calendar is on screen, use `DayMetaFn`. It
+reads through a track, so the count and the accessible name of each day follow
+the data without drawing the calendar again, and the focus stays on the day or
+the month button. Give the calendar a `Month` signal and load the numbers for
+the month it holds.
+
+```go
+counts := rx.NewEqual(map[string]int{}, maps.Equal[map[string]int])
+widgets.Calendar(ctx, widgets.CalendarOpts{
+    Label: kit.Lit("To-dos"), Month: month,
+    DayMetaFn: func(t *rx.Track, day a11y.CalendarDate) widgets.CalendarDayMeta {
+        return widgets.CalendarDayMeta{Count: counts.Get(t)[day.ISO()]}
+    },
+})
+```
+
+`DayMetaFn` runs more than once for each day shown, so look the day up rather
+than compute it.
 
 ## Showing part of a list
 
@@ -759,6 +906,43 @@ the height of the row's text, at least `--fw-touch-target` under a coarse pointe
 and stops short of the row's actions and trailing controls. `MetadataTone` (or
 `MetadataToneFn`, for a keyed list) colours the metadata line and puts the tone's
 icon before it; the icon is drawn only, so the words must say what needs a look.
+
+## Linking to a section of an accordion
+
+Give each `Section` of an `Accordion` an ID. It is the element ID of the section's
+button, so it must be unique on the page, and a link to `#import` scrolls to the
+heading. A fragment link does not open the section. To open it too, pass an
+`AccordionRef` and call `Reveal`, for example with a query parameter:
+
+```go
+func Help(ctx context.Context, rc *router.Context) h.Node {
+    ref := &widgets.AccordionRef{}
+    ref.Reveal(rc.PeekQuery("open")) // /help?open=import
+    return h.Main(
+        widgets.Accordion(ctx, widgets.AccordionOpts{Sections: basics, Ref: ref}),
+        widgets.Accordion(ctx, widgets.AccordionOpts{Sections: files, Ref: ref}))
+}
+```
+
+`Reveal` opens the section, scrolls its heading to the top, clear of a bar as high as
+`NavBar`, and moves the focus to it. Before the page is rendered it waits for the
+accordion that has the ID, so the server's HTML has the section open already. The
+scroll is smooth, but not on a page that just appeared, with `MotionNone` or under
+reduced motion. An empty ID does nothing, and an ID that no section has is reported in
+development. Like any change by code, it does not call `OnChange`.
+
+`Expanded` and `OnChange` name the open sections by index. When the list of sections
+can change, use `ExpandedIDs` and `OnChangeIDs`, which name them by `Section.ID`. An ID
+in `ExpandedIDs` that no section has stays there, so a section that a filter takes out
+is open again when it comes back:
+
+```go
+open := kit.NewList("import")
+widgets.AccordionOpts{Sections: found, Multiple: true, ExpandedIDs: open}
+```
+
+A page whose sticky bar is higher than `NavBar` adds the difference with
+`scroll-padding-top` on its scroller.
 
 ## A folded filter bar
 
@@ -1093,6 +1277,34 @@ formatted values in the source buttons and announcing the staged count.
 Formatting leaves raw data available to the application. Remove sensitive
 data before passing records to the client if users must never see it.
 
+## Approving proposed changes
+
+Use `widgets.ChangeReview` when an assistant, an import or a rule proposes several
+changes and nothing competes per field. Each change shows its `Title`, an optional
+`Detail` and its `Fields`, with the value before and the value after. The arrow
+between them is drawn only: a screen reader hears "Before" and "After" when it
+reaches the checkbox, which the title names. Every change starts chosen, so
+leaving one out takes one press.
+
+```go
+excluded := rx.NewEqual([]string(nil), slices.Equal[[]string])
+widgets.ChangeReview(ctx, widgets.ChangeReviewOpts{
+    Common:   kit.Common{Disabled: saving.Get},
+    Changes:  proposed.Get,
+    Excluded: excluded,
+    OnApply:  func(ids []string) { /* make them, then take them out of proposed */ },
+    OnReject: func() { proposed.Set(nil) },
+})
+```
+
+`Excluded` holds the IDs left out. It may name changes that are no longer in the
+list: they do not count, and they stay excluded if they come back. Set `Problem`
+on a change that cannot be made any more, and say why in it; the change is shown
+without a checkbox and is never passed to `OnApply`. The apply button reads
+"Make 11 changes" in the plural forms of `widgets.Plurals`, or the words `Apply`
+returns, and is disabled when nothing is left. A pressed button that becomes
+disabled hands its focus to the group.
+
 ## Reviewing an import
 
 Use `widgets.ImportWizard` with a separate `ImportWizardState` for each
@@ -1148,6 +1360,11 @@ With `XScale: charts.XTime`, the tooltip, the announcement and the data table
 leave the time out when every point is at midnight UTC. `FormatXFull` sets how
 a time is written in those three places, while `FormatX` keeps the axis; with
 only `FormatX` set, it serves both.
+
+In a `Sankey`, `FormatValue` writes the amounts in the tooltip, the
+announcement and the data table, and `SankeyNode.Slot` (1 to 8) pins a node and
+the links that leave it to a palette colour. Give the node the slot its category
+has in the chart beside it, so the two agree.
 
 ## Code blocks
 
@@ -1221,6 +1438,31 @@ the tokens to the page.
 edge and is announced as marked, so it does not rely on colour. Lines whose
 text is all `inserted` or all `deleted` take the change backgrounds, as a diff
 lexer writes them.
+
+## A rail that follows data
+
+Pass `NavRailOpts.GroupsFn` instead of `Groups` when the destinations change
+while the app is open, such as pages that people make themselves:
+
+```go
+widgets.NavRail(ctx, widgets.NavRailOpts{
+	GroupsFn: func(t *rx.Track) []widgets.NavGroup {
+		own := widgets.NavGroup{ID: "own", Label: kit.Lit("Your pages")}
+		for _, p := range pages.Get(t) {
+			own.Items = append(own.Items, widgets.NavItem{ID: p.ID, Label: kit.Lit(p.Name), Icon: "◇", Href: "/pages/" + p.ID})
+		}
+		return []widgets.NavGroup{{ID: "main", Items: mainItems}, own}
+	},
+})
+```
+
+Items are kept by `ID`, which must be unique in the rail, and groups by
+`NavGroup.ID`. A change to some items leaves the focus and the rail's scroll
+position alone, also when the focused item itself moves, goes to another group
+or changes its `Href`. When the focused item is removed or disabled, the focus
+goes to the item after it, or else before it. A group without items is not
+drawn, so a list that has yet to load shows no empty heading. Return a new
+slice for each change; do not edit the last one in place.
 
 ## Drawn icons in a rail or bottom bar
 

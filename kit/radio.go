@@ -16,9 +16,9 @@ import (
 type RadioLayout int
 
 const (
-	RadioStack RadioLayout = iota
-	RadioInline
-	RadioCards
+	RadioStack  RadioLayout = iota // one option under the other, each Description below its label
+	RadioInline                    // options side by side, with no room for a Description
+	RadioCards                     // each option in a frame, with its Description below the label
 )
 
 // RadioGroupOpts parameterises RadioGroup.
@@ -62,6 +62,9 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 		o.OptionsFn = live.Get
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			options := live.Get(t)
+			if ds.Dev {
+				warn("RadioGroup", o.Common, o.Legend, unseenDescriptions(o.Layout, options))
+			}
 			if v := o.Value.Peek(); v != "" && !hasValue(options, v) {
 				o.Value.Set("")
 			}

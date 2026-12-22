@@ -118,13 +118,13 @@ func TestTouchDensityIsFingerSized(t *testing.T) {
 // The document reset is in the reset layer, so an application rule beats it.
 func TestGlobalsResetTheDocument(t *testing.T) {
 	out := css.RenderGlobalCSS(Globals())
-	for _, want := range []string{
-		"@layer fw-reset{body{margin:0}}",
-		"@layer fw-reset{img{max-inline-size:100%;block-size:auto}}",
-		"@layer fw-reset{:target{scroll-margin-top:var(--fw-size-bar)}}",
+	for _, want := range []struct{ layer, rule string }{
+		{"fw-reset", "body{margin:0}"},
+		{"fw-reset", "img{max-inline-size:100%;block-size:auto}"},
+		{"fw-reset", ":target{scroll-margin-top:var(--fw-size-bar)}"},
 	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("Globals() lacks %s", want)
+		if !layerContains(out, want.layer, want.rule) {
+			t.Errorf("Globals() lacks %s in layer %s", want.rule, want.layer)
 		}
 	}
 }
@@ -154,17 +154,42 @@ func TestSignalLeavesThePaletteRed(t *testing.T) {
 // data-theme alone (a control or a toast with its own mode) does not match.
 func TestGlobalsPaintTheCanvasOfEachMode(t *testing.T) {
 	out := css.RenderGlobalCSS(Globals())
-	for _, want := range []string{
-		"@layer fw-reset{:root{background:var(--w-canvas-bg, var(--fw-bg));color:var(--w-canvas-fg, var(--fw-fg));color-scheme:var(--w-canvas-color-scheme, var(--fw-color-scheme))}}",
-		`@layer fw-tokens{:root:has([data-page][data-theme="dark"]){--w-canvas-bg:#1F2427`,
-		`@layer fw-tokens{:root:has([data-page][data-theme="contrast"]){--w-canvas-bg:#000000`,
-		`@layer fw-tokens{:root:has([data-page][data-theme="light"]){--w-canvas-bg:#E8ECEA`,
+	for _, want := range []struct{ layer, rule string }{
+		{"fw-reset", ":root{background:var(--w-canvas-bg, var(--fw-bg));color:var(--w-canvas-fg, var(--fw-fg));color-scheme:var(--w-canvas-color-scheme, var(--fw-color-scheme))}"},
+		{"fw-tokens", `:root:has([data-page][data-theme="dark"]){--w-canvas-bg:#1F2427`},
+		{"fw-tokens", `:root:has([data-page][data-theme="contrast"]){--w-canvas-bg:#000000`},
+		{"fw-tokens", `:root:has([data-page][data-theme="light"]){--w-canvas-bg:#E8ECEA`},
 	} {
-		if !strings.Contains(out, want) {
-			t.Errorf("Globals() lacks %s", want)
+		if !layerContains(out, want.layer, want.rule) {
+			t.Errorf("Globals() lacks %s in layer %s", want.rule, want.layer)
 		}
 	}
 	if strings.Contains(out, "html:has") {
 		t.Error("Globals() still uses the html:has rule that base.css used to carry")
+	}
+}
+
+// layerContains reports whether a block of the layer holds rule. Frameworks
+// from v1.20.0 merge neighbouring blocks of one layer.
+func layerContains(out, layer, rule string) bool {
+	for {
+		_, rest, ok := strings.Cut(out, "@layer "+layer+"{")
+		if !ok {
+			return false
+		}
+		depth, end := 1, 0
+		for end < len(rest) && depth > 0 {
+			switch rest[end] {
+			case '{':
+				depth++
+			case '}':
+				depth--
+			}
+			end++
+		}
+		if strings.Contains(rest[:end], rule) {
+			return true
+		}
+		out = rest[end:]
 	}
 }

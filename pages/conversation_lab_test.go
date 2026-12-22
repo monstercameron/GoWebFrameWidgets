@@ -32,7 +32,7 @@ func TestConversationLabRendersPreview(t *testing.T) {
 }
 
 func TestConversationReferenceCoversOptions(t *testing.T) {
-	want := []string{"Label", "Messages", "Draft", "Attachments", "Following", "Busy", "Error", "Placeholder", "SendLabel", "CancelLabel", "RetryLabel", "LatestLabel", "OnSend", "OnCancel", "OnRetry", "OnRemoveAttachment"}
+	want := []string{"Layout", "Label", "Messages", "Draft", "Attachments", "Following", "Busy", "Error", "Placeholder", "SendLabel", "CancelLabel", "RetryLabel", "LatestLabel", "EnterSends", "OnSubmit", "OnSend", "OnCancel", "OnRetry", "OnRemoveAttachment", "OnAction"}
 	rows := conversationRows()
 	if len(rows) != len(want) {
 		t.Fatalf("got %d option rows, want %d", len(rows), len(want))

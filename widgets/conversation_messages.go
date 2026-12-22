@@ -12,6 +12,10 @@ func ConversationCatalog(locale string) map[string]string {
 	case "es":
 		return map[string]string{
 			"wg.conversation.label":       "Conversación",
+			"wg.conversation.assistant":   "Asistente",
+			"wg.conversation.more":        "Más acciones",
+			"wg.conversation.system":      "Sistema",
+			"wg.conversation.user":        "Tú",
 			"wg.conversation.cancel":      "Detener respuesta",
 			"wg.conversation.cancelled":   "Respuesta detenida",
 			"wg.conversation.latest":      "Ir al mensaje más reciente",
@@ -24,6 +28,10 @@ func ConversationCatalog(locale string) map[string]string {
 	case "ar":
 		return map[string]string{
 			"wg.conversation.label":       "محادثة",
+			"wg.conversation.assistant":   "المساعد",
+			"wg.conversation.more":        "إجراءات أخرى",
+			"wg.conversation.system":      "النظام",
+			"wg.conversation.user":        "أنت",
 			"wg.conversation.cancel":      "إيقاف الرد",
 			"wg.conversation.cancelled":   "تم إيقاف الرد",
 			"wg.conversation.latest":      "انتقل إلى أحدث رسالة",
@@ -36,6 +44,10 @@ func ConversationCatalog(locale string) map[string]string {
 	default:
 		return map[string]string{
 			"wg.conversation.label":       "Conversation",
+			"wg.conversation.assistant":   "Assistant",
+			"wg.conversation.more":        "More actions",
+			"wg.conversation.system":      "System",
+			"wg.conversation.user":        "You",
 			"wg.conversation.cancel":      "Stop response",
 			"wg.conversation.cancelled":   "Response stopped",
 			"wg.conversation.latest":      "Go to latest message",
