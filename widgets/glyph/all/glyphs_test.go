@@ -90,6 +90,14 @@ var table = []row{
 		[]string{"M10 13.5a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6", "M14 10.5a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"}},
 	{"bell", glyph.CatCommunication, false, false, "the bell swings, the clapper lags and the dot pops",
 		[]string{"M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0"}},
+	{"play", glyph.CatMedia, true, false, "nudges forward; Active turns it into pause",
+		[]string{"M8 5.5v13l10.5-6.5z", "M8.5 5.5v13", "M15.5 5.5v13"}},
+	{"volume", glyph.CatMedia, false, false, "the sound waves pulse out in turn",
+		[]string{"M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "M15.5 9a4 4 0 0 1 0 6", "M18.5 6.5a7.5 7.5 0 0 1 0 11"}},
+	{"note", glyph.CatMedia, false, false, "the note bobs and tilts as if sung",
+		[]string{"M9 18V5.5l10-2v12"}},
+	{"image", glyph.CatMedia, false, false, "the sun rises over the hills",
+		[]string{"M3.5 18l5.5-5.5 4 4 3-3 4.5 4.5"}},
 }
 
 var pathData = regexp.MustCompile(` d="([^"]*)"`)

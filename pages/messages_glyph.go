@@ -44,6 +44,10 @@ var glyphPageMessages = map[string]map[string]string{
 		"gl.special.send":         "the plane flies off and a new one glides in",
 		"gl.special.link":         "the links pull apart and snap back together",
 		"gl.special.bell":         "the bell swings, the clapper lags and the dot pops",
+		"gl.special.play":         "nudges forward; Active turns it into pause",
+		"gl.special.volume":       "the sound waves pulse out in turn",
+		"gl.special.note":         "the note bobs and tilts as if sung",
+		"gl.special.image":        "the sun rises over the hills",
 	},
 	"es": {
 		"gl.gallery":              "Todos los glifos por categoría",
@@ -86,6 +90,10 @@ var glyphPageMessages = map[string]map[string]string{
 		"gl.special.send":         "el avión sale volando y llega otro planeando",
 		"gl.special.link":         "los eslabones se separan y vuelven a unirse de golpe",
 		"gl.special.bell":         "la campana se balancea, el badajo se retrasa y el punto aparece",
+		"gl.special.play":         "avanza un poco; Active lo convierte en pausa",
+		"gl.special.volume":       "las ondas del sonido pulsan una tras otra",
+		"gl.special.note":         "la nota se mece e inclina como si cantara",
+		"gl.special.image":        "el sol sale sobre las colinas",
 	},
 	"ar": {
 		"gl.gallery":              "كل الرموز حسب الفئة",
@@ -128,5 +136,9 @@ var glyphPageMessages = map[string]map[string]string{
 		"gl.special.send":         "تطير الطائرة الورقية بعيدًا ويحل محلها أخرى تنزلق",
 		"gl.special.link":         "تنفصل الحلقات ثم تعود إلى التلاحم بقفزة",
 		"gl.special.bell":         "تتأرجح الجرس ويتأخر اللسان ثم تظهر النقطة",
+		"gl.special.play":         "يتقدم قليلًا؛ وتحوّله الحالة النشطة إلى إيقاف مؤقت",
+		"gl.special.volume":       "تنبض موجات الصوت واحدة تلو الأخرى",
+		"gl.special.note":         "تتمايل النوتة وتميل كأنها تغني",
+		"gl.special.image":        "تشرق الشمس فوق التلال",
 	},
 }
