@@ -981,6 +981,14 @@ charts.Line(ctx, charts.LineOpts{
 })
 ```
 
+`Line` and `Area` can name each line at its end instead of in a legend: set
+`Legend: charts.LegendInline` and each label shows the series' name and the
+`FormatY` value of its last point that is not missing. The plot keeps room for
+the labels (on the left in right-to-left locales), labels that would overlap are
+moved apart, and the legend above the plot returns where the labels do not fit
+or when there are more than four series. Series cannot be hidden while the
+labels show. Other charts treat `LegendInline` as `LegendAuto`.
+
 With `XScale: charts.XTime`, the tooltip, the announcement and the data table
 leave the time out when every point is at midnight UTC. `FormatXFull` sets how
 a time is written in those three places, while `FormatX` keeps the axis; with

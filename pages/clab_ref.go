@@ -9,7 +9,7 @@ func r(name, typ, def, doc, key string) refRow { return refRow{name, typ, def, d
 
 var (
 	rTitle    = r("Title", "kit.Text", "none", "The chart's visible and accessible name. Without it the name is 'Untitled chart'.", "title")
-	rLegend   = r("Legend", "charts.LegendPos", "LegendAuto", "LegendAuto (shown for two or more series), LegendNone, LegendTop or LegendBottom. A legend button hides or shows its series.", "legend")
+	rLegend   = r("Legend", "charts.LegendPos", "LegendAuto", "LegendAuto (shown for two or more series), LegendNone, LegendTop, LegendBottom or, for Line and Area, LegendInline. A legend button hides or shows its series. LegendInline names each line at its end with the FormatY value of its last point, falls back to LegendTop where the labels do not fit or with more than four series, and cannot hide series. Other charts treat it as LegendAuto.", "legend")
 	rToggle   = r("DataToggle", "bool", "false", "Offers a 'Show data' switch for the data table. The table is always in the page for assistive technology.", "dataToggle")
 	rActive   = r("OnActive", "func(charts.Active)", "nil", "Inspection changed. Active includes stable Key and SeriesKey when supplied; this callback never opens a record set.", "onActive")
 	rActivate = r("OnActivate", "func(charts.Active)", "nil", "A deliberate Enter, click, touch or data-table activation. Unlike OnActive, it never fires while arrow keys inspect points.", "onActivate")

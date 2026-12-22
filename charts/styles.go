@@ -110,6 +110,9 @@ var (
 		return css.Style(css.Decls("stroke: var(--fw-chart-ref); stroke-width: var(--fw-border-width-strong); stroke-dasharray: var(--fw-chart-ref-dash); fill: none"))
 	}}
 	chBand  = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("fill: var(--fw-chart-band); stroke: none")) }}
+	chEndTx = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("fill: var(--fw-fg); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-medium)"))
+	}}
 	chRefTx = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("fill: var(--fw-fg-soft); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-medium)"))
 	}}

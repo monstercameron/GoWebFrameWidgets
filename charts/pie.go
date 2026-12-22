@@ -52,7 +52,7 @@ func Pie(ctx context.Context, o PieOpts) h.Node {
 // legendOr shows the legend of a chart whose entries are its slices or stages
 // even when there is only one.
 func legendOr(l LegendPos) LegendPos {
-	if l == LegendAuto {
+	if l == LegendAuto || l == LegendInline {
 		return LegendBottom
 	}
 	return l

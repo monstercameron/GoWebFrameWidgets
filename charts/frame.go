@@ -23,6 +23,7 @@ type frameSpec struct {
 	c          kit.Common
 	title      kit.Text
 	legend     LegendPos
+	inline     bool // the chart labels its own lines, so LegendInline applies
 	toggle     bool // offer the "Show data" switch
 	compact    bool // a sparkline: no caption, legend or switch
 	boxy       bool // legend swatches are filled boxes, not lines
@@ -59,6 +60,9 @@ type frame struct {
 // render builds the figure: caption, legend, the plot and its keyboard model,
 // the live region and the data table.
 func render(ctx context.Context, sp frameSpec) h.Node {
+	if sp.legend == LegendInline && !sp.inline {
+		sp.legend = LegendAuto
+	}
 	f := &frame{sp: sp, id: sp.c.ElementID(ctx, "chart"),
 		hidden: rx.NewEqual([]bool(nil), slices.Equal[[]bool]), act: rx.New(pos{}), open: rx.New(false), slots: new(slotter)}
 	w := mt.widthD

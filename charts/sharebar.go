@@ -105,7 +105,10 @@ func (o ShareBarOpts) problems() []string {
 	if o.Label.Zero() && o.AriaLabel.Zero() {
 		p = append(p, "has no accessible name; set Label or AriaLabel")
 	}
-	return append(p, unknownEnum("Legend", int(o.Legend), int(LegendBottom))...)
+	if o.Legend == LegendInline {
+		p = append(p, "Legend LegendInline labels the lines of Line and Area; this chart treats it as LegendAuto")
+	}
+	return append(p, unknownEnum("Legend", int(o.Legend), int(LegendInline))...)
 }
 
 // body draws the strip and the list for one build of the data.

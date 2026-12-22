@@ -1,6 +1,11 @@
 package pages
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
 
 func TestXYFeatureLabDataFollowsTimeScaleAndWeights(t *testing.T) {
 	linear := seriesPreset("weekly", false)
@@ -36,5 +41,17 @@ func TestXYLabsOfferFullTimeFormat(t *testing.T) {
 		if int64(p.X)%86400 != 0 {
 			t.Errorf("monthly time point %v is not at midnight UTC", p.X)
 		}
+	}
+}
+
+func TestXYLabsOfferInlineLegendForLineAndAreaOnly(t *testing.T) {
+	inline := func(l *lab) bool {
+		return slices.ContainsFunc(l.byKey["legend"].opts, func(o kit.Option) bool { return o.Value == "inline" })
+	}
+	if !inline(lineLab()) || !inline(areaLab()) {
+		t.Error("the line and area labs lack the inline legend choice")
+	}
+	if inline(scatterLab()) {
+		t.Error("the scatter lab offers an inline legend, which Scatter does not draw")
 	}
 }

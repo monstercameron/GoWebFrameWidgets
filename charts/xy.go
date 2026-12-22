@@ -46,6 +46,7 @@ type xyChart struct {
 	annotations  []Annotation
 	fmtX, fmtY   func(float64) string
 	fmtXFull     func(float64) string
+	inline       bool // LegendInline: label each line at its end where it fits
 }
 
 // indexedPoint keeps OnActive tied to the source after filtering and sorting.
@@ -256,6 +257,20 @@ func (x *xyChart) build(e *env) *model {
 	}
 	c.margins(labels, e.tx(x.yTitle), e.tx(x.xTitle), m.h)
 	sy := linear{nlo, nhi, c.b, c.t}
+	// Inline labels keep room at the end of the lines. They need every series
+	// shown, because without a legend nothing could bring one back.
+	var ends []endLabel
+	if x.inline && !slices.Contains(e.hidden, true) {
+		ends = endLabels(m.legend, all, visible, yAt, fy, sy)
+		if room, ok := inlineRoom(ends, e.w, c.b-c.t); ok {
+			m.inline = true
+			if e.rtl {
+				c.l += room
+			} else {
+				c.r -= room
+			}
+		}
+	}
 
 	xCount := max(2, int((c.r-c.l)/mt.tickX))
 	var xTicks []float64
@@ -384,6 +399,9 @@ func (x *xyChart) build(e *env) *model {
 			row = append(row, cell{x: px[j].x, y: sy.at(y), head: head, line: name + ": " + val, say: e.say(head, name, val), series: i, index: p.index, seriesKey: data[i].Key, valid: true, val: p.Y, xval: p.X, weight: weight, hasWeight: hasWeight})
 		}
 		m.grid = append(m.grid, row)
+	}
+	if m.inline {
+		c.add(inlineNodes(c, ends)...)
 	}
 	m.body = c.body
 	if x.kind == xyScatter && weights != nil {
@@ -709,6 +727,7 @@ func xyRender(ctx context.Context, c kit.Common, title kit.Text, legend LegendPo
 	if x.series == nil {
 		x.series = rx.Const[[]Series](nil)
 	}
-	return render(ctx, frameSpec{kind: x.kind.name(), c: c, title: title, legend: legend, toggle: toggle, boxy: x.kind == xyArea,
+	x.inline = legend == LegendInline && x.kind != xyScatter
+	return render(ctx, frameSpec{kind: x.kind.name(), c: c, title: title, legend: legend, inline: x.inline, toggle: toggle, boxy: x.kind == xyArea,
 		build: x.build, onActive: onActive, onToggle: onToggle, onPoint: x.onPoint})
 }

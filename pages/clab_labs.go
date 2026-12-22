@@ -72,9 +72,19 @@ func legendParam() *param {
 	return cChoice("legend", "Legend", "auto", "auto", "none", "top", "bottom")
 }
 
-var legends = map[string]charts.LegendPos{"auto": charts.LegendAuto, "none": charts.LegendNone, "top": charts.LegendTop, "bottom": charts.LegendBottom}
+// inlineLegend lets a lab offer LegendInline, which only Line and Area draw.
+func inlineLegend(p []*param) []*param {
+	for i, q := range p {
+		if q.key == "legend" {
+			p[i] = cChoice("legend", "Legend", "auto", "auto", "none", "top", "bottom", "inline")
+		}
+	}
+	return p
+}
 
-var legendCode = map[string]string{"none": "charts.LegendNone", "top": "charts.LegendTop", "bottom": "charts.LegendBottom"}
+var legends = map[string]charts.LegendPos{"auto": charts.LegendAuto, "none": charts.LegendNone, "top": charts.LegendTop, "bottom": charts.LegendBottom, "inline": charts.LegendInline}
+
+var legendCode = map[string]string{"none": "charts.LegendNone", "top": "charts.LegendTop", "bottom": "charts.LegendBottom", "inline": "charts.LegendInline"}
 
 // txt is a kit.Text field that is unset while empty.
 func (l *lab) txt(key string) kit.Text {
@@ -233,12 +243,12 @@ func xyParams(first ...*param) []*param {
 }
 
 func lineLab() *lab {
-	return newLab("line", "Line", chartEvents(xyParams(
+	return newLab("line", "Line", chartEvents(inlineLegend(xyParams(
 		cData("series", "Series", "weekly", seriesPresets),
 		cChoice("curve", "Curve", "linear", "linear", "smooth", "step"),
 		cChoice("gaps", "Gaps", "connect", "connect", "break"),
 		cChoice("styles", "Styles", "default", "default", "contrast"),
-		cFlag("markers", "Markers", false)), "OnActive", "OnToggle"),
+		cFlag("markers", "Markers", false))), "OnActive", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := charts.LineOpts{Common: cdemo(l), Title: l.txt("title"), Series: seriesGetter(l, seriesPreset), XTitle: l.txt("xTitle"), YTitle: l.txt("yTitle"),
 				XScale: map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")], Curve: curves[l.s("curve")], Markers: l.b("markers"),
@@ -308,14 +318,14 @@ func xyEvents(g *csrc) {
 // ---- Area ------------------------------------------------------------------------
 
 func areaLab() *lab {
-	return newLab("area", "Area", chartEvents(xyParams(
+	return newLab("area", "Area", chartEvents(inlineLegend(xyParams(
 		cData("series", "Series", "weekly", seriesPresets),
 		cChoice("curve", "Curve", "smooth", "linear", "smooth", "step"),
 		cFlag("stacked", "Stacked", false),
 		cChoice("stackAlignment", "StackAlignment", "strict", "strict", "union"),
 		cFlag("normalize", "Normalize", false),
 		cChoice("fill", "Fill", "standard", "subtle", "standard", "strong"),
-		cFlag("markers", "Markers", false)), "OnActive", "OnToggle"),
+		cFlag("markers", "Markers", false))), "OnActive", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := charts.AreaOpts{Common: cdemo(l), Title: l.txt("title"), Series: seriesGetter(l, seriesPreset), XTitle: l.txt("xTitle"), YTitle: l.txt("yTitle"),
 				XScale: map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")], Curve: curves[l.s("curve")], Stacked: l.b("stacked"), Markers: l.b("markers"),
