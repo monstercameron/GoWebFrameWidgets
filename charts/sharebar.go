@@ -307,7 +307,7 @@ var (
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: break-word; font-size: var(--fw-text-sm); font-variant-numeric: tabular-nums; color: var(--fw-fg)"))
 	}}
 	chShareSwatch = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("flex: none; width: var(--fw-space-sm); height: var(--fw-space-sm); border-radius: var(--fw-radius-sm); background: var(--s)"))
+		return css.Style(css.Decls("display: inline-block; flex: none; width: var(--fw-space-sm); height: var(--fw-space-sm); border-radius: var(--fw-radius-sm); background: var(--s)"))
 	}}
 	chShareEmpty = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("margin: 0; color: var(--fw-muted); font-size: var(--fw-text-md)"))

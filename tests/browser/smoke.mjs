@@ -1133,6 +1133,8 @@ async function touchExamples() {
       await page.keyboard.press("Escape")
       await $("#demo-treeselect-panel").waitFor({state:"hidden"})
     } else {
+      const swatches = await $("#demo-sharebar li [data-series], #demo-sharebar li [aria-hidden='true'] > *").evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return Math.min(r.width, r.height) }))
+      assert.ok(swatches.length >= 4 && swatches.every(size => size >= 4), `the ShareBar legend swatches are ${swatches}`)
       for (const id of ["bar", "pie", "combo", "waterfall", "sankey"]) {
         const plot = $("#demo-" + id + "-plot")
         const events = $("#clear-" + id).locator("xpath=../..").locator("pre")
