@@ -76,7 +76,12 @@ var (
 	RowWrap    = css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)"))
 	RowBetween = css.Style(RowWrap, css.Decls("justify-content: space-between"))
 	RuleTop    = css.Style(css.Decls("border-top: var(--fw-border-width) solid var(--fw-fg)"))
-	SrOnly     = css.Style(css.Decls("position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0"))
+	// SrOnly hides text from sight and keeps it for screen readers. Mind the
+	// accessible name: in a grid or flex row, a visible child and a hidden one
+	// may be joined with no space, so "CashFlux" and a hidden "4,149 commits"
+	// read as "CashFlux4,149 commits". Start the hidden text with its own
+	// separator (a space or a comma), or describe the element with kit.Description.
+	SrOnly = css.Style(css.Decls("position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0"))
 )
 
 // Coarse matches touch screens, which get larger targets.

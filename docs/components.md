@@ -45,6 +45,21 @@ Most components share these conventions.
 - A link has one `Href`. Paths inside the app navigate without a reload.
 - `OnChange` reports the new value and `OnSelect` the selected ids.
 
+## Accessible descriptions
+
+When a screen reader should hear more than the visible label, use
+`kit.Description`. It returns the hidden text and the `aria-describedby`
+attribute for the element. Place the text beside the element, not inside it,
+since text inside a button or link becomes part of its name.
+
+```go
+note, by := kit.Description(ctx, "repo-desc", kit.Lit("4,149 commits"))
+return h.Div(
+	kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Attrs: []h.Item{by}}, Label: kit.Lit("CashFlux")}),
+	note,
+)
+```
+
 ## Themes and languages
 
 - `ds.Globals()` includes a CSS reset and puts the tokens on `:root`. Set
