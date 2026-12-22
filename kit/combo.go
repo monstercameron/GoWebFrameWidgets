@@ -24,7 +24,9 @@ import (
 type comboList struct {
 	common        Common
 	cb            *a11y.Combobox
-	field         h.ElRef // the box the popup hangs from
+	field         h.ElRef  // the text input, and the box the popup hangs from unless box is set
+	box           *h.ElRef // the frame whose edges the popup takes, when the input is only a part of it
+	under         *h.ElRef // what the popup opens below or above, when that is more than box
 	popup         h.ElRef
 	multi         bool
 	noResults     Text
@@ -36,6 +38,8 @@ type comboList struct {
 	optionLabel   func(Option) string
 	optionContent func(context.Context, Option) h.Node
 	retry         func()
+	// moves reads whatever resizes the box while the popup is open.
+	moves func(*rx.Track)
 }
 
 // newComboOptions turns kit options into the a11y model's options, in the
@@ -150,13 +154,33 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 			cb.ActiveIndexSignal().Set(-1)
 		}
 	})
-	place := a11y.PositionOverlay(ctx, &l.field, &l.popup, a11y.PositionOptions{Placement: a11y.BottomStart, Offset: ds.Pixels("--fw-space-2xs"), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true})
+	hang := func(anchor *h.ElRef) *a11y.PositionedOverlay {
+		return a11y.PositionOverlay(ctx, anchor, &l.popup, a11y.PositionOptions{Placement: a11y.BottomStart, Offset: ds.Pixels("--fw-space-2xs"), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true})
+	}
+	box := &l.field
+	if l.box != nil {
+		box = l.box
+	}
+	across := hang(box)
+	down := across
+	if l.under != nil {
+		down = hang(l.under)
+	}
+	place := func() {
+		across.Update()
+		if down != across {
+			down.Update()
+		}
+	}
 	// Typing changes the popup's height, and the arrow keys can leave the
 	// highlighted option outside its scroll box.
 	follow := func(run func()) { rx.After(ctx, 0, run) }
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		cb.Filtered(t)
-		follow(place.Update)
+		if l.moves != nil {
+			l.moves(t)
+		}
+		follow(place)
 	})
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		if i := cb.ActiveIndex(t); i >= 0 {
@@ -215,16 +239,16 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 		tr = anim.Transition{}
 	}
 	list := anim.Presence(cb.OpenSignal().Get, tr, func(_ context.Context, phase rx.Read[anim.Phase]) h.Node {
-		items := []h.Item{cMenuPanel.Sheet(), cb.Listbox(), h.Ref(&l.popup), css.BindPx("--c-pop-x", place.X), css.BindPx("--c-pop-y", place.Y), css.BindPx("--c-pop-w", width.Get),
+		items := []h.Item{cMenuPanel.Sheet(), cb.Listbox(), h.Ref(&l.popup), css.BindPx("--c-pop-x", across.X), css.BindPx("--c-pop-y", down.Y), css.BindPx("--c-pop-w", width.Get),
 			// A press in the list must not move focus, or the field would close it
 			// before the click lands.
 			h.On("mousedown", func(h.Event) {}, h.Prevent()),
 			h.OnMount(func(mountCtx context.Context, _ *h.ElRef) {
-				width.Set(l.field.BoundingRect().Width)
-				place.Update()
+				width.Set(box.BoundingRect().Width)
+				place()
 				rx.WatchSync(mountCtx, func(t *rx.Track) {
 					if phase.Get(t) == anim.PhaseEntered {
-						place.Update()
+						place()
 					}
 				})
 			})}

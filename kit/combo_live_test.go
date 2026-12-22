@@ -80,6 +80,25 @@ func TestMultiSelectBatchSelectionHonoursDisabledAndMax(t *testing.T) {
 	}
 }
 
+func TestMultiSelectNoBatchLeavesOutTheActions(t *testing.T) {
+	for _, noBatch := range []bool{false, true} {
+		dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+			return MultiSelect(ctx, MultiSelectOpts{Label: Lit("Tags"), Values: NewList("a"), Options: []Option{{Value: "a", Label: Lit("Alpha")}}, NoBatch: noBatch})
+		})
+		names := make([]string, 0, 3)
+		for _, b := range dom.QueryAll("button") {
+			names = append(names, b.Text())
+		}
+		want := []string{"\u00d7", "Select visible", "Clear all"}
+		if noBatch {
+			want = want[:1]
+		}
+		if !slices.Equal(names, want) {
+			t.Errorf("NoBatch %v: got buttons %q, want %q", noBatch, names, want)
+		}
+	}
+}
+
 func TestMultiSelectRefreshRetainsAndRemovesHiddenValues(t *testing.T) {
 	rows := rx.NewEqual([]Option{{Value: "old", Label: Lit("Old choice")}}, nil)
 	values := NewList("old")

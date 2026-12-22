@@ -429,7 +429,10 @@ when the server already filters. Loading or failed results cannot be selected.
 `AllowCustom` still accepts typed text on Enter or blur. Escape restores the
 committed choice. In `MultiSelect`, the query stays visible when you tab to
 **Select visible**. That action adds enabled matches in order up to `Max` and
-calls `OnChange` once if the selection changes.
+calls `OnChange` once if the selection changes. **Select visible** and
+**Clear all** stand beside the box and move below it when the container, not
+the window, is too narrow for both. Set `NoBatch: true` to leave them out when
+the list is short.
 
 `DateField` treats a local date and time as wall-clock text. For time and
 local datetime inputs, `Step` is in seconds and defaults to one minute.

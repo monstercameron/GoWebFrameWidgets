@@ -424,6 +424,7 @@ var controlRef = map[string][]refRow{
 		{"DropMissing", "bool", "false", "Remove selections missing from a successful refresh. Loading and failed requests keep them. By default Backspace can still remove hidden choices.", ""},
 		{"Filter", "bool", "false", "Set when OptionsFn already returns query-filtered results.", ""},
 		{"ChipLimit", "int", "0 (all)", "Number of chips shown before expansion. Expand the remainder to remove individual selections.", ""},
+		{"NoBatch", "bool", "false", "Leaves out the Select visible and Clear all buttons, for a short list. Otherwise they stand beside the box, or below it in a narrow container.", ""},
 		{"Placeholder", "kit.Text", "none", "Hint shown while nothing is chosen.", ""},
 		{"Max", "int", "0 (no limit)", "Most values that can be chosen; reaching it is announced.", ""},
 		{"Required", "bool", "false", "Adds aria-required and a visible marker.", ""},

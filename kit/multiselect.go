@@ -43,6 +43,9 @@ type MultiSelectOpts struct {
 	Error       Text
 	NoResults   Text           // shown when nothing matches; default "No matches"
 	OnChange    func([]string) // a value was added or removed
+	// NoBatch leaves out the Select visible and Clear all buttons, which a short
+	// list does not need.
+	NoBatch bool
 }
 
 // MultiSelect renders the chosen values as removable chips in front of a
@@ -50,7 +53,9 @@ type MultiSelectOpts struct {
 // leaves the list open, Backspace in an empty field removes the last chip, and
 // each change is announced politely. Select visible adds matching enabled options
 // in source order, up to Max, and reports the batch with one OnChange call.
-// The filter stays in the field when focus moves to the batch actions.
+// The filter stays in the field when focus moves to the batch actions. The
+// actions stand beside the box, or below it when their container is too narrow
+// for both; NoBatch leaves them out.
 func MultiSelect(ctx context.Context, o MultiSelectOpts) h.Node {
 	o.Values = listSignal(o.Values)
 	state := multiState{expanded: rx.New(false), status: rx.New("")}
@@ -205,7 +210,12 @@ func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, state *mult
 		}
 		return set
 	})
-	list := &comboList{common: o.Common, cb: cb, multi: true, noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options,
+	// The popup takes the edges of the box, not of the input behind the chips. It
+	// opens past the batch actions, so they can be reached while it is open.
+	var frame, whole h.ElRef
+	list := &comboList{common: o.Common, cb: cb, multi: true, box: &frame, under: &whole,
+		moves:     func(t *rx.Track) { o.Values.Get(t) },
+		noResults: o.NoResults, loading: o.Loading, loadError: o.LoadError, loadErrorText: o.LoadErrorText, options: options,
 		retry:  func() { emit(o.OnInput, cb.QuerySignal().Peek()) },
 		chosen: func(t *rx.Track, v string) bool { return selected.Get(t)[v] }}
 	query := cb.QuerySignal()
@@ -296,7 +306,7 @@ func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, state *mult
 			status.Set(Msg("kit.addedcount", i18n.Int("count", len(next)-len(cur))).Resolve(ctx))
 		}
 	}
-	box := h.Div(cMultiBox.Sheet(), h.Role("presentation"), h.On("click", func(h.Event) { list.field.Focus() }), chips,
+	box := h.Div(cMultiBox.Sheet(), h.Ref(&frame), h.Role("presentation"), h.On("click", func(h.Event) { list.field.Focus() }), chips,
 		h.If(func(t *rx.Track) bool { return o.ChipLimit > 0 && len(o.Values.Get(t)) > o.ChipLimit }, func(context.Context) h.Node {
 			label := Fn(func(t *rx.Track) string {
 				if expanded.Get(t) {
@@ -306,19 +316,28 @@ func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, state *mult
 			})
 			return Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: locked, Attrs: []h.Item{h.BindAttr("aria-expanded", boolStr(expanded.Get))}}, Label: label, Variant: Ghost, OnClick: func() { expanded.Set(!expanded.Peek()) }})
 		}), h.Input(in...))
-	actions := h.Div(ds.RowWrap, Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: batchDisabled}, Label: Msg("kit.selectvisible"), Variant: Ghost, OnClick: batch}),
-		Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: func(t *rx.Track) bool { return len(o.Values.Get(t)) == 0 || locked(t) }}, Label: Msg("kit.clearall"), Variant: Ghost, OnClick: func() {
-			if len(o.Values.Peek()) > 0 {
-				set([]string{})
-				status.Set(Msg("kit.cleared").Resolve(ctx))
-			}
-		}}))
-	return h.Div(cWrapRel.Sheet(), box, actions, list.panel(ctx, opts), h.Div(ds.SrOnly, h.Aria("live", "polite"), h.Text(status.Get)))
+	wrap := []h.Item{cWrapRel.Sheet(), cMultiWrap.Sheet(), h.Ref(&whole), box}
+	if !o.NoBatch {
+		wrap = append(wrap, h.Div(ds.RowWrap, Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: batchDisabled}, Label: Msg("kit.selectvisible"), Variant: Ghost, OnClick: batch}),
+			Button(ctx, ButtonOpts{Common: Common{Size: SizeSm, Disabled: func(t *rx.Track) bool { return len(o.Values.Get(t)) == 0 || locked(t) }}, Label: Msg("kit.clearall"), Variant: Ghost, OnClick: func() {
+				if len(o.Values.Peek()) > 0 {
+					set([]string{})
+					status.Set(Msg("kit.cleared").Resolve(ctx))
+				}
+			}})))
+	}
+	return h.Div(append(wrap, list.panel(ctx, opts), h.Div(ds.SrOnly, h.Aria("live", "polite"), h.Text(status.Get)))...)
 }
 
 var (
+	// The actions wrap below the box when it would get less than its flex basis
+	// beside them. Wrapping follows the container without a container query, whose
+	// size containment would collapse the control in a parent that fits its content.
+	cMultiWrap = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("flex-wrap: wrap; row-gap: var(--fw-space-2xs)"))
+	}}
 	cMultiBox = ds.Lazy{Build: func() css.Sheet {
-		return SizedSheet(css.Decls("flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text"),
+		return SizedSheet(css.Decls("flex: 1 1 var(--fw-size-col-form); display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: text"),
 			motion(css.Transition("var(--fw-transition-focus)")),
 			css.FocusWithin(css.Decls("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")))
 	}}
