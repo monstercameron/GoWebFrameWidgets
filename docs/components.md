@@ -748,6 +748,39 @@ widgets.RecordList(ctx, widgets.RecordListOpts[Account]{
 })
 ```
 
+## A folded filter bar
+
+`FilterBarFolded` keeps the search field next to one button and folds the
+facets into a drawer. The button is named with the count of facets that are
+on, as in "Filters, 2 on", in `en`, `es` and `ar`. The search applies on its
+own, as it does in the inline bar, and never applies or drops what is waiting
+in the drawer. The facets keep a draft until Apply; set `Live` to apply each
+change at once and drop the Apply and Cancel buttons.
+
+A facet takes several values unless `Single` is set. `Control` chooses how it
+is edited: buttons (the default), `FacetSelect` or `FacetCombobox`. A facet
+that takes several values shows chips with type-ahead, and a `Single` one shows
+a select with a button to go back to no value. The query-string encoding does
+not depend on the control.
+
+```go
+widgets.FilterBar(ctx, widgets.FilterBarOpts{
+    State: state, Preset: widgets.FilterBarFolded,
+    Facets: []widgets.FilterFacet{
+        {ID: "priority", Label: kit.Lit("Priority"), Single: true, Control: widgets.FacetSelect,
+            Options: []widgets.FilterOption{{ID: "high", Label: kit.Lit("High")}, {ID: "low", Label: kit.Lit("Low")}}},
+    },
+    SavedViews: views, ActiveView: current.Get,
+    OnSaveView:   func(name string) { save(name, state.Peek()) },
+    OnForgetView: func(id string) { forget(id) },
+})
+```
+
+`OnSaveView` offers a "View name" field and a "Save this view" button; the name
+is trimmed and an empty one is refused with a message. `OnForgetView` adds a
+button beside each saved view, named after it. `ActiveView` marks the view in
+use.
+
 ## Markdown toolbar
 
 A `TextField` with `Multiline` and `Selection` lets toolbar buttons edit the
