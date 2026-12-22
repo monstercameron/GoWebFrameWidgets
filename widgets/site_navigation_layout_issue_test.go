@@ -273,7 +273,7 @@ func TestAppShellMainInsetsAndEmbeddedLandmark(t *testing.T) {
 	}
 }
 
-func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
+func TestAppShellDrawerRestoresTriggerFocusAndDrawsTheSideOnce(t *testing.T) {
 	open := rx.New(false)
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
 		return h.Div(h.ID("modal-root"), AppShell(ctx, AppShellOpts{Common: kit.Common{ID: "drawer-shell"}, NarrowSide: NarrowSideDrawer, SideOpen: open, SideLabel: kit.Lit("Sections"),
@@ -282,6 +282,9 @@ func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
 				return NavRail(ctx, NavRailOpts{Groups: []NavGroup{{Items: []NavItem{{ID: "overview", Label: kit.Lit("Overview"), Href: "/"}}}}})
 			}, Main: func(context.Context) h.Node { return h.P(h.T("Content")) }}))
 	})
+	if n := len(dom.QueryAll("nav")); n != 1 {
+		t.Fatalf("%d side nav regions before the drawer opens, want the column", n)
+	}
 	trigger := dom.QueryAll("#drawer-shell-side-trigger")[0]
 	testkit.NewUser(dom.Env()).Click(trigger)
 	dom.Flush()
@@ -289,13 +292,8 @@ func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
 		t.Fatal("drawer trigger did not open the drawer")
 	}
 	navs := dom.QueryAll("nav")
-	if len(navs) != 2 {
-		t.Fatalf("mounted %d side nav regions, want desktop and drawer copies", len(navs))
-	}
-	desktopID, _ := navs[0].Attr("id")
-	drawerID, _ := navs[1].Attr("id")
-	if desktopID == "" || drawerID == "" || desktopID == drawerID {
-		t.Fatalf("desktop and drawer IDs are %q and %q, want unique generated IDs", desktopID, drawerID)
+	if len(navs) != 1 {
+		t.Fatalf("mounted %d side nav regions, want only the drawer's", len(navs))
 	}
 	panel := dom.QueryAll(`[role="dialog"]`)[0]
 	controlled, _ := trigger.Attr("aria-controls")
