@@ -113,10 +113,10 @@ var (
 	navBarInner = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; column-gap: var(--fw-space-nav); min-height: var(--fw-size-bar); min-width: 0; max-width: var(--fw-size-page-site); box-sizing: border-box; padding-inline: var(--fw-gutter-site)"),
 			css.AttrSel(`[data-fit="reading"]`, css.Decls("max-width: var(--fw-size-measure)")), css.AttrSel(`[data-fit="wide"]`, css.Decls("max-width: var(--fw-page-wide)")), css.AttrSel(`[data-fit="full"]`, css.Decls("max-width: none")),
-			css.Media(belowSplit, css.Decls("padding-top: var(--fw-space-brand)")))
+			css.Media(belowSplit(), css.Decls("padding-top: var(--fw-space-brand)")))
 	}}
 	navBarBrand = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-brand); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), css.Media(belowSplit, css.Decls("font-size: var(--fw-text-brand-narrow)")), ds.FocusRing)
+		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-brand); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), css.Media(belowSplit(), css.Decls("font-size: var(--fw-text-brand-narrow)")), ds.FocusRing)
 	}}
 	navBarMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-size-bar-mark); height: var(--fw-size-bar-mark)"))
@@ -125,16 +125,19 @@ var (
 		return css.Style(css.Decls("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)"))
 	}}
 	navBarLinks = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex: 1; justify-content: flex-end; align-items: center; gap: var(--fw-space-2xs); min-width: 0"),
+		// The links have a content basis and wrap inside themselves, so when they
+		// do not fit beside the brand they move to a row of their own rather than
+		// drawing over it.
+		return css.Style(css.Decls("display: flex; flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--fw-space-2xs); min-width: 0"),
 			css.AttrSel(`[data-link-gap=""]`, css.Decls("gap: var(--fw-space-md)")),
 			css.AttrSel(`[data-link-gap="none"]`, css.Decls("gap: 0")), css.AttrSel(`[data-link-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")), css.AttrSel(`[data-link-gap="sm"]`, css.Decls("gap: var(--fw-space-sm)")), css.AttrSel(`[data-link-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")), css.AttrSel(`[data-link-gap="xl"]`, css.Decls("gap: var(--fw-space-xl)")), css.AttrSel(`[data-link-gap="links"]`, css.Decls("gap: var(--fw-space-links)")),
-			css.Media(belowSplit, css.Decls("order: 3; flex: none; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-pad-nav-narrow)")),
-			css.Media(belowSplit, css.AttrSel(`[data-narrow-mode="wrap"]`, css.Decls("flex-wrap: wrap; overflow: visible"))),
-			css.Media(belowSplit, css.AttrSel(`[data-narrow-mode="disclosure"]`, css.Decls("display: none; flex-direction: column; align-items: stretch; width: 100%; overflow: visible")), css.AttrSel(`[data-menu-open="true"]`, css.Decls("display: flex"))))
+			css.Media(belowSplit(), css.Decls("order: 3; flex: none; flex-wrap: nowrap; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-pad-nav-narrow)")),
+			css.Media(belowSplit(), css.AttrSel(`[data-narrow-mode="wrap"]`, css.Decls("flex-wrap: wrap; overflow: visible"))),
+			css.Media(belowSplit(), css.AttrSel(`[data-narrow-mode="disclosure"]`, css.Decls("display: none; flex-direction: column; align-items: stretch; width: 100%; overflow: visible")), css.AttrSel(`[data-menu-open="true"]`, css.Decls("display: flex"))))
 	}}
 	// navBarGap pushes the actions to the end once the links have their own row.
 	navBarGap = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: none"), css.Media(belowSplit, css.Decls("display: block; flex: 1")))
+		return css.Style(css.Decls("display: none"), css.Media(belowSplit(), css.Decls("display: block; flex: 1")))
 	}}
 	navBarLink = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--fw-pad-nav-link); color: var(--fw-fg-soft); text-decoration: none; font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); border-radius: var(--fw-radius-sm); white-space: nowrap"),
@@ -143,7 +146,7 @@ var (
 			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
 			currentLink("page"), currentLink("location"),
 			css.Media(atLeast("--fw-bp-split"), css.AttrSel(`[data-show="narrow"]`, css.Decls("display: none"))),
-			css.Media(belowSplit, css.AttrSel(`[data-show="wide"]`, css.Decls("display: none"))),
+			css.Media(belowSplit(), css.AttrSel(`[data-show="wide"]`, css.Decls("display: none"))),
 			ds.FocusRing, ds.Touch())
 	}}
 	navBarCommand = ds.Lazy{Build: func() css.Sheet {
@@ -151,7 +154,7 @@ var (
 	}}
 	navBarMenu = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none; align-items: center; gap: var(--fw-space-xs); border: 0; padding: var(--fw-pad-control-sm); color: var(--fw-fg); background: transparent; font: inherit; cursor: pointer"), ds.FocusRing, ds.Touch(),
-			css.Media(belowSplit, css.Decls("display: inline-flex")))
+			css.Media(belowSplit(), css.Decls("display: inline-flex")))
 	}}
 	navBarActions = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline-start: var(--fw-space-actions)"))
@@ -509,17 +512,17 @@ var (
 			css.AttrSel(`[data-embedded="true"]`, css.Decls("position: relative; min-height: 0")))
 	}}
 	shellBody = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex: 1; align-items: flex-start; min-width: 0"), css.Media(belowSplit, css.Decls("flex-direction: column; align-items: stretch")))
+		return css.Style(css.Decls("display: flex; flex: 1; align-items: flex-start; min-width: 0"), css.Media(belowSplit(), css.Decls("flex-direction: column; align-items: stretch")))
 	}}
 	shellMain = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: 1; min-width: 0; padding-block: var(--fw-space-column); outline: none; font-size: var(--fw-text-body)"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 1")), css.AttrSel(`[data-main-padding="none"]`, css.Decls("padding-block: 0")), css.AttrSel(`[data-main-padding="sm"]`, css.Decls("padding-block: var(--fw-space-sm)")), css.AttrSel(`[data-main-padding="lg"]`, css.Decls("padding-block: var(--fw-space-lg)")))
 	}}
 	shellSide = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; flex: none"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 2")), css.Media(belowSplit, css.AttrSel(`[data-narrow-side="drawer"]`, css.Decls("display: none"))))
+		return css.Style(css.Decls("display: block; flex: none"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 2")), css.Media(belowSplit(), css.AttrSel(`[data-narrow-side="drawer"]`, css.Decls("display: none"))))
 	}}
 	shellSideTrigger = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none; align-items: center; gap: var(--fw-space-xs)"), ds.Touch(), ds.FocusRing,
-			css.Media(belowSplit, css.Decls("display: inline-flex")))
+			css.Media(belowSplit(), css.Decls("display: inline-flex")))
 	}}
 )
 

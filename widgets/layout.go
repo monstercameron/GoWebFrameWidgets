@@ -12,8 +12,9 @@ import (
 )
 
 // belowSplit is the width under which the site's two-column layouts become one
-// column. It is read from a token because a media query cannot use var().
-var belowSplit = below("--fw-bp-split")
+// column. It is read from a token, when a sheet is built, because a media query
+// cannot use var() and the token follows ds.Config.Breakpoints.
+func belowSplit() string { return below("--fw-bp-split") }
 
 // below is a media query for the widths under a breakpoint token.
 func below(token string) string { return "(width < " + ds.Value(token) + ")" }
@@ -406,7 +407,7 @@ var (
 			css.AttrSel(`[data-rule-style="none"]`, css.Decls("border-top: none")), css.AttrSel(`[data-rule-style="subtle"]`, css.Decls("border-top: var(--fw-line-subtle)")), css.AttrSel(`[data-rule-style="strong"]`, css.Decls("border-top: var(--fw-line-rule)")), css.AttrSel(`[data-rule-style="heavy"]`, css.Decls("border-top: var(--fw-line-heavy)")),
 			css.AttrSel(`[data-top-padding=""]`, css.Decls("padding-top: var(--fw-space-rule)")), css.AttrSel(`[data-top-padding="md"]`, css.Decls("padding-top: var(--fw-space-rule)")), css.AttrSel(`[data-top-padding="none"]`, css.Decls("padding-top: 0")), css.AttrSel(`[data-top-padding="sm"]`, css.Decls("padding-top: var(--fw-space-sm)")), css.AttrSel(`[data-top-padding="lg"]`, css.Decls("padding-top: var(--fw-space-lg)")),
 			css.AttrSel(`[data-plain="true"]`, css.Decls("border-top: none; padding-top: 0")),
-			css.Media(belowSplit, css.Decls("grid-template-columns: var(--fw-cols-one)")))
+			css.Media(belowSplit(), css.Decls("grid-template-columns: var(--fw-cols-one)")))
 	}}
 	specTitle = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-spec); line-height: var(--fw-leading-spec)"))
@@ -608,7 +609,7 @@ var (
 			css.AttrSel(`[data-tracks="both-start"]`, css.Decls("grid-template-columns: var(--fw-cols-hero); grid-template-rows: auto 1fr; grid-template-areas: 'visual copy' 'visual controls'")),
 			css.AttrSel(`[data-tracks="stack"]`, css.Decls("grid-template-areas: 'copy' 'visual'")),
 			css.AttrSel(`[data-tracks="stack-controls"]`, css.Decls("grid-template-areas: 'copy' 'controls' 'visual'")),
-			css.Media(belowSplit,
+			css.Media(belowSplit(),
 				css.AttrSel(`[data-narrow="visual"]`, css.Decls("grid-template-columns: var(--fw-cols-one); grid-template-areas: 'copy' 'visual'")),
 				css.AttrSel(`[data-narrow="both"]`, css.Decls("grid-template-columns: var(--fw-cols-one); grid-template-rows: auto auto auto; grid-template-areas: 'copy' 'visual' 'controls'")),
 				css.AttrSel(`[data-narrow="first"]`, css.Decls("grid-template-columns: var(--fw-cols-one); grid-template-rows: auto auto auto; grid-template-areas: 'copy' 'controls' 'visual'"))))

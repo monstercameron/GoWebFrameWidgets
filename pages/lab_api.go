@@ -52,5 +52,5 @@ func (l *lab) apiTable(ctx context.Context) h.Node {
 		h.Th(apiHead.Sheet(), h.Role("columnheader"), h.Attr("scope", "col"), kit.Msg("lab.col.live").Node(ctx)))
 	return h.Div(ds.ColTight,
 		h.P(labHeading.Sheet(), kit.Msg("lab.api").Node(ctx)),
-		h.Div(apiWrap.Sheet(), h.Table(apiTable, h.Role("table"), h.Thead(apiHeadGroup.Sheet(), h.Role("rowgroup"), head), h.Tbody(body...))))
+		h.Div(apiWrap.Sheet(), h.Table(apiTable.Sheet(), h.Role("table"), h.Thead(apiHeadGroup.Sheet(), h.Role("rowgroup"), head), h.Tbody(body...))))
 }

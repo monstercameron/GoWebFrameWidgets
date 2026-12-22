@@ -278,7 +278,9 @@ var (
 	apiWrap = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: relative; overflow-x: auto; border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)"))
 	}}
-	apiTable = css.Style(css.Decls("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)"), css.Media(ds.BelowMD, css.Decls("display: block")))
+	apiTable = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)"), css.Media(ds.BelowMD, css.Decls("display: block")))
+	}}
 	// On phones each row becomes a block of its own, with the column names
 	// repeated inside the cells and the header row kept for screen readers only.
 	apiHeadGroup = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Media(ds.BelowMD, ds.SrOnly)) }}

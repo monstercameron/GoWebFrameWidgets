@@ -310,3 +310,24 @@ func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
 		t.Fatalf("after Escape open=%t focus=%q, want closed and trigger %q", open.Peek(), dom.FocusedID(), triggerID)
 	}
 }
+
+// The links have a content basis and wrap inside themselves, so they move to a
+// row of their own when they do not fit beside the brand; a fixed zero basis
+// drew them over it. Under the split they keep their scrolling row.
+func TestNavBarLinksWrapRatherThanOverlapTheBrand(t *testing.T) {
+	var base, narrow string
+	for _, rule := range navBarLinks.Sheet().StyleEntries() {
+		if strings.Contains(rule.CSS, "flex-wrap") && !strings.Contains(rule.CSS, "@media") {
+			base = rule.CSS
+		}
+		if strings.Contains(rule.CSS, "@media") && strings.Contains(rule.CSS, "overflow-x:auto") {
+			narrow = rule.CSS
+		}
+	}
+	if !strings.Contains(base, "flex:1 1 auto") || !strings.Contains(base, "flex-wrap:wrap") {
+		t.Errorf("links rule %q, want a content basis and flex-wrap: wrap", base)
+	}
+	if !strings.Contains(narrow, "flex-wrap:nowrap") {
+		t.Errorf("narrow links rule %q, want the scrolling row to stay nowrap", narrow)
+	}
+}

@@ -1,8 +1,6 @@
 package ds
 
 import (
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
@@ -86,31 +84,6 @@ var (
 
 // Coarse matches touch screens, which get larger targets.
 const Coarse = "(pointer: coarse)"
-
-// Breakpoints, read from the --fw-bp-* tokens because a media query cannot use
-// var(). The layout goes from a single column on phones, through tablets and
-// laptops, to ultrawide screens that get wider pages and more columns.
-var (
-	BelowMD = "(max-width: " + beside("--fw-bp-md", -0.01) + ")" // phones: one column
-	BelowLG = "(max-width: " + beside("--fw-bp-lg", -0.01) + ")" // tablets and below: collapsed bar filters
-	AtMD    = "(min-width: " + Value("--fw-bp-md") + ")"         // tablets and up: two columns
-	AtLG    = "(min-width: " + Value("--fw-bp-lg") + ")"         // laptops
-	AtXL    = "(min-width: " + Value("--fw-bp-xl") + ")"         // large desktops: wider pages
-	At2XL   = "(min-width: " + Value("--fw-bp-2xl") + ")"        // ultrawide: widest pages, denser forms
-
-	Short     = "(max-height: " + Value("--fw-bp-short") + ")"                       // landscape phones: little vertical room
-	TallPhone = BelowMD + " and (min-height: " + beside("--fw-bp-short", 0.01) + ")" // portrait phones
-)
-
-// beside is a rem breakpoint moved just off itself, so that the ranges on the two
-// sides of it do not overlap.
-func beside(name string, by float64) string {
-	rem, err := strconv.ParseFloat(strings.TrimSuffix(Value(name), "rem"), 64)
-	if err != nil {
-		panic("ds: " + name + " is not a rem length: " + Value(name))
-	}
-	return strconv.FormatFloat(rem+by, 'f', 2, 64) + "rem"
-}
 
 // Touch makes an element at least --fw-touch-target tall for coarse pointers
 // (fingers), without changing it for a mouse.

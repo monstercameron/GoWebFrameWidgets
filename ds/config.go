@@ -11,9 +11,10 @@ import (
 // token tables. The zero Config is the stock look; set only what should
 // differ, then pass Config.Globals to app.WithGlobalCSS in place of Globals.
 //
-// A Config changes the CSS only. Value, Duration, Pixels and Number keep
-// reading the stock tables, so override a motion, size or breakpoint token
-// through Tokens only when nothing reads it from Go.
+// A Config changes the CSS, and Config.Globals also sets the breakpoints for
+// Go (see Breakpoints). Value, Duration, Pixels and Number keep reading the stock
+// tables for every other token, so override a motion or size token through
+// Tokens only when nothing reads it from Go.
 type Config struct {
 	// Accent is the one interactive colour: focus rings, selection, links and
 	// live values. The zero Pair keeps cobalt. It sets the role tokens, not
@@ -31,9 +32,13 @@ type Config struct {
 	Density Density
 	// Fonts replaces the type stacks. An empty field keeps its stock stack.
 	Fonts Fonts
+	// Breakpoints changes the widths at which the layout changes. Unlike the
+	// rest of a Config it is process-wide: see Breakpoints.
+	Breakpoints Breakpoints
 	// Tokens overrides any other token by name, after everything above. An
 	// empty Dark takes Light, and an empty Contrast keeps the stock contrast
-	// value. An unknown name is a programming error and panics.
+	// value. An unknown name is a programming error and panics, and so is a
+	// breakpoint, which is set through Breakpoints.
 	Tokens []Token
 	// Extra declares the application's own tokens, emitted in every colour mode
 	// like the stock ones. A name starts with "--" and not "--fw-", and is made
@@ -164,9 +169,13 @@ func (c Config) Overrides() []Token {
 			out = append(out, every(fontNames[i], stack))
 		}
 	}
+	out = append(out, c.Breakpoints.overrides()...)
 	for _, t := range c.Tokens {
 		if stock(t.Name) == nil {
 			panic("ds: Config.Tokens names " + t.Name + ", which is not a stock token; declare an application token in Config.Extra")
+		}
+		if isBreakpoint(t.Name) {
+			panic("ds: Config.Tokens names " + t.Name + ", a breakpoint; set it in Config.Breakpoints")
 		}
 		if t.Dark == "" {
 			t.Dark = t.Light
@@ -304,8 +313,11 @@ func Derived() []Token {
 
 // Globals returns the global CSS for this configuration: the reset, the light
 // tokens on :root, one block per colour mode, and the keyframes. Pass it to
-// app.WithGlobalCSS.
+// app.WithGlobalCSS. It also sets the breakpoints for Go to c.Breakpoints, so
+// call it once at start-up; see Breakpoints. Overrides and ValueIn change
+// nothing, so a page may use them to show a configuration live.
 func (c Config) Globals() []css.GlobalRule {
+	useBreakpoints(c.Breakpoints)
 	over := map[string]Token{}
 	for _, o := range c.Overrides() {
 		over[o.Name] = o

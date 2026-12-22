@@ -19,8 +19,6 @@ import (
 // colour with a hairline under it, quiet links, and the signal-red mark under
 // the current page.
 
-var narrow = ds.BelowLG
-
 var (
 	barStyle = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: sticky; top: 0; z-index: var(--fw-z-sticky); background: var(--fw-bar-bg); color: var(--fw-bar-fg); border-bottom: var(--fw-line-subtle); font-family: var(--fw-font-body); padding-top: env(safe-area-inset-top)"), css.Media(ds.BelowMD, css.Decls("position: relative")), css.Media(ds.Short, css.Decls("position: relative")))
@@ -28,7 +26,7 @@ var (
 	// The bar's content is centred and follows the page width, so on an ultrawide
 	// screen the brand and the controls stay together instead of at the far edges.
 	barInner = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs) var(--fw-space-lg); min-height: var(--fw-size-bar); max-width: var(--fw-page-max); margin: 0 auto; padding-inline: var(--fw-inset-x)"), css.Media(narrow, css.Decls("padding-block: var(--fw-space-xs)")), css.Media(ds.AtXL, css.Decls("max-width: var(--fw-page-wide)")), css.Media(ds.At2XL, css.Decls("max-width: var(--fw-page-ultra)")))
+		return css.Style(css.Decls("position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs) var(--fw-space-lg); min-height: var(--fw-size-bar); max-width: var(--fw-page-max); margin: 0 auto; padding-inline: var(--fw-inset-x)"), css.Media(ds.BelowLG, css.Decls("padding-block: var(--fw-space-xs)")), css.Media(ds.AtXL, css.Decls("max-width: var(--fw-page-wide)")), css.Media(ds.At2XL, css.Decls("max-width: var(--fw-page-ultra)")))
 	}}
 	brandRow = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-sm); color: var(--fw-bar-fg)"))
@@ -40,7 +38,7 @@ var (
 		return css.Style(css.Decls("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted); font-variant-numeric: tabular-nums"))
 	}}
 	tabsNav = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-2xs); margin-inline-start: auto"), css.Media(narrow, css.Decls("order: 4; flex-basis: 100%; margin-inline-start: 0; flex-wrap: wrap")))
+		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-2xs); margin-inline-start: auto"), css.Media(ds.BelowLG, css.Decls("order: 4; flex-basis: 100%; margin-inline-start: 0; flex-wrap: wrap")))
 	}}
 	tabLink = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--fw-space-xs) var(--fw-space-sm); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-bar-dim); text-decoration: none; border-radius: var(--fw-radius-sm); white-space: nowrap"),
@@ -49,7 +47,7 @@ var (
 	}}
 
 	rightGroup = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)"), css.Media(narrow, css.Decls("margin-inline-start: auto")))
+		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm)"), css.Media(ds.BelowLG, css.Decls("margin-inline-start: auto")))
 	}}
 
 	markSize = ds.Lazy{Build: func() css.Sheet {

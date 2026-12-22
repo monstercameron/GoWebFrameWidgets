@@ -30,7 +30,7 @@ func sectionTops(ids []string) (tops []float64, line float64, atEnd bool) {
 // that the render has just placed are in the page, and then once per frame in
 // which the window scrolls or resizes, until the returned stop is called. The
 // listener is passive, so it never delays scrolling. The framework has no
-// scroll observer (FW-0XX).
+// scroll observer (FW-044).
 func listenSections(fn func()) (stop func()) {
 	win := js.Global()
 	opts := js.Global().Get("Object").New()

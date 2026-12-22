@@ -330,7 +330,7 @@ element by ID alone. `widgets.SkipLink` calls `document.getElementById(id).focus
 through `syscall/js` in `widgets/skiplink_wasm.go`. Use the framework's focus call
 once there is one without the announcement.
 
-## FW-0XX Scroll position of in-page sections
+## FW-044 Scroll position of in-page sections
 
 `web/observers` has an intersection observer, a resize observer and a media
 query, but no scroll observer, and `ElRef` cannot be bound to a section that the
