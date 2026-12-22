@@ -6,6 +6,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
@@ -72,27 +73,64 @@ func scaleMarks(marks []SliderMark, minimum, maximum float64) []SliderMark {
 	return result
 }
 
-func markNodes(ctx context.Context, marks []SliderMark, minimum, maximum float64, orientation SliderOrientation) []h.Node {
-	nodes := make([]h.Node, 0, len(marks))
-	for _, mark := range marks {
-		sheet := cScaleMark.Sheet()
-		if orientation == SliderVertical {
-			sheet = cScaleMarkVertical.Sheet()
+// scaleItems returns the box of a scale's marks and, on the vertical axis, the room
+// its end marks need. It returns nothing for a scale without marks, which then takes
+// no more room than its track.
+func scaleItems(ctx context.Context, marks []SliderMark, minimum, maximum float64, orientation SliderOrientation) []h.Item {
+	if len(marks) == 0 {
+		return nil
+	}
+	box, sheet := cScaleMarks.Sheet(), cScaleMark.Sheet()
+	if orientation == SliderVertical {
+		box, sheet = cScaleMarksVertical.Sheet(), cScaleMarkVertical.Sheet()
+	}
+	nodes := make([]h.Item, 0, len(marks)+1)
+	locale := i18n.Locale(ctx)
+	// A transform knows no reading direction, so the shift that centres a mark does.
+	nodes = append(nodes, box, css.BindProp("--c-mark-shift", func(t *rx.Track) string {
+		if i18n.Dir(locale(t)) == "rtl" {
+			return "50%"
 		}
+		return "-50%"
+	}))
+	for _, mark := range marks {
 		nodes = append(nodes, h.Span(sheet, css.BindProp("--c-mark", func(*rx.Track) string { return scalePercent(mark.Value, minimum, maximum) }), h.Text(mark.Label.Getter(ctx))))
 	}
-	return nodes
+	items := []h.Item{h.Div(nodes...)}
+	if orientation == SliderVertical {
+		items = append(items, cScaleRoomVertical.Sheet())
+	}
+	return items
 }
+
+// scaleHalfLine is half a line of mark text: what a mark at either end of a vertical
+// scale reaches past the track.
+const scaleHalfLine = "calc(var(--fw-text-xs) * var(--fw-leading-normal) / 2)"
 
 var (
 	cScaleTrack = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: relative; min-width: 0; padding-block: var(--fw-space-xl)"))
+		return css.Style(css.Decls("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"))
 	}}
+	// cRangeTouch gives the track of a Slider its own touch target.
+	cRangeTouch    = ds.Lazy{Build: func() css.Sheet { return css.Style(ds.Touch()) }}
 	cRangeVertical = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("writing-mode: vertical-lr; direction: rtl; block-size: var(--fw-touch-target); inline-size: var(--fw-size-col-card)"))
+		return css.Style(css.Decls("margin: 0; writing-mode: vertical-lr; direction: rtl; block-size: var(--fw-touch-target); inline-size: var(--fw-size-col-card)"))
+	}}
+	// The marks of a horizontal scale share one grid cell above the track, so the
+	// scale is as tall as its tallest mark, wrapped ones included.
+	cScaleMarks = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("order: -1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; justify-items: start; line-height: var(--fw-leading-normal)"))
 	}}
 	cScaleMark = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; inset-block-start: 0; inset-inline-start: var(--c-mark); transform: translateX(-50%); color: var(--fw-muted); font-size: var(--fw-text-xs)"))
+		return css.Style(css.Decls("position: relative; grid-area: 1 / 1; min-width: min-content; max-width: calc(100% - var(--c-mark)); inset-inline-start: var(--c-mark); transform: translateX(var(--c-mark-shift)); color: var(--fw-muted); font-size: var(--fw-text-xs)"))
+	}}
+	cScaleRoomVertical = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("padding-block: " + scaleHalfLine))
+	}}
+	// The marks of a vertical scale lie over the track's height; the pointer passes
+	// through to the slider under them.
+	cScaleMarksVertical = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("position: absolute; inset-block: " + scaleHalfLine + "; inset-inline: 0; line-height: var(--fw-leading-normal); pointer-events: none"))
 	}}
 	cScaleMarkVertical = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: absolute; inset-inline-end: 0; inset-block-end: var(--c-mark); transform: translateY(50%); color: var(--fw-muted); font-size: var(--fw-text-xs)"))
