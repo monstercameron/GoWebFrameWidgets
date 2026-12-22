@@ -255,7 +255,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	asyncEnabled := o.OnSubmit != nil
 	if asyncEnabled {
 		if owner, ok := rx.OwnerFromContext(ctx); ok && owner != nil {
-			owner.OnCleanup(state.cancelTask)
+			owner.OnCleanup(func() { state.cancelTask(ctx) })
 		}
 	}
 	state.init()
@@ -374,10 +374,10 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 					}
 				}
 				if accepted != revision.Load() {
-					state.finishTask(taskID, kit.Text{}, nil)
+					state.finishTask(ctx, taskID, kit.Text{}, nil)
 					return
 				}
-				if !state.finishTask(taskID, formError, fieldErrors) {
+				if !state.finishTask(ctx, taskID, formError, fieldErrors) {
 					return
 				}
 				if len(fieldErrors) > 0 {
@@ -510,7 +510,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	}
 	if !o.ResetLabel.Zero() {
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.ResetLabel, Variant: kit.Secondary, OnClick: func() {
-			state.Reset()
+			state.Reset(ctx)
 			o.Model.Reset()
 			if o.OnReset != nil {
 				o.OnReset()

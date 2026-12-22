@@ -318,7 +318,7 @@ func TestFormStateResets(t *testing.T) {
 	s.prepare(Field{Name: "name", Default: "a"})
 	s.Set("name", "b")
 	s.SetError("name", kit.Lit("taken"))
-	s.Reset()
+	s.Reset(t.Context())
 	if got := s.Get("name"); got != "a" {
 		t.Errorf("got %q, want the starting value", got)
 	}

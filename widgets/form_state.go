@@ -15,6 +15,7 @@ import (
 type formState struct {
 	values     map[string]*rx.Signal[string]
 	defaults   map[string]string
+	errorsMu   sync.Mutex // guards errors; never held while a signal is set
 	errors     map[string]kit.Text
 	revision   *rx.Signal[int] // bumps when errors change
 	taskMu     sync.Mutex
@@ -60,81 +61,105 @@ func (s *formState) Set(name, value string) { s.Value(name).Set(value) }
 // SetError marks a field as wrong; the zero Text clears it.
 func (s *formState) SetError(name string, why kit.Text) {
 	s.init()
-	if why.Zero() {
-		if _, had := s.errors[name]; !had {
-			return
-		}
-		delete(s.errors, name)
-	} else {
-		s.errors[name] = why
+	if s.storeError(name, why) {
+		s.revision.Update(func(n int) int { return n + 1 })
 	}
-	s.revision.Update(func(n int) int { return n + 1 })
+}
+
+// storeError reports whether there is something new to show. A task stores its
+// errors from its own goroutine while the page may be reading them.
+func (s *formState) storeError(name string, why kit.Text) bool {
+	s.errorsMu.Lock()
+	defer s.errorsMu.Unlock()
+	if !why.Zero() {
+		s.errors[name] = why
+		return true
+	}
+	_, had := s.errors[name]
+	delete(s.errors, name)
+	return had
 }
 
 // Error is what is wrong with a field, or the zero Text.
 func (s *formState) Error(t *rx.Track, name string) kit.Text {
 	s.init()
 	s.revision.Get(t)
+	s.errorsMu.Lock()
+	defer s.errorsMu.Unlock()
 	return s.errors[name]
 }
 
 // Reset puts every field back and clears the errors.
-func (s *formState) Reset() {
+func (s *formState) Reset(ctx context.Context) {
 	s.init()
-	s.cancelTask()
+	s.cancelTask(ctx)
 	for name, v := range s.values {
 		v.Set(s.defaults[name])
 	}
+	s.errorsMu.Lock()
 	clear(s.errors)
+	s.errorsMu.Unlock()
 	s.revision.Update(func(n int) int { return n + 1 })
 	s.formError.Set(kit.Text{})
 }
 
-func (s *formState) startTask(ctx context.Context) (uint64, context.Context, bool) {
-	s.taskMu.Lock()
-	defer s.taskMu.Unlock()
-	if s.taskCancel != nil {
-		return s.taskID, nil, false
-	}
+// changeTask runs fn with taskMu held, so that a late result, a reset and a new
+// submission cannot mix their changes. An effect of the signals that fn sets can
+// remove the form, whose cleanup takes taskMu again: the batch keeps every
+// effect until the lock is free.
+func (s *formState) changeTask(ctx context.Context, fn func()) {
+	rx.Batch(ctx, func() {
+		s.taskMu.Lock()
+		defer s.taskMu.Unlock()
+		fn()
+	})
+}
+
+func (s *formState) startTask(ctx context.Context) (id uint64, taskCtx context.Context, started bool) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	taskCtx, cancel := context.WithCancel(ctx)
-	s.taskID++
-	s.taskCancel = cancel
-	s.busy.Set(true)
-	s.formError.Set(kit.Text{})
-	return s.taskID, taskCtx, true
+	s.changeTask(ctx, func() {
+		id = s.taskID
+		if s.taskCancel != nil {
+			return
+		}
+		s.taskID++
+		id, started = s.taskID, true
+		taskCtx, s.taskCancel = context.WithCancel(ctx)
+		s.busy.Set(true)
+		s.formError.Set(kit.Text{})
+	})
+	return id, taskCtx, started
 }
 
-func (s *formState) finishTask(id uint64, err kit.Text, fieldErrors map[string]kit.Text) bool {
-	s.taskMu.Lock()
-	if id != s.taskID || s.taskCancel == nil {
-		s.taskMu.Unlock()
-		return false
-	}
-	s.taskCancel()
-	s.taskCancel = nil
-	s.busy.Set(false)
-	s.formError.Set(err)
-	for name, why := range fieldErrors {
-		s.SetError(name, why)
-	}
-	s.taskMu.Unlock()
-	return true
+func (s *formState) finishTask(ctx context.Context, id uint64, err kit.Text, fieldErrors map[string]kit.Text) (finished bool) {
+	s.changeTask(ctx, func() {
+		if id != s.taskID || s.taskCancel == nil {
+			return
+		}
+		finished = true
+		s.taskCancel()
+		s.taskCancel = nil
+		s.busy.Set(false)
+		s.formError.Set(err)
+		for name, why := range fieldErrors {
+			s.SetError(name, why)
+		}
+	})
+	return finished
 }
 
-func (s *formState) cancelTask() {
-	s.taskMu.Lock()
-	if s.taskCancel != nil {
+func (s *formState) cancelTask(ctx context.Context) {
+	s.changeTask(ctx, func() {
+		if s.taskCancel == nil {
+			return
+		}
 		s.taskCancel()
 		s.taskCancel = nil
 		s.taskID++
-	}
-	if s.busy != nil {
 		s.busy.Set(false)
-	}
-	s.taskMu.Unlock()
+	})
 }
 
 func (f Field) named() bool {
