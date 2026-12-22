@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -345,8 +346,21 @@ func (o TableOpts[T]) problems() []string {
 	return p
 }
 
+// weekStartProblems reports a first weekday that is not a day, or two that differ.
+func weekStartProblems(start *time.Weekday, monday bool) []string {
+	switch {
+	case start == nil:
+		return nil
+	case *start < time.Sunday || *start > time.Saturday:
+		return []string{"WeekStart is " + strconv.Itoa(int(*start)) + ", which is not a day from time.Sunday to time.Saturday"}
+	case monday && *start != time.Monday:
+		return []string{"Monday and WeekStart name different days; WeekStart is used, so remove Monday"}
+	}
+	return nil
+}
+
 func (o CalendarOpts) problems() []string {
-	p := named(o.Label, o.AriaLabel)
+	p := append(named(o.Label, o.AriaLabel), weekStartProblems(o.WeekStart, o.Monday)...)
 	check := func(field, v string) {
 		if _, ok := a11y.ParseISO(v); v != "" && !ok {
 			p = append(p, field+" "+strconv.Quote(v)+" is not a date like 2026-12-19")
@@ -372,6 +386,9 @@ func (o CalendarOpts) problems() []string {
 	if o.WeekContent == nil && !o.WeekLabel.Zero() {
 		p = append(p, "WeekLabel is set but WeekContent is nil, so there is no week column")
 	}
+	if o.DayMeta != nil && o.DayMetaFn != nil {
+		p = append(p, "DayMeta and DayMetaFn are both set; DayMetaFn is used, so remove DayMeta")
+	}
 	if o.View != nil && o.View.Peek() > CalendarAgenda {
 		p = append(p, "View is not CalendarGrid or CalendarAgenda")
 	}
@@ -379,7 +396,7 @@ func (o CalendarOpts) problems() []string {
 }
 
 func (o PeriodPickerOpts) problems() []string {
-	p := named(o.Label, o.AriaLabel)
+	p := append(named(o.Label, o.AriaLabel), weekStartProblems(o.WeekStart, false)...)
 	check := func(field, value string) {
 		if value != "" {
 			if _, ok := a11y.ParseISO(value); !ok {
@@ -554,7 +571,7 @@ func (o NavRailOpts) groupProblems(field string, groups []NavGroup) []string {
 }
 
 func (o DateRangePickerOpts) problems() []string {
-	p := named(o.Label, o.AriaLabel)
+	p := append(named(o.Label, o.AriaLabel), weekStartProblems(o.WeekStart, o.Monday)...)
 	if o.RangeStyle > RangeOutlined {
 		p = append(p, "RangeStyle is not RangeContinuous or RangeOutlined")
 	}

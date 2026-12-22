@@ -329,7 +329,8 @@ carries no meaning. The frame around the pictures takes `Motion` and `Attrs`.
 
 ## Typed forms
 
-Merge `widgets.Catalog` alongside `kit.Catalog` for widget text. Overlays
+Merge `widgets.Catalog` alongside `kit.Catalog` for widget text, and
+`widgets.Plurals` alongside `kit.Plurals` for its counts. Overlays
 render into an element with `id="modal-root"`, or at the end of the body.
 
 For an invoice editor, import `validate` and `rx` from GoWebFrameWerks. The save callback receives the record, and the numeric adapter keeps partial edits out of it.
@@ -698,7 +699,7 @@ query, sort or facet can still scan the full source. See the
 money in and out that week. The grid gets an eighth column, headed by
 `WeekLabel`, and on phones each summary moves to a full-width line under its
 week. `WeekContent` gets the first date shown in its row, which follows
-`Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
+`WeekStart` or `Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
 End keys step over it. Without `WeekContent` the calendar is unchanged.
 `WeekContent` is built twice for each week, once for the column and once for
 the phone line, so its output must not use element IDs.
@@ -710,6 +711,44 @@ widgets.Calendar(ctx, widgets.CalendarOpts{
     WeekContent: func(ctx context.Context, first a11y.CalendarDate) h.Node { return weekNet(ctx, first) },
 })
 ```
+
+## The first day of the week
+
+`Calendar`, `DateRangePicker` and `PeriodPicker` start the week on Sunday.
+`Monday`, on the first two, starts it on Monday, and `WeekStart` on any day, for
+people whose week starts on Saturday or who choose the day themselves. It is a
+pointer because `time.Sunday` is zero.
+
+```go
+first := time.Saturday
+widgets.Calendar(ctx, widgets.CalendarOpts{Label: kit.Lit("Visit"), Popup: true, WeekStart: &first})
+```
+
+`kit.DateField` opens the browser's own calendar, whose first day follows the
+browser's language and cannot be set. Use `Calendar` with `Popup`, as above, where
+the application decides.
+
+## Day marks that follow the data
+
+`Calendar` reads `DayMeta` once, when it draws a month. When the numbers come
+from a query or change while the calendar is on screen, use `DayMetaFn`. It
+reads through a track, so the count and the accessible name of each day follow
+the data without drawing the calendar again, and the focus stays on the day or
+the month button. Give the calendar a `Month` signal and load the numbers for
+the month it holds.
+
+```go
+counts := rx.NewEqual(map[string]int{}, maps.Equal[map[string]int])
+widgets.Calendar(ctx, widgets.CalendarOpts{
+    Label: kit.Lit("To-dos"), Month: month,
+    DayMetaFn: func(t *rx.Track, day a11y.CalendarDate) widgets.CalendarDayMeta {
+        return widgets.CalendarDayMeta{Count: counts.Get(t)[day.ISO()]}
+    },
+})
+```
+
+`DayMetaFn` runs more than once for each day shown, so look the day up rather
+than compute it.
 
 ## Showing part of a list
 

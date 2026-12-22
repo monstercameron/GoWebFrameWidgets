@@ -230,7 +230,7 @@ var controlRef = map[string][]refRow{
 	},
 	"date": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
-		{"Kind", "kit.DateKind", "DateDay", "DateDay, DateClock, DateLocal, DateMonth or DateWeek: the browser's own picker for that kind.", ""},
+		{"Kind", "kit.DateKind", "DateDay", "DateDay, DateClock, DateLocal, DateMonth or DateWeek: the browser's own picker for that kind. The browser also decides the first day of its week; use widgets.Calendar with Popup and WeekStart to choose it.", ""},
 		{"Value", "*rx.Signal[string]", "required", "ISO string: 2026-12-19, 09:30, 2026-12-19T09:30, 2026-12, 2026-W51.", ""},
 		{"Min", "string", `""`, "Earliest allowed value, in the same format.", ""},
 		{"Max", "string", `""`, "Latest allowed value.", ""},

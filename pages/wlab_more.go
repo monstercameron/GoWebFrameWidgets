@@ -177,6 +177,7 @@ func dateRangeLab() *lab {
 		choose("minDays", "MinDays", "0", "0", "1", "3", "7"),
 		choose("maxDays", "MaxDays", "0", "0", "7", "14", "31"),
 		toggle("monday", "Monday", false),
+		weekStartParam(),
 		toggle("noClear", "NoClear", false),
 		toggle("off", "Off (weekends)", false),
 		toggle("excludeOffDays", "ExcludeOffDays", false),
@@ -185,7 +186,7 @@ func dateRangeLab() *lab {
 	return widgetLab("input", "daterange", "DateRangePicker", events(params, "OnChange", "OnInvalidRange"),
 		func(ctx context.Context, l *lab) h.Node {
 			start, end := rx.New(l.s("start")), rx.New(l.s("end"))
-			o := widgets.DateRangePickerOpts{Common: demo(l), Label: l.text("label"), Start: start, End: end, Min: l.s("min"), Max: l.s("max"), MinDays: l.num("minDays"), MaxDays: l.num("maxDays"), Monday: l.b("monday"), NoClear: l.b("noClear"), ExcludeOffDays: l.b("excludeOffDays")}
+			o := widgets.DateRangePickerOpts{Common: demo(l), Label: l.text("label"), Start: start, End: end, Min: l.s("min"), Max: l.s("max"), MinDays: l.num("minDays"), MaxDays: l.num("maxDays"), Monday: l.b("monday"), WeekStart: l.weekStart(), NoClear: l.b("noClear"), ExcludeOffDays: l.b("excludeOffDays")}
 			if l.s("rangeStyle") == "outlined" {
 				o.RangeStyle = widgets.RangeOutlined
 			}
@@ -210,6 +211,7 @@ func dateRangeLab() *lab {
 			g.plain("min", "Min")
 			g.plain("max", "Max")
 			g.yes("monday", "Monday")
+			g.weekStart()
 			g.yes("noClear", "NoClear")
 			if g.has("off") {
 				g.add("Off", "func(d a11y.CalendarDate) bool { return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday }")

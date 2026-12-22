@@ -180,6 +180,10 @@ func dateLocalSeconds(s string) string {
 // DateField renders the browser's own date, time, date-time, month or week
 // picker. Its value is the ISO string the browser uses: 2026-12-19, 09:30,
 // 2026-12-19T09:30, 2026-12 or 2026-W51.
+//
+// The browser draws the calendar and takes the first day of its week from its own
+// language; HTML has no attribute to change it. Where the application decides that
+// day, use widgets.Calendar with Popup and WeekStart.
 func DateField(ctx context.Context, o DateFieldOpts) h.Node {
 	if ds.Dev {
 		warn("DateField", o.Common, o.Label, o.problems())
