@@ -9,6 +9,8 @@ func MatrixTableRef() []refRow {
 		{"Collapsed", "*rx.Signal[[]string]", "nil (expanded)", "IDs of collapsed group rows.", ""},
 		{"SortBy", "*rx.Signal[string]", "nil (unsorted)", "Period ID used to sort visible values.", ""},
 		{"ActivePeriod", "*rx.Signal[string]", "first period", "On narrow screens, selects the single visible period.", ""},
+		{"Numeric", "bool", "false", "Tabular figures, aligned to the end, so that amounts can be compared down a column.", "numeric"},
+		{"Align", "widgets.Align", "AlignStart (AlignEnd when Numeric)", "Where the period headings and their cells sit: AlignStart, AlignCenter or AlignEnd. Row labels stay at the start.", "align"},
 		{"OnActivate", "func(rowID, periodID string)", "nil", "Called when a value cell is activated.", "onActivate"},
 	}
 }

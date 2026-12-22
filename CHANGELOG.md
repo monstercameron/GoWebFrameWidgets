@@ -9,11 +9,16 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `MatrixTableOpts.Numeric` draws tabular figures aligned to the end, and `Align` sets where the period headings and cells sit. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Fixed
+
+- `MatrixTable` cells stand under their column heading whatever the row labels say: the heading and every row share one set of columns. The widest label sets the name column, and one wider than `--fw-size-col-name` wraps. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
+- `MatrixTable` row labels scroll under the heading instead of over it, cells no longer show through the heading of the current period, and `MatrixCell.Detail` meets AA contrast on that period's tint. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
 
 ## [0.17.0] - 2026-12-22
 

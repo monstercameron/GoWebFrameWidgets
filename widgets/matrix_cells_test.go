@@ -126,3 +126,35 @@ func TestMatrixCurrentPeriodMarksHeaderAndColumn(t *testing.T) {
 		t.Fatalf("other cell data-current = %q, want false", got)
 	}
 }
+
+func TestMatrixAlignment(t *testing.T) {
+	tests := []struct {
+		name          string
+		opts          MatrixTableOpts
+		align, figure string
+	}{
+		{"the zero value starts", MatrixTableOpts{}, "", "false"},
+		{"numeric ends", MatrixTableOpts{Numeric: true}, "end", "true"},
+		{"numeric can be centered", MatrixTableOpts{Numeric: true, Align: AlignCenter}, "center", "true"},
+		{"end without tabular figures", MatrixTableOpts{Align: AlignEnd}, "end", "false"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			o := tc.opts
+			o.Label, o.Periods = kit.Lit("Comparison"), []MatrixPeriod{{ID: "p1", Label: kit.Lit("One")}}
+			o.Rows = rx.NewEqual([]MatrixRow{{ID: "budget", Label: kit.Lit("Budget"), Values: []string{"1"}}}, nil)
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node { return MatrixTable(ctx, o) })
+			for _, el := range dom.QueryAll(`[data-period-key="p1"]`) {
+				if got, _ := el.Attr("data-align"); got != tc.align {
+					t.Errorf("data-align = %q, want %q", got, tc.align)
+				}
+				if got, _ := el.Attr("data-numeric"); got != tc.figure {
+					t.Errorf("data-numeric = %q, want %q", got, tc.figure)
+				}
+			}
+			if _, ok := dom.QueryAll(`[role="rowheader"]`)[0].Attr("data-align"); ok {
+				t.Error("the row label is aligned with the figures, want it at the start")
+			}
+		})
+	}
+}

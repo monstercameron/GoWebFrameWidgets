@@ -244,6 +244,10 @@ func (o TreeOpts) problems() []string {
 	return append(p, duplicated("TreeItem", ids)...)
 }
 
+func (o MatrixTableOpts) problems() []string {
+	return unknownValue("Align", o.Align, AlignStart, AlignCenter, AlignEnd)
+}
+
 func (o TableOpts[T]) problems() []string {
 	p := unknownValue("Selection", o.Selection, SelectNone, SelectSingle, SelectMultiple)
 	p = append(p, unknownValue("StickyHeight", o.StickyHeight, StickyHeightDefault, StickyHeightCompact, StickyHeightTall)...)
