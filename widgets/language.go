@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/sanitize"
+	"github.com/monstercameron/GoWebFrameWerks/web/interop"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -195,6 +196,13 @@ func (o LanguageSwitchOpts) choose(ctx context.Context, locale string) {
 // language on another domain does. The router only follows paths.
 func leavesApp(to string) bool {
 	return strings.HasPrefix(to, "//") || strings.HasPrefix(to, "https://") || strings.HasPrefix(to, "http://")
+}
+
+// visit loads a page outside the app. Off the browser there is no page to leave.
+func visit(to string) {
+	if loc, ok := interop.JSGlobal("location"); ok {
+		_ = interop.SafeSet(loc, "href", to)
+	}
 }
 
 func (o LanguageSwitchOpts) report(locale string) {
