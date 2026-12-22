@@ -87,6 +87,7 @@ import (
 "github.com/monstercameron/GoWebFrameWidgets/ds"
 "github.com/monstercameron/GoWebFrameWidgets/kit"
 "github.com/monstercameron/GoWebFrameWidgets/widgets"
+"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph"
 )
 type Reading struct{ ID, Gauge, State string; Value float64 }
 type Split struct{ ID int }

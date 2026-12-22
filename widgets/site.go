@@ -26,12 +26,13 @@ import (
 type NavLink struct {
 	ID       string
 	Label    kit.Text
-	Href     string          // a path in this app or a full URL; a path is current while the router is exactly there
-	Current  rx.Getter[bool] // overrides that: marks the link as the current page
-	External bool            // opens in a new tab, with a drawn mark and a spoken hint
-	NoMark   bool            // External without the drawn mark; the spoken hint stays
-	Show     NavShow         // where the link appears; always when unset
-	Attrs    []h.Item        // extra attributes, such as lang, hreflang or data-*
+	Href     string                       // a path in this app or a full URL; a path is current while the router is exactly there
+	Current  rx.Getter[bool]              // overrides that: marks the link as the current page
+	External bool                         // opens in a new tab, with a drawn mark and a spoken hint
+	Trailing func(context.Context) h.Node // drawn after the label and hidden from assistive technology, such as a glyph
+	NoMark   bool                         // External without the drawn mark; the spoken hint stays
+	Show     NavShow                      // where the link appears; always when unset
+	Attrs    []h.Item                     // extra attributes, such as lang, hreflang or data-*
 	OnClick  func()
 }
 
@@ -238,6 +239,9 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			style = navBarCommand.Sheet()
 		}
 		a := []h.Item{style, l.Label.Node(ctx)}
+		if l.Trailing != nil {
+			a = append(a, h.Span(h.Aria("hidden", "true"), l.Trailing(ctx)))
+		}
 		if l.ID != "" {
 			a = append(a, h.ID(l.ID))
 		}

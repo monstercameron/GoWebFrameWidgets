@@ -54,6 +54,10 @@ func widgetCtor(l *lab) string {
 	if l.id == "toaster" || l.id == "modetoggle" {
 		return "widgets.New" + l.name
 	}
+	// The glyph package is a sibling of widgets, so its lab names its own package.
+	if l.id == "glyph" {
+		return "glyph.Glyph"
+	}
 	return "widgets." + l.name
 }
 
@@ -61,6 +65,8 @@ func widgetCtor(l *lab) string {
 func widgetSignature(ctor string, l *lab) string {
 	opts, result := ctor+"Opts", "h.Node"
 	switch l.id {
+	case "glyph":
+		opts = "glyph.Opts"
 	case "emptystate":
 		opts = "widgets.EmptyOpts"
 	case "splitpane":

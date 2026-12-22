@@ -37,6 +37,7 @@ func surfaceRows(own ...refRow) []refRow { return append(append([]refRow{}, surf
 var widgetRef = map[string][]refRow{
 	"languageswitch":   languageSwitchRef,
 	"avatargroup":      avatarGroupRef,
+	"glyph":            glyphRef(),
 	"conversation":     conversationRows(),
 	"dashboardgrid":    dashboardGridRef(),
 	"expressioneditor": expressionEditorRef(),

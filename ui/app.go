@@ -14,6 +14,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/pages"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph/all"
 )
 
 // rootStyle adds the line height and the mode transition to the page that
@@ -40,6 +41,7 @@ func NewApp(opts ...router.MuxOption) *app.App {
 	// base.css comes first: an @import is ignored after any other rule. It
 	// holds the font faces.
 	global := append([]css.GlobalRule{css.ImportLayered("./base.css", css.LayerReset)}, theme.Globals()...)
+	global = append(global, all.Globals()...)
 	return app.New(mux,
 		app.WithGlobalCSS(global...),
 		app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: newBundle()}))

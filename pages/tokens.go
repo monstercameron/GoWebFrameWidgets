@@ -264,7 +264,9 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 		section("tok.easing", playBtn("tok-play-easing"), valueRows([]string{"--fw-ease"}, easePrev)),
 		section("tok.transitions", valueRows([]string{"--fw-transition-"}, nil)),
 		section("tok.animations", replayBtn, valueRows([]string{"--fw-anim-"}, animPrev)),
-		section("tok.motion", valueRows([]string{"--fw-motion-", "--fw-scale-", "--fw-delay-"}, nil)), section("tok.layers", valueRows([]string{"--fw-z-"}, nil)),
+		section("tok.motion", valueRows([]string{"--fw-motion-", "--fw-scale-", "--fw-delay-"}, nil)),
+		section("tok.glyph", valueRows([]string{"--fw-glyph-", "--fw-icon-"}, nil)),
+		section("tok.layers", valueRows([]string{"--fw-z-"}, nil)),
 		section("tok.charts.fixed", valueRows([]string{"--fw-chart-"}, nil)),
 		section("tok.layout", valueRows([]string{"--fw-size-", "--fw-page-", "--fw-touch-", "--fw-gutter"}, barPrev), valueRows([]string{"--fw-bp-", "--fw-inset-", "--fw-ratio-", "--fw-cols-"}, nil)),
 	}

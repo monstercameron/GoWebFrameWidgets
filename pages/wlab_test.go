@@ -14,6 +14,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph"
 )
 
 // optsTypes maps each widget lab to the options it documents.
@@ -24,6 +25,7 @@ var optsTypes = map[string]any{
 	"expressioneditor": widgets.ExpressionEditorOpts{},
 	"filterbar":        widgets.FilterBarOpts{},
 	"icon":             widgets.IconOpts{},
+	"glyph":            glyph.Opts{},
 	"imagegallery":     widgets.ImageGalleryOpts{},
 	"matrixtable":      widgets.MatrixTableOpts{},
 	"datagrid":         widgets.DataGridOpts[gridLabRecord]{},

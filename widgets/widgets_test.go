@@ -15,6 +15,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
+	glyphpkg "github.com/monstercameron/GoWebFrameWidgets/widgets/glyph"
 )
 
 // every builds each widget with options that hold nothing.
@@ -26,6 +27,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"ExpressionEditor": func() h.Node { return ExpressionEditor(ctx, ExpressionEditorOpts{}) },
 		"FilterBar":        func() h.Node { return FilterBar(ctx, FilterBarOpts{}) },
 		"Icon":             func() h.Node { return Icon(ctx, IconOpts{}) },
+		"Glyph":            func() h.Node { return glyphpkg.Glyph(ctx, glyphpkg.Opts{}) },
 		"ImageGallery":     func() h.Node { return ImageGallery(ctx, ImageGalleryOpts{}) },
 		"MatrixTable":      func() h.Node { return MatrixTable(ctx, MatrixTableOpts{}) },
 		"DataGrid":         func() h.Node { return DataGrid(ctx, DataGridOpts[string]{}) },

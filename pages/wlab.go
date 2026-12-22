@@ -23,7 +23,7 @@ func widgetLabs() []*lab {
 	return []*lab{
 		dialogLab(), drawerLab(),
 		avatarGroupLab(), conversationLab(), dashboardGridLab(), expressionEditorLab(),
-		FilterBarLab(), iconLab(), imageGalleryLab(), matrixTableLab(),
+		FilterBarLab(), iconLab(), glyphLab(), imageGalleryLab(), matrixTableLab(),
 		dataGridLab(), nodeEditorLab(), periodPickerLab(), RecordRowLab(),
 		reviewQueueLab(), ruleBuilderLab(), statusPipelineLab(), TransferListLab(),
 		TreeSelectLab(), boardLab(), uploadQueueLab(), importWizardLab(),
