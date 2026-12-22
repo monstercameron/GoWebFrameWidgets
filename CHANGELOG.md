@@ -31,18 +31,15 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Changed
 
+- `ExpressionEditor` offers its variables as one listbox in place of a row of buttons, so tests and styles that look for buttons need a change. The field keeps the focus: while a word is typed the arrow keys highlight a match and Enter inserts it, with nothing highlighted Enter is a new line, and Ctrl+Space highlights the first match instead of focusing it. The list is one tab stop, and a variable's description is visible text rather than a tooltip. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - The message `wg.calendar.events` moved from widgets.Catalog to widgets.Plurals. An application that translates it itself gives its plural forms in `i18n.Catalog.Plurals`; one that has not merged widgets.Plurals reads the built-in English, Spanish and Arabic forms. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - `RadioGroup` and `CheckboxGroup` with `RadioStack`, the default, draw an option's `Description` below its label and read it with the option; only `RadioCards` did. Options that already carry a description, also in a `Form`'s radio field, now show it: remove it to keep the old look. `RadioInline` has no room for descriptions, and a development build says so. ([#227](https://github.com/monstercameron/GoWebFrameWidgets/issues/227))
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
-- `ExpressionEditor` offers its variables as one listbox in place of a row of buttons, so tests and styles that look for buttons need a change. The field keeps the focus: while a word is typed the arrow keys highlight a match and Enter inserts it, with nothing highlighted Enter is a new line, and Ctrl+Space highlights the first match instead of focusing it. The list is one tab stop, and a variable's description is visible text rather than a tooltip. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
-
-### Fixed
-
-- `ExpressionEditor` replaces the whole word at the caret with the chosen variable, also a word without a `$`: `inc` became `inc${income}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 
 ### Fixed
 
+- `ExpressionEditor` replaces the whole word at the caret with the chosen variable, also a word without a `$`: `inc` became `inc${income}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - Calendar names a day with one event "1 event" instead of "1 events", and uses the plural forms of Spanish and Arabic. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - A computed label (`kit.Fn`) in CalendarDayMeta keeps the accessible name of its day up to date instead of being read once. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))
 - Accordion with `KeepOne` and `Multiple`: a write to `Expanded` that replaces the open section closes the old one. It stayed open. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
