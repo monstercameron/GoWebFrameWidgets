@@ -142,7 +142,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-ease-spring|cubic-bezier(0.34, 1.56, 0.64, 1)
 --fw-ease-linear|linear
 --fw-delay-short|50ms
---fw-delay-stagger|40ms
+--fw-delay-stagger|80ms
 --fw-delay-dot|120ms
 --fw-delay-search|400ms
 --fw-delay-feedback|1800ms
@@ -159,6 +159,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-motion-collapse-sm|120px
 --fw-motion-collapse|160px
 --fw-scale-press|0.97
+--fw-scale-settle|0.97
 --fw-scale-hover|1.03
 --fw-scale-pop|1.08
 --fw-scale-enter|0.96

@@ -108,7 +108,7 @@ func Container(ctx context.Context, o ContainerOpts) h.Node {
 		}
 		items = append(items, h.Data("column-align", align))
 	}
-	items = append(items, h.Div(containerInner.Sheet(), h.Attr("data-fit", string(o.Fit)), content(ctx, o.Body)))
+	items = append(items, h.Div(containerInner.Sheet(), h.Attr("data-motion-items", ""), h.Attr("data-fit", string(o.Fit)), content(ctx, o.Body)))
 	return o.Themed(h.Elem(tag, items...), true)
 }
 

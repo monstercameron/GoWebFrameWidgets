@@ -33,10 +33,14 @@ func MotionTransition(preset string, duration time.Duration) anim.Transition {
 	switch preset {
 	case "fade":
 		return anim.Fade(opts...)
-	case "scale":
+	case "scale", "settle":
 		tr := anim.Scale(opts...)
 		// The framework's subtle 5% change is hard to see on short labels.
+		// Settle is a gentler shrink, for an image rather than a label.
 		from := Value("--fw-scale-flat")
+		if preset == "settle" {
+			from = Value("--fw-scale-settle")
+		}
 		if _, ok := tr.Enter[0]["scale"]; ok {
 			tr.Enter[0]["scale"], tr.Exit[1]["scale"] = from, from
 		} else {

@@ -39,7 +39,7 @@ func (c Common) Problems() []string {
 	if c.Mode != nil {
 		p = append(p, unknown("Mode", c.Mode(rx.Untracked()), "", "light", "dark", "contrast")...)
 	}
-	return p
+	return append(p, c.Motion.problems()...)
 }
 
 // unknown reports a value that is none of the allowed ones.

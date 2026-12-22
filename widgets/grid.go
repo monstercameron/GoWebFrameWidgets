@@ -74,7 +74,7 @@ func Grid(ctx context.Context, o GridOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		outer = append(outer, h.Role("group"))
 	}
-	items := []h.Item{gridTracks.Sheet(), h.Attr("data-columns", strconv.Itoa(cols)), h.Attr("data-gap", string(o.Gap))}
+	items := []h.Item{gridTracks.Sheet(), h.Attr("data-motion-items", ""), h.Attr("data-columns", strconv.Itoa(cols)), h.Attr("data-gap", string(o.Gap))}
 	for _, item := range o.Items {
 		if item.Body == nil {
 			continue

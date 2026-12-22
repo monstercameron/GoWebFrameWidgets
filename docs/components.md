@@ -173,8 +173,9 @@ return h.Div(
 
 Every control, widget and chart accepts `kit.Common.Motion`. The same options
 configure interactions and the optional entrance. Choose
-`MotionFade`, `MotionScale`, `MotionRise`, `MotionDrop`, `MotionLeft` or
-`MotionRight`. Directions describe physical movement. Try **Motion.Preset**
+`MotionFade`, `MotionScale`, `MotionSettle`, `MotionRise`, `MotionDrop`,
+`MotionLeft` or `MotionRight`. `MotionSettle` scales in from `--fw-scale-settle`,
+which suits images. Directions describe physical movement. Try **Motion.Preset**
 and **Motion.Speed** in a lab, then use **Replay animation** to see the
 effect again without rebuilding the preview.
 
@@ -218,7 +219,51 @@ amount := kit.Money(ctx, kit.MoneyOpts{
 | Charts | The active overlay responds to pointer and keyboard entry. Legend switches affect their swatches. Gauge uses spring motion for live values. |
 
 An explicit preset also plays on mount. Change `Replay` to repeat the entrance
-without replacing the element, losing input or resetting focus. No replay signal
+without replacing the element, losing input or resetting focus.
+
+### Scroll-in, stagger and lift
+
+`Trigger: kit.MotionInView` plays the preset once, when the element first
+enters the viewport. An element already on screen when it mounts stays visible
+and does not play. Content below the fold is held transparent only by the
+running client, and only when motion is allowed and the browser has
+IntersectionObserver. Server output, no-JavaScript pages, reduced motion and
+print always show it. Focus shows held content at once, and so does reduced
+motion switched on while it waits. A find-in-page match or an anchor jump scrolls
+the content into view, and it plays when it intersects. Replay still plays on a
+mounted element. `MotionOnMount`, the zero value, is unchanged.
+
+`Stagger: true` plays the preset on the component's direct children, one after
+another, 80 ms apart (`--fw-delay-stagger`). Only the first eight steps are
+staggered, so a long list does not wait seconds. It applies to both triggers.
+Use it on `widgets.Stack`, `Grid` or `Container`, or on any component whose items
+sit directly in its root. A component of your own that wraps its items marks
+the wrapper with `data-motion-items`, and the stagger plays on its children.
+
+`Lift: true` raises the element by `--fw-motion-lift` on hover, for pointers
+that hover, and on keyboard focus, when reduced motion is not requested. Use it
+on linked cards and images. It works without a Preset.
+
+`Trigger` and `Stagger` do nothing without a Preset, and the development checks
+report that. Replay repeats a staggered entrance too.
+
+Section reveal: the heading rises, then the body. A `Stack` staggers its items,
+and each item is one block, so the heading comes first:
+
+```go
+reveal := kit.Common{Motion: kit.Motion{Preset: kit.MotionRise, Trigger: kit.MotionInView, Stagger: true}}
+widgets.Stack(ctx, widgets.StackOpts{
+    Common: reveal,
+    Items: []func(context.Context) h.Node{
+        func(ctx context.Context) h.Node { return h.H2(h.T("Pricing")) },
+        func(ctx context.Context) h.Node { return h.P(h.T("Simple plans for teams.")) },
+    },
+})
+```
+
+The preset is shared by the whole stack, so the body rises rather than fades.
+For a fade-only body, give the body its own element with `MotionFade` and
+`MotionInView`; it fades in as it enters the view. No replay signal
 is needed for ordinary interactions. Static layout and content components have
 no state changes of their own. Their children handle interactions.
 

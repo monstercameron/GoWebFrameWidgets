@@ -387,6 +387,7 @@ func (c Config) Globals() []css.GlobalRule {
 	}
 	rules = append(rules, keyframes()...)
 	rules = append(rules, stackRules()...)
+	rules = append(rules, motionWaitRule())
 	return append(rules, disclosureRules()...)
 }
 
@@ -404,4 +405,12 @@ func canvasVars(vars []css.VarDecl) []css.VarDecl {
 		}
 	}
 	return out
+}
+
+// motionWaitRule holds content transparent until it scrolls into view. Only the
+// running client sets the marker (kit.Motion), on a component or on the children
+// it staggers, so the rule is global. It never applies to a printed page or
+// under reduced motion.
+func motionWaitRule() css.GlobalRule {
+	return css.GlobalMedia(css.LayerBaseState, "screen and (prefers-reduced-motion: no-preference)", `[data-motion-wait="true"]`, css.Decls("opacity: 0"))
 }

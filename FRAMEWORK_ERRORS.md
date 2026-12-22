@@ -354,3 +354,12 @@ does it in `kit/textselection_wasm.go`: it selects the range with
 returns false the field's value is set directly instead, and the caret is
 restored after the commit. Use a framework call that inserts text on the undo
 stack once there is one.
+
+## FW-046 Observer support check
+
+`observers.ObserveIntersection` returns a getter that stays at its zero value
+when the browser has no IntersectionObserver, so a caller cannot tell "not seen
+yet" from "unsupported". `kit/motion_wasm.go` reads `window.IntersectionObserver`
+through `syscall/js`, so that `Motion.Trigger` never holds content back where the
+observer does not exist. Use a framework call that reports observer support once
+there is one.
