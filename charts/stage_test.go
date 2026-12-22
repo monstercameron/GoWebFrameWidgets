@@ -199,6 +199,46 @@ func TestStageChangesAttributesTextAndStyle(t *testing.T) {
 	}
 }
 
+func TestStageEndsTheEntranceBeforeMarksChangePlaces(t *testing.T) {
+	lines := func(keys string) []*mark {
+		out := bars(keys, 1)
+		for _, m := range out {
+			m.draws = true
+		}
+		return out
+	}
+	entering := func(root *fakeElem) (n int) {
+		for _, k := range root.kids {
+			if _, ok := k.attrs["data-enter"]; ok {
+				n++
+			}
+		}
+		return n
+	}
+	start := func() (*stage, *fakeElem) {
+		s, root := screen(lines("abc")...)
+		for _, k := range root.kids {
+			k.attrs["data-enter"] = "ltr"
+		}
+		return s, root
+	}
+	for _, tc := range []struct {
+		to   string
+		want int
+	}{{"abc", 3}, {"abcd", 3}, {"ab", 2}, {"acb", 0}} {
+		s, root := start()
+		s.update(lines(tc.to), beat, false)
+		if got := entering(root); got != tc.want {
+			t.Errorf("abc to %s: %d marks can draw themselves in, want %d", tc.to, got, tc.want)
+		}
+	}
+	s, root := start()
+	s.enter()
+	if got := entering(root); got != 0 {
+		t.Errorf("%d marks can draw themselves in after the entrance, want none", got)
+	}
+}
+
 func TestStageGivesUpOnUnknownElements(t *testing.T) {
 	s, root := screen(bars("ab", 1)...)
 	root.kids[1].remove()

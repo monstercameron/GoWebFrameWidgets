@@ -39,15 +39,16 @@ type lag struct {
 
 // follow keeps the marks inside el, which show the model m, up to date. own are
 // the marks that the application draws and way how far they are from their last
-// place to the new one.
-func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signal[[]ownMark], way *rx.Signal[float64]) {
+// place to the new one. entered is set to what ends the entrance.
+func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signal[[]ownMark], way *rx.Signal[float64], entered *func()) {
 	root, ok := elemOf(el)
 	if !ok {
 		return
 	}
 	reduced := anim.MotionPreference(ctx)
 	length := motionLength(f.sp.c.Motion)
-	// The active cell on its way: where it was, and where the model has it.
+	// The active cell on its way: which one, where it was, and where the model has it.
+	var held pos
 	var from, to cell
 	var moving bool
 	st := newStage(root, m.body, func(by float64) {
@@ -55,7 +56,8 @@ func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signa
 		if !moving {
 			return
 		}
-		if by >= 1 {
+		if by >= 1 || f.act.Peek() != held {
+			// Another cell has the dot now, at its place in the data.
 			moving = false
 			f.lag.Set(lag{})
 			return
@@ -63,6 +65,7 @@ func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signa
 		f.lag.Set(cellBetween(from, to, by))
 	})
 	rx.OnCleanup(ctx, st.close)
+	*entered = st.enter
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		next, still := f.mm.Get(t), reduced(t)
 		if next == m {
@@ -77,7 +80,8 @@ func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signa
 		if still || last.size != next.size || last.w != next.w || last.h != next.h || last.empty || next.empty {
 			d = 0
 		}
-		before, was := last.at(f.act.Peek())
+		held = f.act.Peek()
+		before, was := last.at(held)
 		if l := f.lag.Peek(); was && l.on {
 			before.x, before.y, before.hl = l.x, l.y, l.hl
 		}
@@ -96,8 +100,10 @@ func (f *frame) follow(ctx context.Context, el *h.ElRef, m *model, own *rx.Signa
 		} else {
 			way.Set(1)
 		}
-		after, is := next.at(f.act.Peek())
-		moving = was && is && st.moving()
+		after, is := next.at(held)
+		// The same place can hold another datum, whose mark comes from elsewhere.
+		same := before.key == after.key && before.seriesKey == after.seriesKey
+		moving = was && is && same && st.moving()
 		if !moving {
 			f.lag.Set(lag{})
 			return

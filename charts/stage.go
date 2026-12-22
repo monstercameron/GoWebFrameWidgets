@@ -18,6 +18,7 @@ type stage struct {
 	stop    func()
 	moves   []move
 	broken  bool    // a path has no way to its new shape
+	entered bool    // the entrance is over
 	elapsed float64 // ms
 	length  float64 // ms
 	seen    map[string]bool
@@ -140,18 +141,42 @@ func (m *mark) id() [2]string {
 	return [2]string{m.tag, m.class()}
 }
 
+// adopt finds the elements inside on, and reports whether they are the expected
+// ones.
+func (on *shown) adopt() bool {
+	if on.found {
+		return true
+	}
+	els := on.el.children()
+	if len(els) != len(on.mark.kids) {
+		return false
+	}
+	on.kids = make([]*shown, len(els))
+	for i, k := range on.mark.kids {
+		on.kids[i] = &shown{mark: k, class: k.class(), el: els[i], attrs: append([]attr(nil), k.attrs...)}
+	}
+	on.found = true
+	return true
+}
+
+// enter ends the entrance for good. A browser would play it again for an element
+// that is put in another place, or shown after it was hidden.
+func (s *stage) enter() {
+	if s.entered || !s.root.adopt() {
+		return
+	}
+	s.entered = true
+	for _, k := range s.root.kids {
+		if k.mark.draws {
+			k.el.unset("data-enter")
+		}
+	}
+}
+
 // children makes the elements inside on those of marks, in their order.
 func (s *stage) children(on *shown, marks []*mark, animate, moves bool) bool {
-	if !on.found {
-		els := on.el.children()
-		if len(els) != len(on.mark.kids) {
-			return false
-		}
-		on.kids = make([]*shown, len(els))
-		for i, k := range on.mark.kids {
-			on.kids[i] = &shown{mark: k, class: k.class(), el: els[i], attrs: append([]attr(nil), k.attrs...)}
-		}
-		on.found = true
+	if !on.adopt() {
+		return false
 	}
 	old := on.kids
 	next := make([]*shown, len(marks))
@@ -200,6 +225,9 @@ func (s *stage) children(on *shown, marks []*mark, animate, moves bool) bool {
 	for i := len(next) - 1; i >= 0; i-- {
 		if stays[i] {
 			continue
+		}
+		if was[i] >= 0 {
+			s.enter()
 		}
 		var before *elem
 		if i+1 < len(next) {

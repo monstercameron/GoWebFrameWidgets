@@ -60,6 +60,9 @@ func (s state) series(t *rx.Track) []charts.Series {
 			out[i].Points = append(out[i].Points, charts.Point{X: float64(j), Y: v})
 		}
 	}
+	if s.reversed.Get(t) {
+		slices.Reverse(out)
+	}
 	return out
 }
 
@@ -150,11 +153,15 @@ func (s state) all() map[string]func(context.Context, kit.Common) h.Node {
 		},
 		"range": func(ctx context.Context, c kit.Common) h.Node {
 			return charts.RangeBand(ctx, charts.RangeBandOpts{Common: c, Title: title, Series: func(t *rx.Track) []charts.RangeSeries {
-				out := charts.RangeSeries{Key: "r", Name: kit.Lit("Range")}
-				for j, v := range s.values(t, 0) {
-					out.Points = append(out.Points, charts.RangePoint{X: float64(j), Low: v - 10, High: v + 10, Center: v, HasCenter: true})
+				var out []charts.RangeSeries
+				for _, one := range s.series(t) {
+					band := charts.RangeSeries{Key: one.Key, Name: one.Name}
+					for _, p := range one.Points {
+						band.Points = append(band.Points, charts.RangePoint{X: p.X, Low: p.Y - 10, High: p.Y + 10, Center: p.Y, HasCenter: true})
+					}
+					out = append(out, band)
 				}
-				return []charts.RangeSeries{out}
+				return out
 			}})
 		},
 		"box": func(ctx context.Context, c kit.Common) h.Node {

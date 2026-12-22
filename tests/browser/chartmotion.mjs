@@ -31,6 +31,9 @@ const errors = []
 
 // What the tests use inside the page.
 const tools = () => {
+  // Every line that drew itself in, and from which side.
+  window.drawn = []
+  document.addEventListener("animationstart", e => { if (/fw-draw/.test(e.animationName)) drawn.push([e.target.closest("[data-chart]").id, e.target.dataset.enter]) }, true)
   const frame = () => new Promise(requestAnimationFrame)
   const plot = id => document.querySelector("#" + id + "-plot > svg")
   const shapes = id => [...plot(id).children[0].querySelectorAll("*")]
@@ -278,19 +281,71 @@ try {
     await close(page)
   }
 
+  // Another cell in the middle of a motion has the dot, the crosshair and the tooltip
+  // at once, by keyboard and by pointer, and keeps them.
+  for (const by of ["keyboard", "pointer"]) {
+    const page = await open("points=12&only=line")
+    await page.locator("#line-plot").focus()
+    await page.keyboard.press("Home")
+    const r = await page.evaluate(async by => {
+      const layer = t.plot("line").children[2], dot = layer.querySelector("circle"), cross = layer.querySelector("line")
+      const markers = [...t.plot("line").querySelectorAll('g[data-s="1"] path[data-on]')], to = markers[6].getBBox(), x = to.x + to.width / 2
+      t.amount(90)
+      for (let i = 0; i < 3; i++) await t.frame()
+      if (by === "keyboard") document.querySelector("#line-plot").dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }))
+      else {
+        const box = markers[6].getBoundingClientRect(), hit = t.plot("line").lastElementChild
+        hit.dispatchEvent(new PointerEvent("pointermove", { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, bubbles: true, pointerId: 1 }))
+      }
+      const seen = []
+      for (let i = 0; i < 6; i++) { seen.push([+dot.getAttribute("cx"), +cross.getAttribute("x1"), +dot.getAttribute("cy"), layer.querySelector("text").textContent]); await t.frame() }
+      await t.rest("line")
+      const last = markers.at(-1).getBBox()
+      return { x: by === "keyboard" ? last.x + last.width / 2 : x, head: by === "keyboard" ? "11" : "6", seen, end: [+dot.getAttribute("cx"), +dot.getAttribute("cy")] }
+    }, by)
+    for (const [cx, x1, cy, head] of r.seen) {
+      assert.ok(Math.abs(cx - r.x) < 0.6 && Math.abs(x1 - r.x) < 0.6 && head === r.head, by + ": the dot is on another point than the tooltip: " + JSON.stringify(r))
+      assert.ok(Math.abs(cy - r.end[1]) < 0.6, by + ": the dot is not where the tooltip is: " + JSON.stringify(r))
+    }
+    await close(page)
+  }
+
+  // Series that change places move, without drawing themselves in again; so does one
+  // that the legend took away and brought back.
+  {
+    const page = await open("points=12&only=line,area,range")
+    for (const id of ["line", "area", "range"]) {
+      const r = await page.evaluate(async id => {
+        const lines = () => [...t.plot(id).querySelectorAll("g[data-s]")], before = lines()
+        drawn.length = 0
+        let clipped = 0
+        for (let n = 0; n < 2; n++) {
+          t.click("reverse")
+          for (let i = 0; i < 4; i++) { await t.frame(); clipped += lines().filter(g => getComputedStyle(g).clipPath !== "none").length }
+          await t.rest(id)
+          if (n === 0 && (lines()[0] !== before[1] || lines()[1] !== before[0])) return "the series were made again or did not change places"
+        }
+        for (let n = 0; n < 2; n++) { document.querySelector("#" + id + "-legend-1").click(); await t.frame(); await t.rest(id) }
+        t.click("hide"); await t.frame(); await t.frame(); t.click("hide"); await t.frame(); await t.frame()
+        return lines().length === 2 && !clipped && !drawn.length ? "" : JSON.stringify({ lines: lines().length, clipped, drawn })
+      }, id)
+      assert.equal(r, "", id + ": " + r)
+    }
+    await close(page)
+  }
+
   // The entrance draws a line along the time: from the left, or from the right.
   for (const locale of ["en", "ar"]) {
     const page = await open("points=12&only=line,area,spark,range,bar&locale=" + locale)
     for (const id of ["line", "area", "spark", "range"]) {
       const r = await page.evaluate(id => {
-        const g = t.plot(id).querySelector("g[data-enter]")
-        for (const a of g.getAnimations()) { a.cancel(); a.play(); a.pause(); a.currentTime = 160 }
-        return { enter: g.dataset.enter, name: getComputedStyle(g).animationName, clip: getComputedStyle(g).clipPath }
+        const sides = drawn.filter(d => d[0] === id).map(d => d[1])
+        return { sides, series: t.plot(id).querySelectorAll("g[data-s]").length, left: t.plot(id).querySelectorAll("g[data-enter]").length }
       }, id)
-      assert.equal(r.enter, locale === "ar" ? "rtl" : "ltr", id)
-      assert.match(r.name, /fw-draw/, id + ": " + JSON.stringify(r))
+      assert.deepEqual(r.sides, Array(r.series).fill(locale === "ar" ? "rtl" : "ltr"), id)
+      assert.equal(r.left, 0, id + ": the entrance can play again")
     }
-    assert.equal(await page.evaluate(() => t.plot("bar").querySelectorAll("g[data-enter]").length), 0)
+    assert.ok(await page.evaluate(() => !drawn.some(d => d[0] === "bar")), "bars draw themselves in like a line")
     // In an Arabic page the first point stays on the right while the data changes.
     await page.evaluate(() => t.amount(60))
     await likeNew(page, "line", "a change in " + locale)
