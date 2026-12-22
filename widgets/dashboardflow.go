@@ -114,13 +114,14 @@ func DashboardFlow(ctx context.Context, o DashboardFlowOpts) h.Node {
 	return o.Themed(h.Div(items...), true)
 }
 
-// keepFocus gives the focus back to the element that had it when the tiles move.
+// keepFocus gives the focus back to the element in root that had it when the
+// order of the list in root changes.
 // A browser drops the focus of a node that is moved in the document, so the
 // element is noted as the list changes, before the nodes move, and focused again
 // once they have.
-func keepFocus(ctx context.Context, root *h.ElRef, tiles rx.Getter[[]DashboardFlowTile]) {
+func keepFocus[T any](ctx context.Context, root *h.ElRef, order rx.Getter[T]) {
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		tiles(t)
+		order(t)
 		if root.Find(":focus") == nil {
 			return
 		}

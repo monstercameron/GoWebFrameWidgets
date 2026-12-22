@@ -9,6 +9,10 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `NodeEditorOpts.Lines`: `EditorLinesDrawn` draws the connections with arrowheads behind the nodes, in the room between them. The lines follow moves, resizes, scrolling, zoom and right-to-left pages, those of the selected node stand out, and they are hidden from screen readers, which have the connection list. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditorOpts.Compact` shows the nodes in one column in the order of the connections, with ports and moves on the selected node only. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `EditorNode.Detail` is a quiet second line under a node's label. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditorRef.Redo`, and the reactive `CanUndo` and `CanRedo` for a toolbar of your own. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `ExpressionEditorOpts.Token` gives the text a chosen variable inserts, such as its bare name; nil keeps `${id}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - `ExpressionEditorOpts.MaxSuggestions` caps the variables shown, keeping the best matches, and a note says how many more there are, in English, Spanish and Arabic. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - `ExpressionEditorOpts.SuggestEmpty` set to false opens the variables only while a word is typed or with Ctrl+Space; nil shows them from the start, as before. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
@@ -37,12 +41,17 @@ breaking change is a minor bump and is listed under **Breaking**.
 - The message `wg.calendar.events` moved from widgets.Catalog to widgets.Plurals. An application that translates it itself gives its plural forms in `i18n.Catalog.Plurals`; one that has not merged widgets.Plurals reads the built-in English, Spanish and Arabic forms. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - `RadioGroup` and `CheckboxGroup` with `RadioStack`, the default, draw an option's `Description` below its label and read it with the option; only `RadioCards` did. Options that already carry a description, also in a `Form`'s radio field, now show it: remove it to keep the old look. `RadioInline` has no room for descriptions, and a development build says so. ([#227](https://github.com/monstercameron/GoWebFrameWidgets/issues/227))
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
-- `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
-- `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
-- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `NodeEditor` has a Redo button beside Undo. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditor` names a connection by its two nodes instead of its ID ("Remove connection from Monthly total to Preview"), and by the ports too when two connections join the same nodes; the visible text of the button is "Remove connection". The connection list shows the labels of the ports instead of their IDs. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 
 ### Fixed
 
+- The nodes of a `NodeEditor` no longer overlap in a narrow window or beyond the fourth column: a column is at least `--fw-size-editor-node` wide and the graph scrolls inside its box. The lists of nodes and connections no longer keep the browser's indent. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditor` can connect from a node that has an input and an output with the same ID. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
+- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 - `ExpressionEditor` replaces the whole word at the caret with the chosen variable, also a word without a `$`: `inc` became `inc${income}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - Calendar names a day with one event "1 event" instead of "1 events", and uses the plural forms of Spanish and Arabic. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - A computed label (`kit.Fn`) in CalendarDayMeta keeps the accessible name of its day up to date instead of being read once. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))

@@ -517,6 +517,24 @@ section of `widgets.Accordion` has an ID of its own to link to, so `accordion.tr
 in `widgets/accordion_state.go` wires the button itself: the same attributes, with
 `Toggle`, `HandleKeyDown` and `FocusedIndex` of the model behind them. Go back to
 `Trigger` once `a11y.AccordionOptions` takes the IDs.
+
+## FW-059 One resize observer for many elements
+
+`observers.ObserveResize` watches one element. The lines of a `NodeEditor` depend on
+the size of every node, and one observer for each node would run the measurement
+of the whole graph once for each of them in a single frame. `widgets/nodeeditor_wasm.go`
+makes one `ResizeObserver` for all of them through `ElRef.JS()`, and disconnects it with
+the owner. Off the browser `widgets/nodeeditor_native.go` does nothing. Remove them when
+the framework can observe a list of elements with one callback.
+
+## FW-060 A list inside an SVG makes HTML elements
+
+`h.Path` in a row of `h.ForSlice` inside `h.Svg` becomes an HTML element named
+"path", not an SVG one, so nothing is drawn. The rows of the list do not take the
+namespace of the element around them. `widgets/nodeeditor_lines.go` makes the whole
+`h.Svg` again with `h.Key` when a connection comes or goes, and binds the attributes
+of its paths for every other change. Use a list when its rows are SVG elements
+inside an SVG.
 ## FW-061 No preview URL from bytes
 
 `h.NewPreviewURL` takes a source that already holds a browser Blob: a file from

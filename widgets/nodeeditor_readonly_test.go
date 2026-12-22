@@ -119,7 +119,7 @@ func buttonTexts(dom *testkit.TestDOM) map[string]bool {
 
 // editingButtons are the labels of every control that changes the graph in
 // the test graph below: undo, move, connect, and remove.
-var editingButtons = []string{"Undo graph change", "Move Source left", "Move Output up", "Value", "Remove connection wire"}
+var editingButtons = []string{"Undo graph change", "Move Source left", "Move Output up", "Value", "Remove connection"}
 
 func TestNodeEditorReadOnlyRendersNoEditingControls(t *testing.T) {
 	locked := rx.New(false)
