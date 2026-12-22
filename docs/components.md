@@ -459,6 +459,22 @@ Start with `Container` and `Stack`. Add a dismissible `Banner`, a `Hero` with
 an action and a visual, then a `FeatureGrid` of cards. The landing example
 on `/layouts` shows the composition at multiple widths using stock tokens.
 
+For a wide main column beside a narrow one, use a `Grid` of three columns.
+`FullBelow` gives the narrow item a whole row until the grid has all three, so
+at tablet width it does not leave half of its row empty:
+
+```go
+widgets.Grid(ctx, widgets.GridOpts{Columns: 3, Items: []widgets.GridItem{
+	{Span: 2, Body: article},
+	{FullBelow: true, Body: related},
+}})
+```
+
+A grid counts its columns by the width it is given, not by the window: two from
+`--fw-bp-sm` and three or four from `--fw-bp-md`. `Full` takes a whole row at every
+width. With `Columns: 0` as many cards as fit share a row, so there is no full
+number of columns, and `FullBelow` does nothing.
+
 Use `MenuOpts.TriggerID` for a menu button and `Common.ID` for its wrapper.
 Keep those IDs unique. Use `ContextMenuOpts.TriggerID` for a context target
 and `BarMenu.TriggerID` for each menubar command. The widget owns the
