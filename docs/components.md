@@ -72,6 +72,20 @@ return h.Div(
   corners, density, fonts and any token by name.
   `app.WithGlobalCSS(ds.Config{Accent: ds.Accents[1].Colour, Corners: ds.CornersSoft}.Globals()...)`.
   The theme playground on the Controls page writes this line for you.
+- An application's own colours go in `Config.Extra`, so they follow the colour
+  modes like the stock tokens. Names start with `--` and not `--fw-`. Use them
+  in your own styles with `var(...)`:
+
+  ```go
+  app.WithGlobalCSS(ds.Config{
+      Extra: []ds.Token{{Name: "--app-yellow", Light: "#F5C400", Dark: "#F2C94C"}},
+  }.Globals()...)
+
+  css.Style(css.Decls("background: var(--app-yellow)"))
+  ```
+
+  An empty `Dark` takes `Light`, and an empty `Contrast` takes `Dark`, since the
+  contrast mode is dark. A bad or repeated name panics at start-up.
 - Catalogues exist for `en`, `es` and `ar`, in `kit`, `widgets` and `charts`.
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.

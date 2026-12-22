@@ -250,7 +250,12 @@ icon-only button takes its label as its accessible name.
 - **Configuring the design.** `ds.Config` tunes the tokens for one application
   without editing the tables: `Accent` and `Signal` (a light and dark `Pair`, or
   a preset from `ds.Accents` and `ds.Signals`), `Corners`, `Density`, `Fonts`
-  (or `ds.SystemFonts`), and `Tokens` for any other token by name. Pass
+  (or `ds.SystemFonts`), and `Tokens` for any other stock token by name.
+  `Extra` declares an application's own tokens: a name starts with `--` and not
+  `--fw-`, and each is emitted in every mode like a stock token, read with
+  `ValueIn`. A bad or repeated name panics at start-up. Extra tokens are not in
+  `Configurable` or `Overrides`, which describe the stock tokens, so the theme
+  lab does not list them. Pass
   `Config.Globals()` to `app.WithGlobalCSS`; `ds.Globals()` is the stock
   `Config{}`. The contrast mode keeps its own colours. The alternatives live in
   `ds/tables.go` (`cornerTable`, `densityTable`, `accentTable`, `signalTable`),

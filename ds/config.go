@@ -34,6 +34,14 @@ type Config struct {
 	// empty Dark takes Light, and an empty Contrast keeps the stock contrast
 	// value. An unknown name is a programming error and panics.
 	Tokens []Token
+	// Extra declares the application's own tokens, emitted in every colour mode
+	// like the stock ones. A name starts with "--" and not "--fw-", and is made
+	// of ASCII letters, digits, hyphens and underscores. An empty Dark takes
+	// Light, and an empty Contrast takes Dark, because the contrast mode is a
+	// dark one. A bad name, a repeated name or an empty Light panics. Read them
+	// with ValueIn. They are not in Configurable or Overrides, which describe
+	// the stock tokens only.
+	Extra []Token
 }
 
 // Pair is a colour for the light and the dark mode. An empty Dark takes Light.
@@ -157,7 +165,7 @@ func (c Config) Overrides() []Token {
 	}
 	for _, t := range c.Tokens {
 		if stock(t.Name) == nil {
-			panic("ds: Config.Tokens names " + t.Name + ", which is not a token")
+			panic("ds: Config.Tokens names " + t.Name + ", which is not a stock token; declare an application token in Config.Extra")
 		}
 		if t.Dark == "" {
 			t.Dark = t.Light
@@ -199,11 +207,60 @@ func stock(name string) *Token {
 	return nil
 }
 
+// extra checks Config.Extra and returns it with every mode filled in. It
+// panics on a bad declaration, so one fails at start-up, not on a page.
+func (c Config) extra() []Token {
+	seen := map[string]bool{}
+	out := make([]Token, 0, len(c.Extra))
+	for _, t := range c.Extra {
+		switch {
+		case !customName(t.Name):
+			panic("ds: Config.Extra names " + t.Name + ", which is not a custom property name: use \"--\" then ASCII letters, digits, hyphens or underscores")
+		case strings.HasPrefix(t.Name, "--fw-"):
+			panic("ds: Config.Extra names " + t.Name + ", which is in the --fw- namespace of the stock tokens; change a stock token through Config.Tokens")
+		case seen[t.Name]:
+			panic("ds: Config.Extra declares " + t.Name + " more than once")
+		case t.Light == "":
+			panic("ds: Config.Extra token " + t.Name + " has no Light value")
+		}
+		seen[t.Name] = true
+		if t.Dark == "" {
+			t.Dark = t.Light
+		}
+		if t.Contrast == "" {
+			t.Contrast = t.Dark
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// customName reports whether name is "--" followed by one or more ASCII
+// letters, digits, hyphens or underscores, the subset of custom property names
+// this package accepts.
+func customName(name string) bool {
+	body, ok := strings.CutPrefix(name, "--")
+	if !ok || body == "" {
+		return false
+	}
+	for _, r := range body {
+		if r != '-' && r != '_' && !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
 // ValueIn returns a token's value in a colour mode ("light", "dark" or
 // "contrast") under this configuration. An unknown name panics, like Value.
 func (c Config) ValueIn(name, mode string) string {
 	t := stock(name)
 	if t == nil {
+		for _, x := range c.extra() {
+			if x.Name == name {
+				return pick(x, mode)
+			}
+		}
 		panic("ds: there is no token named " + name)
 	}
 	v := pick(*t, mode)
@@ -286,6 +343,11 @@ func (c Config) Globals() []css.GlobalRule {
 			add(&night, t.Name, v)
 			add(&high, t.Name, v)
 		}
+	}
+	for _, t := range c.extra() {
+		add(&day, t.Name, t.Light)
+		add(&night, t.Name, t.Dark)
+		add(&high, t.Name, t.Contrast)
 	}
 	rules := []css.GlobalRule{
 		css.Reset(css.BoxSizing("border-box"), css.ReducedMotion(css.Transition("none"))),
