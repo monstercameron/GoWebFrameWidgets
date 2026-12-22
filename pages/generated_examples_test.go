@@ -134,6 +134,8 @@ var exampleArgs = map[string]string{
 	"control_textfield":       ", value text, readOnly, invalid flag, selection *kit.TextSelection",
 	"control_timezoneselect":  ", zoneID text, invalid flag",
 	"control_toggle":          ", style selectedKeys",
+	"widget_recordrow":        ", selected selectedKeys, selecting toggle",
+	"widget_selectionbar":     ", selected selectedKeys, selecting toggle, keys rx.Getter[[]string]",
 	"widget_accordion":        ", often, limits, storage body",
 	"widget_appshell":         ", page, bar, rail, foot body",
 	"widget_badge":            ", count rx.Getter[int]",

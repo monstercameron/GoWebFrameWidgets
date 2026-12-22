@@ -55,6 +55,7 @@ var widgetRef = map[string][]refRow{
 	"periodpicker":     periodPickerRef(),
 	"recordrow":        RecordRowReference(),
 	"recordlist":       recordListRef(),
+	"selectionbar":     selectionBarRef(),
 	"reviewqueue":      reviewQueueRef(),
 	"rulebuilder":      RuleBuilderReference(),
 	"statuspipeline":   statusPipelineRef(),

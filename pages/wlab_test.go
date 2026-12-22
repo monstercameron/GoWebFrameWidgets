@@ -35,6 +35,7 @@ var optsTypes = map[string]any{
 	"periodpicker":     widgets.PeriodPickerOpts{},
 	"recordrow":        widgets.RecordRowOpts{},
 	"recordlist":       widgets.RecordListOpts[string]{},
+	"selectionbar":     widgets.SelectionBarOpts{},
 	"reviewqueue":      widgets.ReviewQueueOpts{},
 	"rulebuilder":      widgets.RuleBuilderOpts{},
 	"statuspipeline":   widgets.StatusPipelineOpts{},

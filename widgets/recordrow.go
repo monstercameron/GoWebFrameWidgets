@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"slices"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -29,10 +30,30 @@ const (
 // RecordRowOpts configures an independent, non-clickable record row.
 type RecordRowOpts struct {
 	kit.Common
-	Leading      func(context.Context) h.Node
-	Title        kit.Text
-	Description  kit.Text
-	Metadata     kit.Text
+	Leading     func(context.Context) h.Node
+	Title       kit.Text
+	Description kit.Text
+	Metadata    kit.Text
+	// MetadataTone colours the metadata line and puts the tone's icon before it;
+	// the line stays muted when it is unset. The icon is drawn only, so the text
+	// itself must say what needs a look.
+	MetadataTone Tone
+	// MetadataToneFn follows state instead of MetadataTone, for a keyed list where
+	// the tone changes while the row stays.
+	MetadataToneFn rx.Getter[Tone]
+	// Href makes the title a link to the record. A path in this app goes through
+	// the router, as kit.Link does it. The row stays inert: the link's target
+	// covers the height of the row's text and nothing else.
+	Href string
+	// OnOpen makes the title a button that looks like the link, for a record that
+	// opens in place. With Href it runs before the link is followed.
+	OnOpen func()
+	// SelectKey is the record's key in Selected. With Selecting and Selected it
+	// puts a checkbox in the leading slot, ahead of Leading, while Selecting is
+	// true; the checkbox is named by the title.
+	SelectKey    string
+	Selected     *rx.Signal[[]string] // the same signal a SelectionBar takes
+	Selecting    *rx.Signal[bool]     // the SelectionBar's Open
 	Value        kit.Text
 	Tone         Tone
 	Trailing     func(context.Context) h.Node
@@ -62,7 +83,25 @@ var recordRowMain = ds.Lazy{Build: func() css.Sheet {
 }}
 
 var recordRowText = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex: 1 1 var(--fw-touch-target); flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: anywhere"))
+	// The text is the containing block of the title's target, so a link or a button
+	// in the title reaches as far as the text and no further.
+	return css.Style(css.Decls("position: relative; display: flex; flex: 1 1 var(--fw-touch-target); flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; overflow-wrap: anywhere"),
+		css.AttrSel(`[data-opens="true"]`, css.Media(ds.Coarse, css.Decls("min-height: var(--fw-touch-target); justify-content: center"))))
+}}
+
+// recordRowOpen is the title of a row that opens in place: a button that looks
+// like the link a Href makes.
+var recordRowOpen = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: inline; min-width: 0; margin: 0; padding: 0; font: inherit; color: inherit; text-align: start; text-decoration: underline; text-decoration-color: var(--fw-steel); text-decoration-thickness: var(--fw-border-width); text-underline-offset: var(--fw-size-underline-offset); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: anywhere"),
+		motion(css.Transition("var(--fw-transition-color), text-decoration-color var(--fw-duration-fast) var(--fw-ease)")),
+		pointerHover(css.Decls("color: var(--fw-blue); text-decoration-color: var(--fw-blue)")), ds.FocusRing,
+		css.AttrSel(`:disabled`, css.Decls(disabledLook)))
+}}
+
+// recordRowMeta is the metadata line. Its tone is its own, not the row's.
+var recordRowMeta = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(append([]css.Rule{css.Decls("display: flex; align-items: baseline; gap: var(--fw-space-2xs); color: color-mix(in srgb, var(--w-solid) 70%, var(--fw-fg)); font-weight: var(--fw-weight-semibold)")},
+		append(toneRules(), css.AttrSel(`[data-tone="none"]`, css.Decls("color: var(--fw-muted); font-weight: inherit")))...)...)
 }}
 
 var recordRowValue = ds.Lazy{Build: func() css.Sheet {
@@ -80,7 +119,7 @@ var recordRowActions = ds.Lazy{Build: func() css.Sheet {
 // become nested buttons.
 func RecordRow(ctx context.Context, o RecordRowOpts) h.Node {
 	if ds.Dev {
-		warn("RecordRow", o.Common, unknownValue("Variant", o.Variant, RecordRowDefault, RecordRowCompact, RecordRowDivided, RecordRowStacked))
+		warn("RecordRow", o.Common, o.problems())
 	}
 	id := o.ElementID(ctx, "recordrow")
 	open := signal(o.Open, false)
@@ -95,18 +134,24 @@ func RecordRow(ctx context.Context, o RecordRowOpts) h.Node {
 		}
 		return "false"
 	}))
+	if o.SelectKey != "" && o.Selecting != nil && o.Selected != nil {
+		items = append(items, h.If(o.Selecting.Get, func(ctx context.Context) h.Node { return o.selectBox(ctx, id) }))
+	}
 	if o.Leading != nil {
 		items = append(items, o.Leading(ctx))
 	}
 	textItems := []h.Item{recordRowText.Sheet()}
+	if !o.Title.Zero() && (o.Href != "" || o.OnOpen != nil) {
+		textItems = append(textItems, h.Data("opens", "true"))
+	}
 	if !o.Title.Zero() {
-		textItems = append(textItems, h.Strong(o.Title.Node(ctx)))
+		textItems = append(textItems, h.Strong(o.title(ctx)))
 	}
 	if !o.Description.Zero() {
 		textItems = append(textItems, h.Span(ds.Soft, o.Description.Node(ctx)))
 	}
 	if !o.Metadata.Zero() {
-		textItems = append(textItems, h.Span(ds.Muted, o.Metadata.Node(ctx)))
+		textItems = append(textItems, o.metadata(ctx))
 	}
 	items = append(items, h.Div(textItems...))
 	if !o.Value.Zero() {
@@ -149,4 +194,75 @@ func RecordRow(ctx context.Context, o RecordRowOpts) h.Node {
 		items = append(items, h.Div(h.ID(id+"-editor"), anim.If(open.Get, o.Transition(anim.Collapse()), func(ctx context.Context) h.Node { return h.Div(o.Edit(ctx)) })))
 	}
 	return o.Themed(h.Div(items...), false)
+}
+
+// title is the title's text, or the link or button the record opens through.
+func (o RecordRowOpts) title(ctx context.Context) h.Node {
+	target := h.Data("row-link", "true")
+	switch {
+	case o.Href != "":
+		return kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: []h.Item{target}}, Label: o.Title, Href: o.Href, Inherit: true, OnClick: o.OnOpen})
+	case o.OnOpen != nil:
+		return h.Button(recordRowOpen.Sheet(), target, h.Type("button"), h.Click(o.OnOpen),
+			h.BindBoolAttr("disabled", func(t *rx.Track) bool { return o.IsDisabled(t) }), o.Title.Node(ctx))
+	}
+	return o.Title.Node(ctx)
+}
+
+// metadata is the metadata line: muted, or in the tone's colour behind its icon.
+func (o RecordRowOpts) metadata(ctx context.Context) h.Node {
+	if o.MetadataTone == ToneNeutral && o.MetadataToneFn == nil {
+		return h.Span(ds.Muted, o.Metadata.Node(ctx))
+	}
+	tone := func(t *rx.Track) Tone {
+		if o.MetadataToneFn != nil {
+			return o.MetadataToneFn(t)
+		}
+		return o.MetadataTone
+	}
+	return h.Span(recordRowMeta.Sheet(), h.BindAttr("data-tone", func(t *rx.Track) string {
+		if tone(t) == ToneNeutral {
+			return "none"
+		}
+		return string(tone(t))
+	}),
+		h.If(func(t *rx.Track) bool { return tone(t) != ToneNeutral }, func(context.Context) h.Node {
+			return h.Span(h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string { return tone(t).glyph() }))
+		}),
+		h.Span(o.Metadata.Node(ctx)))
+}
+
+// selectBox is the checkbox of a row while a SelectionBar is open. The record's
+// title names it.
+func (o RecordRowOpts) selectBox(ctx context.Context, id string) h.Node {
+	chosen := func(t *rx.Track) bool { return slices.Contains(o.Selected.Get(t), o.SelectKey) }
+	checked := rx.New(chosen(rx.Untracked()))
+	rx.WatchSync(ctx, func(t *rx.Track) { checked.Set(chosen(t)) })
+	name := o.Title
+	if name.Zero() {
+		name = kit.Msg("wg.selectionbar.row")
+	}
+	common := smaller(o.Common)
+	common.ID = id + "-select"
+	common.AriaLabel = name
+	return kit.Checkbox(ctx, kit.CheckboxOpts{Common: common, Checked: checked, OnChange: func(on bool) {
+		now := slices.DeleteFunc(slices.Clone(o.Selected.Peek()), func(key string) bool { return key == o.SelectKey })
+		if on {
+			now = append(now, o.SelectKey)
+		}
+		o.Selected.Set(now)
+	}})
+}
+
+// problems are the checks of RecordRowOpts.
+func (o RecordRowOpts) problems() []string {
+	p := unknownValue("Variant", o.Variant, RecordRowDefault, RecordRowCompact, RecordRowDivided, RecordRowStacked)
+	p = append(p, unknownValue("MetadataTone", o.MetadataTone, ToneNeutral, ToneInfo, ToneSuccess, ToneWarning, ToneDanger)...)
+	if (o.Href != "" || o.OnOpen != nil) && o.Title.Zero() {
+		p = append(p, "Href and OnOpen make the Title a link or a button, and there is no Title")
+	}
+	if o.SelectKey != "" && (o.Selecting == nil || o.Selected == nil) {
+		p = append(p, "SelectKey shows a checkbox only with Selecting and Selected")
+	}
+	return p
 }

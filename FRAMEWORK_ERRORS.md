@@ -482,3 +482,15 @@ too, because a keyed row that moves in the DOM can lose the focus (the page's
 focus falls back to the body), and `SortableList` puts it back on the same control
 only when that has happened. Use `ElRef` scroll and focus queries, and the
 framework's frame loop, once they exist.
+
+## FW-0XX A widget cannot publish a length to the page
+
+A fixed `SelectionBar` covers the end of the page unless the page leaves room as
+tall as the bar, and the bar's height depends on how its buttons wrap. The
+framework has no call that sets a CSS custom property on the document root, so
+`widgets/selectionbar_wasm.go` watches the bar with `observers.ObserveResize` and
+writes `--w-selection-bar-space` through `ElRef.JS()` and `style.setProperty`. The
+same file focuses the element that had the focus when selecting began, because
+the framework has no call that reads `document.activeElement` (see FW-054). Off the
+browser `widgets/selectionbar_native.go` does nothing. Remove them when the
+framework can set a root property from a signal and hand back the focused element.

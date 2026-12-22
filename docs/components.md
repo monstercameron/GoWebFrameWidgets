@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -780,6 +780,47 @@ widgets.FilterBar(ctx, widgets.FilterBarOpts{
 is trimmed and an empty one is refused with a message. `OnForgetView` adds a
 button beside each saved view, named after it. `ActiveView` marks the view in
 use.
+A row stays inert. To let the person open the record, set `Href` (the title
+becomes a link; a path in the app goes through the router) or `OnOpen` (a button
+that looks like the link, for a record that opens in place). The target covers
+the height of the row's text, at least `--fw-touch-target` under a coarse pointer,
+and stops short of the row's actions and trailing controls. `MetadataTone` (or
+`MetadataToneFn`, for a keyed list) colours the metadata line and puts the tone's
+icon before it; the icon is drawn only, so the words must say what needs a look.
+
+## Choosing rows
+
+`SelectionBar` is the bar for the chosen rows of any list: a count that is a
+polite live region, "Select all" when `All` is set, the `Commands` (a button, or a
+menu when `Children` is set) and a close button. The actions are disabled while
+nothing is chosen. `Selected` is the signal a `DataTable` takes, and `Open` says
+that selecting is on, also with nothing chosen yet. Give each `RecordRow` a
+`SelectKey` with the same `Selected` and `Selecting: open`, and a checkbox named
+by the title leads the row while `Open` is true. A key that leaves `All` leaves
+the selection.
+
+Escape closes the bar and returns the focus to where selecting began, unless an
+open menu, popup or dialog used the key first. A phone has no Escape, so the bar
+has a close button too.
+
+```go
+selected, open := rx.NewEqual([]string(nil), slices.Equal[[]string]), rx.New(false)
+widgets.SelectionBar(ctx, widgets.SelectionBarOpts{
+    Selected: selected, Open: open, All: ids.Get, Fixed: true,
+    Commands: []widgets.SelectionAction{
+        {Action: widgets.Action{ID: "done", Label: kit.Lit("Mark done")}},
+        {Action: widgets.Action{Label: kit.Lit("Move")}, Children: []widgets.MenuEntry{{ID: "move-a", Label: kit.Lit("To savings")}}},
+    },
+    OnAction: func(id string, keys []string) { /* act on the keys */ },
+})
+```
+
+With `Fixed`, below the medium breakpoint the bar sits at the bottom edge above the
+safe area. Over a `BottomBar` it sits above that bar's `--w-bottom-bar-space`,
+and while it is open the page ends above it: the bar publishes its height as
+`--w-selection-bar-space` on the document root (FRAMEWORK_ERRORS.md, FW-0XX), and
+`ds.Globals()` pads the body by that much. From the medium width up it stays
+where you put it.
 
 ## Markdown toolbar
 
