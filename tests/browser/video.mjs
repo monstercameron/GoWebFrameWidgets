@@ -35,7 +35,7 @@ const server = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": type, "Content-Security-Policy": policy(url.searchParams.get("frame") !== "off") })
   res.end(body)
 })
-// A new tab, such as the one a ctrl-click opens, is not routed by the context, and the
+// In some browsers a new tab, such as the one a ctrl-click opens, is not routed by the context, and the
 // browser also opens connections of its own (preconnects, background services). Every
 // such connection goes through this proxy, which refuses it and records the host, so
 // nothing reaches the network and the test can see what tried.
@@ -124,9 +124,12 @@ try {
     assert.ok(external.some(url => url.startsWith("https://www.youtube-nocookie.com/embed/jNQXAC9IVRw")), "the player was not requested")
   })
   await check("ctrl-click and middle click open the watch page and keep the facade", async () => {
+    // Chrome sends the new tab's request to the proxy, and the headless shell to the
+    // context's route.
+    const watched = () => escapes.filter(host => host === "vimeo.com:443").length + external.filter(url => url === "https://vimeo.com/76979871").length
     for (const options of [{ modifiers: ["Control"] }, { button: "middle" }]) {
       const tab = wide.context.waitForEvent("page")
-      const reached = waitForEscape("vimeo.com:443")
+      const reached = waitForMore("the watch page", watched)
       await page.locator("#vim-play").click(options)
       const popup = await tab
       assert.ok(await reached, "the browser did not ask for the watch page")
@@ -178,18 +181,19 @@ try {
   await rm(dir, { recursive: true, force: true })
 }
 
-// waitForEscape resolves once a request for host has reached the proxy.
-function waitForEscape(host) {
+// waitForMore resolves once count has grown past what it is now.
+function waitForMore(what, count) {
+  const before = count()
   return new Promise((resolve, reject) => {
     const poll = setInterval(() => {
-      if (!escapes.includes(host)) return
+      if (count() <= before) return
       clearInterval(poll)
       clearTimeout(timer)
       resolve(true)
     }, 50)
     const timer = setTimeout(() => {
       clearInterval(poll)
-      reject(new Error("no request for " + host))
+      reject(new Error("no request for " + what))
     }, 8000)
   })
 }
