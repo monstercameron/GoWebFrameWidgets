@@ -421,6 +421,7 @@ would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`
 (`scrollToMark`) scrolls the mark with `scrollIntoView` and then focuses it with
 `focus({preventScroll: true})`. `widgets/sectionnav_wasm.go` (`followSection`)
 does the same for a section, after it sets the fragment with `location.hash`.
+`AccordionRef.Reveal` uses `scrollToMark` too.
 Both call the element through `ElRef.JS()` and `syscall/js`. The scroller that
 an index or button names by ID is found with `document.getElementById` in
 `widgets/scroller_wasm.go` (`scrollerRoot`), because the framework has no lookup
@@ -494,3 +495,13 @@ same file focuses the element that had the focus when selecting began, because
 the framework has no call that reads `document.activeElement` (see FW-054). Off the
 browser `widgets/selectionbar_native.go` does nothing. Remove them when the
 framework can set a root property from a signal and hand back the focused element.
+
+## FW-057 An accordion's trigger takes no element ID
+
+`a11y.Accordion.Trigger` sets a generated element ID made of the accordion's ID and
+the section's index, and has no option for another one, as `a11y.MenuOptions.TriggerID`
+is for a menu. A second `h.ID` beside it is reported as a mistake in development. A
+section of `widgets.Accordion` has an ID of its own to link to, so `accordion.trigger`
+in `widgets/accordion_state.go` wires the button itself: the same attributes, with
+`Toggle`, `HandleKeyDown` and `FocusedIndex` of the model behind them. Go back to
+`Trigger` once `a11y.AccordionOptions` takes the IDs.

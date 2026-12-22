@@ -162,7 +162,8 @@ func TestTwoOfAWidgetShareNoIDs(t *testing.T) {
 // Space between widgets belongs to whatever lays them out. A menu's separator
 // and a tree's guide line are spaced inside their own widget.
 func TestWidgetsSetNoMargins(t *testing.T) {
-	margin := regexp.MustCompile(`margin[a-z-]*:\s*([^;"]+)`)
+	// scroll-margin adds no space: it only says where a scroll to the element stops.
+	margin := regexp.MustCompile(`(?:^|[^a-z-])margin[a-z-]*:\s*([^;"]+)`)
 	files, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)

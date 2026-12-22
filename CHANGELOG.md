@@ -9,11 +9,18 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- Accordion: `Section.ID` is the element ID of the section's button, so `#<ID>` links to it, and `Section.Attrs` adds items to that button, such as an `h.Ref`. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
+- `AccordionOpts.Ref` takes an `AccordionRef`, which accordions of a page can share. `Reveal(id)` opens a section, scrolls its heading clear of a sticky bar and focuses it, also when it is called before the page is rendered; in development it reports an ID that no section has. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
+- `AccordionOpts.ExpandedIDs` and `OnChangeIDs` control and report the open sections by `Section.ID`. A section that a filter takes out is open again when it comes back. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Fixed
+
+- Accordion with `KeepOne` and `Multiple`: a write to `Expanded` that replaces the open section closes the old one. It stayed open. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
+- Accordion: a section button that a link or the arrow keys reach is no longer hidden behind a sticky bar. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
 
 ## [0.17.0] - 2026-12-22
 

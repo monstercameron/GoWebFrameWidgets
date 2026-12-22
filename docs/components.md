@@ -760,6 +760,43 @@ and stops short of the row's actions and trailing controls. `MetadataTone` (or
 `MetadataToneFn`, for a keyed list) colours the metadata line and puts the tone's
 icon before it; the icon is drawn only, so the words must say what needs a look.
 
+## Linking to a section of an accordion
+
+Give each `Section` of an `Accordion` an ID. It is the element ID of the section's
+button, so it must be unique on the page, and a link to `#import` scrolls to the
+heading. A fragment link does not open the section. To open it too, pass an
+`AccordionRef` and call `Reveal`, for example with a query parameter:
+
+```go
+func Help(ctx context.Context, rc *router.Context) h.Node {
+    ref := &widgets.AccordionRef{}
+    ref.Reveal(rc.PeekQuery("open")) // /help?open=import
+    return h.Main(
+        widgets.Accordion(ctx, widgets.AccordionOpts{Sections: basics, Ref: ref}),
+        widgets.Accordion(ctx, widgets.AccordionOpts{Sections: files, Ref: ref}))
+}
+```
+
+`Reveal` opens the section, scrolls its heading to the top, clear of a bar as high as
+`NavBar`, and moves the focus to it. Before the page is rendered it waits for the
+accordion that has the ID, so the server's HTML has the section open already. The
+scroll is smooth, but not on a page that just appeared, with `MotionNone` or under
+reduced motion. An empty ID does nothing, and an ID that no section has is reported in
+development. Like any change by code, it does not call `OnChange`.
+
+`Expanded` and `OnChange` name the open sections by index. When the list of sections
+can change, use `ExpandedIDs` and `OnChangeIDs`, which name them by `Section.ID`. An ID
+in `ExpandedIDs` that no section has stays there, so a section that a filter takes out
+is open again when it comes back:
+
+```go
+open := kit.NewList("import")
+widgets.AccordionOpts{Sections: found, Multiple: true, ExpandedIDs: open}
+```
+
+A page whose sticky bar is higher than `NavBar` adds the difference with
+`scroll-padding-top` on its scroller.
+
 ## A folded filter bar
 
 `FilterBarFolded` keeps the search field next to one button and folds the
