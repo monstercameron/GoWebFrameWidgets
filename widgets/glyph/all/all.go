@@ -22,6 +22,7 @@ var symbols = []*glyph.Symbol{
 	glyph.Menu, glyph.Close, glyph.Chevron, glyph.ArrowRight, glyph.External, glyph.Home, glyph.Search,
 	glyph.Plus, glyph.Copy, glyph.Download, glyph.Upload, glyph.Share, glyph.Edit, glyph.Trash, glyph.Refresh,
 	glyph.Check, glyph.CheckCircle, glyph.Info, glyph.Warning, glyph.Error, glyph.Spinner, glyph.Live,
+	glyph.Sun, glyph.Moon, glyph.Contrast, glyph.Eye,
 }
 
 // byName indexes symbols by their name, for Lookup and Describe.

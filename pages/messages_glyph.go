@@ -35,6 +35,10 @@ var glyphPageMessages = map[string]map[string]string{
 		"gl.special.error":        "the frame jolts and the cross pops",
 		"gl.special.spinner":      "the arc chases round the track, stretching and shrinking",
 		"gl.special.live":         "the waves ripple out from the dot in turn",
+		"gl.special.sun":          "the rays turn an eighth while the core glows",
+		"gl.special.moon":         "the moon rocks and a star twinkles beside it",
+		"gl.special.contrast":     "the filled half turns over",
+		"gl.special.eye":          "blinks; Active strikes it through",
 	},
 	"es": {
 		"gl.gallery":              "Todos los glifos por categoría",
@@ -68,6 +72,10 @@ var glyphPageMessages = map[string]map[string]string{
 		"gl.special.error":        "el marco da un tirón y la cruz aparece de golpe",
 		"gl.special.spinner":      "el arco persigue el círculo, estirándose y encogiéndose",
 		"gl.special.live":         "las ondas se expanden desde el punto, una tras otra",
+		"gl.special.sun":          "los rayos giran un octavo mientras el núcleo brilla",
+		"gl.special.moon":         "la luna se balancea y una estrella centellea a su lado",
+		"gl.special.contrast":     "la mitad rellena da la vuelta",
+		"gl.special.eye":          "parpadea; Active la tacha",
 	},
 	"ar": {
 		"gl.gallery":              "كل الرموز حسب الفئة",
@@ -101,5 +109,9 @@ var glyphPageMessages = map[string]map[string]string{
 		"gl.special.error":        "يهتز الإطار ثم تظهر إشارة الإلغاء بقفزة",
 		"gl.special.spinner":      "يلاحق القوس الدائرة متمددًا ومنكمشًا",
 		"gl.special.live":         "تتموج الأمواج من النقطة واحدة تلو الأخرى",
+		"gl.special.sun":          "تدور الأشعة ثُمن دورة بينما يتوهج المركز",
+		"gl.special.moon":         "يتأرجح القمر وتلمع نجمة بجانبه",
+		"gl.special.contrast":     "تنقلب النصف المملوء",
+		"gl.special.eye":          "يرمش؛ وتشطبه الحالة النشطة",
 	},
 }

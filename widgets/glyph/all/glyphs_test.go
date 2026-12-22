@@ -72,6 +72,14 @@ var table = []row{
 		nil},
 	{"live", glyph.CatStatus, false, false, "the waves ripple out from the dot in turn",
 		[]string{"M8.5 8.5a5 5 0 0 0 0 7", "M15.5 8.5a5 5 0 0 1 0 7", "M5.6 5.6a9 9 0 0 0 0 12.8", "M18.4 5.6a9 9 0 0 1 0 12.8"}},
+	{"sun", glyph.CatDisplay, false, false, "the rays turn an eighth while the core glows",
+		[]string{"M12 2.5v2", "M12 19.5v2", "M2.5 12h2", "M19.5 12h2", "M5.3 5.3l1.4 1.4", "M17.3 17.3l1.4 1.4", "M5.3 18.7l1.4-1.4", "M17.3 6.7l1.4-1.4"}},
+	{"moon", glyph.CatDisplay, false, false, "the moon rocks and a star twinkles beside it",
+		[]string{"M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z", "M18 3v3M16.5 4.5h3"}},
+	{"contrast", glyph.CatDisplay, false, false, "the filled half turns over",
+		[]string{"M12 3a9 9 0 0 1 0 18z"}},
+	{"eye", glyph.CatDisplay, true, false, "blinks; Active strikes it through",
+		[]string{"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z", "M4 4l16 16"}},
 }
 
 var pathData = regexp.MustCompile(` d="([^"]*)"`)
