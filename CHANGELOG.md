@@ -9,6 +9,9 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- Accordion: `Section.ID` is the element ID of the section's button, so `#<ID>` links to it, and `Section.Attrs` adds items to that button, such as an `h.Ref`. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
+- `AccordionOpts.Ref` takes an `AccordionRef`, which accordions of a page can share. `Reveal(id)` opens a section, scrolls its heading clear of a sticky bar and focuses it, also when it is called before the page is rendered; in development it reports an ID that no section has. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
+- `AccordionOpts.ExpandedIDs` and `OnChangeIDs` control and report the open sections by `Section.ID`. A section that a filter takes out is open again when it comes back. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
 - `Step.Done` says from outside whether a step of a `Stepper` is completed: the step is marked and read as completed on the server render and after a reload, and in a linear stepper it opens the steps after it. When it turns false again those steps close and the open step stays open. ([#218](https://github.com/monstercameron/GoWebFrameWidgets/issues/218))
 - `StepperOpts.Compact` shows "Step 2 of 5: Accounts" and the number completed on a button in place of the list of steps, on narrow containers (`StepperCompactNarrow`) or always (`StepperCompactAlways`). The button opens the same list, with the current step and the completed ones named to a screen reader. In en, es and ar. ([#218](https://github.com/monstercameron/GoWebFrameWidgets/issues/218))
 - `charts.SankeyOpts.FormatValue` formats the values in the tooltip, the announcement and the data table, as `BarOpts.FormatValue` does. Unset, they are numbers for the locale, as before. ([#230](https://github.com/monstercameron/GoWebFrameWidgets/issues/230))
@@ -26,8 +29,9 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Accordion with `KeepOne` and `Multiple`: a write to `Expanded` that replaces the open section closes the old one. It stayed open. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
+- Accordion: a section button that a link or the arrow keys reach is no longer hidden behind a sticky bar. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
 - Menu, ContextMenu, Menubar, SplitButton and SelectionBar: an entry with a submenu is no longer indented in a menu where no entry has an icon or a check. Each nested panel is judged by its own entries. ([#228](https://github.com/monstercameron/GoWebFrameWidgets/issues/228))
-
 - The open step of a linear `Stepper` is no longer marked `aria-disabled` when `Value` opened it before the steps ahead of it were completed, and Back works from there; it did nothing. ([#218](https://github.com/monstercameron/GoWebFrameWidgets/issues/218))
 - `charts.Sankey` no longer cuts off the labels of the first and last nodes in right-to-left locales. ([#230](https://github.com/monstercameron/GoWebFrameWidgets/issues/230))
 - `MatrixTable` cells stand under their column heading whatever the row labels say: the heading and every row share one set of columns. The widest label sets the name column, and one wider than `--fw-size-col-name` wraps. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))

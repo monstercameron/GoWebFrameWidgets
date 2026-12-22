@@ -115,10 +115,31 @@ func (o AccordionOpts) problems() []string {
 	if len(o.Sections) == 0 {
 		p = append(p, "Sections is empty")
 	}
+	var ids []string
 	for i, s := range o.Sections {
+		at := "Sections[" + strconv.Itoa(i) + "]"
 		if s.Title.Zero() {
-			p = append(p, "Sections["+strconv.Itoa(i)+"] has no Title")
+			p = append(p, at+" has no Title")
 		}
+		if s.ID == "" {
+			continue
+		}
+		if strings.ContainsAny(s.ID, " \t\r\n") {
+			p = append(p, at+".ID "+strconv.Quote(s.ID)+" is an element ID, so it cannot contain spaces")
+		}
+		if slices.Contains(ids, s.ID) {
+			p = append(p, at+".ID "+strconv.Quote(s.ID)+" is used by an earlier section, so links and Reveal reach only that one")
+		}
+		ids = append(ids, s.ID)
+	}
+	if (o.ExpandedIDs != nil || o.OnChangeIDs != nil) && len(ids) < len(o.Sections) {
+		p = append(p, "ExpandedIDs and OnChangeIDs need an ID in every Section")
+	}
+	if o.Ref != nil && len(ids) == 0 && len(o.Sections) > 0 {
+		p = append(p, "Ref finds nothing to reveal: set Section.ID")
+	}
+	if o.Expanded != nil && o.ExpandedIDs != nil {
+		p = append(p, "Expanded and ExpandedIDs are both set, so Expanded is ignored")
 	}
 	if !o.Multiple && len(o.Open) > 1 {
 		p = append(p, "Open lists several sections but only one opens without Multiple")

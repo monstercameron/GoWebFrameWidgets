@@ -522,9 +522,10 @@ var widgetRef = map[string][]refRow{
 		{"OnResize", "func(float64)", "nil", "The user moved the divider.", ""},
 	},
 	"accordion": {
-		{"Sections", "[]widgets.Section", "required", "Title, Badge, Disabled, Body.", "first"},
+		{"Sections", "[]widgets.Section", "required", "ID, Title, Badge, Disabled, Body and Attrs. The ID is the element ID of the section's button, for links, ExpandedIDs and Reveal; Attrs are extra items of that button, such as an h.Ref.", "first"},
 		{"Open", "[]int", "none", "Uncontrolled sections open at first; Expanded takes precedence when set.", ""},
 		{"Expanded", "*rx.Signal[[]int]", "nil (uncontrolled)", "Controlled section indices; writes from the caller update the panels without calling OnChange.", ""},
+		{"ExpandedIDs", "*rx.Signal[[]string]", "nil", "Controlled sections by Section.ID; takes precedence over Expanded and Open. The ID of a section that is filtered out stays in it.", ""},
 		{"Multiple", "bool", "false", "Several can be open at once.", ""},
 		{"KeepOne", "bool", "false", "The last open section cannot be closed.", ""},
 		{"Flush", "bool", "false", "No outer border.", ""},
@@ -532,6 +533,8 @@ var widgetRef = map[string][]refRow{
 		{"MarkerSide", "widgets.MarkerSide", "MarkerSideEnd", "MarkerSideStart or MarkerSideEnd in logical writing direction.", "markerSide"},
 		{"ContentPadding", "*widgets.Padding", "nil (control size)", "PaddingNone, PaddingSm, PaddingMd or PaddingLg around each open section.", "contentPadding"},
 		{"HeadingLevel", "int", "3", "2 to 6, to fit the page outline.", ""},
-		{"OnChange", "func([]int)", "nil", "The open sections changed.", ""},
+		{"OnChange", "func([]int)", "nil", "The user changed the open sections, by index.", ""},
+		{"OnChangeIDs", "func([]string)", "nil", "The user changed the open sections, by Section.ID.", ""},
+		{"Ref", "*widgets.AccordionRef", "nil", "Reveal(id) opens a section, scrolls to its heading and focuses it, also before the page is rendered. Accordions can share it.", "reveal"},
 	},
 }
