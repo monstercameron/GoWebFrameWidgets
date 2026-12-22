@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -115,10 +116,31 @@ func (o AccordionOpts) problems() []string {
 	if len(o.Sections) == 0 {
 		p = append(p, "Sections is empty")
 	}
+	var ids []string
 	for i, s := range o.Sections {
+		at := "Sections[" + strconv.Itoa(i) + "]"
 		if s.Title.Zero() {
-			p = append(p, "Sections["+strconv.Itoa(i)+"] has no Title")
+			p = append(p, at+" has no Title")
 		}
+		if s.ID == "" {
+			continue
+		}
+		if strings.ContainsAny(s.ID, " \t\r\n") {
+			p = append(p, at+".ID "+strconv.Quote(s.ID)+" is an element ID, so it cannot contain spaces")
+		}
+		if slices.Contains(ids, s.ID) {
+			p = append(p, at+".ID "+strconv.Quote(s.ID)+" is used by an earlier section, so links and Reveal reach only that one")
+		}
+		ids = append(ids, s.ID)
+	}
+	if (o.ExpandedIDs != nil || o.OnChangeIDs != nil) && len(ids) < len(o.Sections) {
+		p = append(p, "ExpandedIDs and OnChangeIDs need an ID in every Section")
+	}
+	if o.Ref != nil && len(ids) == 0 && len(o.Sections) > 0 {
+		p = append(p, "Ref finds nothing to reveal: set Section.ID")
+	}
+	if o.Expanded != nil && o.ExpandedIDs != nil {
+		p = append(p, "Expanded and ExpandedIDs are both set, so Expanded is ignored")
 	}
 	if !o.Multiple && len(o.Open) > 1 {
 		p = append(p, "Open lists several sections but only one opens without Multiple")
@@ -188,15 +210,16 @@ func (o PaginationOpts) problems() []string {
 }
 
 func (o StepperOpts) problems() []string {
+	p := unknownValue("Compact", o.Compact, StepperCompactNever, StepperCompactNarrow, StepperCompactAlways)
 	if len(o.Steps) == 0 {
-		return []string{"Steps is empty"}
+		return append(p, "Steps is empty")
 	}
 	for i, s := range o.Steps {
 		if s.Title.Zero() {
-			return []string{"Steps[" + strconv.Itoa(i) + "] has no Title"}
+			return append(p, "Steps["+strconv.Itoa(i)+"] has no Title")
 		}
 	}
-	return nil
+	return p
 }
 
 func (o ToolbarOpts) problems() []string {
@@ -242,6 +265,30 @@ func (o TreeOpts) problems() []string {
 	}
 	walk(o.Nodes)
 	return append(p, duplicated("TreeItem", ids)...)
+}
+
+func (o MatrixTableOpts) problems() []string {
+	p := append(named(o.Label, o.AriaLabel), unknownValue("Align", o.Align, AlignStart, AlignCenter, AlignEnd)...)
+	if n := len(o.Periods); n > matrixPeriodLimit {
+		p = append(p, "Periods has "+strconv.Itoa(n)+" entries and only the first "+strconv.Itoa(matrixPeriodLimit)+" are drawn; put a sum in Summary")
+	}
+	var ids []string
+	for _, c := range o.columns() {
+		ids = append(ids, c.ID)
+	}
+	p = append(p, duplicated("period, and Summary,", ids)...)
+	if o.Unsorted && o.SortBy != nil {
+		p = append(p, "SortBy has no effect with Unsorted; leave one of them out")
+	}
+	if o.Unsorted && o.SortByValue {
+		p = append(p, "SortByValue has no effect with Unsorted; leave one of them out")
+	}
+	if o.SortByValue && !o.Unsorted && o.Rows != nil && slices.ContainsFunc(o.Rows.Peek(), func(r MatrixRow) bool {
+		return !r.Group && !r.Total && len(r.Cells) == 0 && len(r.Values) > 0
+	}) {
+		p = append(p, "SortByValue compares MatrixCell.Sort, and a row has only Values; give it Cells")
+	}
+	return p
 }
 
 func (o TableOpts[T]) problems() []string {
@@ -299,8 +346,21 @@ func (o TableOpts[T]) problems() []string {
 	return p
 }
 
+// weekStartProblems reports a first weekday that is not a day, or two that differ.
+func weekStartProblems(start *time.Weekday, monday bool) []string {
+	switch {
+	case start == nil:
+		return nil
+	case *start < time.Sunday || *start > time.Saturday:
+		return []string{"WeekStart is " + strconv.Itoa(int(*start)) + ", which is not a day from time.Sunday to time.Saturday"}
+	case monday && *start != time.Monday:
+		return []string{"Monday and WeekStart name different days; WeekStart is used, so remove Monday"}
+	}
+	return nil
+}
+
 func (o CalendarOpts) problems() []string {
-	p := named(o.Label, o.AriaLabel)
+	p := append(named(o.Label, o.AriaLabel), weekStartProblems(o.WeekStart, o.Monday)...)
 	check := func(field, v string) {
 		if _, ok := a11y.ParseISO(v); v != "" && !ok {
 			p = append(p, field+" "+strconv.Quote(v)+" is not a date like 2026-12-19")
@@ -326,6 +386,9 @@ func (o CalendarOpts) problems() []string {
 	if o.WeekContent == nil && !o.WeekLabel.Zero() {
 		p = append(p, "WeekLabel is set but WeekContent is nil, so there is no week column")
 	}
+	if o.DayMeta != nil && o.DayMetaFn != nil {
+		p = append(p, "DayMeta and DayMetaFn are both set; DayMetaFn is used, so remove DayMeta")
+	}
 	if o.View != nil && o.View.Peek() > CalendarAgenda {
 		p = append(p, "View is not CalendarGrid or CalendarAgenda")
 	}
@@ -333,7 +396,7 @@ func (o CalendarOpts) problems() []string {
 }
 
 func (o PeriodPickerOpts) problems() []string {
-	p := named(o.Label, o.AriaLabel)
+	p := append(named(o.Label, o.AriaLabel), weekStartProblems(o.WeekStart, false)...)
 	check := func(field, value string) {
 		if value != "" {
 			if _, ok := a11y.ParseISO(value); !ok {
@@ -442,6 +505,22 @@ func (o VirtualListOpts) problems() []string {
 	return p
 }
 
+func (o NodeEditorOpts) problems() []string {
+	p := unknownValue("Lines", o.Lines, EditorLinesNone, EditorLinesDrawn)
+	nodes := normalizeEditorNodes(o.Nodes)
+	for _, edge := range o.Edges {
+		from, _ := editorNode(nodes, edge.FromNode)
+		to, _ := editorNode(nodes, edge.ToNode)
+		if _, ok := editorPort(from, edge.FromPort, PortOutput); !ok {
+			p = append(p, "edge "+strconv.Quote(edge.ID)+" starts at output "+strconv.Quote(edge.FromPort)+" of node "+strconv.Quote(edge.FromNode)+", which is not in Nodes")
+		}
+		if _, ok := editorPort(to, edge.ToPort, PortInput); !ok {
+			p = append(p, "edge "+strconv.Quote(edge.ID)+" ends at input "+strconv.Quote(edge.ToPort)+" of node "+strconv.Quote(edge.ToNode)+", which is not in Nodes")
+		}
+	}
+	return p
+}
+
 func (o CarouselOpts) problems() []string {
 	p := named(o.Label, o.AriaLabel)
 	if len(o.Slides) == 0 {
@@ -465,13 +544,36 @@ func (o CarouselOpts) problems() []string {
 }
 
 func (o NavRailOpts) problems() []string {
-	var p, ids []string
-	if len(o.Groups) == 0 {
+	var p []string
+	switch {
+	case o.GroupsFn != nil:
+		// No groups yet is fine: the data may still be on its way.
+		p = o.groupProblems("GroupsFn", o.GroupsFn(rx.Untracked()))
+		if len(o.Groups) > 0 {
+			p = append(p, "Groups is ignored while GroupsFn is set")
+		}
+	case len(o.Groups) == 0:
 		return []string{"Groups is empty"}
+	default:
+		p = o.groupProblems("Groups", o.Groups)
 	}
-	for gi, g := range o.Groups {
+	if o.Collapsed != nil && !o.Collapsible {
+		p = append(p, "Collapsed needs Collapsible")
+	}
+	p = append(p, unknownValue("Position", o.Position, RailSticky, RailStatic)...)
+	p = append(p, unknownValue("StickyOffset", o.StickyOffset, StickyOffsetBar, StickyOffsetZero, StickyOffsetWrapped)...)
+	return append(p, unknownValue("CollapsedLabelMode", o.CollapsedLabelMode, CollapsedLabelFallback, CollapsedLabelCompact)...)
+}
+
+// groupProblems checks the groups that field holds.
+func (o NavRailOpts) groupProblems(field string, groups []NavGroup) []string {
+	var p, ids, groupIDs []string
+	for gi, g := range groups {
+		if g.ID != "" {
+			groupIDs = append(groupIDs, g.ID)
+		}
 		for i, it := range g.Items {
-			at := "Groups[" + strconv.Itoa(gi) + "].Items[" + strconv.Itoa(i) + "]"
+			at := field + "[" + strconv.Itoa(gi) + "].Items[" + strconv.Itoa(i) + "]"
 			ids = append(ids, it.ID)
 			if it.Label.Zero() {
 				p = append(p, at+" has no Label")
@@ -481,17 +583,11 @@ func (o NavRailOpts) problems() []string {
 			}
 		}
 	}
-	if o.Collapsed != nil && !o.Collapsible {
-		p = append(p, "Collapsed needs Collapsible")
-	}
-	p = append(p, unknownValue("Position", o.Position, RailSticky, RailStatic)...)
-	p = append(p, unknownValue("StickyOffset", o.StickyOffset, StickyOffsetBar, StickyOffsetZero, StickyOffsetWrapped)...)
-	p = append(p, unknownValue("CollapsedLabelMode", o.CollapsedLabelMode, CollapsedLabelFallback, CollapsedLabelCompact)...)
-	return append(p, duplicated("NavItem", ids)...)
+	return append(append(p, duplicated("NavItem", ids)...), duplicated("NavGroup", groupIDs)...)
 }
 
 func (o DateRangePickerOpts) problems() []string {
-	p := named(o.Label, o.AriaLabel)
+	p := append(named(o.Label, o.AriaLabel), weekStartProblems(o.WeekStart, o.Monday)...)
 	if o.RangeStyle > RangeOutlined {
 		p = append(p, "RangeStyle is not RangeContinuous or RangeOutlined")
 	}
@@ -627,6 +723,51 @@ func (o DataTableOpts[T]) nestedProblems() []string {
 	walk(o.Rows.Peek())
 	if twice != "" {
 		p = append(p, "Key gives "+strconv.Quote(twice)+" to more than one row, so only the first is shown; keys must differ over every level of SubRows")
+	}
+	return p
+}
+
+func (o ExpressionEditorOpts) problems() []string {
+	p := named(o.Label, o.AriaLabel)
+	if o.MaxSuggestions < 0 {
+		p = append(p, "MaxSuggestions is negative; set 0 to show every match")
+	}
+	if o.IdentifiersFn != nil && len(o.Identifiers) > 0 {
+		p = append(p, "Identifiers and IdentifiersFn are both set; IdentifiersFn wins")
+	}
+	if len(o.Identifiers) == 0 && o.IdentifiersFn == nil && (o.Token != nil || o.MaxSuggestions > 0 || o.SuggestEmpty != nil) {
+		p = append(p, "Token, MaxSuggestions and SuggestEmpty do nothing without variables; set Identifiers or IdentifiersFn")
+	}
+	if o.IdentifiersFn == nil {
+		for _, item := range o.Identifiers {
+			if !o.validID(item.ID) {
+				p = append(p, "the variable "+strconv.Quote(item.ID)+" is not offered: its ID does not fit ${id}; use letters, digits, underscores and dots, or set Token")
+			}
+		}
+	}
+	return p
+}
+
+func (o ChangeReviewOpts) problems() []string {
+	var p []string
+	if o.Changes == nil {
+		p = append(p, "Changes is nil, so there is nothing to review")
+	} else {
+		changes := o.Changes(rx.Untracked())
+		ids := make([]string, len(changes))
+		for i, c := range changes {
+			ids[i] = c.ID
+			if c.Title.Zero() {
+				p = append(p, "change "+strconv.Quote(c.ID)+" has no Title, so its ID stands in")
+			}
+			if len(c.Fields) == 0 && c.Detail.Zero() {
+				p = append(p, "change "+strconv.Quote(c.ID)+" has no Fields and no Detail, so nothing says what it does")
+			}
+		}
+		p = append(p, duplicated("change", ids)...)
+	}
+	if o.OnApply == nil {
+		p = append(p, "OnApply is nil, so the apply button does nothing")
 	}
 	return p
 }

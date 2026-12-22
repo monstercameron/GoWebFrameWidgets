@@ -221,3 +221,21 @@ func TestImageWarnsAboutMissingAltAndSize(t *testing.T) {
 		}
 	}
 }
+
+// A preview URL is always zero outside a browser: the picture keeps its place
+// and its name, and asks for nothing. tests/browser/images.mjs shows a real one.
+func TestImagePreviewWaitsInItsBox(t *testing.T) {
+	html := imageHTML(t, ImageOpts{Common: Common{ID: "receipt"}, Preview: rx.Const(h.PreviewURL{}), Alt: Lit("Receipt"), Width: 800, Height: 600, Aspect: ImageAspectSquare})
+	for _, want := range []string{`id="receipt"`, `role="img"`, `aria-label="Receipt"`, `width="800"`, `height="600"`, `viewBox="0 0 800 600"`, `data-aspect="square"`, `aria-busy="true"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("got %s, want %s", html, want)
+		}
+	}
+	if strings.Contains(html, "<img") {
+		t.Errorf("got %s, want no image element, which would show as broken", html)
+	}
+	html = imageHTML(t, ImageOpts{Preview: rx.Const(h.PreviewURL{}), Decorative: true, Width: 8, Height: 6})
+	if !strings.Contains(html, `aria-hidden="true"`) || strings.Contains(html, "aria-label") {
+		t.Errorf("got %s, want a decorative picture hidden while it waits", html)
+	}
+}

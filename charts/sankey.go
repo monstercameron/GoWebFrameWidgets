@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -16,6 +17,11 @@ type SankeyNode struct {
 	ID     string
 	Label  kit.Text
 	Column int
+	// Slot pins the node, and the links that leave it, to palette colour 1 to 8.
+	// Zero is automatic: a colour no other node holds while the palette has one
+	// left. Use it to match a series of another chart, as with Values.Slot; a
+	// value outside 1 to 8 is reported in development and ignored.
+	Slot int
 }
 
 // SankeyLink connects two node IDs with a positive flow value.
@@ -56,11 +62,14 @@ func SankeyTotals(nodes []SankeyNode, links []SankeyLink) (map[string]float64, m
 // SankeyOpts configures an accessible weighted flow diagram.
 type SankeyOpts struct {
 	kit.Common
-	Title      kit.Text
-	Nodes      rx.Getter[[]SankeyNode]
-	Links      rx.Getter[[]SankeyLink]
-	OnActive   func(SankeyLink)
-	OnActivate func(SankeyLink) // explicit click, tap, Enter, Space or data-table action
+	Title kit.Text
+	Nodes rx.Getter[[]SankeyNode]
+	Links rx.Getter[[]SankeyLink]
+	// FormatValue formats a link's value in the tooltip, the announcement and
+	// the data table. Nil writes a number for the locale with up to two decimals.
+	FormatValue func(float64) string
+	OnActive    func(SankeyLink)
+	OnActivate  func(SankeyLink) // explicit click, tap, Enter, Space or data-table action
 }
 
 // ValidateSankey checks endpoint integrity, positive finite weights and cycles.
@@ -117,6 +126,9 @@ func ValidateSankey(nodes []SankeyNode, links []SankeyLink) []SankeyIssue {
 
 // Sankey renders a weighted flow diagram with keyboard navigation and a data table.
 func Sankey(ctx context.Context, o SankeyOpts) h.Node {
+	if ds.Dev {
+		warn("Sankey", o.Common, o.problems())
+	}
 	handler := func(fn func(SankeyLink)) func(Active) {
 		if fn == nil || o.Links == nil {
 			return nil
@@ -140,6 +152,10 @@ func (o SankeyOpts) build(e *env) *model {
 	}
 	if o.Links != nil {
 		links = o.Links(e.t)
+	}
+	fv := o.FormatValue
+	if fv == nil {
+		fv = e.value
 	}
 	issues := ValidateSankey(nodes, links)
 	labels := make(map[string]string, len(nodes))
@@ -192,11 +208,11 @@ func (o SankeyOpts) build(e *env) *model {
 	for _, link := range links {
 		peak = max(peak, link.Value)
 	}
-	nodeKeys := make([]string, len(nodes))
+	nodeKeys, nodePins := make([]string, len(nodes)), make([]int, len(nodes))
 	for i, n := range nodes {
-		nodeKeys[i] = n.ID
+		nodeKeys[i], nodePins[i] = n.ID, n.Slot
 	}
-	nodeSlots := e.seriesSlots(nodeKeys, nil)
+	nodeSlots := e.seriesSlots(nodeKeys, nodePins)
 	slotOf := make(map[string]int, len(nodes))
 	for i, n := range nodes {
 		slotOf[n.ID] = nodeSlots[i]
@@ -209,7 +225,7 @@ func (o SankeyOpts) build(e *env) *model {
 		thick := max(2, mt.label*1.5*link.Value/peak)
 		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(slotOf[link.Source]),
 			h.Path(at("d", d), at("fill", "none"), at("stroke", "var(--s)"), atf("stroke-width", thick), at("stroke-opacity", "var(--fw-opacity-pulse)"))))
-		from, to, value := labels[link.Source], labels[link.Target], e.value(link.Value)
+		from, to, value := labels[link.Source], labels[link.Target], fv(link.Value)
 		say := e.msg("ch.sankey.link", "source", from, "target", to, "value", value)
 		c := cell{x: mid, y: (a.y + b.y) / 2, hl: d, head: from, line: to + " " + value, say: say, index: i, val: link.Value, valid: true, key: strconv.Itoa(i)}
 		row = append(row, c)
@@ -218,12 +234,13 @@ func (o SankeyOpts) build(e *env) *model {
 	}
 	for i, n := range nodes {
 		p := points[n.ID]
+		// The end columns' labels grow into the plot, whichever side they are on.
 		anchor := "middle"
-		if cols[n.ID] == 0 {
+		if cols[n.ID] == 0 || cols[n.ID] == last {
 			anchor = "start"
-		}
-		if cols[n.ID] == last {
-			anchor = "end"
+			if (cols[n.ID] == last) != e.rtl {
+				anchor = "end"
+			}
 		}
 		label := truncate(labels[n.ID], max(mt.label, step-mt.gap), mt.tick)
 		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(nodeSlots[i]),

@@ -29,6 +29,7 @@ var commonRef = []refRow{
 var controlRef = map[string][]refRow{
 	"image": {
 		{"Src", "string", `""`, "The picture. With DarkSrc it is the light one. Lazy unless Priority is set.", ""},
+		{"Preview", "rx.Getter[h.PreviewURL]", "nil", "A picture from the person's device, instead of Src and the other sources. While it is zero the picture keeps its place. The application owns the URL, and its server needs app.WithImagePreviews().", ""},
 		{"DarkSrc", "string", `""`, "Shown instead of Src in dark and contrast modes, following the nearest data-theme. Both pictures are lazy, so the hidden one is never fetched.", ""},
 		{"NarrowSrc", "string", `""`, "Shown below the md breakpoint (phones) instead of Src, through a picture element.", ""},
 		{"DarkNarrowSrc", "string", `""`, "Shown below the md breakpoint in dark modes instead of DarkSrc. Ignored without DarkSrc.", ""},
@@ -158,7 +159,7 @@ var controlRef = map[string][]refRow{
 		{"Value", "*rx.Signal[string]", "required", "Selected option value.", ""},
 		{"Options", "[]kit.Option", "required", "Value, Label, Description and Disabled for each choice.", ""},
 		{"OptionsFn", "rx.Getter[[]kit.Option]", "nil", "Choices that refresh while the group stays mounted.", ""},
-		{"Layout", "kit.RadioLayout", "RadioStack", "RadioStack, RadioInline or RadioCards.", ""},
+		{"Layout", "kit.RadioLayout", "RadioStack", "RadioStack, RadioInline or RadioCards. RadioInline has no room for an option's Description.", ""},
 		{"CardColumns", "int", "0", "One to six columns for cards on wide screens. Zero keeps a single stack.", ""},
 		{"Required", "bool", "false", "Marks the group required.", ""},
 		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
@@ -230,7 +231,7 @@ var controlRef = map[string][]refRow{
 	},
 	"date": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
-		{"Kind", "kit.DateKind", "DateDay", "DateDay, DateClock, DateLocal, DateMonth or DateWeek: the browser's own picker for that kind.", ""},
+		{"Kind", "kit.DateKind", "DateDay", "DateDay, DateClock, DateLocal, DateMonth or DateWeek: the browser's own picker for that kind. The browser also decides the first day of its week; use widgets.Calendar with Popup and WeekStart to choose it.", ""},
 		{"Value", "*rx.Signal[string]", "required", "ISO string: 2026-12-19, 09:30, 2026-12-19T09:30, 2026-12, 2026-W51.", ""},
 		{"Min", "string", `""`, "Earliest allowed value, in the same format.", ""},
 		{"Max", "string", `""`, "Latest allowed value.", ""},
@@ -466,7 +467,7 @@ var controlRef = map[string][]refRow{
 		{"Name", "string", "the id", "Form field name, independent of the generated DOM id.", ""},
 		{"Options", "[]kit.Option", "required", "Value, Label, Description and Disabled for each checkbox.", ""},
 		{"OptionsFn", "rx.Getter[[]kit.Option]", "nil", "Choices that refresh while the group stays mounted.", ""},
-		{"Layout", "kit.RadioLayout", "RadioStack", "RadioStack, RadioInline or RadioCards.", ""},
+		{"Layout", "kit.RadioLayout", "RadioStack", "RadioStack, RadioInline or RadioCards. RadioInline has no room for an option's Description.", ""},
 		{"SelectAll", "bool", "false", "Adds a Select all checkbox that shows the mixed state. Disabled options are left alone.", ""},
 		{"Min", "int", "0", "Minimum selected count; zero means no minimum.", ""},
 		{"Max", "int", "0", "Maximum selected count; zero means unbounded. Select all fills to this limit, then clears to Min.", ""},

@@ -91,6 +91,7 @@ func (o RadioGroupOpts) problems() []string {
 	if o.OptionsFn == nil {
 		p = append(p, optionProblems(o.Options)...)
 		p = append(p, strayValue(o.Value, o.Options)...)
+		p = append(p, unseenDescriptions(o.Layout, o.Options)...)
 	}
 	p = append(p, unknownLayout("Layout", o.Layout)...)
 	if o.CardColumns < 0 {
@@ -577,6 +578,7 @@ func (o CheckboxGroupOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
 	if o.OptionsFn == nil {
 		p = append(p, optionProblems(o.Options)...)
+		p = append(p, unseenDescriptions(o.Layout, o.Options)...)
 	}
 	p = append(p, unknownLayout("Layout", o.Layout)...)
 	if o.Values == nil {
@@ -607,6 +609,20 @@ func (o CheckboxGroupOpts) problems() []string {
 func unknownLayout(field string, l RadioLayout) []string {
 	if l < RadioStack || l > RadioCards {
 		return []string{field + " " + strconv.Itoa(int(l)) + " is not RadioStack, RadioInline or RadioCards"}
+	}
+	return nil
+}
+
+// unseenDescriptions reports the first option whose description an inline group
+// leaves out; one line says it for the whole group.
+func unseenDescriptions(l RadioLayout, options []Option) []string {
+	if l != RadioInline {
+		return nil
+	}
+	for _, o := range options {
+		if d := o.Description; d.key != "" || d.lit != "" || d.fn != nil && d.fn(rx.Untracked()) != "" {
+			return []string{"the Description of option " + strconv.Quote(o.Value) + " is not shown, because RadioInline has no room for it; use RadioStack or RadioCards"}
+		}
 	}
 	return nil
 }
@@ -663,8 +679,14 @@ func (o KbdOpts) problems() []string {
 
 func (o ImageOpts) problems() []string {
 	p := o.Common.Problems()
-	if o.Src == "" {
+	if o.Src == "" && o.Preview == nil {
 		p = append(p, "Src is empty, so there is no picture to show")
+	}
+	if o.Preview != nil && (o.Src != "" || o.DarkSrc != "" || o.NarrowSrc != "" || o.DarkNarrowSrc != "" || len(o.Widths) > 0) {
+		p = append(p, "Src, DarkSrc, NarrowSrc, DarkNarrowSrc and Widths are ignored with Preview")
+	}
+	if o.Preview != nil && o.Priority {
+		p = append(p, "Priority has no effect with Preview: the picture is already on the device")
 	}
 	if o.Decorative && !o.Alt.Zero() {
 		p = append(p, "Alt is ignored with Decorative")
