@@ -7,6 +7,12 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+### Changed
+
+### Fixed
+
 ## [0.17.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.17.0.md). Most apps need no change.
