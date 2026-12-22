@@ -166,6 +166,31 @@ func (e *env) timeLabel(v, step float64) string {
 	return intl.FormatDateTime(e.locale, t, opts)
 }
 
+// timeFull formats a time for tooltips, announcements and the table: the date
+// alone when dateOnly, otherwise to the minute.
+func (e *env) timeFull(dateOnly bool) func(float64) string {
+	opts := intl.DateTimeOptions{DateStyle: "medium", TimeStyle: "short", TimeZone: "UTC"}
+	if dateOnly {
+		opts.TimeStyle = ""
+	}
+	return func(v float64) string { return intl.FormatDateTime(e.locale, time0(v), opts) }
+}
+
+// fullX is the format of x in tooltips, announcements and the table. The
+// caller's FormatXFull wins, then FormatX, which then serves the axis too;
+// with neither, a time shows the date alone when every x is at midnight UTC.
+func (e *env) fullX(full, axis func(float64) string, timed bool, xs []float64) func(float64) string {
+	switch {
+	case full != nil:
+		return full
+	case axis != nil:
+		return axis
+	case timed:
+		return e.timeFull(len(xs) > 0 && !slices.ContainsFunc(xs, func(v float64) bool { return int64(v)%int64(day) != 0 }))
+	}
+	return e.value
+}
+
 // height is the plot height: the size's token, shrunk on narrow containers so a
 // phone does not get a tall, thin chart.
 func (e *env) height() float64 {

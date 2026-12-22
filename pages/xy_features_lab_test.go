@@ -22,3 +22,19 @@ func TestXYFeatureLabDataFollowsTimeScaleAndWeights(t *testing.T) {
 		t.Errorf("got first bubble weights %v, want 1 and 4", weights[0][:4])
 	}
 }
+
+func TestXYLabsOfferFullTimeFormat(t *testing.T) {
+	for id, l := range map[string]*lab{"line": lineLab(), "area": areaLab(), "scatter": scatterLab()} {
+		if l.byKey["formatXFull"] == nil {
+			t.Errorf("%s lab has no FormatXFull parameter", id)
+		}
+		if !containsOption(chartRef[id], "FormatXFull") {
+			t.Errorf("%s reference has no FormatXFull row", id)
+		}
+	}
+	for _, p := range seriesPreset("monthly", true)[0].Points {
+		if int64(p.X)%86400 != 0 {
+			t.Errorf("monthly time point %v is not at midnight UTC", p.X)
+		}
+	}
+}

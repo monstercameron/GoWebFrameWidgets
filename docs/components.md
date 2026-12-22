@@ -981,6 +981,11 @@ charts.Line(ctx, charts.LineOpts{
 })
 ```
 
+With `XScale: charts.XTime`, the tooltip, the announcement and the data table
+leave the time out when every point is at midnight UTC. `FormatXFull` sets how
+a time is written in those three places, while `FormatX` keeps the axis; with
+only `FormatX` set, it serves both.
+
 ## Code blocks
 
 `CodeBlock` does not highlight code itself. It colours what it is given:

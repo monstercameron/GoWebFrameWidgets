@@ -27,7 +27,8 @@ func xyRows(own ...refRow) []refRow {
 		r("YTitle", "kit.Text", "none", "Caption of the vertical axis.", "yTitle"),
 		r("YDomain", "charts.Domain", "follows the data", "Fixed {Min, Max} of the vertical axis. Zero is the data's own range.", "yDomain"),
 		rNotes, rLegend, rToggle,
-		r("FormatX", "func(float64) string", "locale number or date", "Formats the horizontal axis and the table.", "formatX"),
+		r("FormatX", "func(float64) string", "locale number or date", "Formats the horizontal axis and, unless FormatXFull is set, the tooltip, announcement and table. Without it, XTime shows the date alone when every point is at midnight UTC.", "formatX"),
+		r("FormatXFull", "func(float64) string", "locale number or date", "Formats x in the tooltip, announcement and table. FormatX keeps the axis.", "formatXFull"),
 		r("FormatY", "func(float64) string", "locale number", "Formats the vertical axis, tooltips and the table.", "formatY"),
 		rActive, rOnTog)
 }

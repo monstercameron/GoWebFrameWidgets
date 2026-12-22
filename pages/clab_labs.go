@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -200,6 +201,10 @@ var funnelGapCode = map[string]string{"comfortable": "charts.StageGapComfortable
 var formats = map[string]func(float64) string{"default": nil,
 	"percent": func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + "%" },
 	"ms":      func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + " ms" }}
+var formatsFull = map[string]func(float64) string{"default": nil,
+	"long": func(v float64) string { return time.Unix(int64(v), 0).UTC().Format("Monday 2 January 2006") }}
+var formatFullCode = map[string]string{
+	"long": `func(v float64) string { return time.Unix(int64(v), 0).UTC().Format("Monday 2 January 2006") }`}
 var formatCode = map[string]string{
 	"percent": `func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + "%" }`,
 	"ms":      `func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + " ms" }`}
@@ -222,7 +227,8 @@ func xyParams(first ...*param) []*param {
 		legendParam(),
 		cBehaviour("dataToggle", "DataToggle", true),
 		cChoice("formatY", "FormatY", "default", "default", "percent", "ms"),
-		cChoice("formatX", "FormatX", "default", "default", "percent", "ms"))
+		cChoice("formatX", "FormatX", "default", "default", "percent", "ms"),
+		cChoice("formatXFull", "FormatXFull", "default", "default", "long"))
 	return p
 }
 
@@ -244,7 +250,7 @@ func lineLab() *lab {
 					return nil
 				}(),
 				YDomain: yDomains[l.s("yDomain")], Annotations: xyAnnotations(l), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
-				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")]}
+				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")], FormatXFull: formatsFull[l.s("formatXFull")]}
 			if l.b("onActive") {
 				o.OnActive = l.activeLog()
 			}
@@ -291,6 +297,7 @@ func xyCode(g *csrc, scale bool) {
 	g.yes("dataToggle", "DataToggle")
 	g.from("formatY", "FormatY", formatCode)
 	g.from("formatX", "FormatX", formatCode)
+	g.from("formatXFull", "FormatXFull", formatFullCode)
 }
 
 func xyEvents(g *csrc) {
@@ -314,7 +321,7 @@ func areaLab() *lab {
 				XScale: map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")], Curve: curves[l.s("curve")], Stacked: l.b("stacked"), Markers: l.b("markers"),
 				StackAlignment: map[string]charts.StackAlignment{"union": charts.StackUnion}[l.s("stackAlignment")], Normalize: l.b("normalize"), Fill: map[string]charts.FillStrength{"subtle": charts.FillSubtle, "strong": charts.FillStrong}[l.s("fill")],
 				YDomain: yDomains[l.s("yDomain")], Annotations: xyAnnotations(l), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
-				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")]}
+				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")], FormatXFull: formatsFull[l.s("formatXFull")]}
 			if l.b("onActive") {
 				o.OnActive = l.activeLog()
 			}
@@ -357,7 +364,7 @@ func scatterLab() *lab {
 				},
 				XScale:  map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")],
 				YDomain: yDomains[l.s("yDomain")], Annotations: xyAnnotations(l), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
-				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")]}
+				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")], FormatXFull: formatsFull[l.s("formatXFull")]}
 			if l.b("weights") {
 				o.Weights = func(t *rx.Track) [][]float64 {
 					return scatterWeights(scatterPreset(l.sT(t, "series"), l.s("xScale") == "time"))

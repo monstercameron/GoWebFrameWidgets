@@ -38,18 +38,19 @@ type RangeSeries struct {
 // RangeBandOpts parameterises RangeBand.
 type RangeBandOpts struct {
 	kit.Common
-	Title      kit.Text
-	Series     rx.Getter[[]RangeSeries]
-	XScale     XScale
-	XTitle     kit.Text
-	YTitle     kit.Text
-	YDomain    Domain
-	Legend     LegendPos
-	DataToggle bool
-	FormatX    func(float64) string
-	FormatY    func(float64) string
-	OnActive   func(Active)
-	OnToggle   func(series int, visible bool)
+	Title       kit.Text
+	Series      rx.Getter[[]RangeSeries]
+	XScale      XScale
+	XTitle      kit.Text
+	YTitle      kit.Text
+	YDomain     Domain
+	Legend      LegendPos
+	DataToggle  bool
+	FormatX     func(float64) string
+	FormatXFull func(float64) string // tooltips, announcements and the table; FormatX keeps the axis
+	FormatY     func(float64) string
+	OnActive    func(Active)
+	OnToggle    func(series int, visible bool)
 }
 
 // RangeBand renders uncertainty or min/max envelopes and breaks at missing intervals.
@@ -143,16 +144,15 @@ func (o RangeBandOpts) build(e *env) *model {
 		xlo, xhi = a, b
 	}
 	sx := linear{xlo, xhi, c.l, c.r}
-	fx := o.FormatX
-	axisX := fx
-	if fx == nil {
+	axisX := o.FormatX
+	if axisX == nil {
 		if o.XScale == XTime {
-			fx = e.timeFull
 			axisX = func(v float64) string { return e.timeLabel(v, xstep) }
 		} else {
-			axisX, fx = e.tickFormatter(xstep), e.value
+			axisX = e.tickFormatter(xstep)
 		}
 	}
+	fx := rangeFullX(e, cleaned, o)
 	c.valueAxis(yTicks, sy, axisY, e.tx(o.YTitle), true)
 	c.numberAxis(xTicks, sx, axisX, e.tx(o.XTitle), false)
 	m.plot = [4]float64{c.l, c.t, c.r, c.b}
@@ -257,14 +257,19 @@ func maxRangeLen(data [][]rangePoint) int {
 	return n
 }
 
-func rangeBandTable(e *env, data []RangeSeries, cleaned [][]rangePoint, o RangeBandOpts) tableData {
-	fx, fy := o.FormatX, o.FormatY
-	if fx == nil {
-		fx = e.value
-		if o.XScale == XTime {
-			fx = e.timeFull
+// rangeFullX is the format of x in tooltips, announcements and the table.
+func rangeFullX(e *env, cleaned [][]rangePoint, o RangeBandOpts) func(float64) string {
+	var xs []float64
+	for _, pts := range cleaned {
+		for _, p := range pts {
+			xs = append(xs, p.X)
 		}
 	}
+	return e.fullX(o.FormatXFull, o.FormatX, o.XScale == XTime, xs)
+}
+
+func rangeBandTable(e *env, data []RangeSeries, cleaned [][]rangePoint, o RangeBandOpts) tableData {
+	fx, fy := rangeFullX(e, cleaned, o), o.FormatY
 	if fy == nil {
 		fy = e.value
 	}

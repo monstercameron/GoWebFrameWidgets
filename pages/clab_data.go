@@ -37,6 +37,11 @@ func seriesPreset(name string, asTime bool) []charts.Series {
 		out = []charts.Series{xySeries("Requests", 7, 40, 18, 0), xySeries("Cache hits", 7, 28, 12, 1.5)}
 	case "daily":
 		out = []charts.Series{xySeries("Requests", 30, 60, 20, 0), xySeries("Cache hits", 30, 40, 14, 1), xySeries("Errors", 30, 12, 6, 2.5)}
+	case "monthly":
+		out = []charts.Series{
+			{Name: kit.Lit("Owned"), Points: monthlyPoints(182000, 187500, 191200, 189800, 196400, 203900)},
+			{Name: kit.Lit("Owed"), Points: monthlyPoints(94000, 93100, 92300, 91400, 90600, 89700)},
+		}
 	case "single":
 		out = []charts.Series{xySeries("Latency", 12, 120, 30, 0.5)}
 	case "many":
@@ -54,16 +59,29 @@ func seriesPreset(name string, asTime bool) []charts.Series {
 		out = []charts.Series{{Name: kit.Lit("Sensor"), Points: []charts.Point{{X: 1, Y: 4}, {X: 2, Y: 6}, {X: 3, Y: math.NaN()}, {X: 4, Y: 5}}}}
 	}
 	if asTime {
+		step := 3.0 * 3600
+		if name == "monthly" {
+			step = 31 * 86400 // one point a month, at midnight UTC
+		}
 		for _, s := range out {
 			for i := range s.Points {
-				s.Points[i].X = timeBase + (s.Points[i].X-1)*3*3600
+				s.Points[i].X = timeBase + (s.Points[i].X-1)*step
 			}
 		}
 	}
 	return out
 }
 
-var seriesPresets = []string{"weekly", "daily", "single", "many", "negative", "staggered", "outage", "empty"}
+// monthlyPoints are readings one unit of x apart, from 1.
+func monthlyPoints(values ...float64) []charts.Point {
+	pts := make([]charts.Point, len(values))
+	for i, v := range values {
+		pts[i] = charts.Point{X: float64(i + 1), Y: v}
+	}
+	return pts
+}
+
+var seriesPresets = []string{"weekly", "monthly", "daily", "single", "many", "negative", "staggered", "outage", "empty"}
 
 // scatterPreset returns clusters of points.
 func scatterPreset(name string, asTime bool) []charts.Series {
