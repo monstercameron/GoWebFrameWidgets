@@ -102,8 +102,9 @@ var (
 			css.AttrSel(`[data-sticky-offset="zero"]`, css.Decls("top: 0; max-height: var(--fw-size-viewport)")),
 			css.AttrSel(`[data-sticky-offset="wrapped"]`, css.Decls("top: var(--fw-size-bar-wrapped); max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar-wrapped))")),
 			css.AttrSel(`[data-collapsed="true"]`, css.Decls("width: var(--fw-size-nav-rail-slim); padding-inline: var(--fw-space-2xs); align-items: center")),
-			css.Media(belowSplit(), css.Decls("position: static; width: 100%; max-height: none; border-inline-end: none; border-bottom: var(--fw-line-subtle)")),
-			css.Media(ds.Short, css.Decls("position: static; max-height: none")))
+			// The attribute is always set. A plain max-height would lose to the offsets above.
+			css.Media(belowSplit(), css.Decls("position: static; width: 100%; border-inline-end: none; border-bottom: var(--fw-line-subtle)"), css.AttrSel(`[data-sticky-offset]`, css.Decls("max-height: none"))),
+			css.Media(ds.Short, css.Decls("position: static"), css.AttrSel(`[data-sticky-offset]`, css.Decls("max-height: none"))))
 	}}
 	railGroup = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; margin: 0; padding: 0; list-style: none"))

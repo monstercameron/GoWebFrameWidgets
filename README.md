@@ -10,12 +10,12 @@ Build forms, dashboards and interactive charts in Go with [GoWebFrameWerks](http
 The same components render on the server and run in WebAssembly. Set colours, spacing,
 density and motion through Go options without writing CSS.
 
-**[Explore the live showcase](https://monstercameron.github.io/GoWebFrameWidgets/) · [Install](#use-it-in-your-app) · [Component guide](docs/components.md) · [Upgrade from v0.17](docs/migrations/v0.18.0.md)**
+**[Explore the live showcase](https://monstercameron.github.io/GoWebFrameWidgets/) · [Install](#use-it-in-your-app) · [Component guide](docs/components.md) · [Upgrade from v0.18](docs/migrations/v0.19.0.md)**
 
 | Open a lab | Try it |
 | --- | --- |
 | [33 controls](https://monstercameron.github.io/GoWebFrameWidgets/#/controls) | Edit an exact currency amount, search a multiselect or capture a signature. |
-| [99 widgets](https://monstercameron.github.io/GoWebFrameWidgets/#/widgets) | Sort a table, open a command palette or review an import. |
+| [100 widgets](https://monstercameron.github.io/GoWebFrameWidgets/#/widgets) | Sort a table, open a command palette or review an import. |
 | [18 charts](https://monstercameron.github.io/GoWebFrameWidgets/#/charts) | Switch datasets, inspect a point with the keyboard or read the underlying values. |
 | [6 layouts](https://monstercameron.github.io/GoWebFrameWidgets/#/layouts) | Resize a dashboard, a landing page or a form and copy its Go code. |
 
@@ -24,7 +24,7 @@ density and motion through Go options without writing CSS.
 Requires **Go 1.25+** and **GoWebFrameWerks v1.16.0+**. Run this in your Go module.
 
 ```sh
-go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.18.0
+go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.19.0
 ```
 
 ### A balance that updates on click
@@ -132,6 +132,7 @@ The lab updates the preview and generates the corresponding Go.
 | I want to… | Start with | Example |
 | --- | --- | --- |
 | Save a typed record | `widgets.Form[T]` + `validate.TypedForm[T]` | [Invoice editor](docs/components.md#typed-forms) |
+| Edit a record with nothing to submit | `widgets.Fields[T]` | [Fields without a form](docs/components.md#fields-without-a-form) |
 | Browse thousands of rows | `DataTable` + `KeyedTableRows` | [Windowing and selection](docs/components.md#large-lists-and-controlled-fields) |
 | Review a CSV before saving | `FileDrop` + `ImportWizard` | [Validation and review](docs/components.md#reviewing-an-import) |
 | Move cards between columns | `Board[T]` | [Controlled moves and undo](docs/components.md#boards-and-editors) |
@@ -167,6 +168,6 @@ right-to-left Arabic, then try light, dark and high-contrast themes.
 ## Documentation
 
 - **API reference** · [kit](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/kit) · [widgets](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/widgets) · [charts](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/charts) · [ds](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/ds)
-- **Releases** · [Changelog](CHANGELOG.md) · [Migration guide](docs/migrations/v0.18.0.md) · [Framework compatibility](docs/compatibility.md)
+- **Releases** · [Changelog](CHANGELOG.md) · [Migration guide](docs/migrations/v0.19.0.md) · [Framework compatibility](docs/compatibility.md)
 - **Engineering** · [Tests and deployment](CONTRIBUTING.md) · [Performance and Wasm sizes](docs/measurement-matrix.md) · [Framework limitations](FRAMEWORK_ERRORS.md)
 - **Planning** · [Component roadmap](docs/component-roadmap.md) · [CashFlux coverage](docs/cashflux-coverage.md)

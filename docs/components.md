@@ -15,7 +15,7 @@
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
-| Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
+| Input | `Form`, `Fields`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `ChangeReview`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
@@ -421,6 +421,95 @@ link in the error summary opens its fold before it takes focus. A `Hidden`
 field in a fold stays hidden. `FoldOpen` controls and reports the state; nil
 starts closed.
 
+While `OnSubmit` runs the fields are disabled, so the browser drops the focus.
+When the save fails, the first field named by `FieldErrors` takes the focus and
+scrolls into view with its message. Without field errors the focus returns to
+where it was, or to the submit button, and the message above the fields scrolls
+into view. If the person has moved the focus elsewhere in the meantime, it stays
+there and nothing scrolls. A custom `Render` has to attach `FieldBinding.Ref` to
+a focusable element for this.
+
+The buttons are Cancel, Reset and Submit at the end of the form. Cancel and
+Reset show once they have a label. `Actions` adds more before them, such as
+"Not now" or "Delete". They never submit the form, also not with Enter, and they
+are off while the form is busy; Cancel stays on. Give each a `Variant`, because
+the zero value looks like Submit. `BeforeActions` draws content between the last
+field and the buttons, such as a live count.
+
+`StickyActions` keeps the buttons at the lower edge while the fields scroll:
+above the safe area and a `BottomBar` on a page, and at the lower edge of a
+drawer or pane that scrolls. A field that takes the focus stays clear of them. On
+a landscape phone the buttons stay at the end of the form. An element around the
+form with `overflow: hidden` stops them from sticking.
+
+```go
+widgets.Form(ctx, widgets.FormOpts[Rule]{
+    Model: model, Fields: fields, OnSubmit: save,
+    CancelLabel: kit.Lit("Cancel"),
+    Actions: []widgets.Action{{ID: "later", Label: kit.Lit("Not now"), Variant: kit.Ghost, OnClick: later}},
+    StickyActions: true,
+    BeforeActions: func(ctx context.Context) h.Node { return h.P(h.Text(countText)) },
+})
+```
+
+In a dialog or drawer the buttons can also sit in the footer: give an `Action` of
+the surface the form's ID in `Form`, and set `HideSubmit` on the form so that
+there are not two. The form does not show there that it is saving, so give that
+`Action` a `Busy` of its own.
+
+### Fields without a form
+
+`widgets.Fields[T]` draws the same fields without a `<form>` and its buttons.
+Use it for a calculator whose result follows the record, and for the lines of
+a `Repeater` inside a `Form`, where a second `<form>` is not allowed. Read the
+record with `model.Value(t)`; a number that is not finished yet leaves the last
+one in place.
+
+```go
+type Part struct {
+	ID     int
+	Payee  string
+	Amount float64
+}
+
+// partLine draws one part of a split payment. Give it to RepeaterOpts.Render.
+func partLine(parts *rx.KeyedList[int, Part], tried rx.Getter[bool]) func(context.Context, widgets.RepeaterRow[int, Part]) h.Node {
+	return func(ctx context.Context, row widgets.RepeaterRow[int, Part]) h.Node {
+		model := validate.NewTypedForm(ctx, row.Value.Peek())
+		payee := validate.RegisterField(model, "payee", rx.NewLens(
+			func(p Part) string { return p.Payee }, func(p *Part, s string) { p.Payee = s }))
+		amount := validate.RegisterField(model, "amount", rx.NewLens(
+			func(p Part) float64 { return p.Amount }, func(p *Part, n float64) { p.Amount = n }))
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			next := model.Value(t)
+			parts.UpdateKey(row.Key, func(p *Part) { *p = next })
+		})
+		text := func(s string) string { return s }
+		return widgets.Fields(ctx, widgets.FieldsOpts[Part]{
+			Common: kit.Common{Disabled: row.ReadOnly}, Model: model, Columns: 2, Checked: tried,
+			Fields: []widgets.FormField[Part]{
+				{Field: widgets.Field{Name: "payee", Label: kit.Lit("Payee"), Required: true},
+					Binding: widgets.BindTypedField(payee.StringAdapter(func(s string) (string, error) { return s, nil }, text))},
+				{Field: widgets.Field{Name: "amount", Kind: widgets.FieldNumber, Label: kit.Lit("Amount"), Required: true},
+					Binding: widgets.BindTypedField(validate.FloatFieldAdapter(amount))},
+			},
+		})
+	}
+}
+```
+
+- **Errors.** Nothing is marked until `Checked` reports true. From then on the
+  messages follow each edit. In a form, set the signal behind it when the person
+  tries to save; for a calculator, pass `rx.Const(true)`. `Fields` marks and
+  does not report, so whoever saves the record decides whether it may be saved.
+- **Folds.** A field found wrong opens the fold it is in. The focus stays where
+  it is.
+- **Enter** does nothing by itself. Inside a `Form` it submits that form, as in
+  any other field of it.
+- **IDs.** Every `Fields` has an ID of its own, so leave `ID` out in a
+  `Repeater`, or make it from the row's key. A control's ID is that ID, a dash
+  and the field's `Name`.
+
 ## Search, dates and keyboard shortcuts
 
 For remote suggestions in `Combobox` and `MultiSelect`, publish current results
@@ -429,7 +518,15 @@ when the server already filters. Loading or failed results cannot be selected.
 `AllowCustom` still accepts typed text on Enter or blur. Escape restores the
 committed choice. In `MultiSelect`, the query stays visible when you tab to
 **Select visible**. That action adds enabled matches in order up to `Max` and
-calls `OnChange` once if the selection changes.
+calls `OnChange` once if the selection changes. **Select visible** and
+**Clear all** stand beside the box and move below it when the container, not
+the window, is too narrow for both. Set `NoBatch: true` to leave them out when
+the list is short.
+
+New options redraw only the list. The input of a `Combobox`, a `MultiSelect` or
+a searchable `Select` stays in the document, with its focus, caret, selection
+and input method composition, and the highlight stays on the same option while
+that option is still in the list.
 
 `DateField` treats a local date and time as wall-clock text. For time and
 local datetime inputs, `Step` is in seconds and defaults to one minute.
@@ -458,6 +555,22 @@ prefix and downloads keep their file URL.
 Start with `Container` and `Stack`. Add a dismissible `Banner`, a `Hero` with
 an action and a visual, then a `FeatureGrid` of cards. The landing example
 on `/layouts` shows the composition at multiple widths using stock tokens.
+
+For a wide main column beside a narrow one, use a `Grid` of three columns.
+`FullBelow` gives the narrow item a whole row until the grid has all three, so
+at tablet width it does not leave half of its row empty:
+
+```go
+widgets.Grid(ctx, widgets.GridOpts{Columns: 3, Items: []widgets.GridItem{
+	{Span: 2, Body: article},
+	{FullBelow: true, Body: related},
+}})
+```
+
+A grid counts its columns by the width it is given, not by the window: two from
+`--fw-bp-sm` and three or four from `--fw-bp-md`. `Full` takes a whole row at every
+width. With `Columns: 0` as many cards as fit share a row, so there is no full
+number of columns, and `FullBelow` does nothing.
 
 Use `MenuOpts.TriggerID` for a menu button and `Common.ID` for its wrapper.
 Keep those IDs unique. Use `ContextMenuOpts.TriggerID` for a context target
@@ -511,6 +624,11 @@ widgets.Drawer(ctx, widgets.DrawerOpts{
     NarrowEdge: widgets.EdgeBottom, Height: widgets.SheetHeightTall,
 })
 ```
+
+The surface that opens last is on top, whatever was mounted first. A `Dialog` can be
+in the `Body` of the drawer that opens it, or beside it on the page, with `Open`
+false until it is needed. The same goes for `CommandPalette` and `Lightbox`. Up to ten
+surfaces can be open at once, and toasts are above them all.
 
 ## Phone navigation
 
@@ -881,6 +999,24 @@ moves to the button. Arrow keys, Home and End skip the hidden rows of a `List`.
 When an item with the same `Key` changes, `ShowMore` draws that row again and
 leaves the others alone.
 
+## Links in text and on their own
+
+`kit.Link` is inline, so in a sentence it wraps with the words around it. That
+also makes it only as tall as its text. Set `Standalone` on a link outside
+running text, such as one under a paragraph, in a row of buttons or as the value
+in `Descriptions`: under a coarse pointer it is then at least `--fw-touch-target`
+tall and wide, and with a mouse it looks the same as before.
+
+```go
+widgets.Description{Term: kit.Lit("Statement"), Content: func(ctx context.Context) h.Node {
+    return kit.Link(ctx, kit.LinkOpts{Label: kit.Lit("March 2026"), Href: "/statements/march", Standalone: true})
+}}
+```
+
+`Inherit` takes the type size of the text around the link and says nothing about
+the target, so a link can have both. The links of `Footer` and `Banner`
+are standalone already, and the title of a `RecordRow` has its own target.
+
 ## Records in a list
 
 `RecordList` puts `RecordRow`s in a list with a rule between two rows. There is
@@ -1069,6 +1205,9 @@ func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node 
 - Set `SelectOpts.Clearable` to offer a reset button in native and searchable
   selects. With `Searchable` and `OptionsFn`, a refresh keeps the open search
   and restores the active choice if it is still enabled and matches.
+- `Slider`, `RangeSlider` and the opacity of a `ColorField` are filled with
+  `--fw-cyan`, the colour of the primary button. Override that token in
+  `ds.Config.Tokens` and both follow.
 - Use `RangeSliderOpts.Locked` for a fixed-width interval. During input,
   `MinGap` rounds up and `MaxGap` rounds down to whole steps. If the bounds
   conflict, the minimum wins up to the available width.

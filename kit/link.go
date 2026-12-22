@@ -23,10 +23,14 @@ type LinkOpts struct {
 	Inherit  bool              // takes the type size of the text around it
 	NoMark   bool              // External without the drawn arrow; the spoken hint stays
 	Quiet    bool              // underlined only on hover and focus, for links inside a menu or a list
-	OnClick  func()            // runs before the link is followed
-	Target   LinkTarget
-	Download string
-	Rel      LinkRel
+	// Standalone is for a link on its own line or in a row of controls: a finger
+	// gets the full touch target. Leave it off inside a sentence, where the link
+	// has to wrap with the text.
+	Standalone bool
+	OnClick    func() // runs before the link is followed
+	Target     LinkTarget
+	Download   string
+	Rel        LinkRel
 }
 
 // LinkTarget is a browser browsing context for a link.
@@ -57,6 +61,11 @@ const (
 // follows a getter instead of Href, on the same anchor, so the link is not
 // rebuilt when the destination changes. While disabled it has no destination
 // and says so with aria-disabled.
+//
+// A link is inline, so it wraps with the sentence around it and is as tall as
+// its text. Set Standalone on a link outside running text: under a coarse
+// pointer it is then at least --fw-touch-target tall and wide. It combines with
+// Inherit, which is only about the type size.
 func Link(ctx context.Context, o LinkOpts) h.Node {
 	if ds.Dev {
 		warn("Link", o.Common, o.Label, o.problems())
@@ -71,6 +80,9 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	}
 	if o.Inherit {
 		items = append(items, h.Attr("data-inherit", "true"))
+	}
+	if o.Standalone {
+		items = append(items, h.Attr("data-standalone", "true"))
 	}
 	if !o.AriaLabel.Zero() {
 		items = append(items, o.AriaLabel.Attr(ctx, "aria-label"))
@@ -236,7 +248,12 @@ var (
 			css.AttrSel(`[data-quiet="true"]`, pointerHover(css.Decls("text-decoration-color: currentColor")), css.FocusVisible(css.Decls("text-decoration-color: currentColor"))),
 			css.AttrSel(`[aria-current="page"]`, css.Decls("font-weight: var(--fw-weight-bold)")),
 			css.AttrSel(`[data-disabled="true"]`, css.Decls("opacity: var(--fw-opacity-disabled); cursor: not-allowed; text-decoration: none; pointer-events: none")),
-			ds.Touch())
+			// This reaches a link that a flex or grid parent makes a block. An
+			// inline box has no minimum height, hence Standalone.
+			ds.Touch(),
+			// A block, not a flex container: the label and the arrow stay one
+			// run of text, so the arrow follows the last word when they wrap.
+			css.AttrSel(`[data-standalone="true"]`, css.Media(ds.Coarse, css.Decls("display: inline-block; align-content: center; min-width: var(--fw-touch-target); min-height: var(--fw-touch-target)"))))
 	}}
 	cLinkMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: inline-block; padding-inline-start: var(--fw-space-2xs); font-size: var(--fw-text-sm); text-decoration: none"))

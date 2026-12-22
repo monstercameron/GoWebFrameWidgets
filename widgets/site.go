@@ -460,7 +460,7 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 		if len(c.Links) > 0 {
 			list := []h.Item{footLinks.Sheet(), footValue.Sheet(), h.Attr("data-link-direction", string(c.LinkDirection))}
 			for _, l := range c.Links {
-				list = append(list, h.Li(footItem.Sheet(), kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: l.Attrs}, Label: l.Label, Href: l.Href, External: l.External, NoMark: l.NoMark, Inherit: true})))
+				list = append(list, h.Li(footItem.Sheet(), kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: l.Attrs}, Label: l.Label, Href: l.Href, External: l.External, NoMark: l.NoMark, Inherit: true, Standalone: true})))
 			}
 			cell = append(cell, h.Ul(list...))
 		}

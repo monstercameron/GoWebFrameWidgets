@@ -75,6 +75,10 @@ func TestSelectOptionsFnWithOptionsIsAProblem(t *testing.T) {
 	if p := only.problems(); len(p) != 0 {
 		t.Errorf("got problems %v for a lone OptionsFn, want none", p)
 	}
+	only.Searchable = true
+	if p := only.problems(); len(p) != 0 {
+		t.Errorf("got problems %v for a searchable OptionsFn, want none", p)
+	}
 }
 
 func TestSegmentedOptionAttrsReachTheOption(t *testing.T) {

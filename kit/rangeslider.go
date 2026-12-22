@@ -132,9 +132,7 @@ func RangeSlider(ctx context.Context, o RangeSliderOpts) h.Node {
 	group := []h.Item{cRangeGroup.Sheet(), h.ID(id), h.Role("group"), o.groupName(ctx, id+"-label", o.Label), bar,
 		thumb("-low", o.LowLabel, o.Low.Get, true), thumb("-high", o.HighLabel, o.High.Get, false)}
 	group = append(group, o.Attrs...)
-	for _, mark := range markNodes(ctx, marks, o.Min, o.Max, o.Orientation) {
-		group = append(group, mark)
-	}
+	group = append(group, scaleItems(ctx, marks, o.Min, o.Max, o.Orientation)...)
 	labelNode := h.Span(cLabel.Sheet(), h.ID(id+"-label"), o.Label.Node(ctx))
 	var header h.Node = h.Div(ds.RowBetween, labelNode, readout)
 	children := []h.Item{cField.Sheet(), header, h.Div(group...)}
@@ -229,6 +227,6 @@ var (
 		return css.Style(css.Decls("position: relative; display: block; height: var(--fw-size-bar-thin); background: var(--fw-surface-alt); border-radius: var(--fw-radius-full); overflow: hidden"))
 	}}
 	cRangeFill = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; inset-block: 0; inset-inline-start: var(--c-from); inset-inline-end: calc(100% - var(--c-to)); background: var(--fw-signal)"))
+		return css.Style(css.Decls("position: absolute; inset-block: 0; inset-inline-start: var(--c-from); inset-inline-end: calc(100% - var(--c-to)); background: var(--fw-cyan)"))
 	}}
 )

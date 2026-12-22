@@ -409,6 +409,7 @@ func (c Config) Globals() []css.GlobalRule {
 	rules = append(rules, selectionBarRules()...)
 	rules = append(rules, recordListRules()...)
 	rules = append(rules, conversationRules()...)
+	rules = append(rules, formRules()...)
 	rules = append(rules, recordRowLinkRules()...)
 	rules = append(rules, motionWaitRule())
 	rules = append(rules, disclosureRules()...)

@@ -407,7 +407,8 @@ var (
 			css.AttrSel(`[data-rule-style="none"]`, css.Decls("border-top: none")), css.AttrSel(`[data-rule-style="subtle"]`, css.Decls("border-top: var(--fw-line-subtle)")), css.AttrSel(`[data-rule-style="strong"]`, css.Decls("border-top: var(--fw-line-rule)")), css.AttrSel(`[data-rule-style="heavy"]`, css.Decls("border-top: var(--fw-line-heavy)")),
 			css.AttrSel(`[data-top-padding=""]`, css.Decls("padding-top: var(--fw-space-rule)")), css.AttrSel(`[data-top-padding="md"]`, css.Decls("padding-top: var(--fw-space-rule)")), css.AttrSel(`[data-top-padding="none"]`, css.Decls("padding-top: 0")), css.AttrSel(`[data-top-padding="sm"]`, css.Decls("padding-top: var(--fw-space-sm)")), css.AttrSel(`[data-top-padding="lg"]`, css.Decls("padding-top: var(--fw-space-lg)")),
 			css.AttrSel(`[data-plain="true"]`, css.Decls("border-top: none; padding-top: 0")),
-			css.Media(belowSplit(), css.Decls("grid-template-columns: var(--fw-cols-one)")))
+			// The attribute is always set. A plain rule would lose to the widths above.
+			css.Media(belowSplit(), css.AttrSel(`[data-heading-width]`, css.Decls("grid-template-columns: var(--fw-cols-one)"))))
 	}}
 	specTitle = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-spec); line-height: var(--fw-leading-spec)"))

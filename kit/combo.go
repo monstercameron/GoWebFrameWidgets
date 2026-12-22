@@ -15,27 +15,213 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
-// The type-ahead popup Combobox and MultiSelect share. a11y.Combobox keeps the
-// query, the filtered options, the highlighted one and the keyboard; this adds
-// the popup: placed against the field so no scrolling or clipping parent cuts
-// it off, with a message when nothing matches.
+// The type-ahead field and popup that Combobox, MultiSelect and the searchable
+// Select share. a11y.Combobox keeps the query, the filtered options, the
+// highlighted one and the keyboard. This adds options that change while the
+// field is in use, and the popup: placed against the field so no scrolling or
+// clipping parent cuts it off, with a message when nothing matches.
 
-// comboList is the popup of one type-ahead control.
+// comboView is one snapshot of the options and the a11y model made of them.
+type comboView struct {
+	cb      *a11y.Combobox
+	options []Option
+	opts    []a11y.ComboboxOption // options in the language of the snapshot
+	byValue map[string]int        // the first option with a value
+	stop    func()
+}
+
+// index finds an option by value; -1 when there is none.
+func (v *comboView) index(value string) int {
+	if i, ok := v.byValue[value]; ok {
+		return i
+	}
+	return -1
+}
+
+// comboList is one type-ahead control. The model copies its options (FW-064),
+// so a new list means a new model. The control keeps the input element and the
+// open popup in the document and only moves them to the new model: replacing a
+// focused input would drop the focus, the caret and a composition.
 type comboList struct {
-	common        Common
-	cb            *a11y.Combobox
-	field         h.ElRef // the box the popup hangs from
-	popup         h.ElRef
-	multi         bool
-	noResults     Text
-	chosen        func(t *rx.Track, value string) bool // marks the chosen options
-	loading       rx.Getter[bool]
+	common  Common
+	source  rx.Getter[[]Option]
+	labels  func(context.Context, []Option) []a11y.ComboboxOption // nil is newComboOptions
+	filter  func(a11y.ComboboxOption, string) bool
+	choose  func(a11y.ComboboxOption)
+	keep    func() []string     // the chosen values, whose labels outlive their options
+	shown   func(string) string // the text for a value; nil when the query is only a filter
+	value   *rx.Signal[string]  // with shown, the committed value
+	multi   bool
+	chosen  func(t *rx.Track, value string) bool // marks the chosen options
+	loading rx.Getter[bool]
+
 	loadError     rx.Getter[bool]
 	loadErrorText Text
-	options       []Option
+	noResults     Text
 	optionLabel   func(Option) string
 	optionContent func(context.Context, Option) h.Node
 	retry         func()
+
+	view   *rx.Signal[*comboView]
+	known  map[string]Text // labels of chosen values from earlier snapshots
+	typed  bool            // the query is the user's, not the text of the value
+	synced string          // the committed value the field last followed
+	listID string
+	field  h.ElRef  // the text input, and the box the popup hangs from unless box is set
+	box    *h.ElRef // the frame whose edges the popup takes, when the input is only a part of it
+	under  *h.ElRef // what the popup opens below or above, when that is more than box
+	popup  h.ElRef
+	moves  func(*rx.Track) // reads whatever resizes the box while the popup is open
+}
+
+// start makes the first model and follows the options and the language.
+func (l *comboList) start(ctx context.Context) {
+	if l.labels == nil {
+		l.labels = newComboOptions
+	}
+	locale := i18n.Locale(ctx)
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		locale(t)
+		l.refresh(ctx, l.source(t))
+	})
+	if l.shown != nil {
+		l.synced = l.value.Peek()
+		l.revert()
+		// Only a change of the committed value replaces the query, never a new
+		// list of options.
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			v := l.value.Get(t)
+			l.now().SelectedSignal().Set(v)
+			if v != l.synced {
+				l.synced = v
+				l.revert()
+			}
+		})
+	}
+	if l.common.Disabled != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if l.common.Disabled(t) {
+				l.close()
+				l.revert()
+			}
+		})
+	}
+}
+
+// refresh swaps the model for one with the new options. An open popup stays
+// open and a closed one stays closed, so late results never reopen it.
+func (l *comboList) refresh(ctx context.Context, options []Option) {
+	next := &comboView{options: options, opts: l.labels(ctx, options), byValue: make(map[string]int, len(options)), stop: func() {}}
+	for i, op := range options {
+		if _, ok := next.byValue[op.Value]; !ok {
+			next.byValue[op.Value] = i
+		}
+	}
+	if owner, ok := rx.OwnerFromContext(ctx); ok {
+		child := owner.NewChild()
+		ctx, next.stop = rx.WithOwner(ctx, child), child.Dispose
+	}
+	next.cb = a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: next.opts, Filter: l.filter, OnSelect: func(op a11y.ComboboxOption) {
+		l.typed = false
+		l.choose(op)
+	}})
+	if l.view == nil {
+		l.listID = next.cb.ListboxID()
+		l.view = rx.New(next)
+		return
+	}
+	prev := l.view.Peek()
+	if l.keep != nil {
+		known := map[string]Text{}
+		for _, v := range l.keep() {
+			if label, ok := l.label(rx.Untracked(), v); ok {
+				known[v] = label
+			}
+		}
+		l.known = known
+	}
+	next.cb.SelectedSignal().Set(prev.cb.SelectedSignal().Peek())
+	next.cb.QuerySignal().Set(prev.cb.QuerySignal().Peek())
+	next.cb.OpenSignal().Set(prev.cb.OpenSignal().Peek())
+	l.view.Set(next)
+	if !l.typed {
+		l.revert() // the value may have a new label
+	}
+	if i := prev.cb.ActiveIndexSignal().Peek(); i >= 0 && i < len(prev.opts) {
+		if i = next.index(prev.opts[i].Value); i >= 0 && !next.opts[i].Disabled && slices.Contains(next.cb.Filtered(rx.Untracked()), i) {
+			next.cb.ActiveIndexSignal().Set(i)
+		}
+	}
+	prev.stop()
+}
+
+// now is the current model.
+func (l *comboList) now() *a11y.Combobox { return l.view.Peek().cb }
+
+// at is the current model, followed by t.
+func (l *comboList) at(t *rx.Track) *a11y.Combobox { return l.view.Get(t).cb }
+
+func (l *comboList) isOpen(t *rx.Track) bool { return l.at(t).OpenSignal().Get(t) }
+
+// query is the text in the field.
+func (l *comboList) query() string { return l.now().QuerySignal().Peek() }
+
+// label is the name of a value: from the current options, or for a chosen value
+// from the options it was in before.
+func (l *comboList) label(t *rx.Track, value string) (Text, bool) {
+	view := l.view.Get(t)
+	if i := view.index(value); i >= 0 {
+		return view.options[i].Label, true
+	}
+	label, ok := l.known[value]
+	return label, ok
+}
+
+// revert drops what was typed: the field shows its value again, or nothing when
+// the query is only a filter and the control was locked.
+func (l *comboList) revert() {
+	text := ""
+	if l.shown != nil {
+		text = l.shown(l.value.Peek())
+	}
+	l.typed = false
+	l.now().QuerySignal().Set(text)
+}
+
+func (l *comboList) close() {
+	l.now().Close()
+	l.now().ActiveIndexSignal().Set(-1)
+}
+
+// input is a11y.Combobox.Input for a model that is swapped under it.
+func (l *comboList) input() h.Item {
+	return h.Items(h.Role("combobox"), h.Aria("autocomplete", "list"), h.Aria("controls", l.listID),
+		h.BindAttr("aria-expanded", func(t *rx.Track) string { return cbState(l.isOpen(t)) }),
+		h.BindAttr("aria-activedescendant", func(t *rx.Track) string {
+			cb := l.at(t)
+			if i := cb.ActiveIndex(t); i >= 0 && cb.OpenSignal().Get(t) && slices.Contains(cb.Filtered(t), i) {
+				return cb.OptionID(i)
+			}
+			return ""
+		}),
+		h.BindValueFn(func(t *rx.Track) string { return l.at(t).Query(t) }, func(v string) {
+			// Only the element writes here. Hydration does it without an input
+			// event, for text typed before the client started.
+			l.typed = l.typed || v != l.query()
+			l.now().QuerySignal().Set(v)
+		}),
+		h.OnInput(func(e h.Event) {
+			l.typed = true
+			cb := l.now()
+			cb.QuerySignal().Set(e.Value())
+			cb.Show()
+			cb.HandleKeyDown("Home") // highlight the first match
+		}),
+		h.OnKeyDown(func(e h.Event) {
+			if !e.IsComposing() && !e.CtrlKey() && !e.MetaKey() && !e.AltKey() && l.now().HandleKeyDown(e.Key()) {
+				e.PreventDefault()
+			}
+		}))
 }
 
 // newComboOptions turns kit options into the a11y model's options, in the
@@ -48,91 +234,18 @@ func newComboOptions(ctx context.Context, options []Option) []a11y.ComboboxOptio
 	return out
 }
 
-// localeKey is the list that rebuilds a control when the language changes: the
-// a11y model copies its option labels, so it cannot follow a switch itself.
-func localeKey(ctx context.Context) func(t *rx.Track) []string {
-	locale := i18n.Locale(ctx)
-	return func(t *rx.Track) []string { return []string{locale(t)} }
-}
-
-func rebuildOnLocale(ctx context.Context, build func(ctx context.Context) h.Node) h.Node {
-	return h.ForSlice(localeKey(ctx),
-		func(code string) string { return code },
-		func(a, b string) bool { return a == b },
-		func(ctx context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node { return build(ctx) })
-}
-
-// syncSelection keeps a committed value separate from the user's in-progress
-// query. Only a change to the external selection should replace the query.
-func syncSelection(ctx context.Context, cb *a11y.Combobox, value *rx.Signal[string], shown func(string) string, disabled rx.Getter[bool]) {
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		v := value.Get(t)
-		cb.SelectedSignal().Set(v)
-		cb.QuerySignal().Set(shown(v))
-	})
-	if disabled != nil {
-		rx.WatchSync(ctx, func(t *rx.Track) {
-			if disabled(t) {
-				cb.Close()
-				cb.ActiveIndexSignal().Set(-1)
-				cb.QuerySignal().Set(shown(value.Peek()))
-			}
-		})
+// liveOptions is an OptionsFn that reports mistakes in every new list.
+func liveOptions(name string, c Common, label Text, get rx.Getter[[]Option]) rx.Getter[[]Option] {
+	if !ds.Dev {
+		return get
 	}
-}
-
-// comboSnapshots replaces the immutable headless model when results change.
-// Keep the field ID, draft and form state outside the replaceable subtree.
-func comboSnapshots(ctx context.Context, options *rx.Memo[[]Option], build func(context.Context, []Option, *rx.Signal[selectDraft]) h.Node) h.Node {
-	version := rx.New(0)
-	draft := rx.New(selectDraft{})
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		options.Get(t)
-		version.Set(version.Peek() + 1)
-	})
-	return h.ForSlice(func(t *rx.Track) []int { return []int{version.Get(t)} },
-		func(i int) int { return i }, func(a, b int) bool { return a == b },
-		func(ctx context.Context, _ rx.Read[int], _ rx.Read[int]) h.Node {
-			return build(ctx, options.Peek(), draft)
-		})
-}
-
-// preserveDraft follows the actual popup state, including Escape, Tab and a
-// completed selection. Late results must never reopen a dismissed popup.
-func (l *comboList) preserveDraft(ctx context.Context, draft *rx.Signal[selectDraft], disabled rx.Getter[bool], items []h.Item) []h.Item {
-	if draft == nil {
-		return items
+	return func(t *rx.Track) []Option {
+		rows := get(t)
+		if len(rows) > 0 {
+			warn(name, c, label, optionProblems(rows))
+		}
+		return rows
 	}
-	cb := l.cb
-	prev := draft.Peek()
-	if !orFalse(disabled, rx.Untracked()) {
-		if prev.open || l.multi {
-			cb.QuerySignal().Set(prev.query)
-		}
-		if prev.open {
-			cb.Show()
-			if idx := slices.IndexFunc(l.options, func(op Option) bool { return op.Value == prev.active }); prev.active != "" && idx >= 0 && !l.options[idx].Disabled && slices.Contains(cb.Filtered(rx.Untracked()), idx) {
-				cb.ActiveIndexSignal().Set(idx)
-			}
-		}
-		if prev.focused {
-			items = append(items, h.OnMount(func(_ context.Context, ref *h.ElRef) { ref.Focus() }))
-		}
-	}
-	focus := func(v bool) {
-		d := draft.Peek()
-		d.focused = v
-		draft.Set(d)
-	}
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		d := selectDraft{query: cb.Query(t), open: cb.OpenSignal().Get(t), focused: draft.Peek().focused && !orFalse(disabled, t)}
-		if idx := cb.ActiveIndex(t); idx >= 0 && idx < len(l.options) {
-			d.active = l.options[idx].Value
-		}
-		draft.Set(d)
-	})
-	return append(items, h.OnFocus(func(h.Event) { focus(true) }), h.OnBlur(func(h.Event) { focus(false) }),
-		h.OnInput(func(h.Event) { focus(true) }))
 }
 
 func (l *comboList) unavailable(t *rx.Track) bool {
@@ -140,41 +253,73 @@ func (l *comboList) unavailable(t *rx.Track) bool {
 }
 
 // panel is the popup list and the status text that announces an empty result.
-func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.Node {
-	cb := l.cb
+func (l *comboList) panel(ctx context.Context) h.Node {
 	width := rx.New(0.0)
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		// Input and arrow keys can highlight an option even after a request
 		// started. Only mounted options may be active descendants.
-		if l.unavailable(t) && cb.ActiveIndex(t) >= 0 {
-			cb.ActiveIndexSignal().Set(-1)
+		if l.unavailable(t) && l.at(t).ActiveIndex(t) >= 0 {
+			l.now().ActiveIndexSignal().Set(-1)
 		}
 	})
-	place := a11y.PositionOverlay(ctx, &l.field, &l.popup, a11y.PositionOptions{Placement: a11y.BottomStart, Offset: ds.Pixels("--fw-space-2xs"), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true})
+	hang := func(anchor *h.ElRef) *a11y.PositionedOverlay {
+		return a11y.PositionOverlay(ctx, anchor, &l.popup, a11y.PositionOptions{Placement: a11y.BottomStart, Offset: ds.Pixels("--fw-space-2xs"), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true})
+	}
+	box := &l.field
+	if l.box != nil {
+		box = l.box
+	}
+	across := hang(box)
+	down := across
+	if l.under != nil {
+		down = hang(l.under)
+	}
+	place := func() {
+		across.Update()
+		if down != across {
+			down.Update()
+		}
+	}
 	// Typing changes the popup's height, and the arrow keys can leave the
 	// highlighted option outside its scroll box.
 	follow := func(run func()) { rx.After(ctx, 0, run) }
 	rx.WatchSync(ctx, func(t *rx.Track) {
-		cb.Filtered(t)
-		follow(place.Update)
+		l.at(t).Filtered(t)
+		if l.moves != nil {
+			l.moves(t)
+		}
+		follow(place)
 	})
 	rx.WatchSync(ctx, func(t *rx.Track) {
+		cb := l.at(t)
 		if i := cb.ActiveIndex(t); i >= 0 {
 			follow(func() { l.popup.Find("#" + cb.OptionID(i)).ScrollIntoView(h.ScrollOpts{Block: "nearest"}) })
 		}
 	})
 	empty := func(t *rx.Track) bool {
-		return cb.OpenSignal().Get(t) && len(cb.Filtered(t)) == 0 && !l.unavailable(t)
+		return l.isOpen(t) && len(l.at(t).Filtered(t)) == 0 && !l.unavailable(t)
 	}
-	filtered := func(t *rx.Track) []int {
+	// An option may carry content and listeners that cannot be compared, so a
+	// new snapshot draws its rows again: the element ID in the key names both.
+	type option struct {
+		view  *comboView
+		index int
+	}
+	matches := func(t *rx.Track) []option {
 		if l.unavailable(t) {
 			return nil
 		}
-		return cb.Filtered(t)
+		view := l.view.Get(t)
+		filtered := view.cb.Filtered(t)
+		out := make([]option, len(filtered))
+		for i, idx := range filtered {
+			out[i] = option{view, idx}
+		}
+		return out
 	}
-	row := func(_ context.Context, item rx.Read[int], _ rx.Read[int]) h.Node {
-		idx := item.Peek()
-		opt := options[idx]
+	row := func(ctx context.Context, item rx.Read[option], _ rx.Read[int]) h.Node {
+		view, idx := item.Peek().view, item.Peek().index
+		cb, opt := view.cb, view.opts[idx]
 		isChosen := func(t *rx.Track) bool {
 			if l.chosen != nil {
 				return l.chosen(t, opt.Value)
@@ -198,13 +343,11 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 			})))
 		}
 		body := []h.Item{h.Span(cText.Sheet(), h.T(opt.Label))}
-		if idx < len(l.options) {
-			if l.optionContent != nil {
-				body = append([]h.Item{l.optionContent(ctx, l.options[idx])}, body...)
-			}
-			if l.optionLabel != nil {
-				li = append(li, h.Aria("label", l.optionLabel(l.options[idx])))
-			}
+		if l.optionContent != nil {
+			body = append([]h.Item{l.optionContent(ctx, view.options[idx])}, body...)
+		}
+		if l.optionLabel != nil {
+			li = append(li, h.Aria("label", l.optionLabel(view.options[idx])))
 		}
 		return h.Li(append(li, body...)...)
 	}
@@ -214,17 +357,17 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 	if runtime.GOOS != "js" {
 		tr = anim.Transition{}
 	}
-	list := anim.Presence(cb.OpenSignal().Get, tr, func(_ context.Context, phase rx.Read[anim.Phase]) h.Node {
-		items := []h.Item{cMenuPanel.Sheet(), cb.Listbox(), h.Ref(&l.popup), css.BindPx("--c-pop-x", place.X), css.BindPx("--c-pop-y", place.Y), css.BindPx("--c-pop-w", width.Get),
+	list := anim.Presence(l.isOpen, tr, func(_ context.Context, phase rx.Read[anim.Phase]) h.Node {
+		items := []h.Item{cMenuPanel.Sheet(), h.ID(l.listID), h.Role("listbox"), h.Ref(&l.popup), css.BindPx("--c-pop-x", across.X), css.BindPx("--c-pop-y", down.Y), css.BindPx("--c-pop-w", width.Get),
 			// A press in the list must not move focus, or the field would close it
 			// before the click lands.
 			h.On("mousedown", func(h.Event) {}, h.Prevent()),
 			h.OnMount(func(mountCtx context.Context, _ *h.ElRef) {
-				width.Set(l.field.BoundingRect().Width)
-				place.Update()
+				width.Set(box.BoundingRect().Width)
+				place()
 				rx.WatchSync(mountCtx, func(t *rx.Track) {
 					if phase.Get(t) == anim.PhaseEntered {
-						place.Update()
+						place()
 					}
 				})
 			})}
@@ -236,7 +379,7 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 		}), h.If(func(t *rx.Track) bool { return !orFalse(l.loading, t) && orFalse(l.loadError, t) }, func(context.Context) h.Node {
 			return h.Li(cOptNone.Sheet(), h.Role("presentation"), l.loadErrorText.Node(ctx), Button(ctx, ButtonOpts{Common: Common{Size: SizeSm}, Label: Msg("kit.retry"), Variant: Ghost, OnClick: l.retry}))
 		}))
-		items = append(items, h.ForSlice(filtered, func(i int) int { return i }, func(a, b int) bool { return a == b }, row),
+		items = append(items, h.ForSlice(matches, func(o option) string { return o.view.cb.OptionID(o.index) }, func(a, b option) bool { return a == b }, row),
 			h.If(empty, func(context.Context) h.Node {
 				return h.Li(cOptNone.Sheet(), h.Role("presentation"), l.noResults.Node(ctx))
 			}))
@@ -248,11 +391,6 @@ func (l *comboList) panel(ctx context.Context, options []a11y.ComboboxOption) h.
 		}))...)
 	})
 	return h.Fragment(list, h.Div(ds.SrOnly, h.Aria("live", "polite"), h.If(empty, func(context.Context) h.Node { return l.noResults.Node(ctx) })))
-}
-
-// indexOf finds an option by value; -1 when there is none.
-func indexOf(options []a11y.ComboboxOption, value string) int {
-	return slices.IndexFunc(options, func(o a11y.ComboboxOption) bool { return o.Value == value })
 }
 
 var (

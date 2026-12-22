@@ -76,6 +76,25 @@ func conversationRules() []css.GlobalRule {
 	}
 }
 
+// formRules keep the field that takes the focus in a widgets.Form with
+// StickyActions, and the caret in it, clear of the row of buttons that sticks to
+// the bottom edge and of a BottomBar. The room belongs to what scrolls: the page,
+// or a drawer or pane that the form marks. A landscape phone does not pin the row,
+// so only the bar counts there. The row itself lies in that room, so its buttons
+// are measured as if they were above it: else focusing one scrolls the page.
+func formRules() []css.GlobalRule {
+	const scrollers = `:root:has([data-form-sticky]), [data-form-scroller]:has([data-form-sticky])`
+	const covered = "var(--w-form-bar, var(--w-bottom-bar-space, var(--fw-inset-bar))) + var(--fw-space-sm)"
+	const room = "(var(--w-form-dock, 0rem) + " + covered + ")"
+	const buttons = `[data-form-actions] :is(button, a)`
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, scrollers, css.Decls("scroll-padding-bottom: calc"+room)),
+		css.Global(css.LayerBase, buttons, css.Decls("scroll-margin-block: calc"+room+" calc(-1 * "+room+")")),
+		css.GlobalMedia(css.LayerBase, Short, scrollers, css.Decls("scroll-padding-bottom: calc("+covered+")")),
+		css.GlobalMedia(css.LayerBase, Short, buttons, css.Decls("scroll-margin-block: 0")),
+	}
+}
+
 // recordRowLinkRules stretch the target of a RecordRow's title over the row's
 // text, which is its containing block, so it covers the text's height and stops
 // short of the row's other controls.

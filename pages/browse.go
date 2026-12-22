@@ -235,7 +235,7 @@ func (b *browse) index(ctx context.Context) h.Node {
 	return h.Fragment(h.Ul(entries...), h.Div(sideBlock.Sheet(),
 		h.P(sideTitle.Sheet(), kit.Msg("layout.roadmap").Node(ctx)),
 		h.P(sideNote.Sheet(), h.Attr("dir", "ltr"), h.T(names)),
-		kit.Link(ctx, kit.LinkOpts{Label: kit.Msg("layout.priorities"), External: true, Href: "https://github.com/monstercameron/GoWebFrameWidgets/issues/" + issue})))
+		kit.Link(ctx, kit.LinkOpts{Label: kit.Msg("layout.priorities"), External: true, Standalone: true, Href: "https://github.com/monstercameron/GoWebFrameWidgets/issues/" + issue})))
 }
 
 // sections is the column of components, each in a section of its own.

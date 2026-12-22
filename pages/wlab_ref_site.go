@@ -139,7 +139,7 @@ var siteRef = map[string][]refRow{
 	"grid": {
 		{"Columns", "int", "0", "Auto-fit cards at zero, or up to one, two, three or four tracks as space permits.", ""},
 		{"Gap", "widgets.Gap", "GapMD", "Space between rows and columns, from GapNone to GapXL or GapLinks.", ""},
-		{"Items", "[]widgets.GridItem", "none", "Body builds a cell. Span requests tracks in fixed grids. Full takes a whole row in any grid.", "count"},
+		{"Items", "[]widgets.GridItem", "none", "Body builds a cell. Span requests tracks in fixed grids. Full takes a whole row in any grid. FullBelow takes a whole row until a fixed grid has all its Columns, then Span applies.", "count"},
 	},
 	"stack": {
 		{"Items", "[]func(context.Context) h.Node", "none", "The blocks to lay out.", "count"},

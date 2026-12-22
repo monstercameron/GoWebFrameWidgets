@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.18.0", "0.17.0", "0.16.0", "0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.19.0.date": "22 dic 2026", "news.0.19.0.title": "Formularios que se adaptan y campos que conservan el foco",
+			"news.0.19.0.body": "Un formulario admite más botones, una fila de botones fija y sus campos sin formulario. Los campos con búsqueda conservan el foco mientras se escribe, y el diálogo que se abre último queda encima.",
 			"news.0.18.0.date": "22 dic 2026", "news.0.18.0.title": "Conversaciones, registros anidados y fotos del dispositivo",
 			"news.0.18.0.body": "Una conversación puede ocupar toda la página, las tablas muestran filas dentro de filas y las imágenes pueden venir del propio dispositivo. ChangeReview aprueba cambios propuestos y NodeEditor dibuja las conexiones.",
 			"news.0.17.0.date": "22 dic 2026", "news.0.17.0.title": "Listas, paneles y filtros en el teléfono",
@@ -74,6 +76,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.19.0.date": "22 ديسمبر 2026", "news.0.19.0.title": "نماذج أكثر مرونة وحقول تحتفظ بالتركيز",
+			"news.0.19.0.body": "يقبل النموذج أزرارًا إضافية وصفّ أزرار ثابتًا، ويمكن عرض حقوله دون نموذج. تحتفظ حقول البحث بالتركيز أثناء الكتابة، ويظهر مربع الحوار الذي يُفتح أخيرًا فوق غيره.",
 			"news.0.18.0.date": "22 ديسمبر 2026", "news.0.18.0.title": "المحادثات والسجلات المتداخلة وصور الجهاز",
 			"news.0.18.0.body": "يمكن أن تملأ المحادثة الصفحة كلها، وتعرض الجداول صفوفًا داخل الصفوف، ويمكن عرض صور من الجهاز نفسه. يتيح ChangeReview الموافقة على التغييرات المقترحة، ويرسم NodeEditor الوصلات.",
 			"news.0.17.0.date": "22 ديسمبر 2026", "news.0.17.0.title": "قوائم ولوحات ومرشّحات للهاتف",
@@ -105,6 +109,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.19.0.date": "22 Dec 2026", "news.0.19.0.title": "Forms that adapt and fields that keep the focus",
+		"news.0.19.0.body": "A form takes more buttons, a sticky row of buttons, and its fields without a form. Search fields keep the focus while you type, and the dialog that opens last is on top.",
 		"news.0.18.0.date": "22 Dec 2026", "news.0.18.0.title": "Conversations, nested records and pictures from the device",
 		"news.0.18.0.body": "A conversation can fill the page, tables show rows within rows, and pictures can come from the person's own device. ChangeReview approves proposed changes, and NodeEditor draws its connections.",
 		"news.0.17.0.date": "22 Dec 2026", "news.0.17.0.title": "Lists, dashboards and filters on a phone",

@@ -48,6 +48,7 @@ var optsTypes = map[string]any{
 	"importwizard":     widgets.ImportWizardOpts{},
 	"repeater":         widgets.RepeaterOpts[int, allocationDemo]{},
 	"editablepanel":    widgets.EditablePanelOpts{},
+	"fields":           widgets.FieldsOpts[orderLine]{},
 	"sortablelist":     widgets.SortableListOpts[string]{},
 	"splitbutton":      widgets.SplitButtonOpts{},
 	"tokenfield":       widgets.TokenFieldOpts{},

@@ -21,7 +21,7 @@ func TestComboboxLiveOptionsRefreshKeepsQuery(t *testing.T) {
 			OptionsFn: func(t *rx.Track) []Option { return rows.Get(t) }, Filter: true})
 	})
 	in := dom.ByRole("combobox")
-	in.Click()
+	testkit.NewUser(dom.Env()).Click(in)
 	in.Input("new")
 	rows.Set([]Option{{Value: "new", Label: Lit("New result")}})
 	dom.Flush()
@@ -77,6 +77,25 @@ func TestMultiSelectBatchSelectionHonoursDisabledAndMax(t *testing.T) {
 	dom.ByRole("button", "Clear all").Click()
 	if len(values.Peek()) != 0 || calls != 2 {
 		t.Fatalf("clear all got %v and %d callbacks", values.Peek(), calls)
+	}
+}
+
+func TestMultiSelectNoBatchLeavesOutTheActions(t *testing.T) {
+	for _, noBatch := range []bool{false, true} {
+		dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+			return MultiSelect(ctx, MultiSelectOpts{Label: Lit("Tags"), Values: NewList("a"), Options: []Option{{Value: "a", Label: Lit("Alpha")}}, NoBatch: noBatch})
+		})
+		names := make([]string, 0, 3)
+		for _, b := range dom.QueryAll("button") {
+			names = append(names, b.Text())
+		}
+		want := []string{"\u00d7", "Select visible", "Clear all"}
+		if noBatch {
+			want = want[:1]
+		}
+		if !slices.Equal(names, want) {
+			t.Errorf("NoBatch %v: got buttons %q, want %q", noBatch, names, want)
+		}
 	}
 }
 
@@ -261,6 +280,67 @@ func TestMultiSelectAtomicResponse(t *testing.T) {
 	dom.Flush()
 	if calls != 0 || !slices.Equal(values.Peek(), []string{"a"}) {
 		t.Fatalf("got %v with %d changes, want a retained", values.Peek(), calls)
+	}
+}
+
+// A new label for the chosen value is not something the user typed, so leaving
+// the field must not store the old label as custom text.
+func TestComboboxRenamedOptionIsNotCustomText(t *testing.T) {
+	rows := rx.NewEqual([]Option{{Value: "ber", Label: Lit("Berlin")}}, nil)
+	value := rx.New("ber")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return h.Div(Combobox(ctx, ComboboxOpts{Label: Lit("City"), Value: value, OptionsFn: rows.Get, AllowCustom: true}), h.Button(h.T("Next")))
+	})
+	in := dom.ByRole("combobox")
+	user := testkit.NewUser(dom.Env())
+	user.Click(in)
+	in.KeyDown("ArrowDown")
+	rows.Set([]Option{{Value: "ber", Label: Lit("Berlin (DE)")}})
+	dom.Flush()
+	if got := in.Value(); got != "Berlin (DE)" || attrOf(t, in, "aria-expanded") != "true" {
+		t.Fatalf("got text %q after the rename, want the new label in an open field", got)
+	}
+	user.Tab()
+	if got := value.Peek(); got != "ber" {
+		t.Fatalf("got value %q after leaving, want ber", got)
+	}
+}
+
+func TestSearchableSelectClearMissingKeepsTyping(t *testing.T) {
+	rows := rx.NewEqual([]Option{{Value: "a", Label: Lit("Alpha")}, {Value: "b", Label: Lit("Beta")}}, nil)
+	value := rx.New("a")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return h.Div(Select(ctx, SelectOpts{Label: Lit("Pick"), Value: value, OptionsFn: rows.Get, Searchable: true, ClearMissing: true}), h.Button(h.T("Next")))
+	})
+	in := dom.ByRole("combobox")
+	user := testkit.NewUser(dom.Env())
+	user.Click(in)
+	in.Input("Be")
+	rows.Set([]Option{{Value: "b", Label: Lit("Beta")}})
+	dom.Flush()
+	if got := in.Value(); got != "Be" || value.Peek() != "" {
+		t.Fatalf("got text %q and value %q, want the typed Be and no value", got, value.Peek())
+	}
+	user.Tab()
+	if got := in.Value(); got != "" {
+		t.Fatalf("got text %q after leaving without a choice, want none", got)
+	}
+}
+
+func TestMultiSelectChipFollowsItsLabel(t *testing.T) {
+	rows := rx.NewEqual([]Option{{Value: "a", Label: Lit("Alpha")}}, nil)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return MultiSelect(ctx, MultiSelectOpts{Label: Lit("Tags"), Values: NewList("a"), OptionsFn: rows.Get})
+	})
+	for _, step := range []struct {
+		rows []Option
+		want string
+	}{{[]Option{{Value: "a", Label: Lit("Alef")}}, "Remove Alef"}, {nil, "Remove Alef"}} {
+		rows.Set(step.rows)
+		dom.Flush()
+		if !dom.ByRole("button", step.want).Exists() {
+			t.Fatalf("got no button %q: %s", step.want, dom.HTML())
+		}
 	}
 }
 

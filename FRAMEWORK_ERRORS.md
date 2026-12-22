@@ -462,7 +462,8 @@ while it is closed.
 
 The backdrop is a sibling of the dialog too, so a press on it never arrived and
 `CloseOnOutside` did nothing in a browser. `pressable` in the same file puts the
-attribute on the backdrop. Remove both when the trap spares its own backdrop and
+attribute on the backdrop. A `Toaster` is a sibling as well, and is drawn above the
+dialog with buttons that did nothing, so its region has the attribute too. Remove them when the trap spares its own backdrop and
 clears `inert` from its own ancestors.
 
 ## FW-054 Two dialogs that close together lose the focus
@@ -475,6 +476,10 @@ framework has no element that holds the focus to read, so
 focuses it after the commit, only when the focus was lost. Off the browser
 `takeBack` in `widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
 traps above it.
+
+`Form` uses the same file after a failed save: the save disabled the control that
+had the focus, and the form gives the focus back only if nobody has moved it. That
+use stays until the framework can read and compare the focused element.
 
 ## FW-055 Scroll container and focus during a drag
 
@@ -559,5 +564,32 @@ scrolls it without the app's smooth scrolling (see FW-044 and FW-055).
 through `syscall/js`, and writes the lengths that CSS needs on the widget's own
 element through `ElRef.JS()` and `style.setProperty`. Off the browser
 `widgets/conversation_page_native.go` does nothing, and the styles alone place the
-composer. Replace it when the framework has a visual viewport getter and scroll
-getters for an element's scroller.
+composer. A `Form` with `StickyActions` finds its scroller the same way:
+`widgets/form_actions_wasm.go` writes the height of the row of buttons on it, and
+tells a drawer or a pane, which a `BottomBar` does not cover, from the page.
+Replace it when the framework has a visual viewport getter and scroll getters for
+an element's scroller.
+
+## FW-063 Portals and focus traps follow the order of mounting
+
+`h.Portal` appends its contents to the target as they are mounted, and has no way to
+bring them to the front later. A dialog mounted before a drawer was drawn under it,
+and so was one in the body of a drawer that is mounted open, because contents mount
+before what holds them. `widgets/surface_order.go` keeps the open surfaces of each
+`rx.Runtime` in the order they opened and binds the place of each to its `z-index`.
+
+`a11y.FocusTrap` starts as the dialog mounts, so of two nested dialogs that are both
+open from the start the inner trap starts first and the outer one makes it inert.
+`follow` in the same file opens the inner one when the outer is on screen. That is after
+the server render, which has only the outer one. Remove both when the framework orders
+open dialogs itself.
+
+## FW-064 A combobox cannot change its options
+
+`a11y.NewCombobox` copies its options, and `Input` binds the field to that one
+model. Results that arrive while someone types need a new model, and a new
+`Input` with it takes the focused element out of the document. `comboList` in
+`kit/combo.go` makes a model for each list of options, moves the query, the open
+state and the highlight over, and builds the attributes and handlers of `Input`
+again so that they follow the current model. Use `Input` once
+`a11y.ComboboxOptions` takes a getter for the options.

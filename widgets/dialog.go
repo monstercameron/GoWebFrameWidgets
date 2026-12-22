@@ -74,7 +74,8 @@ const (
 	CloseByAction  CloseReason = "action"  // an Actions button without Keep, after its OnClick
 )
 
-// SurfaceOpts is what a dialog and a drawer share.
+// SurfaceOpts is what a dialog and a drawer share. The surface that opens last is on
+// top, wherever and whenever it was mounted.
 type SurfaceOpts struct {
 	kit.Common
 	Open                 *rx.Signal[bool] // nil keeps the state inside the widget
@@ -322,13 +323,9 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 		}
 		wasOpen = isOpen
 	})
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		if open.Get(t) {
-			dlg.Show()
-		} else {
-			dlg.Close()
-		}
-	})
+	follow(ctx, open, dlg)
+
+	order := newSurfaceOrder(ctx, dlg.IsOpen)
 
 	closeFor := func(reason CloseReason) func() {
 		if !asks {
@@ -367,11 +364,13 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 		// The contents are built when the surface opens, not when it is created, so
 		// the Body sees what is true then and nothing is mounted twice.
 		body := func(ctx context.Context) []h.Item {
+			order.part(ctx)
+			ctx, shown := within(ctx)
 			head := []h.Item{rowSplit.Sheet(), h.H2(titleStyle.Sheet(), grow.Sheet(), dlg.Title(), o.Title.Node(ctx))}
 			if o.Dismissible {
 				head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", Label: kit.Msg("wg.close"), OnClick: closeFor(CloseByButton)}))
 			}
-			parts := []h.Item{h.Div(head...), h.Div(surfaceBody.Sheet(),
+			parts := []h.Item{shown, h.Div(head...), h.Div(surfaceBody.Sheet(),
 				h.P(bodyStyle.Sheet(), dlg.Desc(), o.Text.Node(ctx)),
 				hint(ctx, o.Common, id),
 				content(ctx, o.Body))}
@@ -395,8 +394,11 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 			}
 			return parts
 		}
-		return h.Div(mode, reachable(dlg.IsOpen),
-			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), pressable(), backdrop) }),
+		return h.Div(mode, order.holder(), reachable(dlg.IsOpen),
+			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(ctx context.Context) h.Node {
+				order.part(ctx)
+				return h.Div(scrim.Sheet(), pressable(), backdrop)
+			}),
 			frame(ctx, attrs, body, dlg.IsOpen))
 	})
 	return h.Fragment(trigger, overlay), dlg.ID()
@@ -414,8 +416,12 @@ func reachable(open rx.Getter[bool]) h.Item {
 // pressable keeps the backdrop out of what the dialog beside it makes inert, or a
 // press on it would reach nothing (FW-053).
 func pressable() h.Item {
-	return h.Items(h.Data("fw-a11y-live", "off"), h.Aria("hidden", "true"))
+	return h.Items(spared(), h.Aria("hidden", "true"))
 }
+
+// spared marks an element that an open dialog does not make inert: its own backdrop, and
+// the toasts, which are drawn above it and whose buttons have to work (FW-053).
+func spared() h.Item { return h.Data("fw-a11y-live", "off") }
 
 // askOnEscape runs ask when Escape reaches an open surface, from inside it or, after
 // a press on the backdrop took the focus away, from the document. A control or a

@@ -38,6 +38,8 @@ type RadioGroupOpts struct {
 }
 
 // RadioGroup renders a fieldset of native radios; arrow keys move the choice.
+// The fieldset has the role radiogroup, which carries the required and invalid
+// states; a plain fieldset is a group and a single radio supports neither.
 func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 	if ds.Dev {
 		warn("RadioGroup", o.Common, o.Legend, o.problems())
@@ -62,13 +64,17 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 		o.OptionsFn = live.Get
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			options := live.Get(t)
-			if ds.Dev {
-				warn("RadioGroup", o.Common, o.Legend, unseenDescriptions(o.Layout, options))
-			}
 			if v := o.Value.Peek(); v != "" && !hasValue(options, v) {
 				o.Value.Set("")
 			}
 		})
+	}
+	if ds.Dev {
+		options := o.OptionsFn
+		if options == nil {
+			options = rx.Const(o.Options)
+		}
+		watchDescriptions(ctx, "RadioGroup", o.Common, o.Legend, o.Layout, options)
 	}
 	list = append(list, groupRows(ctx, id, o.Options, o.OptionsFn, func(ctx context.Context, oid string, opt Option, disabled rx.Getter[bool]) h.Node {
 		checked := func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }
@@ -84,12 +90,9 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 		if o.Required {
 			in = append(in, h.Required(true))
 		}
-		if o.Invalid != nil {
-			in = append(in, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
-		}
 		return groupLabel(ctx, o.Common, o.Layout, oid, opt, checked, disabled, in)
 	}))
-	fs := []h.Item{cFieldset.Sheet(), h.ID(id), legendNode(ctx, o.Legend, o.Required)}
+	fs := []h.Item{cFieldset.Sheet(), h.ID(id), h.Role("radiogroup"), legendNode(ctx, id, o.Legend, o.Required)}
 	if o.Required {
 		fs = append(fs, h.Aria("required", "true"))
 	}

@@ -16,6 +16,9 @@ type GridItem struct {
 	Body func(context.Context) h.Node
 	Span int  // columns to occupy, clamped to the available tracks, one by default
 	Full bool // take a whole row, regardless of Span
+	// FullBelow takes a whole row until the grid has all its Columns, and Span
+	// columns from then on. An auto-fit grid has no such number and ignores it.
+	FullBelow bool
 }
 
 // GridOpts configures a responsive grid in the space provided by its parent.
@@ -47,11 +50,13 @@ var (
 	gridCell = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; min-width: 0; grid-template-columns: var(--fw-cols-one)"),
 			css.AttrSel(`[data-span="full"]`, css.Decls("grid-column: 1 / -1")),
+			css.AttrSel(`[data-span="full-below"]`, css.Decls("grid-column: 1 / -1")),
 			css.Container(atLeast("--fw-bp-sm"),
 				css.AttrSel(`[data-span="2"]`, css.Decls("grid-column: span 2")),
 				css.AttrSel(`[data-span="3"]`, css.Decls("grid-column: span 2")),
 				css.AttrSel(`[data-span="4"]`, css.Decls("grid-column: span 2"))),
 			css.Container(ds.AtMD,
+				css.AttrSel(`[data-span="full-below"]`, css.Decls("grid-column: auto")),
 				css.AttrSel(`[data-span="3"]`, css.Decls("grid-column: span 3")),
 				css.AttrSel(`[data-span="4"]`, css.Decls("grid-column: span 4"))))
 	}}
@@ -59,12 +64,23 @@ var (
 
 // Grid arranges content in source order. Fixed grids grow from one track to
 // two and then the requested width as their container grows. Auto-fit grids
-// accept Full but ignore numeric spans to avoid creating implicit columns.
+// accept Full but ignore Span and FullBelow: a numeric span could create implicit
+// columns, and there is no full number of columns to wait for.
 func Grid(ctx context.Context, o GridOpts) h.Node {
 	if ds.Dev {
 		p := unknownValue("Gap", o.Gap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)
 		if o.Columns < 0 || o.Columns > 4 {
 			p = append(p, "Columns must be between 0 and 4")
+		}
+		for i, item := range o.Items {
+			at := "Items[" + strconv.Itoa(i) + "]"
+			switch {
+			case item.Body == nil || !item.FullBelow:
+			case item.Full:
+				p = append(p, at+" sets Full and FullBelow; Full wins")
+			case o.Columns == 0:
+				p = append(p, at+".FullBelow does nothing in an auto-fit grid; set Columns")
+			}
 		}
 		warn("Grid", o.Common, p)
 	}
@@ -79,11 +95,21 @@ func Grid(ctx context.Context, o GridOpts) h.Node {
 		if item.Body == nil {
 			continue
 		}
-		span := strconv.Itoa(max(1, min(item.Span, cols)))
-		if item.Full {
-			span = "full"
-		}
-		items = append(items, h.Div(gridCell.Sheet(), h.Attr("data-span", span), item.Body(ctx)))
+		items = append(items, h.Div(gridCell.Sheet(), h.Attr("data-span", item.span(cols)), item.Body(ctx)))
 	}
 	return o.Themed(h.Div(append(outer, h.Div(items...), hint(ctx, o.Common, id))...), true)
+}
+
+// span is the item's data-span in a grid of cols columns. FullBelow needs its own
+// value only for one column out of three or four: grids of one and two columns
+// have no step in between, and a wider item fills the row of two tracks anyway.
+func (i GridItem) span(cols int) string {
+	n := max(1, min(i.Span, cols))
+	switch {
+	case i.Full:
+		return "full"
+	case i.FullBelow && n == 1 && cols > 2:
+		return "full-below"
+	}
+	return strconv.Itoa(n)
 }

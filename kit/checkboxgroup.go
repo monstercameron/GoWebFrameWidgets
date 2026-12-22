@@ -49,11 +49,9 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 		live := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
 		o.OptionsFn = live.Get
 		options = live.Get
-		if ds.Dev {
-			rx.WatchSync(ctx, func(t *rx.Track) {
-				warn("CheckboxGroup", o.Common, o.Legend, unseenDescriptions(o.Layout, live.Get(t)))
-			})
-		}
+	}
+	if ds.Dev {
+		watchDescriptions(ctx, "CheckboxGroup", o.Common, o.Legend, o.Layout, options)
 	}
 	set := func(next []string) {
 		cur := o.Values.Peek()
@@ -124,11 +122,11 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 		}
 		return groupLabel(ctx, o.Common, o.Layout, oid, opt, checked, limited, in)
 	}))
-	fs := []h.Item{cFieldset.Sheet(), h.ID(id), legendNode(ctx, o.Legend, o.Required)}
+	fs := []h.Item{cFieldset.Sheet(), h.ID(id), legendNode(ctx, id, o.Legend, o.Required)}
 	if !o.AriaLabel.Zero() {
 		fs = append(fs, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
-	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
+	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero(), requiredHint(id, o.Common, o.Required)...))
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
 	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...))

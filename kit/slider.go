@@ -64,6 +64,8 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 		h.BindFloatValueFn(o.Value.Get, set)}
 	if o.Orientation == SliderVertical {
 		in = append(in, h.Attr("orient", "vertical"))
+	} else {
+		in = append(in, cRangeTouch.Sheet())
 	}
 	if !o.AriaLabel.Zero() {
 		in = append(in, o.AriaLabel.Attr(ctx, "aria-label"))
@@ -88,9 +90,7 @@ func Slider(ctx context.Context, o SliderOpts) h.Node {
 		head = h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)))
 	}
 	scale := []h.Item{cScaleTrack.Sheet(), h.Input(in...)}
-	for _, mark := range markNodes(ctx, marks, o.Min, o.Max, o.Orientation) {
-		scale = append(scale, mark)
-	}
+	scale = append(scale, scaleItems(ctx, marks, o.Min, o.Max, o.Orientation)...)
 	children := []h.Item{cField.Sheet(), head, h.Div(scale...)}
 	if o.ValuePosition == SliderValueBelow {
 		children = append(children, readout)

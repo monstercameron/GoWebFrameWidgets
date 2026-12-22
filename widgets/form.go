@@ -57,7 +57,7 @@ type Field struct {
 	Help                 kit.Text
 	Placeholder          kit.Text
 	Required             bool
-	Options              []kit.Option // select, combobox and radio
+	Options              []kit.Option // select, combobox and radio; a radio field shows each Description below its label
 	MinLength, MaxLength int
 	Min, Max             *float64 // number and slider
 	Step                 float64
@@ -111,7 +111,24 @@ type FormOpts[T any] struct {
 	SubmitLabel       kit.Text // "Submit" when unset
 	ResetLabel        kit.Text // set it to show a reset button
 	CancelLabel       kit.Text // set it to show a cancel button
-	Busy              rx.Getter[bool]
+	// Actions are more buttons, before Cancel, Reset and Submit in the row. They
+	// never submit the form, and like the fields they are off while it is busy;
+	// Cancel stays on. Give each a Variant: kit.Primary, the zero value, competes
+	// with Submit.
+	Actions []Action
+	// HideSubmit leaves the submit button out, for a form that an Action with its
+	// Form set submits from the footer of a dialog or drawer. A form with no other
+	// buttons then has no row.
+	HideSubmit bool
+	// StickyActions keeps the row of buttons at the lower edge while the fields
+	// scroll: of the page, above the safe area and a BottomBar, or of the drawer or
+	// pane that scrolls. What takes the focus stays clear of it. On a landscape
+	// phone the row stays at the end of the form.
+	StickyActions bool
+	// BeforeActions draws content between the last field and the buttons, such as
+	// a live summary of the draft. It scrolls with the fields.
+	BeforeActions func(context.Context) h.Node
+	Busy          rx.Getter[bool]
 	// OnSubmit runs outside the event handler with the whole record as it
 	// stood at acceptance. Reset and unmount cancel the save context.
 	// Return an error with FieldErrors() map[string]string to mark fields.
@@ -164,7 +181,25 @@ func check(f Field, value string, values func(string) string) kit.Text {
 // names such as "items[0].qty" need not be valid CSS identifiers.
 type formControl struct {
 	ref   h.ElRef
+	cell  h.ElRef // the control with its label and messages
 	label kit.Text
+}
+
+// focus moves the focus to the control and shows it with its label and its message.
+func (c *formControl) focus() {
+	if !c.ref.IsConnected() {
+		return
+	}
+	el := &c.ref
+	// A radio group's own element takes no focus: go to the choice, or the first option.
+	for _, sel := range []string{`input[type="radio"]:checked:enabled`, `input[type="radio"]:enabled`} {
+		if in := c.ref.Find(sel); in != nil {
+			el = in
+			break
+		}
+	}
+	el.Focus()
+	c.cell.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
 }
 
 func (o FormOpts[T]) change(c *formControl, f FormField[T], value string, state *formState) {
@@ -206,8 +241,13 @@ var (
 		return css.Style(append([]css.Rule{css.Decls("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); row-gap: var(--w-row-gap, var(--fw-space-md)); column-gap: var(--w-column-gap, var(--fw-space-md)); align-items: start")}, append([]css.Rule{css.AttrSel(`[data-columns="2"]`, css.Decls("--w-columns: 2")), css.AttrSel(`[data-columns="3"]`, css.Decls("--w-columns: 3")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, css.Decls("--w-columns: 1")))}, rules...)...)...)
 	}}
+	// A scroll to a field or a message stops clear of a sticky bar.
+	formTarget = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("scroll-margin-block: calc(var(--fw-size-bar) + var(--fw-space-sm)) var(--fw-space-sm)"),
+			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-sm))")))
+	}}
 	formCell = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"),
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"), formTarget.Sheet(),
 			css.AttrSel(`[data-span="2"]`, css.Decls("grid-column: span 2")), css.AttrSel(`[data-span="all"]`, css.Decls("grid-column: 1 / -1")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-span]`, css.Decls("grid-column: 1 / -1"))))
 	}}
@@ -215,7 +255,8 @@ var (
 		return css.Style(css.Decls("margin: 0; padding-bottom: var(--fw-space-2xs); font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold); border-bottom: var(--fw-line-subtle)"))
 	}}
 	formSummary = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(colTight.Sheet(), css.Decls("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)"))
+		return css.Style(colTight.Sheet(), formTarget.Sheet(),
+			css.Decls("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)"))
 	}}
 	formFold = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: contents"), css.AttrSel(`[hidden]`, css.Decls("display: none")))
@@ -255,7 +296,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	asyncEnabled := o.OnSubmit != nil
 	if asyncEnabled {
 		if owner, ok := rx.OwnerFromContext(ctx); ok && owner != nil {
-			owner.OnCleanup(state.cancelTask)
+			owner.OnCleanup(func() { state.cancelTask(ctx) })
 		}
 	}
 	state.init()
@@ -265,59 +306,40 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	if asyncEnabled {
 		rx.WatchSync(ctx, func(t *rx.Track) { o.Model.Value(t); revision.Add(1) })
 	}
-	for _, f := range o.Fields {
-		state.prepare(f.Field)
-		if f.named() && f.Binding.Value != nil {
-			draft := state.Value(f.Name)
-			rx.WatchSync(ctx, func(t *rx.Track) {
-				draft.Set(f.Binding.Value.Get(t))
-				revision.Add(1)
-			})
-		}
-	}
-	controls := make(map[string]*formControl, len(o.Fields))
-	// A fold holds the fields after its heading, up to the next heading.
-	folds := make(map[int]*rx.Signal[bool])
-	foldOf := make(map[string]int)
-	fold := -1
-	for i, f := range o.Fields {
-		switch {
-		case f.Kind == FieldHeading:
-			fold = -1
-			if f.Fold {
-				fold = i
-				folds[i] = f.FoldOpen
-				if folds[i] == nil {
-					folds[i] = rx.New(false)
-				}
-			}
-		case fold >= 0 && f.named():
-			foldOf[f.Name] = fold
-		}
-	}
-	// reject opens the folds of the rejected fields, so that their messages show,
-	// then focuses the first one once the fold is out of display: none.
-	reject := func(names []string) {
-		opened := false
+	set := o.fieldSet(ctx, state, func() { revision.Add(1) })
+	// Both wait for the commit: until then a control may still be in a closed fold,
+	// or disabled by the save, and take no focus.
+	openFolds := func(names []string) {
 		for _, name := range names {
-			if i, ok := foldOf[name]; ok && !folds[i].Peek() {
-				folds[i].Set(true)
-				opened = true
-			}
+			set.open(name)
 		}
-		focus := func() {
-			el := &controls[names[0]].ref
-			if !el.IsConnected() {
+	}
+	reject := func(names []string) {
+		openFolds(names)
+		rx.AfterCommit(ctx, set.controls[names[0]].focus)
+	}
+	var submitRef, messageRef h.ElRef
+	// saveFailed shows what went wrong: the first refused field, or the message above
+	// the fields. The save disabled the control that had the focus, so give the focus
+	// back too, unless the person has moved it on.
+	saveFailed := func(from focusHolder, names []string) {
+		openFolds(names)
+		rx.AfterCommit(ctx, func() {
+			if from.moved() {
 				return
 			}
-			el.Focus()
-			el.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
-		}
-		if opened {
-			rx.AfterCommit(ctx, focus)
-			return
-		}
-		focus()
+			if len(names) > 0 {
+				set.controls[names[0]].focus()
+				if !focusGone() {
+					return
+				}
+			}
+			from.takeBack()
+			if focusGone() {
+				submitRef.Focus()
+			}
+			messageRef.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
+		})
 	}
 	submit := func() {
 		if state.busy.Peek() || o.IsDisabled(rx.Untracked()) || o.Busy != nil && o.Busy(rx.Untracked()) {
@@ -332,7 +354,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 				state.SetError(f.Name, kit.Text{})
 				continue
 			}
-			why := f.check(controls[f.Name], state)
+			why := f.check(set.controls[f.Name], state)
 			state.SetError(f.Name, why)
 			if !why.Zero() {
 				wrong = append(wrong, f.Name)
@@ -348,6 +370,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		if asyncEnabled {
 			accepted := revision.Load()
 			snapshot := o.Model.Peek()
+			from := focusNow()
 			taskID, taskCtx, started := state.startTask(ctx)
 			if !started {
 				return
@@ -374,15 +397,17 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 					}
 				}
 				if accepted != revision.Load() {
-					state.finishTask(taskID, kit.Text{}, nil)
+					if state.finishTask(ctx, taskID, kit.Text{}, nil) && err != nil {
+						saveFailed(from, nil)
+					}
 					return
 				}
-				if !state.finishTask(taskID, formError, fieldErrors) {
+				if !state.finishTask(ctx, taskID, formError, fieldErrors) {
 					return
 				}
+				names := make([]string, 0, len(fieldErrors))
 				if len(fieldErrors) > 0 {
 					o.Model.ApplyRPCError(err)
-					names := make([]string, 0, len(fieldErrors))
 					for _, field := range o.Fields {
 						if _, ok := fieldErrors[field.Name]; ok {
 							names = append(names, field.Name)
@@ -391,76 +416,13 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 					if o.OnInvalid != nil {
 						o.OnInvalid(names)
 					}
-					if len(names) > 0 {
-						reject(names)
-					}
+				}
+				if err != nil {
+					saveFailed(from, names)
 				}
 			})
 		}
 	}
-
-	grid := []h.Item{formGrid.Sheet(), h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3))), h.Attr("data-row-gap", string(o.RowGap)), h.Attr("data-column-gap", string(o.ColumnGap))}
-	// group collects the cells of the fold being drawn; endFold puts them in the grid.
-	var group []h.Item
-	endFold := func() {
-		if group != nil {
-			grid = append(grid, h.Div(group...))
-			group = nil
-		}
-	}
-	for i, f := range o.Fields {
-		if f.Kind != FieldHeading {
-			controls[f.Name] = &formControl{label: f.Label}
-		}
-		span := "1"
-		switch {
-		case f.Kind == FieldHeading || f.Span < 0:
-			span = "all"
-		case f.Span > 1 && o.Columns > 1:
-			span = "2"
-			if f.Span >= o.Columns {
-				span = "all"
-			}
-		}
-		cell := func(ctx context.Context) h.Node {
-			if f.Kind == FieldHeading {
-				if open := folds[i]; open != nil {
-					return h.H4(formHeading.Sheet(), h.Button(formFoldButton.Sheet(), h.Type("button"), h.Aria("controls", id+"-fold-"+strconv.Itoa(i)),
-						h.BindAttr("aria-expanded", func(t *rx.Track) string { return strconv.FormatBool(open.Get(t)) }),
-						h.Click(func() { open.Set(!open.Peek()) }), f.Label.Node(ctx), chevron(open.Get)))
-				}
-				return h.H4(formHeading.Sheet(), f.Label.Node(ctx))
-			}
-			if f.Render != nil {
-				value := state.Value(f.Name)
-				return f.Render(ctx, FieldBinding{ID: id + "-" + f.Name, HelpID: id + "-" + f.Name + "-desc", ErrorID: id + "-" + f.Name + "-err", Label: f.Label, Help: f.Help, Value: value, Disabled: o.disabledDuringSubmit(f.Field, state), Error: func(t *rx.Track) kit.Text { return state.Error(t, f.Name) }, Ref: &controls[f.Name].ref, Set: func(v string) { o.change(controls[f.Name], f, v, state) }})
-			}
-			return o.field(ctx, f, state, id+"-"+f.Name, controls[f.Name])
-		}
-		var node h.Node
-		if f.Hidden == nil {
-			node = h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
-		} else {
-			node = h.If(func(t *rx.Track) bool { return !state.hidden(t, f.Field) }, func(ctx context.Context) h.Node {
-				return h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
-			})
-		}
-		if f.Kind == FieldHeading {
-			endFold()
-		}
-		if group != nil {
-			group = append(group, node)
-		} else {
-			grid = append(grid, node)
-		}
-		if open := folds[i]; open != nil {
-			group = []h.Item{formFold.Sheet(), h.ID(id + "-fold-" + strconv.Itoa(i)), h.BindBoolAttr("hidden", func(t *rx.Track) bool {
-				// Without its heading there is no button to open the fold.
-				return !open.Get(t) && !state.hidden(t, f.Field)
-			})}
-		}
-	}
-	endFold()
 
 	items := box(ctx, o.Common, id, formStyle.Sheet())
 	items = append(items, h.Attr("novalidate", ""), h.Submit(submit))
@@ -469,7 +431,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	}
 	items = append(items, text(ctx, o.Text, "p", subStyle.Sheet()), hint(ctx, o.Common, id))
 	items = append(items, anim.IfInOut(func(t *rx.Track) bool { return !state.formError.Get(t).Zero() }, o.Transition(ds.FadeTrans), anim.Transition{}, func(ctx context.Context) h.Node {
-		return h.P(formSummary.Sheet(), h.Role("alert"), h.Text(state.formError.Get(rx.Untracked()).Getter(ctx)))
+		return h.P(formSummary.Sheet(), h.Ref(&messageRef), h.Role("alert"), h.Text(state.formError.Get(rx.Untracked()).Getter(ctx)))
 	}))
 	if o.ErrorSummary {
 		errors := rx.NewMemoEqual(ctx, slices.Equal[[]string], func(t *rx.Track) []string {
@@ -489,7 +451,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			links := h.ForSlice(errors.Get, func(s string) string { return s }, func(a, b string) bool { return a == b },
 				func(ctx context.Context, row rx.Read[string], _ rx.Read[int]) h.Node {
 					name := row.Peek()
-					label := controls[name].label
+					label := set.controls[name].label
 					if label.Zero() {
 						label = kit.Lit(name)
 					}
@@ -498,35 +460,51 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			return h.Div(formSummary.Sheet(), h.Role("alert"), h.Strong(ds.Strong, count), links)
 		}))
 	}
-	items = append(items, h.Div(grid...))
+	items = append(items, o.grid(ctx, id, state, set), content(ctx, o.BeforeActions))
+	if o.buttonless() {
+		return o.Themed(h.Form(items...), true)
+	}
 
+	busy := o.Busy
+	if asyncEnabled {
+		busy = func(t *rx.Track) bool { return state.busy.Get(t) || (o.Busy != nil && o.Busy(t)) }
+	}
 	submitLabel := o.SubmitLabel
 	if submitLabel.Zero() {
 		submitLabel = kit.Msg("wg.submit")
 	}
-	buttons := []h.Item{rowEnd.Sheet()}
+	row := rowEnd.Sheet
+	if o.StickyActions {
+		row = formDock.Sheet
+	}
+	buttons := append([]h.Item{row()}, o.extraActions(ctx, busy)...)
 	if !o.CancelLabel.Zero() {
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.CancelLabel, Variant: kit.Ghost, OnClick: o.OnCancel}))
 	}
 	if !o.ResetLabel.Zero() {
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.ResetLabel, Variant: kit.Secondary, OnClick: func() {
-			state.Reset()
+			state.Reset(ctx)
 			o.Model.Reset()
 			if o.OnReset != nil {
 				o.OnReset()
 			}
 		}}))
 	}
-	busy := o.Busy
-	if asyncEnabled {
-		busy = func(t *rx.Track) bool { return state.busy.Get(t) || (o.Busy != nil && o.Busy(t)) }
+	if !o.HideSubmit {
+		submitCommon := inner(o.Common)
+		submitCommon.Attrs = []h.Item{h.Ref(&submitRef)}
+		submitOpts := kit.ButtonOpts{Common: submitCommon, Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
+		if busy != nil {
+			submitOpts.Spinner = kit.SpinnerRing
+		}
+		buttons = append(buttons, kit.Button(ctx, submitOpts))
 	}
-	submitOpts := kit.ButtonOpts{Common: inner(o.Common), Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
-	if busy != nil {
-		submitOpts.Spinner = kit.SpinnerRing
+	if o.StickyActions {
+		dock, sticky := stickForm(buttons)
+		items = append(append(items, sticky...), dock)
+	} else {
+		items = append(items, h.Div(buttons...))
 	}
-	buttons = append(buttons, kit.Button(ctx, submitOpts))
-	items = append(items, h.Div(buttons...))
 	return o.Themed(h.Form(items...), true)
 }
 

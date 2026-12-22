@@ -436,11 +436,43 @@ func (o PeriodPickerOpts) problems() []string {
 }
 
 func (o FormOpts[T]) problems() []string {
-	var p, names []string
 	if len(o.Fields) == 0 {
 		return []string{"Fields is empty"}
 	}
-	for i, f := range o.Fields {
+	p := fieldProblems(o.Fields)
+	for i, act := range o.Actions {
+		at := "Actions[" + strconv.Itoa(i) + "]"
+		if act.Label.Zero() {
+			p = append(p, at+" has no Label")
+		}
+		if act.Form != "" {
+			p = append(p, at+" sets Form, which is ignored: the submit button submits the form")
+		}
+	}
+	if o.StickyActions && o.buttonless() {
+		p = append(p, "StickyActions has no buttons to keep in view")
+	}
+	if o.OnSubmit == nil {
+		p = append(p, "OnSubmit is nil, so the values go nowhere")
+	}
+	return p
+}
+
+func (o FieldsOpts[T]) problems() []string {
+	var p []string
+	if o.Model == nil {
+		p = append(p, "Model is nil, so nothing is drawn; pass the form that the fields are registered on")
+	}
+	if len(o.Fields) == 0 {
+		return append(p, "Fields is empty")
+	}
+	return append(p, fieldProblems(o.Fields)...)
+}
+
+// fieldProblems checks the questions of a Form or a Fields.
+func fieldProblems[T any](fields []FormField[T]) []string {
+	var p, names []string
+	for i, f := range fields {
 		at := "Fields[" + strconv.Itoa(i) + "]"
 		p = append(p, unknownValue(at+".Kind", f.Kind, fieldKinds...)...)
 		if f.Label.Zero() {
@@ -457,11 +489,7 @@ func (o FormOpts[T]) problems() []string {
 			p = append(p, at+" needs Options")
 		}
 	}
-	p = append(p, duplicated("Field (by Name)", names)...)
-	if o.OnSubmit == nil {
-		p = append(p, "OnSubmit is nil, so the values go nowhere")
-	}
-	return p
+	return append(p, duplicated("Field (by Name)", names)...)
 }
 
 func (o ListOpts) problems() []string {

@@ -16,6 +16,9 @@
 // [Conversation] scrolls its messages in a box; with [ConversationPage] the page
 // scrolls and the composer sticks to the bottom edge, above the on-screen keyboard.
 //
+// [Form] edits a typed record. [Fields] draws the same fields without a form and
+// its buttons, for the lines of a [Repeater] or a calculator.
+//
 // Merge [Catalog] into the application's i18n bundle to translate the built-in
 // strings; without it they read as English.
 package widgets
