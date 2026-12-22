@@ -20,7 +20,7 @@ var chartKinds = []string{"all", "trend", "comparison", "whole", "distribution",
 
 var chartKindOf = map[string]string{
 	"line": "trend", "area": "trend", "sparkline": "trend", "combo": "trend", "candlestick": "trend", "rangeband": "trend",
-	"sankey": "whole", "treemap": "whole", "waterfall": "comparison", "boxplot": "distribution",
+	"sankey": "whole", "treemap": "whole", "sharebar": "whole", "waterfall": "comparison", "boxplot": "distribution",
 	"bar": "comparison", "radar": "comparison", "funnel": "comparison",
 	"pie":       "whole",
 	"histogram": "distribution", "scatter": "distribution", "heatmap": "distribution",

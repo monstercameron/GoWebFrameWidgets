@@ -22,7 +22,7 @@ import (
 
 // chartLabs is one lab for each chart, in index order.
 func chartLabs() []*lab {
-	return []*lab{lineLab(), areaLab(), barLab(), pieLab(), sparklabLab(), scatterLab(), gaugeLab(), heatLab(), histLab(), radarLab(), funnelLab(), SankeyLab(), ComboLab(), WaterfallLab(), TreemapLab(), BoxPlotLab(), RangeBandLab(), CandlestickLab()}
+	return []*lab{lineLab(), areaLab(), barLab(), pieLab(), sparklabLab(), scatterLab(), gaugeLab(), heatLab(), histLab(), radarLab(), funnelLab(), SankeyLab(), ComboLab(), WaterfallLab(), TreemapLab(), BoxPlotLab(), RangeBandLab(), CandlestickLab(), ShareBarLab()}
 }
 
 var wideChart = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("align-self: stretch; min-width: 0")) }}

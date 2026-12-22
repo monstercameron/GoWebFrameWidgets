@@ -41,8 +41,8 @@ func TestSearchStartsFromTheURL(t *testing.T) {
 		{"accents are ignored", "/widgets?q=T%C3%A1ble", "widget-datatable", false, ""},
 		{"controls by option name", "/controls?q=Href", "control-link", false, "of 34 controls shown"},
 		{"controls hide the rest", "/controls?q=Href", "control-kbd", true, ""},
-		{"charts by kind", "/charts?kind=trend", "chart-pie", true, "6 of 18 charts shown"},
-		{"nothing matches", "/charts?q=zzzz", "chart-line", true, "0 of 18 charts shown"},
+		{"charts by kind", "/charts?kind=trend", "chart-pie", true, "6 of 19 charts shown"},
+		{"nothing matches", "/charts?q=zzzz", "chart-line", true, "0 of 19 charts shown"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

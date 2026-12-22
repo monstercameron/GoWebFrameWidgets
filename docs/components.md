@@ -768,7 +768,7 @@ Choose a chart by the question the data should answer.
 | Trends and uncertainty | `Line`, `Area`, `Sparkline`, `RangeBand`, `Combo`, `Candlestick` |
 | Comparisons and changes | `Bar`, `Radar`, `Funnel`, `Waterfall` |
 | Distributions and relationships | `Scatter`, `Heatmap`, `Histogram`, `BoxPlot` |
-| Shares and flows | `Pie`, `Treemap`, `Sankey` |
+| Shares and flows | `Pie`, `ShareBar`, `Treemap`, `Sankey` |
 | A single value | `Gauge` |
 
 Supply a title and reactive data. The chart lab shows sample datasets,
