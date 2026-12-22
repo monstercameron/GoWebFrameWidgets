@@ -636,3 +636,27 @@ func (o DashboardFlowOpts) problems() []string {
 	}
 	return append(p, duplicated("tile", ids)...)
 }
+
+func (o ChangeReviewOpts) problems() []string {
+	var p []string
+	if o.Changes == nil {
+		p = append(p, "Changes is nil, so there is nothing to review")
+	} else {
+		changes := o.Changes(rx.Untracked())
+		ids := make([]string, len(changes))
+		for i, c := range changes {
+			ids[i] = c.ID
+			if c.Title.Zero() {
+				p = append(p, "change "+strconv.Quote(c.ID)+" has no Title, so its ID stands in")
+			}
+			if len(c.Fields) == 0 && c.Detail.Zero() {
+				p = append(p, "change "+strconv.Quote(c.ID)+" has no Fields and no Detail, so nothing says what it does")
+			}
+		}
+		p = append(p, duplicated("change", ids)...)
+	}
+	if o.OnApply == nil {
+		p = append(p, "OnApply is nil, so the apply button does nothing")
+	}
+	return p
+}

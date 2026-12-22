@@ -9,6 +9,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- ChangeReview: a list of proposed changes, each with its values before and after in words, a checkbox per change, and one button that counts and makes all that are left. A change with a `Problem` is shown and cannot be chosen. ([#225](https://github.com/monstercameron/GoWebFrameWidgets/issues/225))
 - Accordion: `Section.ID` is the element ID of the section's button, so `#<ID>` links to it, and `Section.Attrs` adds items to that button, such as an `h.Ref`. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
 - `AccordionOpts.Ref` takes an `AccordionRef`, which accordions of a page can share. `Reveal(id)` opens a section, scrolls its heading clear of a sticky bar and focuses it, also when it is called before the page is rendered; in development it reports an ID that no section has. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
 - `AccordionOpts.ExpandedIDs` and `OnChangeIDs` control and report the open sections by `Section.ID`. A section that a filter takes out is open again when it comes back. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
