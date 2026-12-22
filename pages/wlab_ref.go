@@ -54,6 +54,7 @@ var widgetRef = map[string][]refRow{
 	"reviewqueue":      reviewQueueRef(),
 	"rulebuilder":      RuleBuilderReference(),
 	"statuspipeline":   statusPipelineRef(),
+	"flowsteps":        flowStepsRef(),
 	"transferlist":     TransferListReference(),
 	"treeselect":       TreeSelectReference(),
 	"board":            boardRef(),

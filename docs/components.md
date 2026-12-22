@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -510,6 +510,16 @@ and reopen it with `Restore`. For independent processing stages, give each
 group label becomes blank, the pipeline uses `Common.AriaLabel` and then
 the localized "Stage status". `Spinner` and `Skeleton` use the localized
 "Loading" whenever their label is blank, including during reactive updates.
+
+Show a graph that must not change with `NodeEditor` and `ReadOnly`, an
+`rx.Getter[bool]`. It keeps full contrast and still pans, zooms and selects
+nodes, but moving, connecting, removing, undo and restore are refused, and
+the editing controls are not rendered. Use it when a flow branches. For a
+flow that does not branch, `FlowSteps` draws an ordered list top to bottom
+with a line between steps. Each step names its kind (start, action,
+condition or end) in the text and has its own outline. `Link` is text on the
+line into a step, such as "yes" after a condition. Every step needs a
+`Label`; a step without one warns in development.
 
 ## Large lists and controlled fields
 

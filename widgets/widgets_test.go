@@ -26,6 +26,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"DashboardGrid":    func() h.Node { return DashboardGrid(ctx, DashboardGridOpts{}) },
 		"ExpressionEditor": func() h.Node { return ExpressionEditor(ctx, ExpressionEditorOpts{}) },
 		"FilterBar":        func() h.Node { return FilterBar(ctx, FilterBarOpts{}) },
+		"FlowSteps":        func() h.Node { return FlowSteps(ctx, FlowStepsOpts{}) },
 		"Icon":             func() h.Node { return Icon(ctx, IconOpts{}) },
 		"Glyph":            func() h.Node { return glyphpkg.Glyph(ctx, glyphpkg.Opts{}) },
 		"ImageGallery":     func() h.Node { return ImageGallery(ctx, ImageGalleryOpts{}) },
