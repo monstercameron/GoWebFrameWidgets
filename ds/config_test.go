@@ -2,7 +2,10 @@ package ds
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/monstercameron/GoWebFrameWerks/css"
 )
 
 func TestConfigZeroChangesNothing(t *testing.T) {
@@ -104,6 +107,20 @@ func TestTouchDensityIsFingerSized(t *testing.T) {
 		}
 		if got := (Config{}).ValueIn(tc.token, "light"); got == tc.want {
 			t.Errorf("%s in the stock density is already %q; DensityTouch changes nothing", tc.token, got)
+		}
+	}
+}
+
+// The document reset is in the reset layer, so an application rule beats it.
+func TestGlobalsResetTheDocument(t *testing.T) {
+	out := css.RenderGlobalCSS(Globals())
+	for _, want := range []string{
+		"@layer fw-reset{body{margin:0}}",
+		"@layer fw-reset{img{max-inline-size:100%;block-size:auto}}",
+		"@layer fw-reset{:target{scroll-margin-top:var(--fw-size-bar)}}",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Globals() lacks %s", want)
 		}
 	}
 }

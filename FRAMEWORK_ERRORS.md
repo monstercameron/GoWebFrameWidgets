@@ -94,18 +94,6 @@ still applies to arbitrary drop targets.
 - **Fixed by:** a popover or top-layer item, or positioning that accounts for
   the containing block.
 
-## FW-012: global CSS cannot style `body`
-
-- **Where:** `public/base.css`, imported by `ui/app.go`
-- **Problem:** `css` has no global rule for an element selector. `Reset` styles
-  every element and `Theme` writes custom properties only, so the browser's
-  default `body` margin stays and shows as a frame around the app.
-- **Workaround:** `public/base.css` clears the margin. The global CSS imports
-  it into the reset layer with `css.ImportLayered("./base.css", css.LayerReset)`,
-  first in the list, because the browser ignores an `@import` after other rules.
-- **Fixed by:** a global rule that takes an element selector, or `Reset`
-  clearing the `body` margin.
-
 ## FW-013: a static export does not route at a sub-path
 
 - **Where:** `scripts/pages.sh`

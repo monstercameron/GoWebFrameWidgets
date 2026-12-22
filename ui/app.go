@@ -39,7 +39,7 @@ func NewApp(opts ...router.MuxOption) *app.App {
 	})
 	// base.css comes first: an @import is ignored after any other rule. It
 	// holds the fonts and the document rules typed CSS cannot write
-	// (FRAMEWORK_ERRORS.md, FW-012 and FW-015).
+	// (FRAMEWORK_ERRORS.md, FW-015).
 	global := append([]css.GlobalRule{css.ImportLayered("./base.css", css.LayerReset)}, theme.Globals()...)
 	return app.New(mux,
 		app.WithGlobalCSS(global...),

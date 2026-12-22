@@ -286,6 +286,12 @@ func (c Config) Globals() []css.GlobalRule {
 	}
 	rules := []css.GlobalRule{
 		css.Reset(css.BoxSizing("border-box"), css.ReducedMotion(css.Transition("none"))),
+		// The document reset sits in the reset layer, so any app rule beats it.
+		// The shell paints the page, so the body adds no frame; images stay
+		// inside their column; in-page links clear a sticky bar.
+		css.Global(css.LayerReset, "body", css.Decls("margin: 0")),
+		css.Global(css.LayerReset, "img", css.Decls("max-inline-size: 100%; block-size: auto")),
+		css.Global(css.LayerReset, ":target", css.Decls("scroll-margin-top: var(--fw-size-bar)")),
 		css.RootVars(day...),
 		css.Theme(`[data-theme="light"]`, day...),
 		css.Theme(`[data-theme="dark"]`, night...),

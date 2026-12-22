@@ -1,5 +1,5 @@
 /* The few document rules the typed css package cannot write (FRAMEWORK_ERRORS.md,
-   FW-012 and FW-015). ds.Globals imports this file into the reset layer, so
+   FW-015). ds.Globals imports this file into the reset layer, so
    every rule here loses to the generated styles. Values are tokens or keywords;
    the token tables in ds/tables.go stay the single source of truth.
 
@@ -41,11 +41,6 @@
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-}
-
-/* The shell paints the page; the document itself adds no frame. */
-body {
-  margin: 0;
 }
 
 /* The colour mode lives on the shell, not on <html>, so the page's own
