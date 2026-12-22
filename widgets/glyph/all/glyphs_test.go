@@ -98,6 +98,20 @@ var table = []row{
 		[]string{"M9 18V5.5l10-2v12"}},
 	{"image", glyph.CatMedia, false, false, "the sun rises over the hills",
 		[]string{"M3.5 18l5.5-5.5 4 4 3-3 4.5 4.5"}},
+	{"code", glyph.CatCode, false, false, "the brackets open out and the slash draws between them",
+		[]string{"M8.5 7l-5 5 5 5", "M15.5 7l5 5-5 5", "M13.5 5l-3 14"}},
+	{"terminal", glyph.CatCode, false, false, "the cursor blinks after the prompt",
+		[]string{"M7 9.5l3 2.5-3 2.5", "M12.5 15H17"}},
+	{"branch", glyph.CatCode, false, false, "the fork draws out and the new head pops",
+		[]string{"M6 7.5v9", "M18 9.5v1a4 4 0 0 1-4 4h-4a4 4 0 0 0-4 2"}},
+	{"commit", glyph.CatCode, false, false, "the line runs through and the commit pops onto it",
+		[]string{"M3 12h5.5", "M15.5 12H21"}},
+	{"package", glyph.CatCode, false, false, "the box hops and lands with a squash",
+		[]string{"M12 3l8 4.5v9L12 21l-8-4.5v-9z", "M4 7.5l8 4.5 8-4.5M12 12v9", "M8 5.25l8 4.5"}},
+	{"bug", glyph.CatCode, false, false, "the legs scuttle and the body sways",
+		[]string{"M9.5 6.5a2.5 2.5 0 0 1 5 0", "M8 10a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0z", "M12 10v8", "M8 12H4.5", "M8.3 9 5.5 7", "M8.3 15.5 5.5 18", "M16 12h3.5", "M15.7 9l2.8-2", "M15.7 15.5l2.8 2.5"}},
+	{"sparkle", glyph.CatCode, false, false, "the star flares and the sparks twinkle in turn",
+		[]string{"M11 4c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z", "M19 3v4M17 5h4", "M18.5 17.5v3M17 19h3"}},
 }
 
 var pathData = regexp.MustCompile(` d="([^"]*)"`)
