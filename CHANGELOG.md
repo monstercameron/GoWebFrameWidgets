@@ -11,10 +11,6 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 - widgets.CalendarOpts.DayMetaFn is DayMeta for data that changes or arrives after the month is drawn: the count and the accessible name of a day follow what it tracks, in place, so the focus stays on the day or the month button. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))
 - WeekStart on CalendarOpts, DateRangePickerOpts and PeriodPickerOpts starts the week on any day, such as time.Saturday. Nil keeps today's behaviour, which follows Monday where there is one. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
-
-### Changed
-
-- The message `wg.calendar.events` moved from widgets.Catalog to widgets.Plurals. An application that translates it itself gives its plural forms in `i18n.Catalog.Plurals`; one that has not merged widgets.Plurals reads the built-in English, Spanish and Arabic forms. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - ChangeReview: a list of proposed changes, each with its values before and after in words, a checkbox per change, and one button that counts and makes all that are left. A change with a `Problem` is shown and cannot be chosen. ([#225](https://github.com/monstercameron/GoWebFrameWidgets/issues/225))
 - Accordion: `Section.ID` is the element ID of the section's button, so `#<ID>` links to it, and `Section.Attrs` adds items to that button, such as an `h.Ref`. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
 - `AccordionOpts.Ref` takes an `AccordionRef`, which accordions of a page can share. `Reveal(id)` opens a section, scrolls its heading clear of a sticky bar and focuses it, also when it is called before the page is rendered; in development it reports an ID that no section has. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
@@ -27,9 +23,11 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `MatrixRow.Total` marks a row that adds up the rows above it: sorting leaves it in place, and it is drawn like a table footer. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `MatrixTableOpts.Summary` adds one more column after the periods, for a sum. It sorts and takes the keyboard as a period does, and is the last step on phones. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `MatrixTableOpts.SortByValue` sorts by `MatrixCell.Sort`, an `int64` such as an amount in cents, instead of the texts, and `Unsorted` draws plain headings and keeps the rows in their order. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `NavRailOpts.GroupsFn` takes the groups as a getter, for destinations that depend on data. Groups and items are kept by ID (`NavGroup.ID` is new), so the focus and the rail's scroll position survive adding, renaming, reordering and removing other items, and a changed label, address, icon or badge shows at once. When the focused item goes away, the focus goes to the next one, or the one before. A group without items is not drawn. ([#226](https://github.com/monstercameron/GoWebFrameWidgets/issues/226))
 
 ### Changed
 
+- The message `wg.calendar.events` moved from widgets.Catalog to widgets.Plurals. An application that translates it itself gives its plural forms in `i18n.Catalog.Plurals`; one that has not merged widgets.Plurals reads the built-in English, Spanish and Arabic forms. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - `RadioGroup` and `CheckboxGroup` with `RadioStack`, the default, draw an option's `Description` below its label and read it with the option; only `RadioCards` did. Options that already carry a description, also in a `Form`'s radio field, now show it: remove it to keep the old look. `RadioInline` has no room for descriptions, and a development build says so. ([#227](https://github.com/monstercameron/GoWebFrameWidgets/issues/227))
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 - `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))

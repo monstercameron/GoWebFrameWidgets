@@ -1331,6 +1331,31 @@ edge and is announced as marked, so it does not rely on colour. Lines whose
 text is all `inserted` or all `deleted` take the change backgrounds, as a diff
 lexer writes them.
 
+## A rail that follows data
+
+Pass `NavRailOpts.GroupsFn` instead of `Groups` when the destinations change
+while the app is open, such as pages that people make themselves:
+
+```go
+widgets.NavRail(ctx, widgets.NavRailOpts{
+	GroupsFn: func(t *rx.Track) []widgets.NavGroup {
+		own := widgets.NavGroup{ID: "own", Label: kit.Lit("Your pages")}
+		for _, p := range pages.Get(t) {
+			own.Items = append(own.Items, widgets.NavItem{ID: p.ID, Label: kit.Lit(p.Name), Icon: "◇", Href: "/pages/" + p.ID})
+		}
+		return []widgets.NavGroup{{ID: "main", Items: mainItems}, own}
+	},
+})
+```
+
+Items are kept by `ID`, which must be unique in the rail, and groups by
+`NavGroup.ID`. A change to some items leaves the focus and the rail's scroll
+position alone, also when the focused item itself moves, goes to another group
+or changes its `Href`. When the focused item is removed or disabled, the focus
+goes to the item after it, or else before it. A group without items is not
+drawn, so a list that has yet to load shows no empty heading. Return a new
+slice for each change; do not edit the last one in place.
+
 ## Drawn icons in a rail or bottom bar
 
 `NavItem.Leading` and `BottomBarItem.Leading` draw a destination's own icon,

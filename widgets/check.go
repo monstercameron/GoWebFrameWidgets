@@ -528,13 +528,36 @@ func (o CarouselOpts) problems() []string {
 }
 
 func (o NavRailOpts) problems() []string {
-	var p, ids []string
-	if len(o.Groups) == 0 {
+	var p []string
+	switch {
+	case o.GroupsFn != nil:
+		// No groups yet is fine: the data may still be on its way.
+		p = o.groupProblems("GroupsFn", o.GroupsFn(rx.Untracked()))
+		if len(o.Groups) > 0 {
+			p = append(p, "Groups is ignored while GroupsFn is set")
+		}
+	case len(o.Groups) == 0:
 		return []string{"Groups is empty"}
+	default:
+		p = o.groupProblems("Groups", o.Groups)
 	}
-	for gi, g := range o.Groups {
+	if o.Collapsed != nil && !o.Collapsible {
+		p = append(p, "Collapsed needs Collapsible")
+	}
+	p = append(p, unknownValue("Position", o.Position, RailSticky, RailStatic)...)
+	p = append(p, unknownValue("StickyOffset", o.StickyOffset, StickyOffsetBar, StickyOffsetZero, StickyOffsetWrapped)...)
+	return append(p, unknownValue("CollapsedLabelMode", o.CollapsedLabelMode, CollapsedLabelFallback, CollapsedLabelCompact)...)
+}
+
+// groupProblems checks the groups that field holds.
+func (o NavRailOpts) groupProblems(field string, groups []NavGroup) []string {
+	var p, ids, groupIDs []string
+	for gi, g := range groups {
+		if g.ID != "" {
+			groupIDs = append(groupIDs, g.ID)
+		}
 		for i, it := range g.Items {
-			at := "Groups[" + strconv.Itoa(gi) + "].Items[" + strconv.Itoa(i) + "]"
+			at := field + "[" + strconv.Itoa(gi) + "].Items[" + strconv.Itoa(i) + "]"
 			ids = append(ids, it.ID)
 			if it.Label.Zero() {
 				p = append(p, at+" has no Label")
@@ -544,13 +567,7 @@ func (o NavRailOpts) problems() []string {
 			}
 		}
 	}
-	if o.Collapsed != nil && !o.Collapsible {
-		p = append(p, "Collapsed needs Collapsible")
-	}
-	p = append(p, unknownValue("Position", o.Position, RailSticky, RailStatic)...)
-	p = append(p, unknownValue("StickyOffset", o.StickyOffset, StickyOffsetBar, StickyOffsetZero, StickyOffsetWrapped)...)
-	p = append(p, unknownValue("CollapsedLabelMode", o.CollapsedLabelMode, CollapsedLabelFallback, CollapsedLabelCompact)...)
-	return append(p, duplicated("NavItem", ids)...)
+	return append(append(p, duplicated("NavItem", ids)...), duplicated("NavGroup", groupIDs)...)
 }
 
 func (o DateRangePickerOpts) problems() []string {
