@@ -551,7 +551,7 @@ func heroLab() *lab {
 			if l.b("controls") {
 				o.Controls = func(ctx context.Context) h.Node {
 					return h.Div(ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "demo-hero-go"}, Label: kit.Lit("Get started")}),
-						kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "demo-hero-link"}, Label: kit.Lit("Read the docs"), Href: "#lab-hero"}))
+						kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "demo-hero-link"}, Label: kit.Lit("Read the docs"), Href: "#lab-hero", Standalone: true}))
 				}
 			}
 			if l.b("visual") {

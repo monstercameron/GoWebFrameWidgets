@@ -415,7 +415,7 @@ func calloutLab() *lab {
 			}
 			if l.b("body") {
 				o.Body = func(ctx context.Context) h.Node {
-					return kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "demo-callout-link"}, Label: kit.Lit("See the log"), Href: "#lab-callout"})
+					return kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "demo-callout-link"}, Label: kit.Lit("See the log"), Href: "#lab-callout", Standalone: true})
 				}
 			}
 			if l.b("actions") {

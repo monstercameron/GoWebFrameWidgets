@@ -897,6 +897,24 @@ moves to the button. Arrow keys, Home and End skip the hidden rows of a `List`.
 When an item with the same `Key` changes, `ShowMore` draws that row again and
 leaves the others alone.
 
+## Links in text and on their own
+
+`kit.Link` is inline, so in a sentence it wraps with the words around it. That
+also makes it only as tall as its text. Set `Standalone` on a link outside
+running text, such as one under a paragraph, in a row of buttons or as the value
+in `Descriptions`: under a coarse pointer it is then at least `--fw-touch-target`
+tall and wide, and with a mouse it looks the same as before.
+
+```go
+widgets.Description{Term: kit.Lit("Statement"), Content: func(ctx context.Context) h.Node {
+    return kit.Link(ctx, kit.LinkOpts{Label: kit.Lit("March 2026"), Href: "/statements/march", Standalone: true})
+}}
+```
+
+`Inherit` takes the type size of the text around the link and says nothing about
+the target, so a link can have both. The links of `Footer` and `Banner`
+are standalone already, and the title of a `RecordRow` has its own target.
+
 ## Records in a list
 
 `RecordList` puts `RecordRow`s in a list with a rule between two rows. There is

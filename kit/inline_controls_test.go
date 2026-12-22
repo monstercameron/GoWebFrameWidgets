@@ -39,6 +39,31 @@ func TestLinkTypedDownloadAndTarget(t *testing.T) {
 	}
 }
 
+func TestLinkStandaloneMarksEveryForm(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		opts LinkOpts
+		want string
+	}{
+		{"in a sentence", LinkOpts{Href: "/docs"}, ""},
+		{"inherit alone", LinkOpts{Href: "/docs", Inherit: true}, ""},
+		{"path", LinkOpts{Href: "/docs", Standalone: true}, "true"},
+		{"with inherit", LinkOpts{Href: "/docs", Inherit: true, Standalone: true}, "true"},
+		{"download", LinkOpts{Href: "/a.csv", Download: "a.csv", Standalone: true}, "true"},
+		{"reactive", LinkOpts{HrefFn: rx.Const("/docs"), Standalone: true}, "true"},
+		{"disabled", LinkOpts{Href: "/docs", Common: Common{Disabled: rx.Const(true)}, Standalone: true}, "true"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			o := tt.opts
+			o.ID, o.Label = "standalone", Lit("Guide")
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node { return Link(ctx, o) })
+			if got, _ := dom.QueryAll("#standalone")[0].Attr("data-standalone"); got != tt.want {
+				t.Errorf("got data-standalone %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestKbdSequenceAndAccessibility(t *testing.T) {
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
 		return Kbd(ctx, KbdOpts{Common: Common{ID: "shortcut", Description: Lit("Opens search")}, Steps: []KbdStep{{Keys: []string{"Ctrl", "+"}, Label: Lit("Control plus")}, {Keys: []string{"K"}, Label: Lit("K")}}})

@@ -498,6 +498,7 @@ var controlRef = map[string][]refRow{
 		{"External", "bool", "false", "Defaults to a new tab and draws an external arrow. An explicit Target takes precedence.", ""},
 		{"Quiet", "bool", "false", "Underlined only on hover and focus, for links inside a menu or a list.", ""},
 		{"Inherit", "bool", "false", "Takes the type size of the text around it, for a link inside a paragraph, a table or a row of links.", ""},
+		{"Standalone", "bool", "false", "For a link on its own line or in a row of controls: at least the touch target tall and wide under a coarse pointer. Leave it off inside a sentence, where the link wraps with the text.", ""},
 		{"NoMark", "bool", "false", "An external link without the drawn arrow; the spoken hint stays.", ""},
 		{"OnClick", "func()", "nil", "Called before the link is followed.", ""},
 		{"Target", "kit.LinkTarget", "default", "LinkBlank adds noopener, noreferrer and a localized hint. Downloads omit the hint.", ""},

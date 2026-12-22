@@ -483,7 +483,7 @@ func Banner(ctx context.Context, o BannerOpts) h.Node {
 		}
 		items = append(items, h.Span(bannerText.Sheet(), o.Text.Node(ctx)))
 		if o.LinkHref != "" {
-			items = append(items, kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size}, Label: o.LinkLabel, Href: o.LinkHref}))
+			items = append(items, kit.Link(ctx, kit.LinkOpts{Common: kit.Common{Size: o.Size}, Label: o.LinkLabel, Href: o.LinkHref, Standalone: true}))
 		}
 		if o.Dismissible {
 			items = append(items, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "×", OnClick: dismiss}))

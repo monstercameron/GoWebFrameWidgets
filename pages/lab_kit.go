@@ -749,6 +749,7 @@ func linkLab() *lab {
 		flagParam("external", "External", false, true).in("behaviour"),
 		flagParam("quiet", "Quiet", false, true).in("appearance"),
 		flagParam("inherit", "Inherit", false, true).in("appearance"),
+		flagParam("standalone", "Standalone", false, true).in("appearance"),
 		flagParam("noMark", "NoMark", false, true).in("appearance"),
 		choiceParam("target", "Target", "default", true, "default", "self", "blank", "parent", "top").in("behaviour"),
 		choiceParam("rel", "Rel", "default", true, "default", "noopener", "noreferrer", "external", "nofollow").in("behaviour"),
@@ -756,7 +757,7 @@ func linkLab() *lab {
 		callback("onClick", "OnClick"),
 		browser(onFocus, true), browser(onKey, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.LinkOpts{Common: l.common(), Label: l.text("label"), External: l.b("external"), Quiet: l.b("quiet"), Inherit: l.b("inherit"), NoMark: l.b("noMark"), Download: l.s("download")}
+		o := kit.LinkOpts{Common: l.common(), Label: l.text("label"), External: l.b("external"), Quiet: l.b("quiet"), Inherit: l.b("inherit"), Standalone: l.b("standalone"), NoMark: l.b("noMark"), Download: l.s("download")}
 		if l.b("hrefFn") {
 			o.HrefFn = func(t *rx.Track) string { return hrefOf(l.sT(t, "href")) }
 		} else {
@@ -794,6 +795,9 @@ func linkLab() *lab {
 		}
 		if l.bT(t, "inherit") {
 			g.add("Inherit", "true")
+		}
+		if l.bT(t, "standalone") {
+			g.add("Standalone", "true")
 		}
 		if l.bT(t, "noMark") {
 			g.add("NoMark", "true")
