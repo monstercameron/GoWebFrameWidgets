@@ -16,7 +16,7 @@
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
-| Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
+| Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
 
@@ -677,6 +677,29 @@ kit.RelativeTime(ctx, kit.RelativeTimeOpts{
     Wrap: func(age string) string { return "Updated " + age },
 })
 ```
+
+## Pointing at a control
+
+`widgets.NewSpotlight` points at a control that is already on the page, which
+the popovers, tooltips and dialogs cannot do. Put `spot.Target("export")` in the
+control's `Common.Attrs`, render `spot.Note(ctx, kit.Lit("Close"))` once in the
+shell, and call `spot.Point("export", kit.Lit("Export is here"))`. Point scrolls
+the control into view (at once under reduced motion), rings it with an outline
+from the focus tokens, and shows the note. The note is a `role="status"` region
+that is on the page before any text is put in it, so each Point is announced,
+and a Point at the same control announces again. Nothing is covered or blocked,
+and focus stays where it was. The note sits at the bottom of the viewport, clear
+of the control that Point has centred, and above a `BottomBar`. Render it in a
+router layout, which is where a change of route is seen.
+
+Clear, Close, a press on the pointed control and a change of route take the ring
+and the note down. Escape does nothing. A Point at an ID that no control carries
+rings nothing, still shows the note, and warns in development. When several
+controls carry one ID, Point uses the first of them in the document.
+
+The ring is an outline of `--fw-focus-width`, drawn `--fw-focus-offset` outside
+the control, so a box with `overflow: hidden` around the control can cut it off.
+`Current` reports the ID last pointed at, or `""` once it is cleared.
 
 ## Video and embeds
 

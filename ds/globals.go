@@ -46,6 +46,15 @@ func bottomBarRules() []css.GlobalRule {
 	}
 }
 
+// spotlightRings draw the ring of a widgets.Spotlight. The outline sits outside
+// the control, so it moves nothing. The rule names the target attribute as well
+// as the ring, which makes it outrank a control's own outline.
+func spotlightRings() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBaseState, `[data-spot-target][data-spot-ring="on"]`, css.Decls("outline: var(--fw-focus-width) solid var(--fw-focus); outline-offset: var(--fw-focus-offset)")),
+	}
+}
+
 // lamp is the flash of a StatGrid lamp: lit and enlarged, then settling dark.
 func lamp(name string) css.GlobalRule {
 	return css.Keyframes(name,

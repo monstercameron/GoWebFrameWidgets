@@ -402,3 +402,13 @@ body. There it misses the tokens of an element with `ds.Bind`. A server-rendered
 page is not affected. `docs/components.md` shows the workaround: put the target
 in the wrapper and mount the page once the wrapper has mounted. Remove it when
 portals look the target up after the render is in the document.
+
+## FW-050 Document order of mounted elements
+
+`widgets.Spotlight` keeps the `h.ElRef` of every control that carries its target,
+and Point uses the first of them in the document. The framework gives an
+`ElRef` no way to compare its position with another's, and no lookup of
+elements by attribute, so `widgets/spotlight_wasm.go` calls
+`compareDocumentPosition` through `ElRef.JS()` and `syscall/js`. Off the browser
+`widgets/spotlight_native.go` returns the first reference. Use a framework
+document-order comparison, or a lookup by attribute, once one exists.

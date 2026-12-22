@@ -100,6 +100,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Skeleton":         func() h.Node { return Skeleton(ctx, SkeletonOpts{}) },
 		"Spinner":          func() h.Node { return Spinner(ctx, SpinnerOpts{}) },
 		"SplitPane":        func() h.Node { return SplitPane(ctx, SplitOpts{}) },
+		"Spotlight":        func() h.Node { return NewSpotlight(ctx, SpotlightOpts{}).Node(ctx) },
 		"Stat":             func() h.Node { return Stat(ctx, StatOpts{}) },
 		"Stepper":          func() h.Node { return Stepper(ctx, StepperOpts{}) },
 		"Table":            func() h.Node { return Table(ctx, TableOpts[string]{}) },

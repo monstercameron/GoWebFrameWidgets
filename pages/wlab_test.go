@@ -50,7 +50,7 @@ var optsTypes = map[string]any{
 	"command": widgets.CommandOpts{}, "menu": widgets.MenuOpts{}, "contextmenu": widgets.ContextMenuOpts{}, "menubar": widgets.MenubarOpts{},
 	"toolbar": widgets.ToolbarOpts{}, "tabs": widgets.TabsOpts{}, "breadcrumbs": widgets.BreadcrumbsOpts{}, "pagination": widgets.PaginationOpts{},
 	"stepper": widgets.StepperOpts{}, "tree": widgets.TreeOpts{}, "form": widgets.FormOpts[gaugeFormRecord]{}, "calendar": widgets.CalendarOpts{},
-	"taginput": widgets.TagInputOpts{}, "toaster": widgets.ToasterOpts{}, "alert": widgets.AlertOpts{}, "spinner": widgets.SpinnerOpts{},
+	"taginput": widgets.TagInputOpts{}, "toaster": widgets.ToasterOpts{}, "spotlight": widgets.SpotlightOpts{}, "alert": widgets.AlertOpts{}, "spinner": widgets.SpinnerOpts{},
 	"skeleton": widgets.SkeletonOpts{}, "emptystate": widgets.EmptyOpts{}, "badge": widgets.BadgeOpts{}, "avatar": widgets.AvatarOpts{},
 	"table": widgets.TableOpts[reading]{}, "stat": widgets.StatOpts{}, "descriptions": widgets.DescriptionsOpts{}, "timeline": widgets.TimelineOpts{},
 	"panel": widgets.PanelOpts{}, "splitpane": widgets.SplitOpts{}, "accordion": widgets.AccordionOpts{},

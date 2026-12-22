@@ -407,7 +407,8 @@ func (c Config) Globals() []css.GlobalRule {
 	rules = append(rules, stackRules()...)
 	rules = append(rules, bottomBarRules()...)
 	rules = append(rules, motionWaitRule())
-	return append(rules, disclosureRules()...)
+	rules = append(rules, disclosureRules()...)
+	return append(rules, spotlightRings()...)
 }
 
 // canvasTokens are the tokens that paint the document element: its background,
