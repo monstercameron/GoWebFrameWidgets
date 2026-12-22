@@ -32,7 +32,7 @@ func main() {
 		http.ServeFileFS(w, r, assets.Public(), "favicon.svg")
 	})
 	mux.Handle("GET /fonts/", public)
-	mux.Handle("/", a.Handler(app.WithAssets(assets.Dist()), app.WithHealthChecks("/healthz", "/readyz")))
+	mux.Handle("/", ui.ModeSeed(a.Handler(app.WithAssets(assets.Dist()), app.WithHealthChecks("/healthz", "/readyz"))))
 
 	srv := &http.Server{
 		Addr:              addr,

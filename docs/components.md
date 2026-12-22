@@ -67,7 +67,70 @@ return h.Div(
 - A `widgets.ModeToggle` changes the colours only through its `Root`: wrap the
   page in `mode.Root(items...)`, which sets `data-theme` from `Mode()` and paints
   the background, text, colour scheme and body font. A switch outside `Root`
-  changes its own label and nothing else.
+  changes its own label and nothing else. The document element takes the same
+  canvas (background, text colour and `color-scheme`) from the `data-theme` inside
+  it, so overscroll and the first frame match the page.
+- **No-flash setup.** A page that is rendered on the server can only be right
+  from the first paint if the server and the browser pick the same mode. Three
+  settings make that so:
+  - **One default, first in the list.** `Modes: []string{"dark", "light"}` makes
+    dark the mode with no choice. With no choice the page takes contrast or dark
+    when the system asks for them and the list offers them, and the first mode
+    otherwise. So with dark first the system never moves the page off dark: a
+    light system keeps dark until the visitor chooses light. Leave `contrast` out
+    unless it must be offered: a visitor whose system asks for more contrast and
+    who has made no choice would see the default first and the contrast mode after
+    hydration.
+  - **Follow only explicit choices, mirrored into a cookie.** `Cookie:
+    "gwfw-mode"` copies the choice into a cookie on every change, and following
+    the system removes it. At load the stored choice wins, so a cookie that
+    disagrees with local storage is corrected.
+  - **Seed each request.** The framework renders every request from the request's
+    context, so the middleware puts the mode into it. `app.WithSetup` runs for each
+    request too, but it receives only the context, and `app.WithProvide` is one
+    value for the whole app, so neither can carry a request's mode.
+
+  ```go
+  // page wraps the body in the switch's Root. The switch keeps its choice in a cookie.
+  func page(ctx context.Context, body ...h.Item) h.Node {
+  	mode := widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Modes: []string{"dark", "light"}, Cookie: "gwfw-mode"})
+  	return mode.Root(body...)
+  }
+
+  // modeSeed wraps the handler that renders the app. net/http is server-only.
+  func modeSeed(next http.Handler) http.Handler {
+  	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  		h := w.Header()
+  		h.Set("Accept-CH", "Sec-CH-Prefers-Color-Scheme")
+  		h.Set("Critical-CH", "Sec-CH-Prefers-Color-Scheme")
+  		h.Add("Vary", "Cookie")
+  		h.Add("Vary", "Sec-CH-Prefers-Color-Scheme")
+  		if mode := widgets.ModeFromRequest(r, "gwfw-mode", "dark", "light"); mode != "" {
+  			r = r.WithContext(widgets.WithMode(r.Context(), mode))
+  		}
+  		next.ServeHTTP(w, r)
+  	})
+  }
+
+  // Serve the app with it: mux.Handle("/", modeSeed(a.Handler(app.WithAssets(assets))))
+  ```
+
+  `ModeFromRequest` takes the same modes as the switch, in the same order. Its
+  cookie read is validated against them, so a forged or stale cookie falls back
+  to the hint and then to the default. The hint is the
+  `Sec-CH-Prefers-Color-Scheme` client hint, which Chromium sends once asked for
+  with `Accept-CH`; `Critical-CH` makes Chromium repeat a first request that lacked the hint. Other
+  browsers send no hint, so they see the default first.
+- **Vary.** Every response that depends on the cookie or the hint says so with
+  `Vary: Cookie, Sec-CH-Prefers-Color-Scheme`, so a shared cache keeps one page
+  per mode. Do not cache a page rendered for one mode and serve it to another.
+- **Hydration.** When the cookie and the stored choice agree, the server's first
+  render and the browser's first render are the same: both read the same mode,
+  hydration finds the `data-theme`, `data-mode` and label already right and writes
+  nothing, so there is no second paint. When they disagree the browser corrects
+  the attribute after it starts, which is the flash the cookie prevents. A visitor
+  with no choice and no cookie matches when the server's seed and the system rule
+  agree, which the default-first list with `contrast` left out guarantees.
 - Use `ds.Config` to choose accent and signal colours,
   corners, density, fonts and any token by name.
   `app.WithGlobalCSS(ds.Config{Accent: ds.Accents[1].Colour, Corners: ds.CornersSoft}.Globals()...)`.

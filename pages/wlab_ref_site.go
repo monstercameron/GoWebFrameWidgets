@@ -26,6 +26,7 @@ var siteRef = map[string][]refRow{
 	"modetoggle": {
 		{"Modes", "[]string", "all three", `Which of "light", "dark" and "contrast" it cycles through. Preference() reports the explicit choice or empty for system tracking.`, "modes"},
 		{"StorageKey", "string", `"gwfw.mode"`, "Where the choice is kept in the browser.", "storageKey"},
+		{"Cookie", "string", `""`, "Mirrors the explicit choice into this cookie on every change, so the server can render the visitor's mode (widgets.ModeFromRequest reads it). Path=/, one year, SameSite=Lax, Secure on https. Following the system removes it, and at load the stored choice wins. Empty keeps no cookie.", "cookie"},
 		{"Segmented", "bool", "false", "Every mode as its own button.", "segmented"},
 		{"IconOnly", "bool", "false", "Only the icon on the button.", "iconOnly"},
 		{"Bar", "bool", "false", "The quiet outlined button of a top bar, with a drawn half-disc and the name of the next mode.", "bar"},

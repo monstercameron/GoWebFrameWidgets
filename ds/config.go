@@ -1,6 +1,7 @@
 package ds
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -361,8 +362,34 @@ func (c Config) Globals() []css.GlobalRule {
 		css.Theme(`[data-theme="light"]`, day...),
 		css.Theme(`[data-theme="dark"]`, night...),
 		css.Theme(`[data-theme="contrast"]`, high...),
+		// The canvas behind the page (overscroll, the first frame, the scrollbars)
+		// takes the mode of the page inside it. The rules key on the data-page that
+		// ModeToggle.Root renders with its data-theme, not on any data-theme: a
+		// control or a toast with its own mode must not repaint the document
+		// (FRAMEWORK_ERRORS.md, FW-015). They set variables of their own, because
+		// redefining --fw-bg here would reach whatever is rendered outside Root.
+		css.Global(css.LayerReset, ":root", css.Decls("background: var(--fw-canvas-bg, var(--fw-bg)); color: var(--fw-canvas-fg, var(--fw-fg)); color-scheme: var(--fw-canvas-color-scheme, var(--fw-color-scheme))")),
+		css.Theme(`:root:has([data-page][data-theme="light"])`, canvasVars(day)...),
+		css.Theme(`:root:has([data-page][data-theme="dark"])`, canvasVars(night)...),
+		css.Theme(`:root:has([data-page][data-theme="contrast"])`, canvasVars(high)...),
 	}
 	rules = append(rules, keyframes()...)
 	rules = append(rules, stackRules()...)
 	return append(rules, disclosureRules()...)
+}
+
+// canvasTokens are the tokens that paint the document element: its background,
+// its text colour and the native colour scheme of its scrollbars and forms.
+var canvasTokens = []string{"--fw-bg", "--fw-fg", "--fw-color-scheme"}
+
+// canvasVars copies the canvas tokens of one mode to the --fw-canvas variables.
+func canvasVars(vars []css.VarDecl) []css.VarDecl {
+	var out []css.VarDecl
+	for _, v := range vars {
+		if slices.Contains(canvasTokens, v.Name) {
+			v.Name = "--fw-canvas-" + strings.TrimPrefix(v.Name, "--fw-")
+			out = append(out, v)
+		}
+	}
+	return out
 }

@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -22,12 +23,19 @@ const DefaultModeKey = "gwfw.mode"
 // ModeToggleOpts parameterises NewModeToggle.
 type ModeToggleOpts struct {
 	kit.Common
-	Modes       []string // the modes it cycles through, from "light", "dark" and "contrast"; all three when empty
-	StorageKey  string   // where the choice is kept; DefaultModeKey when unset
-	Segmented   bool     // every mode as a button of its own instead of one button that cycles
-	IconOnly    bool     // the button shows only its icon
-	Bar         bool     // the quiet outlined button of a top bar, with a drawn half-disc for its icon
-	ShowSystem  bool     // include the automatic system preference
+	Modes      []string // the modes it cycles through, from "light", "dark" and "contrast"; all three when empty
+	StorageKey string   // where the choice is kept; DefaultModeKey when unset
+	// Cookie, when set, mirrors the explicit choice into a browser cookie of this
+	// name on every change, so the server can render the visitor's mode on the
+	// first response (ModeFromRequest reads it). The cookie is Path=/, lasts a
+	// year, is SameSite=Lax and Secure on https. Following the system removes it,
+	// and at load the stored choice wins when the two disagree. The name must be
+	// an RFC 6265 token.
+	Cookie      string
+	Segmented   bool // every mode as a button of its own instead of one button that cycles
+	IconOnly    bool // the button shows only its icon
+	Bar         bool // the quiet outlined button of a top bar, with a drawn half-disc for its icon
+	ShowSystem  bool // include the automatic system preference
 	SystemLabel kit.Text
 	// OnChange fires when the visitor chooses a mode, with the new mode, or empty
 	// for the system's. It does not fire for the stored choice read at hydration
@@ -35,29 +43,29 @@ type ModeToggleOpts struct {
 	OnChange func(mode string)
 	// OnLoad fires once in the browser after hydration with the stored choice, or
 	// empty while following the system. The server never calls it. Use it to act
-	// on the preference the visitor left, such as mirroring it into a cookie.
+	// on the preference the visitor left.
 	OnLoad func(mode string)
 }
 
 // ModeToggle is the colour mode switch. It follows the system until the visitor
 // chooses, keeps the choice in local storage and exposes the mode in effect for
-// the data-theme attribute of the page.
+// the data-theme attribute of the page. On the server a mode seeded with WithMode
+// takes the place of the stored choice and the system, and browser storage is
+// not opened.
 type ModeToggle struct {
 	o      ModeToggleOpts
 	modes  []string
-	chosen *storage.StoredSignal[string]
-	dark   rx.Getter[bool]
-	more   rx.Getter[bool]
+	seed   string                        // the server's mode from WithMode; empty in the browser
+	chosen *storage.StoredSignal[string] // nil when seeded
+	// setCookie mirrors a change into Cookie; nil without one.
+	setCookie func(mode string)
+	dark      rx.Getter[bool]
+	more      rx.Getter[bool]
 }
 
 // NewModeToggle makes the switch and starts watching the system setting.
 func NewModeToggle(ctx context.Context, o ModeToggleOpts) *ModeToggle {
-	modes := o.Modes
-	if len(modes) == 0 {
-		for _, m := range ds.Modes {
-			modes = append(modes, m.ID)
-		}
-	}
+	modes := modeList(o.Modes)
 	key := o.StorageKey
 	if key == "" {
 		key = DefaultModeKey
@@ -70,51 +78,124 @@ func NewModeToggle(ctx context.Context, o ModeToggleOpts) *ModeToggle {
 		if len(o.Modes) == 1 {
 			p = append(p, "Modes has one entry, so there is nothing to switch to")
 		}
+		if o.Cookie != "" && !validCookieName(o.Cookie) {
+			p = append(p, "Cookie "+strconv.Quote(o.Cookie)+" is not a cookie name; use letters, digits and !#$%&'*+-.^_`|~")
+		}
 		warn("ModeToggle", o.Common, p)
 	}
-	m := &ModeToggle{o: o, modes: modes, chosen: storage.LocalSignal(ctx, key, ""),
+	m := &ModeToggle{o: o, modes: modes,
 		dark: observers.MatchMedia(ctx, "(prefers-color-scheme: dark)"), more: observers.MatchMedia(ctx, "(prefers-contrast: more)")}
-	if o.OnLoad != nil {
+	if seed := modeFromContext(ctx); slices.Contains(modes, seed) {
+		m.seed = seed
+	} else {
+		m.chosen = storage.LocalSignal(ctx, key, "")
+	}
+	if o.Cookie != "" {
+		m.setCookie = func(mode string) { mirrorCookie(ctx, o.Cookie, mode, modes) }
+	}
+	if m.chosen != nil && (o.OnLoad != nil || o.Cookie != "") {
 		// Effect runs after mount and never on the server, and the stored choice
 		// is already read by then, so OnLoad sees the visitor's real preference.
-		rx.Effect(ctx, func(context.Context, *rx.Track) { o.OnLoad(m.chosen.Peek()) })
+		rx.Effect(ctx, func(effCtx context.Context, _ *rx.Track) {
+			stored := m.chosen.Peek()
+			if !slices.Contains(modes, stored) {
+				stored = ""
+			}
+			if o.Cookie != "" {
+				mirrorCookie(effCtx, o.Cookie, stored, modes)
+			}
+			if o.OnLoad != nil {
+				o.OnLoad(stored)
+			}
+		})
 	}
 	return m
 }
 
 // Mode is the mode in effect: the visitor's choice, or the system's until they
-// choose. The server cannot read either, so it renders "light" and hydration
-// applies the real one. Bind it to data-theme.
+// choose, or on the server the mode seeded with WithMode. Bind it to data-theme.
 func (m *ModeToggle) Mode() rx.Getter[string] {
 	return func(t *rx.Track) string {
+		if m.chosen == nil {
+			return m.seed
+		}
 		if v := m.chosen.Get(t); slices.Contains(m.modes, v) {
 			return v
 		}
-		switch {
-		case m.more(t) && slices.Contains(m.modes, "contrast"):
-			return "contrast"
-		case m.dark(t) && slices.Contains(m.modes, "dark"):
-			return "dark"
-		}
-		return m.modes[0]
+		return fallbackMode(m.modes, m.dark(t), m.more(t))
 	}
 }
 
 // Preference reports the explicit stored mode, or an empty string while following the system.
-func (m *ModeToggle) Preference() rx.Getter[string] { return m.chosen.Get }
+// On the server it reports the seeded mode.
+func (m *ModeToggle) Preference() rx.Getter[string] {
+	return func(t *rx.Track) string {
+		if m.chosen == nil {
+			return m.seed
+		}
+		return m.chosen.Get(t)
+	}
+}
 
-// Set chooses a mode, or an empty string to follow the system again.
+// Set chooses a mode, or an empty string to follow the system again. A seeded
+// switch on the server has no stored choice to change, so Set does nothing there.
 func (m *ModeToggle) Set(mode string) {
-	if mode != "" && !slices.Contains(m.modes, mode) {
+	if m.chosen == nil || mode != "" && !slices.Contains(m.modes, mode) {
 		return
 	}
 	if m.chosen.Peek() == mode {
 		return
 	}
 	m.chosen.Set(mode)
+	if m.setCookie != nil {
+		m.setCookie(mode)
+	}
 	if m.o.OnChange != nil {
 		m.o.OnChange(mode)
 	}
+}
+
+// WithMode seeds the colour mode of a server render, so that ModeToggle.Mode,
+// the data-theme of its Root, and the switch's label and data-mode all render
+// mode. Use the mode ModeFromRequest reads from the request. It is held in the
+// request's context only: nothing shared or process-wide is written. The browser
+// never sees it, so the client renders from its own choice (see the docs for
+// when the two agree).
+func WithMode(ctx context.Context, mode string) context.Context {
+	return context.WithValue(ctx, modeKey{}, mode)
+}
+
+type modeKey struct{}
+
+func modeFromContext(ctx context.Context) string {
+	mode, _ := ctx.Value(modeKey{}).(string)
+	return mode
+}
+
+// modeList is the modes a switch offers: the given ones, or all of ds.Modes.
+func modeList(given []string) []string {
+	if len(given) > 0 {
+		return given
+	}
+	var all []string
+	for _, m := range ds.Modes {
+		all = append(all, m.ID)
+	}
+	return all
+}
+
+// fallbackMode is the mode with no explicit choice: contrast or dark when the
+// system asks for them and the list offers them, otherwise the first mode. The
+// server's seed from the client hint uses the same rule, so a request and the
+// browser pick the same mode.
+func fallbackMode(modes []string, dark, more bool) string {
+	switch {
+	case more && slices.Contains(modes, "contrast"):
+		return "contrast"
+	case dark && slices.Contains(modes, "dark"):
+		return "dark"
+	}
+	return modes[0]
 }
 
 // Next chooses the mode after the current one, around.
@@ -194,10 +275,21 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 			Label: label, Value: current, Options: opts, OnChange: m.Set}), false)
 	}
 	locale := i18n.Locale(ctx)
+	// The accessible name reads the mode in running text, so it uses the lower
+	// case form; the visible label keeps the capitalised name.
+	inline := func(mode string) kit.Text {
+		if mode == "" && !o.SystemLabel.Zero() {
+			return o.SystemLabel
+		}
+		if mode == "" {
+			mode = "system"
+		}
+		return kit.Msg("wg.mode." + mode + ".inline")
+	}
 	// The names are looked up inside the getters so they follow the language.
 	switchTo := func(t *rx.Track) string {
 		locale(t)
-		return kit.Msg("wg.mode.switch", i18n.Str("mode", modeName(m.after(m.Mode()(t))).Resolve(ctx))).Resolve(ctx)
+		return kit.Msg("wg.mode.switch", i18n.Str("mode", inline(m.after(m.Mode()(t))).Resolve(ctx))).Resolve(ctx)
 	}
 	next := func(t *rx.Track) string {
 		locale(t)
@@ -230,5 +322,5 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 // the tokens of the mode in effect colour everything inside it. Put the whole
 // page in it; outside it the switch changes its own label and nothing else.
 func (m *ModeToggle) Root(items ...h.Item) h.Node {
-	return h.Div(append([]h.Item{modeRoot.Sheet(), h.BindAttr("data-theme", m.Mode())}, items...)...)
+	return h.Div(append([]h.Item{modeRoot.Sheet(), h.Attr("data-page", ""), h.BindAttr("data-theme", m.Mode())}, items...)...)
 }

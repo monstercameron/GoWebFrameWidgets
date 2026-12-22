@@ -119,14 +119,15 @@ still applies to arbitrary drop targets.
 
 ## FW-015: nothing can set an attribute on `<html>` or `<body>`
 
-- **Where:** `ui/app.go`, `widgets/mode.go`, `public/base.css`
+- **Where:** `ui/app.go`, `widgets/mode.go`, `ds/config.go`
 - **Problem:** `head` and `app` have no API for attributes on the document
   element, and `app.WithDocument` affects the server render only. The colour
   mode cannot go on `<html>`, where the browser reads `color-scheme` for the
   page background, the scrollbars and overscroll.
-- **Workaround:** the shell `div` carries `data-shell` and `data-theme`, and
-  sets `color-scheme` from the `--fw-color-scheme` token. `base.css` sets
-  `color-scheme` on `<html>` with `:has()` for the dark modes.
+- **Workaround:** the root `div` that `ModeToggle.Root` renders carries
+  `data-theme` and sets `color-scheme` from the `--fw-color-scheme` token.
+  `ds.Globals` sets the canvas on `:root` with `:has([data-theme=...])`, one rule
+  per mode, so the document element takes the colours of the page inside it.
 - **Fixed by:** a reactive document-attribute API, such as
   `head.BindHTMLAttr(name, getter)`.
 

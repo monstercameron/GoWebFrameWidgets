@@ -549,10 +549,11 @@ controls, no unlabelled inputs, no parameter named differently from its field.
   target that dialogs, drawers and toasts render into.
 - Every route sets its page title (`shell` binds `bar.title.<page>`, so a new
   page needs that message) and has one `main` landmark.
-- The colour mode lives on the shell (`data-shell`, `data-theme`), because
-  nothing can set an attribute on `<html>` (FW-015). It follows the system
-  setting until the visitor picks one with the top bar's mode button, which is
-  stored under `gwfw.mode`. `ui/app.go` makes one `widgets.ModeToggle` for each
+- The colour mode lives on the shell (`data-theme`, rendered by `ModeToggle.Root`), because
+  nothing can set an attribute on `<html>` (FW-015). It follows the system setting until the
+  visitor picks one with the top bar's mode button, which is stored under `gwfw.mode` and
+  mirrored into the `gwfw-mode` cookie, so `ui.ModeSeed` renders the page in that mode on the
+  server. `ui/app.go` makes one `widgets.ModeToggle` for each
   route; the shell binds `data-theme` to it and the top bar renders it.
 - The widget lab builds only the picked widget, so the overlays and hotkeys of
   the others stay out of the page. Parameters survive switching.

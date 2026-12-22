@@ -38,26 +38,29 @@ func NewApp(opts ...router.MuxOption) *app.App {
 		return shell(ctx, rc, "layouts", newMode(ctx), pages.LayoutsPage(ctx))
 	})
 	// base.css comes first: an @import is ignored after any other rule. It
-	// holds the fonts and the document rules typed CSS cannot write
-	// (FRAMEWORK_ERRORS.md, FW-015).
+	// holds the font faces.
 	global := append([]css.GlobalRule{css.ImportLayered("./base.css", css.LayerReset)}, theme.Globals()...)
 	return app.New(mux,
 		app.WithGlobalCSS(global...),
 		app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: newBundle()}))
 }
 
+// ModeCookie is the cookie that mirrors the visitor's colour mode, so the
+// server renders it on the first response (see ModeSeed).
+const ModeCookie = "gwfw-mode"
+
 // newMode is the page's colour mode switch. It follows the system until the
-// visitor chooses, and keeps the choice under widgets.DefaultModeKey.
+// visitor chooses, keeps the choice under widgets.DefaultModeKey and mirrors it
+// into ModeCookie.
 func newMode(ctx context.Context) *widgets.ModeToggle {
-	return widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Common: kit.Common{ID: "mode-toggle", Size: kit.SizeSm}})
+	return widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Common: kit.Common{ID: "mode-toggle", Size: kit.SizeSm}, Cookie: ModeCookie})
 }
 
-// shell puts the top bar above a page body. The colour mode is set here, on
-// the shell, because the framework cannot set attributes on <html>
-// (FRAMEWORK_ERRORS.md, FW-015).
+// shell puts the top bar above a page body. Root paints the page in the mode
+// in effect, and the canvas follows from its data-theme (ds.Globals).
 func shell(ctx context.Context, rc *router.Context, page string, mode *widgets.ModeToggle, body h.Node) h.Node {
 	i18n.SyncDocumentLang(ctx)
-	return mode.Root(rootStyle.Sheet(), h.Attr("data-shell", ""),
+	return mode.Root(rootStyle.Sheet(),
 		head.BindTitle(kit.Msg("bar.title."+page).Getter(ctx)),
 		TopBar(ctx, rc, page, mode),
 		body,

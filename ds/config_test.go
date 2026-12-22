@@ -147,3 +147,24 @@ func TestSignalLeavesThePaletteRed(t *testing.T) {
 		t.Errorf("Config{Signal}.Globals() does not set --fw-signal alone")
 	}
 }
+
+// The canvas takes the mode of the page inside it: each mode sets the
+// canvas variables on the document element, keyed on the data-page and data-theme
+// that a ModeToggle Root renders, and the document element paints with them. A
+// data-theme alone (a control or a toast with its own mode) does not match.
+func TestGlobalsPaintTheCanvasOfEachMode(t *testing.T) {
+	out := css.RenderGlobalCSS(Globals())
+	for _, want := range []string{
+		"@layer fw-reset{:root{background:var(--fw-canvas-bg, var(--fw-bg));color:var(--fw-canvas-fg, var(--fw-fg));color-scheme:var(--fw-canvas-color-scheme, var(--fw-color-scheme))}}",
+		`@layer fw-tokens{:root:has([data-page][data-theme="dark"]){--fw-canvas-bg:#1F2427`,
+		`@layer fw-tokens{:root:has([data-page][data-theme="contrast"]){--fw-canvas-bg:#000000`,
+		`@layer fw-tokens{:root:has([data-page][data-theme="light"]){--fw-canvas-bg:#E8ECEA`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Globals() lacks %s", want)
+		}
+	}
+	if strings.Contains(out, "html:has") {
+		t.Error("Globals() still uses the html:has rule that base.css used to carry")
+	}
+}

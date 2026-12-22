@@ -148,6 +148,7 @@ func modeToggleLab() *lab {
 	params := []*param{
 		choose("modes", "Modes", "all", "all", "light and dark", "dark and contrast"),
 		content("storageKey", "StorageKey", "gwfw.lab.mode"),
+		content("cookie", "Cookie", ""),
 		toggle("segmented", "Segmented", false),
 		toggle("iconOnly", "IconOnly", false),
 		toggle("bar", "Bar", false),
@@ -158,7 +159,7 @@ func modeToggleLab() *lab {
 	modeCode := map[string]string{"light and dark": `[]string{"light", "dark"}`, "dark and contrast": `[]string{"dark", "contrast"}`}
 	return widgetLab("input", "modetoggle", "ModeToggle", events(params, "OnChange", "OnLoad"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.ModeToggleOpts{Common: demo(l), Modes: modes[l.s("modes")], StorageKey: l.s("storageKey"), Segmented: l.b("segmented"), IconOnly: l.b("iconOnly"), Bar: l.b("bar"), ShowSystem: l.b("showSystem"), SystemLabel: l.text("systemLabel")}
+			o := widgets.ModeToggleOpts{Common: demo(l), Modes: modes[l.s("modes")], StorageKey: l.s("storageKey"), Cookie: l.s("cookie"), Segmented: l.b("segmented"), IconOnly: l.b("iconOnly"), Bar: l.b("bar"), ShowSystem: l.b("showSystem"), SystemLabel: l.text("systemLabel")}
 			if l.b("onChange") {
 				o.OnChange = l.logValue("OnChange")
 			}
@@ -171,6 +172,7 @@ func modeToggleLab() *lab {
 			g := sourceFor(t, l)
 			g.from("modes", "Modes", modeCode)
 			g.add("StorageKey", strconv.Quote(l.s("storageKey")))
+			g.plain("cookie", "Cookie")
 			g.yes("segmented", "Segmented")
 			g.yes("iconOnly", "IconOnly")
 			g.yes("bar", "Bar")

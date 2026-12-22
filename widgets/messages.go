@@ -295,6 +295,12 @@ func site(locale string) map[string]string {
 			"wg.mode.contrast": "Contraste",
 			"wg.mode.system":   "Sistema",
 			"wg.mode.switch":   "Cambiar al tema {mode}",
+
+			"wg.mode.light.inline":    "claro",
+			"wg.mode.dark.inline":     "oscuro",
+			"wg.mode.contrast.inline": "de contraste",
+			"wg.mode.system.inline":   "del sistema",
+
 			"wg.nav.collapse":  "Contraer la navegación",
 			"wg.nav.expand":    "Expandir la navegación",
 			"wg.nav.primary":   "Principal",
@@ -346,6 +352,12 @@ func site(locale string) map[string]string {
 			"wg.mode.contrast": "تباين عالٍ",
 			"wg.mode.system":   "إعداد النظام",
 			"wg.mode.switch":   "التبديل إلى السمة: {mode}",
+
+			"wg.mode.light.inline":    "فاتح",
+			"wg.mode.dark.inline":     "داكن",
+			"wg.mode.contrast.inline": "تباين عالٍ",
+			"wg.mode.system.inline":   "إعداد النظام",
+
 			"wg.nav.collapse":  "طي التنقل",
 			"wg.nav.expand":    "توسيع التنقل",
 			"wg.nav.primary":   "الرئيسي",
@@ -402,6 +414,12 @@ func siteEN() map[string]string {
 		"wg.mode.contrast": "Contrast",
 		"wg.mode.system":   "System",
 		"wg.mode.switch":   "Switch to the {mode} theme",
+
+		"wg.mode.light.inline":    "light",
+		"wg.mode.dark.inline":     "dark",
+		"wg.mode.contrast.inline": "contrast",
+		"wg.mode.system.inline":   "system",
+
 		"wg.nav.collapse":  "Collapse the navigation",
 		"wg.nav.expand":    "Expand the navigation",
 		"wg.nav.primary":   "Primary",
