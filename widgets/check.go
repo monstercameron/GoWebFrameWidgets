@@ -147,15 +147,18 @@ func (o NavBarOpts) problems() []string {
 			p = append(p, "BrandLabel "+strconv.Quote(label)+" does not contain the visible Brand "+strconv.Quote(brand)+"; the spoken name must include what is seen")
 		}
 	}
-	ids := make([]string, len(o.Links))
+	var ids []string
 	for i, l := range o.Links {
-		ids[i] = l.ID
+		if l.ID != "" {
+			ids = append(ids, l.ID)
+		}
 		if l.Label.Zero() {
 			p = append(p, "Links["+strconv.Itoa(i)+"] has no Label")
 		}
 		if l.Href == "" && l.OnClick == nil {
 			p = append(p, "Links["+strconv.Itoa(i)+"] has no Href or OnClick")
 		}
+		p = append(p, unknownValue("Links["+strconv.Itoa(i)+"].Show", l.Show, NavShowAlways, NavShowNarrow, NavShowWide)...)
 	}
 	p = append(p, unknownValue("NarrowMode", o.NarrowMode, NarrowScroll, NarrowWrap, NarrowDisclosure)...)
 	p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)

@@ -324,6 +324,8 @@ func TestProblems(t *testing.T) {
 		"calendar bad date":          {CalendarOpts{Label: ok, Min: "19-12-2026"}.problems(), "not a date"},
 		"navbar label without brand": {NavBarOpts{Brand: ok, BrandLabel: kit.Lit("Home")}.problems(), "does not contain the visible Brand"},
 		"navbar brand from common":   {NavBarOpts{Common: kit.Common{AriaLabel: ok}}.problems(), "has no Brand"},
+		"navbar link show value":     {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/", Show: "both"}}}.problems(), "Show \"both\""},
+		"navbar repeated link ID":    {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/"}, {ID: "a", Label: ok, Href: "/"}}}.problems(), "its own ID"},
 	} {
 		if !strings.Contains(strings.Join(tt.got, "; "), tt.want) {
 			t.Errorf("%s: got %q, want it to mention %q", name, tt.got, tt.want)

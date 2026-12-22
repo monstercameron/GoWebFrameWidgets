@@ -127,6 +127,38 @@ func TestNavBarDisclosureEscapeFromMenuButton(t *testing.T) {
 	}
 }
 
+func TestNavLinkRendersIDAttrsAndShow(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{
+			{ID: "language", Label: kit.Lit("Español"), Href: "/es", Attrs: []h.Item{h.Attr("lang", "es"), h.Attr("hreflang", "es")}, Show: NavShowNarrow},
+			{Label: kit.Lit("Home"), Href: "/", Show: NavShowWide},
+		}})
+	})
+	link := dom.QueryAll("#language")
+	if len(link) != 1 {
+		t.Fatalf("got %d elements with the link ID, want 1", len(link))
+	}
+	if got, _ := link[0].Attr("lang"); got != "es" {
+		t.Errorf("lang = %q, want es", got)
+	}
+	if got, _ := link[0].Attr("data-show"); got != "narrow" {
+		t.Errorf("data-show = %q, want narrow", got)
+	}
+	if _, ok := dom.QueryAll("nav a[href='/']")[0].Attr("data-show"); !ok {
+		t.Error("a wide-only link has no data-show")
+	}
+	if _, ok := dom.QueryAll("nav a[href='/']")[0].Attr("id"); ok {
+		t.Error("a link without an ID rendered an id attribute")
+	}
+}
+
+func TestNavBarUnsetLinkIDsAreNotReportedAsDuplicates(t *testing.T) {
+	o := NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{{Label: kit.Lit("A"), Href: "/a"}, {Label: kit.Lit("B"), Href: "/b"}}}
+	if got := o.problems(); len(got) != 0 {
+		t.Errorf("links without IDs reported %q, want no problems", got)
+	}
+}
+
 func TestNavRailCollapseFallbackAndCallback(t *testing.T) {
 	collapsed := rx.New(false)
 	changes := 0

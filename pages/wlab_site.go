@@ -38,6 +38,8 @@ func navBarLab() *lab {
 		choose("links", "Links", "5", "0", "2", "5"),
 		toggle("externalLink", "Links.External", false),
 		toggle("externalNoMark", "Links.NoMark", false),
+		choose("linkShow", "Links.Show", "always", "always", "narrow", "wide"),
+		toggle("linkAttrs", "Links.Attrs", false),
 	}
 	return widgetLab("navigation", "navbar", "NavBar", events(params),
 		func(ctx context.Context, l *lab) h.Node {
@@ -55,7 +57,11 @@ func navBarLab() *lab {
 				links = append(links, widgets.NavLink{ID: "docs", Label: kit.Lit("Docs"), Href: "https://example.com/docs", External: true, NoMark: l.b("externalNoMark")})
 			}
 			if len(links) > 0 {
-				links = append(links, widgets.NavLink{ID: "refresh", Label: kit.Lit("Refresh data"), OnClick: func() { l.logf("Links.OnClick refresh") }})
+				refresh := widgets.NavLink{ID: "refresh", Label: kit.Lit("Refresh data"), OnClick: func() { l.logf("Links.OnClick refresh") }, Show: map[string]widgets.NavShow{"narrow": widgets.NavShowNarrow, "wide": widgets.NavShowWide}[l.s("linkShow")]}
+				if l.b("linkAttrs") {
+					refresh.Attrs = []h.Item{h.Attr("data-source", "lab")}
+				}
+				links = append(links, refresh)
 			}
 			mode := map[string]widgets.NarrowMode{"scroll": widgets.NarrowScroll, "wrap": widgets.NarrowWrap, "disclosure": widgets.NarrowDisclosure}[l.s("narrowMode")]
 			var linkGap *widgets.Gap
@@ -116,7 +122,14 @@ func navBarLab() *lab {
 				rows = append(rows, "{"+external+"}")
 			}
 			if len(rows) > 0 {
-				rows = append(rows, "{ID: \"refresh\", Label: kit.Lit(\"Refresh data\"), OnClick: func() { /* refresh data */ }}")
+				refresh := "{ID: \"refresh\", Label: kit.Lit(\"Refresh data\"), OnClick: func() { /* refresh data */ }"
+				if show := map[string]string{"narrow": "widgets.NavShowNarrow", "wide": "widgets.NavShowWide"}[g.val("linkShow")]; show != "" {
+					refresh += ", Show: " + show
+				}
+				if g.has("linkAttrs") {
+					refresh += ", Attrs: []h.Item{h.Attr(\"data-source\", \"lab\")}"
+				}
+				rows = append(rows, refresh+"}")
 				g.add("Links", "[]widgets.NavLink{\n\t\t"+strings.Join(rows, ",\n\t\t")+",\n\t}")
 			}
 			if g.has("customMark") && !g.has("noMark") {

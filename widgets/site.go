@@ -30,8 +30,23 @@ type NavLink struct {
 	Current  rx.Getter[bool] // overrides that: marks the link as the current page
 	External bool            // opens in a new tab, with a drawn mark and a spoken hint
 	NoMark   bool            // External without the drawn mark; the spoken hint stays
+	Show     NavShow         // where the link appears; always when unset
+	Attrs    []h.Item        // extra attributes, such as lang, hreflang or data-*
 	OnClick  func()
 }
+
+// NavShow chooses the widths at which a NavLink appears.
+type NavShow string
+
+// The NavLink placements.
+const (
+	// NavShowAlways shows the link at every width.
+	NavShowAlways NavShow = ""
+	// NavShowNarrow shows the link only below the split, where the bar folds.
+	NavShowNarrow NavShow = "narrow"
+	// NavShowWide shows the link only at the split and above.
+	NavShowWide NavShow = "wide"
+)
 
 // NarrowMode controls how NavBar links behave below the split breakpoint.
 type NarrowMode string
@@ -102,7 +117,10 @@ var (
 			css.Media(below("--fw-bp-narrow"), css.Decls("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
-			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)")), ds.FocusRing, ds.Touch())
+			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)")),
+			css.Media(atLeast("--fw-bp-split"), css.AttrSel(`[data-show="narrow"]`, css.Decls("display: none"))),
+			css.Media(belowSplit, css.AttrSel(`[data-show="wide"]`, css.Decls("display: none"))),
+			ds.FocusRing, ds.Touch())
 	}}
 	navBarCommand = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(navBarLink.Sheet(), css.Decls("appearance: none; border: 0; background: transparent; font: inherit; cursor: pointer"), pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, ds.Touch())
@@ -177,6 +195,13 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			style = navBarCommand.Sheet()
 		}
 		a := []h.Item{style, l.Label.Node(ctx)}
+		if l.ID != "" {
+			a = append(a, h.ID(l.ID))
+		}
+		if l.Show != NavShowAlways {
+			a = append(a, h.Attr("data-show", string(l.Show)))
+		}
+		a = append(a, l.Attrs...)
 		if l.External && !l.NoMark {
 			a = append(a, kit.NewTabMark())
 		}

@@ -13,7 +13,7 @@ var siteRef = map[string][]refRow{
 		{"NoMark", "bool", "false", "Leaves out the mark.", ""},
 		{"Version", "kit.Text", "none", "A small version label after the brand.", ""},
 		{"Label", "kit.Text", `"Primary"`, "Names the navigation landmark.", ""},
-		{"Links", "[]widgets.NavLink", "none", "ID, Label, Href (a path in this app or a full URL), Current, External, NoMark, OnClick.", ""},
+		{"Links", "[]widgets.NavLink", "none", "ID, Label, Href (a path in this app or a full URL), Current, External, NoMark, Show (NavShowAlways, NavShowNarrow or NavShowWide), Attrs, OnClick.", ""},
 		{"Trailing", bodyFn, "nil", "What sits at the end, such as a ModeToggle.", "trailing"},
 		{"Sticky", "bool", "false", "Stays at the top while the page scrolls.", ""},
 		{"NarrowMode", "widgets.NarrowMode", "NarrowScroll", "NarrowScroll, NarrowWrap or NarrowDisclosure below the split width.", ""},
