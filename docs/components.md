@@ -621,6 +621,26 @@ func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node 
   read. An unfinished sum is an error only after Enter or blur. `InputMode` defaults to `text` when `Evaluate` is set, because the
   decimal keypad has no `+` or `-`.
 
+## Meter targets
+
+`MeterOpts.Target` draws a tick on the track where a value should be by now,
+such as the share of a month that has passed beside the share of a budget
+spent. The tick is clamped to `Min` and `Max` and follows the reading
+direction. It is decorative, so `MeterOpts.TargetText` says what it marks: the
+text sits under the bar and is linked with `aria-describedby`, after any
+`Description`. Set `TargetText` whenever you set `Target`; the misuse check
+warns when you do not.
+
+```go
+kit.Meter(ctx, kit.MeterOpts{
+    Label:      kit.Lit("Groceries"),
+    Value:      spent.Get,
+    Max:        400,
+    Target:     monthElapsed,            // rx.Getter[float64]
+    TargetText: kit.Lit("Day 12 of 30"),
+})
+```
+
 ## Video and embeds
 
 `widgets.Video` plays a file with the browser's own player, with its controls,

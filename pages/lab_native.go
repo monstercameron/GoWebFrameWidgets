@@ -514,9 +514,11 @@ func meterLab() *lab {
 		choiceParam("low", "Low", "30", true, "none", "30", "50").in("thresholds"),
 		choiceParam("high", "High", "80", true, "none", "70", "80").in("thresholds"),
 		choiceParam("optimum", "Optimum", "0", true, "none", "0", "100").in("thresholds"),
+		choiceParam("target", "Target", "40", true, "none", "20", "40", "60", "80").in("thresholds"),
 		content("lowLabel", "LowLabel", ""),
 		content("midLabel", "MidLabel", ""),
 		content("highLabel", "HighLabel", ""),
+		content("targetText", "TargetText", "Day 12 of 30"),
 		callback("onValue", "Watch Value"),
 		browser(onClick, true), browser(onPointer, true),
 	}, func(ctx context.Context, l *lab) h.Node {
@@ -549,6 +551,12 @@ func meterLab() *lab {
 		if s := l.s("highLabel"); s != "" {
 			o.HighLabel = l.text("highLabel")
 		}
+		if s := l.s("target"); s != "none" {
+			o.Target = func(t *rx.Track) float64 { return floatOf(l.sT(t, "target")) }
+		}
+		if s := l.s("targetText"); s != "" {
+			o.TargetText = l.text("targetText")
+		}
 		l.watchValue(ctx, o.Value)
 		return kit.Meter(ctx, o)
 	}, func(t *rx.Track, l *lab) string {
@@ -576,6 +584,12 @@ func meterLab() *lab {
 			if s := l.sT(t, f[0]); s != "" {
 				g.add(f[1], quote(s))
 			}
+		}
+		if s := l.sT(t, "target"); s != "none" {
+			g.add("Target", "target // rx.Getter[float64]")
+		}
+		if s := l.sT(t, "targetText"); s != "" {
+			g.add("TargetText", quote(s))
 		}
 		return l.watchCode(t) + g.render("kit.Meter(ctx, kit.MeterOpts")
 	})

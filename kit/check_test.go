@@ -81,6 +81,8 @@ func TestProblems(t *testing.T) {
 		{"progress nil", ProgressOpts{Label: label}.problems(), []string{"Value is nil"}},
 		{"meter thresholds", MeterOpts{Label: label, Value: func(*rx.Track) float64 { return 5 }, Low: F(90), High: F(120)}.problems(),
 			[]string{"High 120 is above"}},
+		{"meter target without text", MeterOpts{Label: label, Value: func(*rx.Track) float64 { return 5 }, Target: rx.Const(4.0)}.problems(), []string{"set TargetText"}},
+		{"meter target with text", MeterOpts{Label: label, Value: func(*rx.Track) float64 { return 5 }, Target: rx.Const(4.0), TargetText: Lit("Day 4")}.problems(), nil},
 		{"disclosure", DisclosureOpts{Common: named}.problems(), []string{"no accessible name", "Body is empty"}},
 
 		{"search ok", SearchFieldOpts{Label: label, Value: text(), Submit: true, Debounce: 1, OnSearch: func(string) {}}.problems(), nil},

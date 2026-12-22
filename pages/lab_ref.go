@@ -337,6 +337,8 @@ var controlRef = map[string][]refRow{
 		{"LowLabel", "kit.Text", "Low range", "Optional translated label for values at or below Low.", ""},
 		{"MidLabel", "kit.Text", "Middle range", "Optional translated label between Low and High.", ""},
 		{"HighLabel", "kit.Text", "High range", "Optional translated label at or above High.", ""},
+		{"Target", "rx.Getter[float64]", "nil", "Draws a tick on the track at this value, clamped to Min and Max. The tick is decorative; TargetText says what it marks.", ""},
+		{"TargetText", "kit.Text", "none", "Shown under the bar and read as the tick's description, with aria-describedby.", ""},
 	},
 	"search": {
 		{"Label", "kit.Text", "none", "Visible label; also the name of the search landmark.", ""},

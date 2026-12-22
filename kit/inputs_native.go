@@ -295,10 +295,17 @@ type MeterOpts struct {
 	Optimum                       *float64
 	Format                        func(float64) string
 	LowLabel, MidLabel, HighLabel Text
+	// Target draws a tick on the track at this value, clamped to Min..Max.
+	// The tick is decorative: TargetText carries its meaning.
+	Target rx.Getter[float64]
+	// TargetText is shown under the bar and is the tick's description, linked
+	// with aria-describedby beside any Description.
+	TargetText Text
 }
 
 // Meter renders the browser's own meter: a scalar within a known range, with
-// optional low, high and optimum marks that colour the bar.
+// optional low, high and optimum marks that colour the bar, and an optional
+// target tick.
 func Meter(ctx context.Context, o MeterOpts) h.Node {
 	if ds.Dev {
 		warn("Meter", o.Common, o.Label, o.problems())
@@ -324,7 +331,11 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		in = append(in, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
-	in = append(in, describedBy(id, o.Common, false))
+	var described []string
+	if !o.TargetText.Zero() {
+		described = append(described, targetID(id))
+	}
+	in = append(in, describedBy(id, o.Common, false, described...))
 	in = append(in, o.Attrs...)
 	format := func(t *rx.Track) string {
 		v := reading(t)
@@ -336,9 +347,23 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	band := func(t *rx.Track) Text { return meterBand(ctx, o, reading(t), max) }
 	in = append(in, h.BindAttr("aria-valuetext", format))
 	head := h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText.Sheet(), h.Text(format)))
+	bar := h.Meter(in...)
+	if o.Target != nil {
+		tick := h.Span(meterTick.Sheet(), h.Aria("hidden", "true"), css.BindPercent("--c-target", func(t *rx.Track) float64 {
+			return targetPercent(o.Target(t), o.Min, max)
+		}))
+		bar = h.Div(meterTrack.Sheet(), bar, tick)
+	}
+	var target h.Node = h.Fragment()
+	if !o.TargetText.Zero() {
+		target = h.P(cHint.Sheet(), h.ID(targetID(id)), o.TargetText.Node(ctx))
+	}
 	state := h.Span(ds.Muted, cText.Sheet(), h.Text(func(t *rx.Track) string { return band(t).Getter(ctx)(t) }), feedback.Change(o.Common, func(t *rx.Track) string { return band(t).Getter(ctx)(t) }, "scale"))
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), head, h.Meter(in...), state, descNode(ctx, id, o.Common)}, o.MotionItems()...)...), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), head, bar, target, state, descNode(ctx, id, o.Common)}, o.MotionItems()...)...), true)
 }
+
+// targetID is the DOM id of a meter's TargetText.
+func targetID(id string) string { return id + "-target" }
 
 func meterBand(ctx context.Context, o MeterOpts, value, max float64) Text {
 	low, high := o.Min, max
@@ -454,6 +479,15 @@ var (
 			css.AttrSel(`[data-disabled="false"]`, pointerHover(css.Decls("background: var(--fw-surface-hover)")),
 				motion(css.Transition("var(--fw-transition-control)"), css.Active(css.Transform("scale(var(--fw-scale-press))")))),
 			css.FocusWithin(css.Decls("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")), css.AttrSel(`[data-disabled="true"]`, css.Decls(ctlDisabled)))
+	}}
+	meterTrack = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("position: relative"))
+	}}
+	// meterTick is a hairline across the bar. Its border is the mark, so it
+	// survives forced colours; the page-coloured halo keeps it visible over
+	// both the fill and the track.
+	meterTick = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("position: absolute; inset-block: calc(-1 * var(--fw-space-2xs)); inset-inline-start: var(--c-target); width: 0; transform: translateX(-50%); border-inline-start: var(--fw-border-width-strong) solid var(--fw-fg); box-shadow: 0 0 0 var(--fw-border-width) var(--fw-bg); pointer-events: none"))
 	}}
 	progressBar = ds.Lazy{Build: func() css.Sheet {
 		return SizedSheet(css.Decls("grid-area: 1 / 1; width: 100%; height: var(--fw-space-md); accent-color: var(--fw-signal)"))

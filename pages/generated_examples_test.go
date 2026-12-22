@@ -117,7 +117,7 @@ var exampleArgs = map[string]string{
 	"control_duration":        ", value *rx.Signal[time.Duration], invalid flag",
 	"control_fieldset":        ", invalid flag, emailOpts kit.TextFieldOpts",
 	"control_maskedinput":     ", value text",
-	"control_meter":           ", value rx.Getter[float64]",
+	"control_meter":           ", value, target rx.Getter[float64]",
 	"control_multiselect":     ", cities selectedKeys, invalid flag" + asyncSearchArgs,
 	"control_number":          ", value number, raw text, readOnly, invalid flag",
 	"control_pin":             ", code text, invalid flag",

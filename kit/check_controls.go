@@ -360,6 +360,9 @@ func (o MeterOpts) problems() []string {
 	if o.Optimum != nil {
 		p = append(p, outside("Optimum", *o.Optimum, &low, &high)...)
 	}
+	if o.Target != nil && o.TargetText.Zero() {
+		p = append(p, "Target draws a tick that only a sighted reader sees; set TargetText to say what it marks")
+	}
 	if o.Value == nil {
 		return append(p, "Value is nil; pass a getter")
 	}
