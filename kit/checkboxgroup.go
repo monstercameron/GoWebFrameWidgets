@@ -19,7 +19,7 @@ type CheckboxGroupOpts struct {
 	Name      string               // submitted form name; defaults to the group's ID
 	Options   []Option
 	OptionsFn rx.Getter[[]Option] // replaces Options, preserving values while choices are filtered out
-	Layout    RadioLayout         // RadioStack, RadioInline or RadioCards
+	Layout    RadioLayout         // RadioStack, RadioInline (which shows no Description) or RadioCards
 	SelectAll bool                // fills to Max in display order, then clears down to Min, preserving disabled choices
 	Required  bool                // marks the group; Invalid says whether it is met
 	Min       int
@@ -49,6 +49,11 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 		live := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
 		o.OptionsFn = live.Get
 		options = live.Get
+		if ds.Dev {
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				warn("CheckboxGroup", o.Common, o.Legend, unseenDescriptions(o.Layout, live.Get(t)))
+			})
+		}
 	}
 	set := func(next []string) {
 		cur := o.Values.Peek()

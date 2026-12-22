@@ -115,10 +115,31 @@ func (o AccordionOpts) problems() []string {
 	if len(o.Sections) == 0 {
 		p = append(p, "Sections is empty")
 	}
+	var ids []string
 	for i, s := range o.Sections {
+		at := "Sections[" + strconv.Itoa(i) + "]"
 		if s.Title.Zero() {
-			p = append(p, "Sections["+strconv.Itoa(i)+"] has no Title")
+			p = append(p, at+" has no Title")
 		}
+		if s.ID == "" {
+			continue
+		}
+		if strings.ContainsAny(s.ID, " \t\r\n") {
+			p = append(p, at+".ID "+strconv.Quote(s.ID)+" is an element ID, so it cannot contain spaces")
+		}
+		if slices.Contains(ids, s.ID) {
+			p = append(p, at+".ID "+strconv.Quote(s.ID)+" is used by an earlier section, so links and Reveal reach only that one")
+		}
+		ids = append(ids, s.ID)
+	}
+	if (o.ExpandedIDs != nil || o.OnChangeIDs != nil) && len(ids) < len(o.Sections) {
+		p = append(p, "ExpandedIDs and OnChangeIDs need an ID in every Section")
+	}
+	if o.Ref != nil && len(ids) == 0 && len(o.Sections) > 0 {
+		p = append(p, "Ref finds nothing to reveal: set Section.ID")
+	}
+	if o.Expanded != nil && o.ExpandedIDs != nil {
+		p = append(p, "Expanded and ExpandedIDs are both set, so Expanded is ignored")
 	}
 	if !o.Multiple && len(o.Open) > 1 {
 		p = append(p, "Open lists several sections but only one opens without Multiple")
@@ -188,15 +209,16 @@ func (o PaginationOpts) problems() []string {
 }
 
 func (o StepperOpts) problems() []string {
+	p := unknownValue("Compact", o.Compact, StepperCompactNever, StepperCompactNarrow, StepperCompactAlways)
 	if len(o.Steps) == 0 {
-		return []string{"Steps is empty"}
+		return append(p, "Steps is empty")
 	}
 	for i, s := range o.Steps {
 		if s.Title.Zero() {
-			return []string{"Steps[" + strconv.Itoa(i) + "] has no Title"}
+			return append(p, "Steps["+strconv.Itoa(i)+"] has no Title")
 		}
 	}
-	return nil
+	return p
 }
 
 func (o ToolbarOpts) problems() []string {
@@ -242,6 +264,30 @@ func (o TreeOpts) problems() []string {
 	}
 	walk(o.Nodes)
 	return append(p, duplicated("TreeItem", ids)...)
+}
+
+func (o MatrixTableOpts) problems() []string {
+	p := append(named(o.Label, o.AriaLabel), unknownValue("Align", o.Align, AlignStart, AlignCenter, AlignEnd)...)
+	if n := len(o.Periods); n > matrixPeriodLimit {
+		p = append(p, "Periods has "+strconv.Itoa(n)+" entries and only the first "+strconv.Itoa(matrixPeriodLimit)+" are drawn; put a sum in Summary")
+	}
+	var ids []string
+	for _, c := range o.columns() {
+		ids = append(ids, c.ID)
+	}
+	p = append(p, duplicated("period, and Summary,", ids)...)
+	if o.Unsorted && o.SortBy != nil {
+		p = append(p, "SortBy has no effect with Unsorted; leave one of them out")
+	}
+	if o.Unsorted && o.SortByValue {
+		p = append(p, "SortByValue has no effect with Unsorted; leave one of them out")
+	}
+	if o.SortByValue && !o.Unsorted && o.Rows != nil && slices.ContainsFunc(o.Rows.Peek(), func(r MatrixRow) bool {
+		return !r.Group && !r.Total && len(r.Cells) == 0 && len(r.Values) > 0
+	}) {
+		p = append(p, "SortByValue compares MatrixCell.Sort, and a row has only Values; give it Cells")
+	}
+	return p
 }
 
 func (o TableOpts[T]) problems() []string {

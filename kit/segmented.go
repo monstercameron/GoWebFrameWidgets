@@ -16,7 +16,7 @@ import (
 type Option struct {
 	Value       string
 	Label       Text
-	Description Text
+	Description Text                         // shown below the label by RadioGroup and CheckboxGroup, except RadioInline; aria-description in Segmented
 	Leading     func(context.Context) h.Node // optional structured content before the label
 	Disabled    bool
 	Group       Text // optional heading; consecutive options with the same group share an optgroup (select only)

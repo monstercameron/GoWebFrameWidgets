@@ -59,7 +59,7 @@ func TestDataGridInvalidEditDoesNotCommit(t *testing.T) {
 
 func TestMatrixPeriodSortUsesPeriodValues(t *testing.T) {
 	rows := []MatrixRow{{ID: "z", Values: []string{"10"}}, {ID: "a", Values: []string{"2"}}}
-	got := sortedMatrixRows(rows, []MatrixPeriod{{ID: "month"}}, "month")
+	got := sortedMatrixRows(rows, []matrixColumn{{MatrixPeriod: MatrixPeriod{ID: "month"}}}, "month", false)
 	if got[0].ID != "a" || got[1].ID != "z" {
 		t.Fatalf("sorted keys = %q %q, want a z", got[0].ID, got[1].ID)
 	}
