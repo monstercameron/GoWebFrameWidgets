@@ -87,6 +87,7 @@ import (
 "github.com/monstercameron/GoWebFrameWidgets/ds"
 "github.com/monstercameron/GoWebFrameWidgets/kit"
 "github.com/monstercameron/GoWebFrameWidgets/widgets"
+"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph"
 )
 type Reading struct{ ID, Gauge, State string; Value float64 }
 type Split struct{ ID int }
@@ -116,11 +117,12 @@ var exampleArgs = map[string]string{
 	"control_duration":        ", value *rx.Signal[time.Duration], invalid flag",
 	"control_fieldset":        ", invalid flag, emailOpts kit.TextFieldOpts",
 	"control_maskedinput":     ", value text",
-	"control_meter":           ", value rx.Getter[float64]",
+	"control_meter":           ", value, target rx.Getter[float64]",
 	"control_multiselect":     ", cities selectedKeys, invalid flag" + asyncSearchArgs,
 	"control_number":          ", value number, raw text, readOnly, invalid flag",
 	"control_pin":             ", code text, invalid flag",
 	"control_progress":        ", value rx.Getter[float64], unknown flag",
+	"control_relativetime":    ", at rx.Getter[time.Time]",
 	"control_radio":           ", invalid flag, available *rx.Signal[[]kit.Option]",
 	"control_range":           ", low, high number",
 	"control_rating":          ", stars *rx.Signal[int], score number, readOnly, invalid flag",
@@ -129,7 +131,7 @@ var exampleArgs = map[string]string{
 	"control_signaturepad":    ", name text, strokes *rx.Signal[[]kit.SignatureStroke]",
 	"control_slider":          ", force number",
 	"control_switch":          ", on toggle, pending, readOnly, invalid flag",
-	"control_textfield":       ", value text, readOnly, invalid flag",
+	"control_textfield":       ", value text, readOnly, invalid flag, selection *kit.TextSelection",
 	"control_timezoneselect":  ", zoneID text, invalid flag",
 	"control_toggle":          ", style selectedKeys",
 	"widget_accordion":        ", often, limits, storage body",

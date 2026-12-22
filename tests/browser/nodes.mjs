@@ -6,7 +6,7 @@ export async function nodes(page) {
   const editor = page.locator("#demo-nodeeditor")
   await editor.waitFor()
   await page.waitForFunction(() => document.documentElement.getAttribute("dir") === "rtl")
-  assert.equal(await page.locator("[data-shell]").getAttribute("data-theme"), "contrast")
+  assert.equal(await page.locator("[data-page]").getAttribute("data-theme"), "contrast")
   assert.equal(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), true)
   assert.equal((await page.evaluate(() => innerWidth)), 375)
 

@@ -17,3 +17,10 @@ func meterBounds(min, max float64) (float64, float64) {
 	}
 	return min, max
 }
+
+// targetPercent places v on a bar that runs from min to max, as a percentage
+// of the bar's length from its start edge. A value outside the range sits at
+// the nearest end.
+func targetPercent(v, min, max float64) float64 {
+	return (clampNumber(v, min, max) - min) / (max - min) * 100
+}

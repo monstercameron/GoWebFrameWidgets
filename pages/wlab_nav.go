@@ -591,3 +591,24 @@ func treeLab() *lab {
 			return g.call("Tree", "TreeOpts")
 		})
 }
+
+func skipLinkLab() *lab {
+	params := []*param{
+		content("target", "Target", "main"),
+		content("label", "Label", "Skip to content"),
+	}
+	return widgetLab("navigation", "skiplink", "SkipLink", events(params),
+		func(ctx context.Context, l *lab) h.Node {
+			return widgets.SkipLink(ctx, widgets.SkipLinkOpts{Common: demo(l), Target: l.s("target"), Label: l.text("label")})
+		},
+		func(t *rx.Track, l *lab) string {
+			g := sourceFor(t, l)
+			if target := l.s("target"); target != "main" {
+				g.add("Target", strconv.Quote(target))
+			}
+			if label := l.s("label"); label != "Skip to content" {
+				g.add("Label", "kit.Lit("+strconv.Quote(label)+")")
+			}
+			return g.call("SkipLink", "SkipLinkOpts")
+		})
+}

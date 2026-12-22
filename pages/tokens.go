@@ -264,7 +264,9 @@ func TokensPage(ctx context.Context, rc *router.Context) h.Node {
 		section("tok.easing", playBtn("tok-play-easing"), valueRows([]string{"--fw-ease"}, easePrev)),
 		section("tok.transitions", valueRows([]string{"--fw-transition-"}, nil)),
 		section("tok.animations", replayBtn, valueRows([]string{"--fw-anim-"}, animPrev)),
-		section("tok.motion", valueRows([]string{"--fw-motion-", "--fw-scale-", "--fw-delay-"}, nil)), section("tok.layers", valueRows([]string{"--fw-z-"}, nil)),
+		section("tok.motion", valueRows([]string{"--fw-motion-", "--fw-scale-", "--fw-delay-"}, nil)),
+		section("tok.glyph", valueRows([]string{"--fw-glyph-", "--fw-icon-"}, nil)),
+		section("tok.layers", valueRows([]string{"--fw-z-"}, nil)),
 		section("tok.charts.fixed", valueRows([]string{"--fw-chart-"}, nil)),
 		section("tok.layout", valueRows([]string{"--fw-size-", "--fw-page-", "--fw-touch-", "--fw-gutter"}, barPrev), valueRows([]string{"--fw-bp-", "--fw-inset-", "--fw-ratio-", "--fw-cols-"}, nil)),
 	}
@@ -296,9 +298,9 @@ var (
 		return css.Style(css.Decls("position: relative; width: var(--fw-size-track); height: var(--fw-space-md); border-bottom: var(--fw-line-subtle)"))
 	}}
 	dotStyle = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; top: 0; inset-inline-start: 0; width: var(--fw-space-md); height: var(--fw-space-md); border-radius: var(--fw-radius-full); background: var(--fw-red)"), css.AttrSel(`[data-on="true"]`, css.Decls("inset-inline-start: calc(100% - var(--fw-space-md))")))
+		return css.Style(css.Decls("position: absolute; top: 0; inset-inline-start: 0; width: var(--fw-space-md); height: var(--fw-space-md); border-radius: var(--fw-radius-full); background: var(--fw-signal)"), css.AttrSel(`[data-on="true"]`, css.Decls("inset-inline-start: calc(100% - var(--fw-space-md))")))
 	}}
 	animBox = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("width: var(--fw-space-lg); height: var(--fw-space-lg); background: var(--fw-fg); border-top: var(--fw-line-heavy); border-top-color: var(--fw-red); border-radius: var(--fw-radius-sm)"))
+		return css.Style(css.Decls("width: var(--fw-space-lg); height: var(--fw-space-lg); background: var(--fw-fg); border-top: var(--fw-line-heavy); border-top-color: var(--fw-signal); border-radius: var(--fw-radius-sm)"))
 	}}
 )

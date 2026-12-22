@@ -22,10 +22,11 @@ func Catalog(locale string) map[string]string {
 // merges it instead of Catalog links no other locale's table.
 func CatalogEN() map[string]string {
 	base := map[string]string{
-		"kit.currency.invalid": "Enter a valid amount.",
-		"kit.required":         "required", "kit.clear": "Clear", "kit.increase": "Increase", "kit.decrease": "Decrease",
+		"kit.currency.invalid": "Enter a valid amount.", "kit.currency.preview": "= {amount}",
+		"kit.required": "required", "kit.clear": "Clear", "kit.increase": "Increase", "kit.decrease": "Decrease",
 		"kit.show": "Show", "kit.hide": "Hide", "kit.choosefile": "Choose file", "kit.nofile": "No file chosen",
-		"kit.presets": "Preset colours", "kit.count": "{count} / {max}",
+		"kit.tabindents": "Tab inserts a tab character and Shift+Tab removes one. To leave the field from the keyboard, press Escape, then Tab.",
+		"kit.presets":    "Preset colours", "kit.count": "{count} / {max}",
 		"kit.file.position": "File {n}",
 		"kit.file.too_many": "Choose fewer files.", "kit.file.too_large": "This file exceeds the size limit.", "kit.file.batch_large": "The selected files exceed the combined size limit.",
 	}
@@ -42,6 +43,7 @@ func CatalogEN() map[string]string {
 		"kit.progress.active":   "In progress", "kit.progress.paused": "Paused", "kit.progress.failed": "Failed", "kit.progress.complete": "Complete",
 		"kit.meter.low": "Low range", "kit.meter.mid": "Middle range", "kit.meter.high": "High range",
 		"kit.meter.good": "Good range", "kit.meter.caution": "Use caution", "kit.meter.poor": "Outside preferred range",
+		"kit.relative.now": "just now",
 	}
 	maps.Copy(base, more)
 	maps.Copy(base, AdvancedControlCatalog("en"))
@@ -50,10 +52,11 @@ func CatalogEN() map[string]string {
 
 func catalogES() map[string]string {
 	base := map[string]string{
-		"kit.currency.invalid": "Escribe un importe válido.",
-		"kit.required":         "obligatorio", "kit.clear": "Borrar", "kit.increase": "Aumentar", "kit.decrease": "Disminuir",
+		"kit.currency.invalid": "Escribe un importe válido.", "kit.currency.preview": "= {amount}",
+		"kit.required": "obligatorio", "kit.clear": "Borrar", "kit.increase": "Aumentar", "kit.decrease": "Disminuir",
 		"kit.show": "Mostrar", "kit.hide": "Ocultar", "kit.choosefile": "Elegir archivo", "kit.nofile": "Ningún archivo elegido",
-		"kit.presets": "Colores predefinidos", "kit.count": "{count} / {max}",
+		"kit.tabindents": "Tab inserta un carácter de tabulación y Mayús+Tab lo quita. Para salir del campo con el teclado, pulsa Escape y luego Tab.",
+		"kit.presets":    "Colores predefinidos", "kit.count": "{count} / {max}",
 		"kit.file.position": "Archivo {n}",
 		"kit.file.too_many": "Elige menos archivos.", "kit.file.too_large": "Este archivo supera el límite de tamaño.", "kit.file.batch_large": "Los archivos elegidos superan el límite de tamaño total.",
 	}
@@ -70,6 +73,7 @@ func catalogES() map[string]string {
 		"kit.progress.active":   "En curso", "kit.progress.paused": "En pausa", "kit.progress.failed": "Fallido", "kit.progress.complete": "Completado",
 		"kit.meter.low": "Rango bajo", "kit.meter.mid": "Rango medio", "kit.meter.high": "Rango alto",
 		"kit.meter.good": "Rango adecuado", "kit.meter.caution": "Precaución", "kit.meter.poor": "Fuera del rango preferido",
+		"kit.relative.now": "justo ahora",
 	}
 	maps.Copy(base, more)
 	maps.Copy(base, AdvancedControlCatalog("es"))
@@ -78,10 +82,11 @@ func catalogES() map[string]string {
 
 func catalogAR() map[string]string {
 	base := map[string]string{
-		"kit.currency.invalid": "أدخل مبلغًا صحيحًا.",
-		"kit.required":         "مطلوب", "kit.clear": "مسح", "kit.increase": "زيادة", "kit.decrease": "إنقاص",
+		"kit.currency.invalid": "أدخل مبلغًا صحيحًا.", "kit.currency.preview": "= {amount}",
+		"kit.required": "مطلوب", "kit.clear": "مسح", "kit.increase": "زيادة", "kit.decrease": "إنقاص",
 		"kit.show": "إظهار", "kit.hide": "إخفاء", "kit.choosefile": "اختيار ملف", "kit.nofile": "لم يتم اختيار ملف",
-		"kit.presets": "ألوان جاهزة", "kit.count": "{count} من {max}",
+		"kit.tabindents": "يُدخل مفتاح Tab محرف الجدولة، ويحذفه Shift+Tab. للخروج من الحقل بلوحة المفاتيح، اضغط Escape ثم Tab.",
+		"kit.presets":    "ألوان جاهزة", "kit.count": "{count} من {max}",
 		"kit.file.position": "الملف {n}",
 		"kit.file.too_many": "اختر ملفات أقل.", "kit.file.too_large": "يتجاوز هذا الملف حد الحجم.", "kit.file.batch_large": "تتجاوز الملفات المختارة الحد الإجمالي للحجم.",
 	}
@@ -98,6 +103,7 @@ func catalogAR() map[string]string {
 		"kit.progress.active":   "قيد التقدم", "kit.progress.paused": "متوقف مؤقتًا", "kit.progress.failed": "فشل", "kit.progress.complete": "مكتمل",
 		"kit.meter.low": "النطاق المنخفض", "kit.meter.mid": "النطاق المتوسط", "kit.meter.high": "النطاق المرتفع",
 		"kit.meter.good": "نطاق جيد", "kit.meter.caution": "توخ الحذر", "kit.meter.poor": "خارج النطاق المفضل",
+		"kit.relative.now": "الآن",
 	}
 	maps.Copy(base, more)
 	maps.Copy(base, AdvancedControlCatalog("ar"))

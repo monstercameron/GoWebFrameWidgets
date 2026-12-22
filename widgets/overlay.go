@@ -49,6 +49,14 @@ func placeOffset(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef
 	pos := a11y.PositionOverlay(ctx, anchor, popup, a11y.PositionOptions{
 		Placement: mirrored(ctx, at), Offset: ds.Pixels(offset), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true,
 	})
+	// Update takes the popup's rect to be at the offsets of pos, but those reach
+	// the page a moment after they are set. Two updates in a row would measure
+	// the popup at its old place and move it off the screen, so the offsets are
+	// written to the element first.
+	update := func(el *h.ElRef) {
+		applyPopupOffsets(el, pos.X(rx.Untracked()), pos.Y(rx.Untracked()))
+		pos.Update()
+	}
 	width := rx.New(0.0)
 	// The framework's positioning transform competes with scale and slide
 	// keyframes (Werks #118). Insets also keep nested menus viewport-relative.
@@ -64,7 +72,7 @@ func placeOffset(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef
 			if matchWidth {
 				width.Set(anchor.BoundingRect().Width)
 			}
-			pos.Update()
+			update(el)
 			if moving != nil {
 				reduced := anim.MotionPreference(ctx)
 				if reduced(rx.Untracked()) {
@@ -85,7 +93,7 @@ func placeOffset(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef
 			// containing block. Measure again once the movement has settled.
 			rx.WatchSync(ctx, func(t *rx.Track) {
 				if settled(t) {
-					pos.Update()
+					update(el)
 				}
 			})
 		})}

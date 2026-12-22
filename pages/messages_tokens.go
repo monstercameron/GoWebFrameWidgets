@@ -13,7 +13,7 @@ var tokensEN = map[string]string{
 
 	"tok.surfaces": "Surfaces", "tok.surfaces.note": "Backgrounds, panels and rules.",
 	"tok.ink": "Ink", "tok.ink.note": "Text colours, strongest to quietest.",
-	"tok.accents": "Accents", "tok.accents.note": "Signal red, blued steel and status hues.",
+	"tok.accents": "Accents", "tok.accents.note": "Signal and accent roles, blued steel and status hues. In light mode yellow is a fill, not text: put --fw-yellow-ink on it.",
 	"tok.tints": "Tints", "tok.tints.note": "Translucent fills for badges and hover states.",
 	"tok.topbar": "Top bar", "tok.topbar.note": "The fixed instrument strip across the top; it keeps its own ink in every mode.",
 
@@ -27,7 +27,7 @@ var tokensEN = map[string]string{
 	"tok.easing": "Easing", "tok.easing.note": "The curves. Out settles softly, spring overshoots slightly, in-out is symmetric. Play moves a dot along each curve.",
 	"tok.transitions": "Transitions", "tok.transitions.note": "Ready-made transition lists: the control uses transition-control, inputs use transition-focus, the switch uses transition-slide.",
 	"tok.animations": "Animations", "tok.animations.note": "Entrance and loop animations as one-token shorthands. Replay runs them again. Reduced motion turns the entrances off.",
-	"tok.motion": "Motion distances and scales", "tok.motion.note": "How far things move and how much they grow or shrink, plus the stagger delays.",
+	"tok.motion": "Motion distances and scales", "tok.motion.note": "How far things move and how much they grow or shrink, plus the stagger delays.", "tok.glyph": "Glyph strokes, sizes and speeds", "tok.glyph.note": "Stroke weights and the inline size of the glyphs, and the speed factors of their animations.",
 	"tok.layers": "Layers", "tok.layers.note": "Stacking order for the sticky bar, overlays and toasts.",
 	"tok.layout": "Layout and component sizes", "tok.layout.note": "Page and column widths, component sizes, breakpoints and ratios.",
 	"tok.fonts": "Typography", "tok.fonts.note": "Font stacks. The display face sets headings; the body face sets everything else.",
@@ -51,7 +51,7 @@ var tokensES = map[string]string{
 
 	"tok.surfaces": "Superficies", "tok.surfaces.note": "Fondos, paneles y filetes.",
 	"tok.ink": "Tinta", "tok.ink.note": "Colores de texto, del más intenso al más tenue.",
-	"tok.accents": "Acentos", "tok.accents.note": "Rojo de señal, acero pavonado y colores de estado.",
+	"tok.accents": "Acentos", "tok.accents.note": "Roles de señal y de acento, acero pavonado y colores de estado. En modo claro el amarillo es un relleno, no texto: pon --fw-yellow-ink sobre él.",
 	"tok.tints": "Veladuras", "tok.tints.note": "Rellenos translúcidos para insignias y estados al pasar el puntero.",
 	"tok.topbar": "Barra superior", "tok.topbar.note": "La franja fija de la parte superior; conserva su propia tinta en todos los modos.",
 
@@ -65,7 +65,7 @@ var tokensES = map[string]string{
 	"tok.easing": "Aceleración", "tok.easing.note": "Las curvas. «out» frena con suavidad, «spring» se pasa un poco, «in-out» es simétrica. Reproducir mueve un punto por cada curva.",
 	"tok.transitions": "Transiciones", "tok.transitions.note": "Listas de transición ya preparadas: el control usa transition-control, los campos transition-focus y el interruptor transition-slide.",
 	"tok.animations": "Animaciones", "tok.animations.note": "Animaciones de entrada y en bucle en un solo token. Repetir las vuelve a ejecutar. El movimiento reducido desactiva las entradas.",
-	"tok.motion": "Distancias y escalas de movimiento", "tok.motion.note": "Cuánto se mueven las cosas y cuánto crecen o encogen, además de los retardos escalonados.",
+	"tok.motion": "Distancias y escalas de movimiento", "tok.motion.note": "Cuánto se mueven las cosas y cuánto crecen o encogen, además de los retardos escalonados.", "tok.glyph": "Trazos, tamaños y velocidades de los glifos", "tok.glyph.note": "Grosores de trazo y tamaño en línea de los glifos, y los factores de velocidad de sus animaciones.",
 	"tok.layers": "Capas", "tok.layers.note": "Orden de apilamiento de la barra fija, las capas flotantes y los avisos.",
 	"tok.layout": "Disposición y tamaños de componentes", "tok.layout.note": "Anchos de página y columna, tamaños de componentes, puntos de corte y proporciones.",
 	"tok.fonts": "Tipografía", "tok.fonts.note": "Familias tipográficas. La de titulares compone los encabezados; la de texto, todo lo demás.",
@@ -89,7 +89,7 @@ var tokensAR = map[string]string{
 
 	"tok.surfaces": "الأسطح", "tok.surfaces.note": "الخلفيات واللوحات والخطوط الفاصلة.",
 	"tok.ink": "الحبر", "tok.ink.note": "ألوان النص، من الأقوى إلى الأخفت.",
-	"tok.accents": "ألوان التمييز", "tok.accents.note": "أحمر الإشارة والفولاذ المزرق وألوان الحالة.",
+	"tok.accents": "ألوان التمييز", "tok.accents.note": "أدوار الإشارة والتمييز، والفولاذ المزرق وألوان الحالة. الأصفر في الوضع الفاتح تعبئة لا نص: ضع عليه --fw-yellow-ink.",
 	"tok.tints": "الأصباغ الشفافة", "tok.tints.note": "تعبئة شبه شفافة للشارات وحالات مرور المؤشر.",
 	"tok.topbar": "الشريط العلوي", "tok.topbar.note": "الشريط الثابت في أعلى الصفحة؛ يحتفظ بحبره الخاص في كل الأنماط.",
 
@@ -103,7 +103,7 @@ var tokensAR = map[string]string{
 	"tok.easing": "منحنيات التسارع", "tok.easing.note": "المنحنيات: out يستقر برفق، وspring يتجاوز قليلًا، وin-out متماثل. زر التشغيل يحرك نقطة على كل منحنى.",
 	"tok.transitions": "الانتقالات", "tok.transitions.note": "قوائم انتقال جاهزة: يستخدم عنصر التحكم transition-control، والحقول transition-focus، ومفتاح التبديل transition-slide.",
 	"tok.animations": "الرسوم المتحركة", "tok.animations.note": "رسوم الدخول والتكرار في رمز واحد. زر الإعادة يشغلها من جديد. ويوقف تقليل الحركة رسوم الدخول.",
-	"tok.motion": "مسافات الحركة ونسبها", "tok.motion.note": "مقدار تحرك العناصر وتكبيرها أو تصغيرها، إضافة إلى التأخيرات المتدرجة.",
+	"tok.motion": "مسافات الحركة ونسبها", "tok.motion.note": "مقدار تحرك العناصر وتكبيرها أو تصغيرها، إضافة إلى التأخيرات المتدرجة.", "tok.glyph": "خطوط الرموز وأحجامها وسرعاتها", "tok.glyph.note": "أوزان خطوط الرموز وحجمها داخل النص، ومعاملات سرعة حركاتها.",
 	"tok.layers": "الطبقات", "tok.layers.note": "ترتيب تكديس الشريط الثابت والطبقات العائمة والإشعارات.",
 	"tok.layout": "التخطيط وأحجام المكونات", "tok.layout.note": "عرض الصفحة والأعمدة، وأحجام المكونات، ونقاط التوقف، والنسب.",
 	"tok.fonts": "الخطوط", "tok.fonts.note": "مجموعات الخطوط. خط العرض للعناوين، وخط المتن لكل ما عداها.",

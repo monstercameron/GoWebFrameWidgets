@@ -21,7 +21,8 @@ func fieldLabel(ctx context.Context, id string, label Text, required bool) h.Nod
 
 // inputBase is the attribute set every native input shares: id, size, accessible
 // name, required and invalid state, description wiring, disabled state, extras.
-func inputBase(ctx context.Context, id string, c Common, required bool, invalid rx.Getter[bool], hasErr bool) []h.Item {
+// The extra ids join aria-describedby after the description and the error.
+func inputBase(ctx context.Context, id string, c Common, required bool, invalid rx.Getter[bool], hasErr bool, extra ...string) []h.Item {
 	items := []h.Item{cInput.Sheet(), h.ID(id), c.SizeAttr()}
 	if !c.AriaLabel.Zero() {
 		items = append(items, c.AriaLabel.Attr(ctx, "aria-label"))
@@ -32,7 +33,7 @@ func inputBase(ctx context.Context, id string, c Common, required bool, invalid 
 	if invalid != nil {
 		items = append(items, h.BindAttr("aria-invalid", boolStr(invalid)))
 	}
-	items = append(items, describedBy(id, c, invalid != nil && hasErr))
+	items = append(items, describedBy(id, c, invalid != nil && hasErr, extra...))
 	items = append(items, c.disabledItems()...)
 	return items
 }

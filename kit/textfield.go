@@ -42,22 +42,30 @@ type TextFieldOpts struct {
 	Multiline       bool
 	Rows            int  // Multiline only: visible lines before it scrolls or grows; 0 means the default height
 	AutoGrow        bool // Multiline only: grows with its text instead of scrolling
-	Placeholder     Text
-	Required        bool
-	ReadOnly        rx.Getter[bool]
-	Clearable       bool // shows a localized clear button while the field has text
-	MaxLength       int  // 0 means no limit; shows a live counter
-	Autocomplete    string
-	Pattern         string   // regular expression the value must match
-	MinLength       int      // 0 means none
-	InputMode       string   // virtual keyboard hint: numeric, decimal, tel, email, url, search
-	NoSpellcheck    bool     // turn off spellchecking
-	Suggestions     []Option // browser autocomplete list, rendered as a datalist
-	Revealable      bool     // password only: translated show and hide button
-	Invalid         rx.Getter[bool]
-	Error           Text
-	OnInput         func(string) // every edit, as the user types
-	OnChange        func(string) // committed: Enter, leaving the field, or clearing it
+	// TabIndents, on a Multiline field, makes Tab insert a tab (or indent every
+	// selected line) and Shift+Tab remove one. Escape, then Tab, leaves the field,
+	// so the keyboard is never trapped (WCAG 2.1.2). The field is described to
+	// assistive technology as doing so.
+	TabIndents bool
+	// Selection gives the app the caret and selected text, so a toolbar can wrap
+	// or insert text at the caret. Create it with NewTextSelection.
+	Selection    *TextSelection
+	Placeholder  Text
+	Required     bool
+	ReadOnly     rx.Getter[bool]
+	Clearable    bool // shows a localized clear button while the field has text
+	MaxLength    int  // 0 means no limit; shows a live counter
+	Autocomplete string
+	Pattern      string   // regular expression the value must match
+	MinLength    int      // 0 means none
+	InputMode    string   // virtual keyboard hint: numeric, decimal, tel, email, url, search
+	NoSpellcheck bool     // turn off spellchecking
+	Suggestions  []Option // browser autocomplete list, rendered as a datalist
+	Revealable   bool     // password only: translated show and hide button
+	Invalid      rx.Getter[bool]
+	Error        Text
+	OnInput      func(string) // every edit, as the user types
+	OnChange     func(string) // committed: Enter, leaving the field, or clearing it
 }
 
 // TextFieldAction describes a button placed beside a text field.
@@ -75,6 +83,12 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		o.Value = rx.New("")
 	}
 	id := o.ElementID(ctx, "tf")
+	sel := o.Selection
+	if sel == nil && o.TabIndents && o.Multiline {
+		sel = NewTextSelection()
+	}
+	tab := o.TabIndents && o.Multiline
+	tabID := id + "-tab"
 	kind := o.Kind
 	if kind == "" {
 		kind = KindText
@@ -84,6 +98,13 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}
 	in := []h.Item{cInput.Sheet(), h.ID(id), o.SizeAttr(), h.BindValue(o.Value)}
+	if sel != nil {
+		sel.bind(selectionField{ctx: ctx, value: o.Value, onInput: o.OnInput, maxLength: o.MaxLength, readOnly: o.ReadOnly, disabled: o.Disabled})
+		in = append(in, sel.attach()...)
+	}
+	if tab {
+		in = append(in, h.OnKeyDown(sel.tabKey))
+	}
 	if o.Name != "" {
 		in = append(in, h.Attr("name", o.Name))
 	}
@@ -149,11 +170,14 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	if o.Invalid != nil {
 		in = append(in, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
 	}
-	var counted []string
+	var described []string
 	if o.MaxLength > 0 {
-		counted = []string{countID(id)}
+		described = []string{countID(id)}
 	}
-	in = append(in, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero(), counted...))
+	if tab {
+		described = append(described, tabID)
+	}
+	in = append(in, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero(), described...))
 	in = append(in, o.disabledItems()...)
 	in = append(in, valueEvents(o.OnInput, o.OnChange)...)
 	in = append(in, o.Attrs...)
@@ -168,7 +192,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
 	if !o.Prefix.Zero() {
-		wrap = append(wrap, h.Span(cText.Sheet(), o.Prefix.Node(ctx)))
+		wrap = append(wrap, h.Span(cAffix.Sheet(), o.Prefix.Node(ctx)))
 	}
 	if clearable {
 		field = h.Div(cWrapRel.Sheet(), cSearchGrow.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == "" }, "fade"), field, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
@@ -179,7 +203,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	}
 	wrap = append(wrap, field)
 	if !o.Suffix.Zero() {
-		wrap = append(wrap, h.Span(cText.Sheet(), o.Suffix.Node(ctx)))
+		wrap = append(wrap, h.Span(cAffix.Sheet(), o.Suffix.Node(ctx)))
 	}
 	if len(o.Suggestions) > 0 {
 		var opts []h.Item
@@ -205,6 +229,9 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
 	parts := []h.Item{cField.Sheet(), h.Label(label...), h.Div(wrap...), descNode(ctx, id, o.Common)}
+	if tab {
+		parts = append(parts, h.Span(ds.SrOnly, h.ID(tabID), Msg("kit.tabindents").Node(ctx)))
+	}
 	if o.MaxLength > 0 {
 		number := localNumber(ctx)
 		counter := filled(ctx, "kit.count", []string{"count", "max"}, func(t *rx.Track) []string {

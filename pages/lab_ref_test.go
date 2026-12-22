@@ -17,7 +17,7 @@ var controlOpts = map[string]any{
 	"progress": kit.ProgressOpts{}, "meter": kit.MeterOpts{}, "disclosure": kit.DisclosureOpts{},
 	"search": kit.SearchFieldOpts{}, "rating": kit.RatingOpts{}, "range": kit.RangeSliderOpts{}, "combobox": kit.ComboboxOpts{},
 	"multiselect": kit.MultiSelectOpts{}, "pin": kit.PinInputOpts{}, "toggle": kit.ToggleGroupOpts{}, "checkgroup": kit.CheckboxGroupOpts{},
-	"chip": kit.ChipOpts{}, "link": kit.LinkOpts{}, "fieldset": kit.FieldsetOpts{}, "kbd": kit.KbdOpts{},
+	"chip": kit.ChipOpts{}, "link": kit.LinkOpts{}, "fieldset": kit.FieldsetOpts{}, "kbd": kit.KbdOpts{}, "image": kit.ImageOpts{}, "relativetime": kit.RelativeTimeOpts{},
 }
 
 // The button documents its raw browser events as grouped rows, so it is

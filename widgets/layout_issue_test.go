@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -89,3 +91,22 @@ func TestLayoutIssueHeroOmitsAbsentTracks(t *testing.T) {
 }
 
 func ptrPadding(p Padding) *Padding { return &p }
+
+func TestLayoutIssueStackFillNarrowStretchesRowChildren(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Stack(ctx, StackOpts{Row: true, FillNarrow: true, Items: []func(context.Context) h.Node{func(context.Context) h.Node { return h.T("one") }}})
+	})
+	if html := dom.HTML(); !strings.Contains(html, `data-fill-narrow="true"`) {
+		t.Errorf("got %q, want the fill-narrow marker", html)
+	}
+	var column bool
+	for _, rule := range stackStyle.Sheet().StyleEntries() {
+		column = column || strings.Contains(strings.ReplaceAll(rule.CSS, " ", ""), `[data-row="true"][data-fill-narrow="true"]{flex-direction:column`)
+	}
+	if !column {
+		t.Error("got no narrow column for a fill-narrow row, want flex-direction column below BelowMD")
+	}
+	if globals := css.RenderGlobalCSS(ds.Globals()); !strings.Contains(globals, `[data-row="true"][data-fill-narrow="true"] > *`) {
+		t.Error("got no global child rule, want the fill-narrow children to take the full width")
+	}
+}

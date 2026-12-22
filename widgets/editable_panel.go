@@ -46,7 +46,7 @@ var (
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0"))
 	}}
 	editableError = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("margin: 0; color: var(--fw-red); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold)"))
+		return css.Style(css.Decls("margin: 0; color: var(--fw-signal); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold)"))
 	}}
 )
 

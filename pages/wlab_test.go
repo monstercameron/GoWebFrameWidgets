@@ -14,6 +14,7 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph"
 )
 
 // optsTypes maps each widget lab to the options it documents.
@@ -24,15 +25,19 @@ var optsTypes = map[string]any{
 	"expressioneditor": widgets.ExpressionEditorOpts{},
 	"filterbar":        widgets.FilterBarOpts{},
 	"icon":             widgets.IconOpts{},
+	"glyph":            glyph.Opts{},
 	"imagegallery":     widgets.ImageGalleryOpts{},
+	"lightbox":         widgets.LightboxOpts{},
 	"matrixtable":      widgets.MatrixTableOpts{},
 	"datagrid":         widgets.DataGridOpts[gridLabRecord]{},
 	"nodeeditor":       widgets.NodeEditorOpts{},
 	"periodpicker":     widgets.PeriodPickerOpts{},
 	"recordrow":        widgets.RecordRowOpts{},
+	"recordlist":       widgets.RecordListOpts[string]{},
 	"reviewqueue":      widgets.ReviewQueueOpts{},
 	"rulebuilder":      widgets.RuleBuilderOpts{},
 	"statuspipeline":   widgets.StatusPipelineOpts{},
+	"flowsteps":        widgets.FlowStepsOpts{},
 	"transferlist":     widgets.TransferListOpts{},
 	"treeselect":       widgets.TreeSelectOpts{},
 	"board":            widgets.BoardOpts[string]{},
@@ -47,15 +52,15 @@ var optsTypes = map[string]any{
 	"command": widgets.CommandOpts{}, "menu": widgets.MenuOpts{}, "contextmenu": widgets.ContextMenuOpts{}, "menubar": widgets.MenubarOpts{},
 	"toolbar": widgets.ToolbarOpts{}, "tabs": widgets.TabsOpts{}, "breadcrumbs": widgets.BreadcrumbsOpts{}, "pagination": widgets.PaginationOpts{},
 	"stepper": widgets.StepperOpts{}, "tree": widgets.TreeOpts{}, "form": widgets.FormOpts[gaugeFormRecord]{}, "calendar": widgets.CalendarOpts{},
-	"taginput": widgets.TagInputOpts{}, "toaster": widgets.ToasterOpts{}, "alert": widgets.AlertOpts{}, "spinner": widgets.SpinnerOpts{},
+	"taginput": widgets.TagInputOpts{}, "toaster": widgets.ToasterOpts{}, "spotlight": widgets.SpotlightOpts{}, "alert": widgets.AlertOpts{}, "spinner": widgets.SpinnerOpts{},
 	"skeleton": widgets.SkeletonOpts{}, "emptystate": widgets.EmptyOpts{}, "badge": widgets.BadgeOpts{}, "avatar": widgets.AvatarOpts{},
 	"table": widgets.TableOpts[reading]{}, "stat": widgets.StatOpts{}, "descriptions": widgets.DescriptionsOpts{}, "timeline": widgets.TimelineOpts{},
 	"panel": widgets.PanelOpts{}, "splitpane": widgets.SplitOpts{}, "accordion": widgets.AccordionOpts{},
-	"datatable": widgets.DataTableOpts[reading]{}, "list": widgets.ListOpts{}, "virtuallist": widgets.VirtualListOpts{}, "card": widgets.CardOpts{}, "featuregrid": widgets.FeatureGridOpts{},
+	"datatable": widgets.DataTableOpts[reading]{}, "list": widgets.ListOpts{}, "showmore": widgets.ShowMoreOpts[string]{}, "virtuallist": widgets.VirtualListOpts{}, "card": widgets.CardOpts{}, "featuregrid": widgets.FeatureGridOpts{},
 	"callout": widgets.CalloutOpts{}, "banner": widgets.BannerOpts{}, "statgrid": widgets.StatGridOpts{}, "indexlist": widgets.IndexListOpts{}, "carousel": widgets.CarouselOpts{},
 	"hovercard": widgets.HoverCardOpts{}, "filedrop": widgets.FileDropOpts{}, "daterange": widgets.DateRangePickerOpts{}, "modetoggle": widgets.ModeToggleOpts{},
-	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "navbar": widgets.NavBarOpts{},
-	"navrail": widgets.NavRailOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
+	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "video": widgets.VideoOpts{}, "embed": widgets.EmbedOpts{}, "navbar": widgets.NavBarOpts{}, "languageswitch": widgets.LanguageSwitchOpts{}, "skiplink": widgets.SkipLinkOpts{}, "backtotop": widgets.BackToTopOpts{}, "sectionnav": widgets.SectionNavOpts{},
+	"navrail": widgets.NavRailOpts{}, "bottombar": widgets.BottomBarOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
 	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "grid": widgets.GridOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
 }
 

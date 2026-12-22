@@ -920,7 +920,7 @@ async function layouts(page) {
       const modes = new Set()
       for (let i = 0; i < 3; i++) {
         await page.locator("#mode-toggle").click()
-        const theme = await page.locator("[data-shell]").getAttribute("data-theme")
+        const theme = await page.locator("[data-page]").getAttribute("data-theme")
         modes.add(theme)
         for (const width of [320, 375, 768, 1280, 1920]) {
           await page.setViewportSize({ width, height: 900 })
@@ -949,10 +949,10 @@ async function touchExamples() {
     await open(page, path)
     await page.locator("header").getByText("AR", {exact: true}).tap()
     await page.waitForFunction(() => document.documentElement.dir === "rtl")
-    for (let i = 0; i < 3 && await $("[data-shell]").getAttribute("data-theme") !== "contrast"; i++) {
+    for (let i = 0; i < 3 && await $("[data-page]").getAttribute("data-theme") !== "contrast"; i++) {
       await $("#mode-toggle").tap()
     }
-    assert.equal(await $("[data-shell]").getAttribute("data-theme"), "contrast")
+    assert.equal(await $("[data-page]").getAttribute("data-theme"), "contrast")
     if (path === "/controls") {
       await inlineControls(page, true)
       const masked = $("#lab-maskedinput")
@@ -1052,11 +1052,16 @@ async function touchExamples() {
       assert.match(await log.innerText(), /OnAction\(transport, retry\)/)
       await $("#param-popover-customTrigger").tap()
       const pop = $("#demo-popover")
-      await pop.press("Enter")
-      assert.equal(await pop.getAttribute("aria-expanded"), "true")
-      const box = await $("#" + await pop.getAttribute("aria-controls")).boundingBox()
-      assert.ok(box && box.x >= -1 && box.x + box.width <= 376)
-      await page.keyboard.press("Escape")
+      // A second opening takes a different path from the first, so check both.
+      for (let i = 0; i < 2; i++) {
+        await pop.press("Enter")
+        assert.equal(await pop.getAttribute("aria-expanded"), "true")
+        const id = "#" + await pop.getAttribute("aria-controls")
+        const box = await $(id).boundingBox()
+        assert.ok(box && box.x >= -1 && box.x + box.width <= 376, `popover opening ${i + 1} is at ${JSON.stringify(box)}`)
+        await page.keyboard.press("Escape")
+        await $(id).waitFor({ state: "detached" })
+      }
       assert.ok(await pop.evaluate(el => el === document.activeElement))
       await $("#param-hovercard-triggerMode").getByText("press", {exact:true}).tap()
       const hover = $("#demo-hovercard")
@@ -1128,6 +1133,8 @@ async function touchExamples() {
       await page.keyboard.press("Escape")
       await $("#demo-treeselect-panel").waitFor({state:"hidden"})
     } else {
+      const swatches = await $("#demo-sharebar li [data-series], #demo-sharebar li [aria-hidden='true'] > *").evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return Math.min(r.width, r.height) }))
+      assert.ok(swatches.length >= 4 && swatches.every(size => size >= 4), `the ShareBar legend swatches are ${swatches}`)
       for (const id of ["bar", "pie", "combo", "waterfall", "sankey"]) {
         const plot = $("#demo-" + id + "-plot")
         const events = $("#clear-" + id).locator("xpath=../..").locator("pre")
@@ -1181,7 +1188,7 @@ async function accessibility() {
       await wizard.locator('tbody input[aria-invalid="true"]').waitFor()
       const themes = new Set()
       for (let i = 0; i < 3; i++) {
-        const theme = await page.locator("[data-shell]").getAttribute("data-theme")
+        const theme = await page.locator("[data-page]").getAttribute("data-theme")
         themes.add(theme)
         await checkAccessibility(page, "Import review " + theme, "#demo-importwizard")
         await page.locator("#mode-toggle").click()
@@ -1194,8 +1201,39 @@ async function accessibility() {
   await page.close()
 }
 
+// Without scripts only the server's answer shows, which is the first paint.
+async function firstPaint() {
+  for (const mode of ["dark", "contrast", "light"]) {
+    const context = await browser.newContext({ baseURL, javaScriptEnabled: false, colorScheme: mode === "light" ? "dark" : "light" })
+    await context.addCookies([{ name: "gwfw-mode", value: mode, url: baseURL }])
+    const page = await context.newPage()
+    const response = await page.goto("/controls")
+    assert.match(response.headers().vary, /Cookie/i)
+    const root = page.locator("[data-page]")
+    assert.equal(await root.getAttribute("data-theme"), mode)
+    const paint = locator => locator.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).colorScheme])
+    const [canvas, own] = [await paint(page.locator("html")), await paint(root)]
+    assert.deepEqual(canvas, own, "the canvas does not match the " + mode + " page")
+    assert.equal(own[1], mode === "light" ? "light" : "dark")
+    await context.close()
+  }
+  const context = await browser.newContext({ baseURL })
+  const page = await context.newPage()
+  await open(page, "/controls")
+  for (let i = 0; i < 3; i++) {
+    await page.locator("#mode-toggle").click()
+    const chosen = await page.locator("[data-page]").getAttribute("data-theme")
+    const cookie = (await context.cookies()).find(c => c.name === "gwfw-mode")
+    assert.equal(cookie?.value, chosen)
+    assert.equal(cookie.sameSite, "Lax")
+  }
+  await context.close()
+  console.log("First paint passed")
+}
+
 try {
   await ready()
+  await firstPaint()
   const page = await browser.newPage({ baseURL, reducedMotion: "reduce" })
   page.setDefaultTimeout(15000)
   page.on("pageerror", error => errors.push(error.message))

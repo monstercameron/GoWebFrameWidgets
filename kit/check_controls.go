@@ -28,21 +28,24 @@ func (o ButtonOpts) problems() []string {
 			p = append(p, "IconOnly is set but Icon is empty and there is no Leading, so the button is blank")
 		}
 		if !o.Badge.Zero() {
-			p = append(p, "Badge is not drawn on an IconOnly button")
+			p = append(p, "Badge is not drawn on an IconOnly button; remove Badge or IconOnly")
 		}
 		if !o.ConfirmLabel.Zero() {
-			p = append(p, "ConfirmLabel cannot show on an IconOnly button, so the first click seems to do nothing")
+			p = append(p, "ConfirmLabel cannot show on an IconOnly button, so the first click seems to do nothing; remove ConfirmLabel or IconOnly")
 		}
 	}
-	if o.Href != "" {
+	if o.Href != "" && o.HrefFn != nil {
+		p = append(p, "Href and HrefFn are both set, so HrefFn wins; clear Href")
+	}
+	if o.Href != "" || o.HrefFn != nil {
 		if o.Pressed != nil {
-			p = append(p, "a link cannot be a toggle; remove Href or Pressed")
+			p = append(p, "a link cannot be a toggle; remove Href, HrefFn or Pressed")
 		}
 		if o.Type == TypeSubmit || o.Type == TypeReset {
-			p = append(p, "Type is ignored because Href makes this a link")
+			p = append(p, "Type is ignored because Href or HrefFn makes this a link")
 		}
 	} else if o.Target != "" {
-		p = append(p, "Target does nothing without Href")
+		p = append(p, "Target does nothing without Href or HrefFn")
 	}
 	if o.LongPress > 0 && o.OnLongPress == nil {
 		p = append(p, "LongPress is set but OnLongPress is nil")
@@ -94,7 +97,7 @@ func (o RadioGroupOpts) problems() []string {
 		p = append(p, "CardColumns is negative")
 	}
 	if o.OptionsFn != nil && len(o.Options) > 0 {
-		p = append(p, "OptionsFn replaces Options; set only one")
+		p = append(p, "OptionsFn replaces Options; remove Options or OptionsFn")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -105,7 +108,7 @@ func (o SegmentedOpts) problems() []string {
 		p = append(p, optionProblems(o.Options)...)
 		p = append(p, strayValue(o.Value, o.Options)...)
 	} else if len(o.Options) > 0 {
-		p = append(p, "OptionsFn replaces Options, so set only one of them")
+		p = append(p, "OptionsFn replaces Options; remove Options or OptionsFn")
 	}
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by Segmented; put the text beside it")
@@ -120,7 +123,7 @@ func (o SelectOpts) problems() []string {
 		p = append(p, strayValue(o.Value, o.Options)...)
 	}
 	if o.OptionsFn != nil && (len(o.Options) > 0 || o.Searchable) {
-		p = append(p, "OptionsFn replaces Options and does not work with Searchable, so set only one of them")
+		p = append(p, "OptionsFn replaces Options and does not work with Searchable; remove OptionsFn, or remove Options and Searchable")
 	}
 	if o.OptionsFn == nil && !o.Clearable && !o.Searchable && o.Placeholder.Zero() && o.Value != nil && o.Value.Peek() == "" && len(o.Options) > 0 && !hasValue(o.Options, "") {
 		p = append(p, "Value is empty and there is no Placeholder, so the browser shows the first option while Value stays empty")
@@ -138,13 +141,16 @@ func (o TextFieldOpts) problems() []string {
 		p = append(p, "Rows is negative, so the default height is used")
 	}
 	if o.MaxLength > 0 && o.MinLength > o.MaxLength {
-		p = append(p, "MinLength is greater than MaxLength, so no text is valid")
+		p = append(p, "MinLength is greater than MaxLength, so no text is valid; raise MaxLength or lower MinLength")
 	}
 	if o.Revealable && (o.Kind != KindPassword || o.Multiline) {
-		p = append(p, "Revealable works only on a single-line KindPassword field")
+		p = append(p, "Revealable works only on a single-line KindPassword field; set Kind to KindPassword and clear Multiline, or remove Revealable")
 	}
 	if o.Clearable && o.Multiline {
 		p = append(p, "Clearable is ignored on a Multiline field")
+	}
+	if o.TabIndents && !o.Multiline {
+		p = append(p, "TabIndents works only on a Multiline field, so Tab moves focus as usual here; set Multiline or remove TabIndents")
 	}
 	if o.Clearable && o.Revealable && o.Kind == KindPassword {
 		p = append(p, "Clearable is ignored on a Revealable field")
@@ -188,7 +194,7 @@ func (o DateFieldOpts) problems() []string {
 	// A time range may run past midnight. Local datetime bounds can
 	// have different precision even when they name the same instant.
 	if kind != DateClock && o.Min != "" && o.Max != "" && !dateInRange(kind, o.Min, "", o.Max) && dateFits(kind, o.Min) && dateFits(kind, o.Max) {
-		p = append(p, "Min is after Max, so no value is valid")
+		p = append(p, "Min is after Max, so no value is valid; set Min earlier or Max later")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -251,7 +257,7 @@ func (o NumberFieldOpts) problems() []string {
 	case o.Min != nil && !finiteNumber(*o.Min), o.Max != nil && !finiteNumber(*o.Max):
 		p = append(p, "Min and Max must be finite")
 	case o.Min != nil && o.Max != nil && *o.Min > *o.Max:
-		p = append(p, "Min is greater than Max, so no value is valid")
+		p = append(p, "Min is greater than Max, so no value is valid; lower Min or raise Max")
 	case o.RawValue == nil && o.Value != nil:
 		p = append(p, outside("Value", o.Value.Peek(), o.Min, o.Max)...)
 	}
@@ -354,6 +360,9 @@ func (o MeterOpts) problems() []string {
 	if o.Optimum != nil {
 		p = append(p, outside("Optimum", *o.Optimum, &low, &high)...)
 	}
+	if o.Target != nil && o.TargetText.Zero() {
+		p = append(p, "Target draws a tick that only a sighted reader sees; set TargetText to say what it marks")
+	}
 	if o.Value == nil {
 		return append(p, "Value is nil; pass a getter")
 	}
@@ -436,7 +445,7 @@ func (o RangeSliderOpts) problems() []string {
 		p = append(p, outside("High", o.High.Peek(), &low, &high)...)
 	}
 	if o.Low != nil && o.High != nil && o.Low.Peek() > o.High.Peek() {
-		p = append(p, "Low is greater than High, so the thumbs start crossed")
+		p = append(p, "Low is greater than High, so the thumbs start crossed; lower Low or raise High")
 	}
 	if o.Step < 0 {
 		p = append(p, "Step is negative, so 1 is used")
@@ -584,13 +593,13 @@ func (o CheckboxGroupOpts) problems() []string {
 		p = append(p, "Min and Max cannot be negative")
 	}
 	if o.Max > 0 && o.Min > o.Max {
-		p = append(p, "Min is greater than Max")
+		p = append(p, "Min is greater than Max; lower Min or raise Max")
 	}
 	if o.Max > 0 && o.Values != nil && len(o.Values.Peek()) > o.Max {
-		p = append(p, "Values has more than Max selections")
+		p = append(p, "Values has more than Max selections; remove some values or raise Max")
 	}
 	if o.OptionsFn != nil && len(o.Options) > 0 {
-		p = append(p, "OptionsFn replaces Options; set only one")
+		p = append(p, "OptionsFn replaces Options; remove Options or OptionsFn")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -619,10 +628,13 @@ func (o ChipOpts) problems() []string {
 func (o LinkOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
 	switch {
+	case o.Href != "" && o.HrefFn != nil:
+		p = append(p, "Href and HrefFn are both set, so HrefFn wins; clear Href")
+	case o.HrefFn != nil:
 	case o.Href == "":
 		p = append(p, "Href is empty, so this is plain text and not a link")
 	case !o.External && o.Target == "" && o.Download == "" && strings.Contains(o.Href, "://"):
-		p = append(p, "Href is a full URL but External is off, so it opens in this tab with no hint")
+		p = append(p, "Href is a full URL but External is off, so it opens in this tab with no hint; set External for a new tab, or Target: kit.LinkSelf to keep it in this tab")
 	case o.External && (o.Target == "" || o.Target == LinkBlank) && o.Download == "" && !strings.Contains(o.Href, "://"):
 		p = append(p, "External is set but Href is a path in this app, which opens in a new tab and loses its state")
 	}
@@ -647,4 +659,34 @@ func (o KbdOpts) problems() []string {
 		p = append(p, "Keys has a space; separate the keys of a combination with +, as in Ctrl+K")
 	}
 	return p
+}
+
+func (o ImageOpts) problems() []string {
+	p := o.Common.Problems()
+	if o.Src == "" {
+		p = append(p, "Src is empty, so there is no picture to show")
+	}
+	if o.Decorative && !o.Alt.Zero() {
+		p = append(p, "Alt is ignored with Decorative")
+	}
+	if !o.Decorative && o.Alt.Zero() {
+		p = append(p, "Alt is empty; set Alt, or Decorative when the picture carries no meaning")
+	}
+	if o.Width <= 0 || o.Height <= 0 {
+		p = append(p, "Width and Height must both be the picture's pixel size, or its box is not reserved and the page shifts as it loads")
+	}
+	if o.DarkSrc == "" && o.DarkNarrowSrc != "" {
+		p = append(p, "DarkNarrowSrc is ignored without DarkSrc")
+	}
+	if len(o.Widths) == 0 && o.Sizes != "" {
+		p = append(p, "Sizes is ignored without Widths")
+	}
+	p = append(p, unknown("Aspect", o.Aspect, "", ImageAspectSquare, ImageAspect4x3, ImageAspect3x2, ImageAspect16x9, ImageAspect16x10)...)
+	p = append(p, unknown("Fit", o.Fit, "", ImageFitCover, ImageFitContain)...)
+	p = append(p, unknown("Position", o.Position, "", ImagePositionCenter, ImagePositionTop)...)
+	return p
+}
+
+func (o CurrencyFieldOpts) problems() []string {
+	return unknown("InputMode", strings.ToLower(o.InputMode), "", "none", "text", "decimal", "numeric", "tel", "search", "email", "url")
 }

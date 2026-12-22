@@ -7,6 +7,7 @@ package widgets
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 
@@ -54,6 +55,9 @@ func (o SurfaceOpts) problems() []string {
 	}
 	if o.TriggerLabel.Zero() && o.Open == nil {
 		p = append(p, "nothing can open it; set TriggerLabel or Open")
+	}
+	if o.InitialFocus != nil && o.InitialFocusActionID != "" {
+		p = append(p, "InitialFocus and InitialFocusActionID are both set; InitialFocus wins")
 	}
 	if o.KeepOnEscape && !o.Dismissible && len(o.Actions) == 0 && !o.CloseOnOutside {
 		p = append(p, "there is no way to close it; set Dismissible or an Actions button")
@@ -133,6 +137,42 @@ func (o BreadcrumbsOpts) problems() []string {
 		}
 	}
 	return p
+}
+
+// problems lists the options of a NavBar that compile but cannot work.
+func (o NavBarOpts) problems() []string {
+	var p []string
+	if o.Brand.Zero() && o.BrandLabel.Zero() {
+		p = append(p, "has no Brand")
+	}
+	if brand, ok := o.Brand.Literal(); ok {
+		if label, ok := o.BrandLabel.Literal(); ok && !strings.Contains(label, brand) {
+			p = append(p, "BrandLabel "+strconv.Quote(label)+" does not contain the visible Brand "+strconv.Quote(brand)+"; the spoken name must include what is seen")
+		}
+	}
+	var ids []string
+	for i, l := range o.Links {
+		if l.ID != "" {
+			ids = append(ids, l.ID)
+		}
+		if l.Label.Zero() {
+			p = append(p, "Links["+strconv.Itoa(i)+"] has no Label")
+		}
+		if l.Href == "" && l.OnClick == nil {
+			p = append(p, "Links["+strconv.Itoa(i)+"] has no Href or OnClick")
+		}
+		p = append(p, unknownValue("Links["+strconv.Itoa(i)+"].Show", l.Show, NavShowAlways, NavShowNarrow, NavShowWide)...)
+	}
+	p = append(p, unknownValue("NarrowMode", o.NarrowMode, NarrowScroll, NarrowWrap, NarrowDisclosure)...)
+	p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)
+	p = append(p, unknownValue("CurrentMark", o.CurrentMark, NavMarkBar, NavMarkUnderline, NavMarkNone)...)
+	if o.ScrollSpy && !hasSectionLink(o.Links) {
+		p = append(p, "ScrollSpy has no link to a #fragment on this page, so no section can be current; set Href to a fragment such as /#work")
+	}
+	if o.LinkGap != nil {
+		p = append(p, unknownValue("LinkGap", *o.LinkGap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)...)
+	}
+	return append(p, duplicated("NavLink", ids)...)
 }
 
 func (o PaginationOpts) problems() []string {
@@ -282,6 +322,9 @@ func (o CalendarOpts) problems() []string {
 		eventIDs = append(eventIDs, event.ID)
 	}
 	p = append(p, duplicated("CalendarEvent", eventIDs)...)
+	if o.WeekContent == nil && !o.WeekLabel.Zero() {
+		p = append(p, "WeekLabel is set but WeekContent is nil, so there is no week column")
+	}
 	if o.View != nil && o.View.Peek() > CalendarAgenda {
 		p = append(p, "View is not CalendarGrid or CalendarAgenda")
 	}
@@ -355,6 +398,7 @@ func (o FormOpts[T]) problems() []string {
 
 func (o ListOpts) problems() []string {
 	p := unknownValue("Selection", o.Selection, SelectNone, SelectSingle, SelectMultiple)
+	p = append(p, capProblems(o.Limit, o.Open != nil)...)
 	interactive := o.Selection != SelectNone || o.OnActivate != nil
 	if interactive {
 		p = append(p, named(o.Label, o.AriaLabel)...)
@@ -427,7 +471,7 @@ func (o NavRailOpts) problems() []string {
 			if it.Label.Zero() {
 				p = append(p, at+" has no Label")
 			}
-			if o.Collapsible && it.Icon == "" && o.CollapsedLabelMode != CollapsedLabelFallback && o.CollapsedLabelMode != CollapsedLabelCompact {
+			if o.Collapsible && it.Icon == "" && it.Leading == nil && o.CollapsedLabelMode != CollapsedLabelFallback && o.CollapsedLabelMode != CollapsedLabelCompact {
 				p = append(p, at+" needs a supported CollapsedLabelMode for its iconless fallback")
 			}
 		}
@@ -499,6 +543,26 @@ func (o DataTableOpts[T]) problems() []string {
 		if n < 1 {
 			p = append(p, "PageSizes holds a size below 1")
 		}
+	}
+	return p
+}
+
+// problems reports options that cannot work as written.
+func (o LanguageSwitchOpts) problems(current string) []string {
+	var p []string
+	if len(o.Locales) < 2 {
+		p = append(p, "Locales has "+strconv.Itoa(len(o.Locales))+" entries; a switch needs at least two to choose from")
+	}
+	seen, reported := map[string]bool{}, map[string]bool{}
+	for _, l := range o.Locales {
+		if seen[l] && !reported[l] {
+			p = append(p, "Locales lists "+strconv.Quote(l)+" more than once")
+			reported[l] = true
+		}
+		seen[l] = true
+	}
+	if !slices.Contains(o.Locales, current) {
+		p = append(p, "the current locale "+strconv.Quote(current)+" is not in Locales, so its choice cannot be marked")
 	}
 	return p
 }

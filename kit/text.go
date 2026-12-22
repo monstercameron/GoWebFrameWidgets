@@ -43,6 +43,16 @@ func Fn(get rx.Getter[string]) Text { return Text{fn: get} }
 // Zero reports whether the text is unset.
 func (t Text) Zero() bool { return t.key == "" && t.lit == "" && t.fn == nil }
 
+// Literal returns the string of a literal text. It reports false for a
+// catalogue key, a computed text and an unset one, so a caller can compare
+// only what it can know.
+func (t Text) Literal() (string, bool) {
+	if t.key != "" || t.fn != nil || t.lit == "" {
+		return "", false
+	}
+	return t.lit, true
+}
+
 // Getter returns a reactive string that follows the active locale.
 func (t Text) Getter(ctx context.Context) rx.Getter[string] {
 	if t.fn != nil {

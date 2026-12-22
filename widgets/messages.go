@@ -14,7 +14,9 @@ func CatalogEN() map[string]string {
 	out := baseEN()
 	maps.Copy(out, siteEN())
 	maps.Copy(out, calendarMessages("en"))
+	maps.Copy(out, showMoreMessages("en"))
 	maps.Copy(out, avatarGroupMessages("en"))
+	maps.Copy(out, languageMessages("en"))
 	mergeComponentMessages(out, "en")
 	return out
 }
@@ -26,7 +28,9 @@ func Catalog(locale string) map[string]string {
 	out := base(locale)
 	maps.Copy(out, site(locale))
 	maps.Copy(out, calendarMessages(locale))
+	maps.Copy(out, showMoreMessages(locale))
 	maps.Copy(out, avatarGroupMessages(locale))
+	maps.Copy(out, languageMessages(locale))
 	mergeComponentMessages(out, locale)
 	return out
 }
@@ -38,9 +42,11 @@ func mergeComponentMessages(out map[string]string, locale string) {
 	maps.Copy(out, TokenFieldCatalog(locale))
 	maps.Copy(out, EditablePanelCatalog(locale))
 	maps.Copy(out, NodeEditorCatalog(locale))
+	maps.Copy(out, FlowStepsCatalog(locale))
 	maps.Copy(out, ImportWizardCatalog(locale))
 	maps.Copy(out, RepeaterCatalog(locale))
 	maps.Copy(out, ImageGalleryCatalog(locale))
+	maps.Copy(out, LightboxCatalog(locale))
 	maps.Copy(out, FilterBarCatalog(locale))
 	maps.Copy(out, RecordRowCatalog(locale))
 	maps.Copy(out, RuleBuilderCatalog(locale))
@@ -48,6 +54,8 @@ func mergeComponentMessages(out map[string]string, locale string) {
 	maps.Copy(out, BoardCatalog(locale))
 	maps.Copy(out, ReviewQueueCatalog(locale))
 	maps.Copy(out, ConversationCatalog(locale))
+	maps.Copy(out, VideoCatalog(locale))
+	maps.Copy(out, EmbedCatalog(locale))
 }
 
 // base is the strings of the first widgets.
@@ -56,6 +64,7 @@ func base(locale string) map[string]string {
 	case "es":
 		return map[string]string{
 			"wg.close":         "Cerrar",
+			"wg.backtotop":     "Volver arriba",
 			"wg.dismiss":       "Descartar",
 			"wg.pipeline":      "Estado de las etapas",
 			"wg.loading":       "Cargando",
@@ -123,6 +132,7 @@ func base(locale string) map[string]string {
 	case "ar":
 		return map[string]string{
 			"wg.close":         "إغلاق",
+			"wg.backtotop":     "العودة إلى الأعلى",
 			"wg.dismiss":       "تجاهل",
 			"wg.pipeline":      "حالة المراحل",
 			"wg.loading":       "جارٍ التحميل",
@@ -196,6 +206,7 @@ func base(locale string) map[string]string {
 func baseEN() map[string]string {
 	return map[string]string{
 		"wg.close":         "Close",
+		"wg.backtotop":     "Back to top",
 		"wg.dismiss":       "Dismiss",
 		"wg.pipeline":      "Stage status",
 		"wg.loading":       "Loading",
@@ -271,6 +282,7 @@ func site(locale string) map[string]string {
 			"wg.banner.reopen": "Volver a abrir el anuncio",
 			"wg.carousel":      "carrusel",
 			"wg.code":          "Código",
+			"wg.code.marked":   "Línea marcada",
 			"wg.copy":          "Copiar",
 			"wg.copied":        "Copiado",
 			"wg.copied.note":   "Copiado al portapapeles.",
@@ -292,11 +304,18 @@ func site(locale string) map[string]string {
 			"wg.mode.contrast": "Contraste",
 			"wg.mode.system":   "Sistema",
 			"wg.mode.switch":   "Cambiar al tema {mode}",
+
+			"wg.mode.light.inline":    "claro",
+			"wg.mode.dark.inline":     "oscuro",
+			"wg.mode.contrast.inline": "de contraste",
+			"wg.mode.system.inline":   "del sistema",
+
 			"wg.nav.collapse":  "Contraer la navegación",
 			"wg.nav.expand":    "Expandir la navegación",
 			"wg.nav.primary":   "Principal",
 			"wg.nav.menu":      "Menú",
 			"wg.nav.side":      "Navegación lateral",
+			"wg.nav.bottom":    "Navegación inferior",
 			"wg.newtab":        "(se abre en una pestaña nueva)",
 			"wg.nextslide":     "Diapositiva siguiente",
 			"wg.prevslide":     "Diapositiva anterior",
@@ -321,6 +340,7 @@ func site(locale string) map[string]string {
 			"wg.banner.reopen": "إعادة فتح الإعلان",
 			"wg.carousel":      "عرض شرائح",
 			"wg.code":          "الشيفرة",
+			"wg.code.marked":   "سطر مميّز",
 			"wg.copy":          "نسخ",
 			"wg.copied":        "تم النسخ",
 			"wg.copied.note":   "تم النسخ إلى الحافظة.",
@@ -342,11 +362,18 @@ func site(locale string) map[string]string {
 			"wg.mode.contrast": "تباين عالٍ",
 			"wg.mode.system":   "إعداد النظام",
 			"wg.mode.switch":   "التبديل إلى السمة: {mode}",
+
+			"wg.mode.light.inline":    "فاتح",
+			"wg.mode.dark.inline":     "داكن",
+			"wg.mode.contrast.inline": "تباين عالٍ",
+			"wg.mode.system.inline":   "إعداد النظام",
+
 			"wg.nav.collapse":  "طي التنقل",
 			"wg.nav.expand":    "توسيع التنقل",
 			"wg.nav.primary":   "الرئيسي",
 			"wg.nav.menu":      "القائمة",
 			"wg.nav.side":      "التنقل الجانبي",
+			"wg.nav.bottom":    "التنقل السفلي",
 			"wg.newtab":        "(يفتح في علامة تبويب جديدة)",
 			"wg.nextslide":     "الشريحة التالية",
 			"wg.prevslide":     "الشريحة السابقة",
@@ -376,6 +403,7 @@ func siteEN() map[string]string {
 		"wg.banner.reopen": "Reopen announcement",
 		"wg.carousel":      "carousel",
 		"wg.code":          "Code",
+		"wg.code.marked":   "Marked line",
 		"wg.copy":          "Copy",
 		"wg.copied":        "Copied",
 		"wg.copied.note":   "Copied to the clipboard.",
@@ -397,11 +425,18 @@ func siteEN() map[string]string {
 		"wg.mode.contrast": "Contrast",
 		"wg.mode.system":   "System",
 		"wg.mode.switch":   "Switch to the {mode} theme",
+
+		"wg.mode.light.inline":    "light",
+		"wg.mode.dark.inline":     "dark",
+		"wg.mode.contrast.inline": "contrast",
+		"wg.mode.system.inline":   "system",
+
 		"wg.nav.collapse":  "Collapse the navigation",
 		"wg.nav.expand":    "Expand the navigation",
 		"wg.nav.primary":   "Primary",
 		"wg.nav.menu":      "Menu",
 		"wg.nav.side":      "Side navigation",
+		"wg.nav.bottom":    "Bottom navigation",
 		"wg.newtab":        "(opens in a new tab)",
 		"wg.nextslide":     "Next slide",
 		"wg.prevslide":     "Previous slide",

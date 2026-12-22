@@ -71,22 +71,12 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 		hidden := f.hidden.Get(t)
 		return it.drawable && (i >= len(hidden) || !hidden[i])
 	}
-	palette := seriesAttr(i)
-	if it.stable {
-		palette = keyedSeriesAttr(i, it.key)
-	}
-	if it.hasLineStyle && it.lineStyle.Palette >= 1 && it.lineStyle.Palette <= 8 {
-		palette = at("data-s", strconv.Itoa(it.lineStyle.Palette))
-	}
-	if it.hasMarkerStyle && it.markerStyle.Palette >= 1 && it.markerStyle.Palette <= 8 {
-		palette = at("data-s", strconv.Itoa(it.markerStyle.Palette))
-	}
-	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), palette, at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
+	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), seriesAttr(it.slot), at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
 		h.BindAttr("data-off", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
 		feedback.Change(f.sp.c, visible, "fade")}
 	if f.sp.boxy {
 		sw = append(sw, h.SVGRect(chSolid.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14")),
-			h.SVGRect(chHatch.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, paletteSlot(i, it.key))+")")))
+			h.SVGRect(chHatch.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, it.slot)+")")))
 	} else {
 		line := []h.Item{at("x1", "0"), at("y1", "8"), at("x2", "16"), at("y2", "8")}
 		if it.hasLineStyle {

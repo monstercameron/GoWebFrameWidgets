@@ -68,9 +68,11 @@ func (b *barChart) build(e *env) *model {
 	}
 	fv := b.format
 	visible := make([]int, 0, len(data))
+	keys, pins := valueKeys(data)
+	slots := e.seriesSlots(keys, pins)
 	for i, s := range data {
 		drawable := slices.ContainsFunc(s.Values, finite)
-		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), key: seriesIdentity(s.Key, e.name(s.Name, i), i), stable: s.Key != "", drawable: drawable})
+		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), key: seriesIdentity(s.Key, e.name(s.Name, i), i), stable: s.Key != "", drawable: drawable, slot: slots[i]})
 		if drawable && !e.hiddenAt(i) {
 			visible = append(visible, i)
 		}
@@ -283,7 +285,8 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 	neg := make([]float64, n)
 	for k, i := range visible {
 		name := m.legend[i].name
-		g := []h.Item{chSeries.Sheet(), keyedSeriesAttr(i, data[i].Key)}
+		slot := m.legend[i].slot
+		g := []h.Item{chSeries.Sheet(), seriesAttr(slot)}
 		for j := 0; j < n; j++ {
 			v := val(i, j)
 			v0, v1 := 0.0, v
@@ -308,7 +311,7 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 			selected := e.selectedKey(key)
 			g = append(g, h.G(at("data-datum", key),
 				h.SVGRect(chSolid.Sheet(), at("data-selected", strconv.FormatBool(selected)), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0))),
-				h.SVGRect(chHatch.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, paletteSlot(j, key))+")"))))
+				h.SVGRect(chHatch.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, slot)+")"))))
 			ax, ay := x+w/2, y
 			if b.horizontal {
 				ax, ay = x+w, y+hh/2

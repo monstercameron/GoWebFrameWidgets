@@ -115,9 +115,10 @@ rules, Barlow type, ruled sections and square shoulders.
 - **One accent.** Cobalt (`--fw-blue`, `--fw-cyan-hi`, `--fw-focus`) marks what
   is interactive, selected or focused. Do not introduce a second accent. An
   application may swap it for another through `ds.Config` (section 5).
-- **Signal red is rare.** `--fw-red` is for destructive actions, errors, the
-  slider and the current-page mark in the top bar. Never use it for decoration
-  or emphasis.
+- **Signal red is rare.** `--fw-signal` is for destructive actions, errors, the
+  slider and the current-page mark in the top bar. It is red by default, and
+  `--fw-red` is the palette colour behind it. Never use it for decoration or
+  emphasis. Chart series take the palette (`--fw-red`), not the role.
 - **Status colours mean status.** Emerald (success), amber (warning) and rose
   (error) appear only on status, always with a word or an icon too: colour is
   never the only signal. Use the `*-tint` tokens for status backgrounds.
@@ -249,12 +250,28 @@ icon-only button takes its label as its accessible name.
 - **Configuring the design.** `ds.Config` tunes the tokens for one application
   without editing the tables: `Accent` and `Signal` (a light and dark `Pair`, or
   a preset from `ds.Accents` and `ds.Signals`), `Corners`, `Density`, `Fonts`
-  (or `ds.SystemFonts`), and `Tokens` for any other token by name. Pass
+  (or `ds.SystemFonts`), `Breakpoints` (process-wide, applied by `Globals`;
+  see `ds.Breakpoints`), and `Tokens` for any other stock token by name.
+  `Extra` declares an application's own tokens: a name starts with `--` and not
+  `--fw-`, and each is emitted in every mode like a stock token, read with
+  `ValueIn`. A bad or repeated name panics at start-up. Extra tokens are not in
+  `Configurable` or `Overrides`, which describe the stock tokens, so the theme
+  lab does not list them. Pass
   `Config.Globals()` to `app.WithGlobalCSS`; `ds.Globals()` is the stock
   `Config{}`. The contrast mode keeps its own colours. The alternatives live in
   `ds/tables.go` (`cornerTable`, `densityTable`, `accentTable`, `signalTable`),
   so a preset is a table row, never a literal elsewhere. A new preset must pass
   WCAG AA in light and dark ([section 9](#9-accessibility)).
+- **Roles, not palette.** Components use role tokens: `--fw-signal` for danger,
+  brand and the current mark, `--fw-blue` and `--fw-focus` for interaction. The
+  palette tokens (`--fw-cobalt`, `--fw-red`, ...) name the colours and hold them.
+  `Accent` sets only the role tokens (`--fw-blue`, `--fw-cyan-hi`, `--fw-focus`,
+  `--fw-accent-tint`) and `Signal` sets `--fw-signal`, so a chart that uses the
+  palette keeps its colours. Overriding `--fw-red` through `Tokens` changes the
+  palette, not the danger colour; override `--fw-signal` for that.
+- **Yellow is a fill.** `--fw-yellow` is a palette colour. In light mode it is
+  too faint for text, so it is only a background, with `--fw-yellow-ink` on it.
+  That ink passes 4.5:1 against the yellow in every mode (`ds/contrast_test.go`).
 - Renaming or removing a token is a breaking change for anyone who copied the
   kit: note it in the changelog ([section 16](#16-versioning-commits-and-releases)).
 
@@ -533,10 +550,11 @@ controls, no unlabelled inputs, no parameter named differently from its field.
   target that dialogs, drawers and toasts render into.
 - Every route sets its page title (`shell` binds `bar.title.<page>`, so a new
   page needs that message) and has one `main` landmark.
-- The colour mode lives on the shell (`data-shell`, `data-theme`), because
-  nothing can set an attribute on `<html>` (FW-015). It follows the system
-  setting until the visitor picks one with the top bar's mode button, which is
-  stored under `gwfw.mode`. `ui/app.go` makes one `widgets.ModeToggle` for each
+- The colour mode lives on the shell (`data-theme`, rendered by `ModeToggle.Root`), because
+  nothing can set an attribute on `<html>` (FW-015). It follows the system setting until the
+  visitor picks one with the top bar's mode button, which is stored under `gwfw.mode` and
+  mirrored into the `gwfw-mode` cookie, so `ui.ModeSeed` renders the page in that mode on the
+  server. `ui/app.go` makes one `widgets.ModeToggle` for each
   route; the shell binds `data-theme` to it and the top bar renders it.
 - The widget lab builds only the picked widget, so the overlays and hotkeys of
   the others stay out of the page. Parameters survive switching.

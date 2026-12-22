@@ -94,18 +94,6 @@ still applies to arbitrary drop targets.
 - **Fixed by:** a popover or top-layer item, or positioning that accounts for
   the containing block.
 
-## FW-012: global CSS cannot style `body`
-
-- **Where:** `public/base.css`, imported by `ui/app.go`
-- **Problem:** `css` has no global rule for an element selector. `Reset` styles
-  every element and `Theme` writes custom properties only, so the browser's
-  default `body` margin stays and shows as a frame around the app.
-- **Workaround:** `public/base.css` clears the margin. The global CSS imports
-  it into the reset layer with `css.ImportLayered("./base.css", css.LayerReset)`,
-  first in the list, because the browser ignores an `@import` after other rules.
-- **Fixed by:** a global rule that takes an element selector, or `Reset`
-  clearing the `body` margin.
-
 ## FW-013: a static export does not route at a sub-path
 
 - **Where:** `scripts/pages.sh`
@@ -131,14 +119,15 @@ still applies to arbitrary drop targets.
 
 ## FW-015: nothing can set an attribute on `<html>` or `<body>`
 
-- **Where:** `ui/app.go`, `widgets/mode.go`, `public/base.css`
+- **Where:** `ui/app.go`, `widgets/mode.go`, `ds/config.go`
 - **Problem:** `head` and `app` have no API for attributes on the document
   element, and `app.WithDocument` affects the server render only. The colour
   mode cannot go on `<html>`, where the browser reads `color-scheme` for the
   page background, the scrollbars and overscroll.
-- **Workaround:** the shell `div` carries `data-shell` and `data-theme`, and
-  sets `color-scheme` from the `--fw-color-scheme` token. `base.css` sets
-  `color-scheme` on `<html>` with `:has()` for the dark modes.
+- **Workaround:** the root `div` that `ModeToggle.Root` renders carries
+  `data-theme` and sets `color-scheme` from the `--fw-color-scheme` token.
+  `ds.Globals` sets the canvas on `:root` with `:has([data-theme=...])`, one rule
+  per mode, so the document element takes the colours of the page inside it.
 - **Fixed by:** a reactive document-attribute API, such as
   `head.BindHTMLAttr(name, getter)`.
 
@@ -321,3 +310,163 @@ An existing transition may run to completion when reduced motion is turned
 on. The shared replay hook and menu entrance cancel their own handles on
 a live preference change. Applications that require no presence movement
 can configure `kit.MotionNone` before mounting.
+
+## FW-042 Reactive link destination
+
+`router.Link` fixes its href when it is built, and its click handler navigates
+to that captured value, so a destination that follows state cannot be bound to
+it. `kit.Button` and `kit.Link` with `HrefFn` build the anchor themselves in
+`boundHref` (`kit/link.go`): `h.BindAttr` sets the href, `router.Active` sets
+`aria-current`, and a plain click on an app path calls `router.From(ctx).Navigate`.
+Not verified in hash mode: the framework's hash-mode rewrite is not public, so
+the href of an app path stays `/path` there, and the click relies on `Navigate`
+taking app paths in both modes.
+
+## FW-043 Focus an element by ID
+
+`a11y.MoveFocusOnRoute` focuses a selector, but it also announces the document
+title, which a skip link must not do. The public API has no call that focuses an
+element by ID alone. `widgets.SkipLink` calls `document.getElementById(id).focus()`
+through `syscall/js` in `widgets/skiplink_wasm.go`. Use the framework's focus call
+once there is one without the announcement.
+
+## FW-044 Scroll position of in-page sections
+
+`web/observers` has an intersection observer, a resize observer and a media
+query, but no scroll observer, and `ElRef` cannot be bound to a section that the
+NavBar does not render. A NavBar with `ScrollSpy` needs each section's top edge
+in viewport pixels, so `widgets/scrollspy_wasm.go` reads them with
+`getElementById` and `getBoundingClientRect` through `syscall/js`, and listens
+for `scroll` and `resize` with one passive window listener that runs once per
+animation frame. The listener is removed when the NavBar's context ends, and it
+is not attached while no fragment link is on the current path. Use a framework
+scroll observer and a section lookup by ID once they exist.
+
+## FW-045 Undoable insertion at the caret
+
+`h.ElRef.Selection` and `SetSelection` are public and cover the caret.
+`h.ElRef.ReplaceSelection` edits through `setRangeText`, which browsers do not
+record on the undo stack, so Ctrl+Z cannot undo a toolbar insert. The public
+API has no call that inserts text as a user edit would. `kit.TextSelection`
+does it in `kit/textselection_wasm.go`: it selects the range with
+`setSelectionRange` on `ElRef.JS()` and calls `document.execCommand("insertText")`.
+`execCommand` is deprecated but works in Chromium, Firefox and Safari. When it
+returns false the field's value is set directly instead, and the caret is
+restored after the commit. Use a framework call that inserts text on the undo
+stack once there is one.
+
+## FW-046 Observer support check
+
+`observers.ObserveIntersection` returns a getter that stays at its zero value
+when the browser has no IntersectionObserver, so a caller cannot tell "not seen
+yet" from "unsupported". `kit/motion_wasm.go` reads `window.IntersectionObserver`
+through `syscall/js`, so that `Motion.Trigger` never holds content back where the
+observer does not exist. Use a framework call that reports observer support once
+there is one.
+
+## FW-047 Eager image loading without priority hints
+
+`h.Image` loads every image lazily unless `h.ImagePriority()` is set, and that
+option also sets `fetchpriority="high"` and `decoding="sync"`. The lightbox
+preloads pictures that are hidden in the page, and a hidden lazy image never
+fetches, so it needs `loading="eager"` alone. `widgets/lightbox_view.go` uses
+`ImagePriority` for every picture the viewer draws, which asks for more than it
+needs on the neighbours. Use a `loading` option on `h.Image` once there is one.
+
+## FW-048 No iframe builder, and no way to add a frame-src directive
+
+`widgets.Embed` plays YouTube and Vimeo in an iframe, and the framework has no
+way to write one. `h.Elem` refuses `iframe` (it panics in dev and drops the node
+in production), and `sanitize.HTML` drops it. The embed's iframe is therefore
+built as a string and passed through `sanitize.TrustedHTML` to `h.RawHTML` in
+`widgets/embed.go` (`embedFrame`). The string is assembled from parts that are
+checked or escaped: the ID matches the provider's character check, the start is
+an integer and the title is HTML-escaped. `widgets/media_test.go` tests hostile
+titles and IDs. Use an iframe builder once the framework has one.
+
+The default Content-Security-Policy that `a.Handler` sends has
+`default-src 'self'`, which also governs frames, so the provider's player is
+blocked until the app allows it. The framework has no public option to add a
+directive; `WithTrustedTypes` appends its own to the header internally. The
+application has to wrap the handler and append
+`frame-src https://www.youtube-nocookie.com https://player.vimeo.com` to the
+`Content-Security-Policy` header in its `WriteHeader`. `docs/components.md`
+shows the wrapper. Remove the workaround when the framework can set a directive.
+
+## FW-049 A portal in the first client render misses its target
+
+`h.Portal` looks its target up in the document when it mounts. In an app that
+renders only in the browser, the first render is built outside the document, so
+a target in that same render is not found and the overlay goes to the end of the
+body. There it misses the tokens of an element with `ds.Bind`. A server-rendered
+page is not affected. `docs/components.md` shows the workaround: put the target
+in the wrapper and mount the page once the wrapper has mounted. Remove it when
+portals look the target up after the render is in the document.
+
+## FW-050 Document order of mounted elements
+
+`widgets.Spotlight` keeps the `h.ElRef` of every control that carries its target,
+and Point uses the first of them in the document. The framework gives an
+`ElRef` no way to compare its position with another's, and no lookup of
+elements by attribute, so `widgets/spotlight_wasm.go` calls
+`compareDocumentPosition` through `ElRef.JS()` and `syscall/js`. Off the browser
+`widgets/spotlight_native.go` returns the first reference. Use a framework
+document-order comparison, or a lookup by attribute, once one exists.
+
+## FW-051 Focus that does not scroll, and no scroll setter
+
+`h.ElRef.Focus` moves focus, and the browser scrolls the element into view at
+once. It has no option for `preventScroll`, so a smooth scroll to an element
+would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`
+(`scrollToMark`) scrolls the mark with `scrollIntoView` and then focuses it with
+`focus({preventScroll: true})`. `widgets/sectionnav_wasm.go` (`followSection`)
+does the same for a section, after it sets the fragment with `location.hash`.
+Both call the element through `ElRef.JS()` and `syscall/js`. The scroller that
+an index or button names by ID is found with `document.getElementById` in
+`widgets/scroller_wasm.go` (`scrollerRoot`), because the framework has no lookup
+of an element by ID.
+
+`widgets/sectionnav_wasm.go` (`keepLinkInRow`) also needs to set the scroll
+position of the index row, which `h.ElRef` cannot do, so it writes `scrollLeft`
+through `syscall/js`. It moves the row by the distance the link is outside it,
+which is the same in both text directions.
+
+Use an `ElRef` focus option that takes `preventScroll`, and an `ElRef` scroll
+setter, once the framework has them.
+
+## FW-052 Two overlay position updates in a row misplace the popup
+
+`PositionedOverlay.Update` measures the popup and takes away the offsets it last
+set, to find the containing block. The offsets are bound to the page and written
+a moment later, so a second `Update` before that measures the popup at its old
+place and moves it by the difference. Under reduced motion a popup is mounted
+and settled at once, which makes two updates, and in Arabic the popover opened
+off the left edge. `widgets/overlay_wasm.go` writes the offsets to the element
+through `ElRef.JS()` before each `Update`. Remove it when `Update` measures what
+it has applied.
+
+## FW-053 The focus trap makes the backdrop and the next dialog inert
+
+`a11y.FocusTrap` marks every sibling of the dialog and of its ancestors inert when
+it opens. The holder of a closed dialog in the same portal is one of them, and
+when that dialog opens on top it stays inert, so "Leave without saving?" over a
+drawer took neither keys nor presses. The trap leaves an element with
+`data-fw-a11y-live` alone, so `reachable` in `widgets/dialog.go` puts that
+attribute on the holder of a `Dialog`, `Drawer`, `Lightbox` or `CommandPalette`
+while it is closed.
+
+The backdrop is a sibling of the dialog too, so a press on it never arrived and
+`CloseOnOutside` did nothing in a browser. `pressable` in the same file puts the
+attribute on the backdrop. Remove both when the trap spares its own backdrop and
+clears `inert` from its own ancestors.
+
+## FW-054 Two dialogs that close together lose the focus
+
+`a11y.FocusTrap` returns the focus as it is released. When an action closes a
+dialog and the drawer under it, the drawer's trap focuses its opener while the
+page is still inert for the dialog on top, so the focus goes nowhere. The
+framework has no element that holds the focus to read, so
+`widgets/lostfocus_wasm.go` keeps `document.activeElement` from the opening and
+focuses it after the commit, only when the focus was lost. Off the browser
+`widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
+traps above it.

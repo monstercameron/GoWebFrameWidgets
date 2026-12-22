@@ -1,0 +1,30 @@
+package widgets
+
+import "github.com/monstercameron/GoWebFrameWerks/i18n"
+
+// showMoreMessages returns the strings of the disclosure that hides and shows
+// items.
+func showMoreMessages(locale string) map[string]string {
+	switch locale {
+	case "es":
+		return map[string]string{"wg.showless": "Mostrar menos"}
+	case "ar":
+		return map[string]string{"wg.showless": "عرض أقل"}
+	}
+	return map[string]string{"wg.showless": "Show less"}
+}
+
+// Plurals returns the widgets' plural messages for a locale. Merge them with
+// the catalogue into the app's i18n bundle, as ui does, so "Show {count} more"
+// reads in the locale's plural forms.
+func Plurals(locale string) map[string]i18n.PluralForms {
+	switch locale {
+	case "es":
+		return map[string]i18n.PluralForms{"wg.showmore": {One: "Mostrar {count} más", Other: "Mostrar {count} más"}}
+	case "ar":
+		return map[string]i18n.PluralForms{"wg.showmore": {
+			One: "عرض عنصر إضافي واحد", Two: "عرض عنصرين إضافيين",
+			Few: "عرض {count} عناصر إضافية", Many: "عرض {count} عنصرًا إضافيًا", Other: "عرض {count} عنصر إضافي"}}
+	}
+	return map[string]i18n.PluralForms{"wg.showmore": {One: "Show {count} more", Other: "Show {count} more"}}
+}

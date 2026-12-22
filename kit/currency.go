@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -88,6 +89,20 @@ type CurrencyFieldOpts struct {
 	ReadOnly rx.Getter[bool]
 	Invalid  rx.Getter[bool]
 	Error    Text
+	// InputMode is the inputmode attribute, which chooses the keyboard a phone
+	// shows. Empty means "decimal", or "text" when Evaluate is set, because the
+	// decimal keypad has no + or -. A value that is not an inputmode keyword is
+	// reported in development.
+	InputMode string
+	// Evaluate turns text that is not a plain amount, such as a sum, into minor
+	// units. It returns ok false for text it cannot read. While it returns ok
+	// the draft is not invalid, and a preview under the field shows the answer.
+	// Text that nothing can read yet, such as "12+", is an error only after Enter
+	// or blur, so the error does not flash while a sum is typed. Enter and blur
+	// replace the text with the answer and commit Value. This package ships no
+	// evaluator; the application supplies one. Evaluate runs on each edit, so keep
+	// it quick and free of side effects.
+	Evaluate func(text string) (minor int64, ok bool)
 	OnInput  func(string)
 	OnChange func(int64)
 }
@@ -95,6 +110,9 @@ type CurrencyFieldOpts struct {
 // CurrencyField edits localized decimal text while storing exact minor units.
 // Invalid and incomplete drafts remain visible and never alter Value.
 func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
+	if ds.Dev {
+		warn("CurrencyField", o.Common, o.Label, o.problems())
+	}
 	if o.Value == nil {
 		o.Value = rx.New(int64(0))
 	}
@@ -102,12 +120,12 @@ func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
 		o.Scale = 2
 	}
 	id := o.ElementID(ctx, "currency")
+	decimal, _ := currencySeparators(o.Locale)
+	display := func(minor int64) string {
+		return strings.Replace(formatMinor(minor, o.Scale), ".", decimal, 1)
+	}
 	draft := o.Draft
 	if draft == nil {
-		decimal, _ := currencySeparators(o.Locale)
-		display := func(minor int64) string {
-			return strings.Replace(formatMinor(minor, o.Scale), ".", decimal, 1)
-		}
 		draft = rx.New(display(o.Value.Peek()))
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			minor := o.Value.Get(t)
@@ -116,15 +134,70 @@ func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
 			}
 		})
 	}
+	// evaluate reads text that is not a plain amount. The preview and the answer
+	// both come from here, so they cannot disagree.
+	evaluate := func(raw string) (int64, bool) {
+		if o.Evaluate == nil || strings.TrimSpace(raw) == "" {
+			return 0, false
+		}
+		if _, plain := parseCurrency(raw, o.Scale, o.Locale); plain {
+			return 0, false
+		}
+		return o.Evaluate(raw)
+	}
+	preview := func(raw string) string {
+		minor, ok := evaluate(raw)
+		if !ok {
+			return ""
+		}
+		return Msg("kit.currency.preview", i18n.Str("amount", display(minor))).Resolve(ctx)
+	}
+	// The preview is drawn at once. Its spoken form waits for typing to pause, so
+	// a sum is not announced on every keystroke.
+	announced := rx.New("")
+	pause := func() {}
+	if o.Evaluate != nil {
+		pause = rx.Debounce(ctx, ds.Duration("--fw-delay-search"), func() { announced.Set(preview(draft.Peek())) })
+	}
+	// applied is the text that Enter or blur last wrote. The change event that the
+	// browser fires for that same write is not reported a second time.
+	applied := ""
+	// typing holds back the error for text that may become a sum.
+	typing := rx.New(false)
 	locked := func() bool { return o.IsDisabled(rx.Untracked()) || orFalse(o.ReadOnly, rx.Untracked()) }
 	write := func(s string) {
 		if locked() {
 			return
 		}
+		applied = ""
 		draft.Set(s)
 		if minor, ok := parseCurrency(s, o.Scale, o.Locale); ok {
 			o.Value.Set(minor)
 		}
+		if o.Evaluate != nil {
+			typing.Set(true)
+			if preview(s) == "" {
+				announced.Set("")
+			} else {
+				pause()
+			}
+		}
+	}
+	// apply replaces a sum with its answer and fires the callbacks a typed amount
+	// fires: OnInput for the new text, then OnChange for the committed value.
+	apply := func() {
+		typing.Set(false)
+		minor, ok := evaluate(draft.Peek())
+		if !ok || locked() {
+			return
+		}
+		text := display(minor)
+		applied = text
+		announced.Set("")
+		draft.Set(text)
+		o.Value.Set(minor)
+		emit(o.OnInput, text)
+		emit(o.OnChange, minor)
 	}
 	invalid := func(t *rx.Track) bool {
 		if orFalse(o.Invalid, t) {
@@ -134,21 +207,57 @@ func CurrencyField(ctx context.Context, o CurrencyFieldOpts) h.Node {
 		if raw == "" {
 			return o.Required
 		}
+		if _, ok := evaluate(raw); ok || typing.Get(t) {
+			return false
+		}
 		_, ok := parseCurrency(raw, o.Scale, o.Locale)
 		return !ok
 	}
 	if o.Error.Zero() {
 		o.Error = Msg("kit.currency.invalid")
 	}
-	in := append(inputBase(ctx, id, o.Common, o.Required, invalid, true), h.Type("text"), h.Attr("inputmode", "decimal"), h.Attr("data-currency", strings.ToUpper(o.Currency)), h.BindValueFn(draft.Get, write), readOnlyItem(o.ReadOnly))
+	mode := o.InputMode
+	var described []string
+	if o.Evaluate != nil {
+		described = []string{previewID(id)}
+		if mode == "" {
+			mode = "text"
+		}
+	}
+	if mode == "" {
+		mode = "decimal"
+	}
+	in := append(inputBase(ctx, id, o.Common, o.Required, invalid, true, described...), h.Type("text"), h.Attr("inputmode", mode), h.Attr("data-currency", strings.ToUpper(o.Currency)), h.BindValueFn(draft.Get, write), readOnlyItem(o.ReadOnly))
 	in = append(in, valueEvents(o.OnInput, func(s string) {
+		if applied != "" && s == applied {
+			applied = ""
+			return
+		}
 		if minor, ok := parseCurrency(s, o.Scale, o.Locale); ok {
 			emit(o.OnChange, minor)
 		}
 	})...)
+	if o.Evaluate != nil {
+		in = append(in,
+			h.OnKeyDown(func(e h.Event) {
+				if e.Key() == "Enter" && !e.IsComposing() {
+					apply()
+				}
+			}),
+			h.OnBlur(func(h.Event) { apply() }))
+	}
 	in = append(in, o.Attrs...)
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Input(in...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
+	items := []h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Input(in...), descNode(ctx, id, o.Common), errorRegion(ctx, id, invalid, o.Error, o.Common)}
+	if o.Evaluate != nil {
+		items = append(items,
+			h.P(cHint.Sheet(), h.ID(previewID(id)), h.Text(func(t *rx.Track) string { return preview(draft.Get(t)) })),
+			h.Span(ds.SrOnly, h.Aria("live", "polite"), h.Text(announced.Get)))
+	}
+	return o.Themed(h.Div(append(items, o.MotionItems()...)...), true)
 }
+
+// previewID is the id of the line that shows the answer of an Evaluate.
+func previewID(id string) string { return id + "-prev" }
 
 func formatMinor(v int64, scale uint8) string {
 	neg := v < 0

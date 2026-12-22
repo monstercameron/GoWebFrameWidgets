@@ -34,6 +34,7 @@ type legendItem struct {
 	key            string
 	stable         bool
 	drawable       bool
+	slot           int // the palette slot, 0 to 7, from the build's assignment
 	lineStyle      LineStyle
 	hasLineStyle   bool
 	markerStyle    MarkerStyle

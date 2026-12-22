@@ -1,6 +1,7 @@
 package ds
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -10,16 +11,20 @@ import (
 // token tables. The zero Config is the stock look; set only what should
 // differ, then pass Config.Globals to app.WithGlobalCSS in place of Globals.
 //
-// A Config changes the CSS only. Value, Duration, Pixels and Number keep
-// reading the stock tables, so override a motion, size or breakpoint token
-// through Tokens only when nothing reads it from Go.
+// A Config changes the CSS, and Config.Globals also sets the breakpoints for
+// Go (see Breakpoints). Value, Duration, Pixels and Number keep reading the stock
+// tables for every other token, so override a motion or size token through
+// Tokens only when nothing reads it from Go.
 type Config struct {
 	// Accent is the one interactive colour: focus rings, selection, links and
-	// live values. The zero Pair keeps cobalt. The contrast mode keeps its own
-	// accent, so it stays legible whatever is chosen here.
+	// live values. The zero Pair keeps cobalt. It sets the role tokens, not
+	// the palette colour --fw-cobalt. The contrast mode keeps its own accent,
+	// so it stays legible whatever is chosen here.
 	Accent Pair
 	// Signal is the brand and danger colour: destructive actions, errors and
-	// the current-page mark. The zero Pair keeps signal red.
+	// the current-page mark. The zero Pair keeps signal red. It sets the role
+	// token --fw-signal, not the palette colour --fw-red, so data colours that
+	// use the palette keep theirs.
 	Signal Pair
 	// Corners chooses the radius scale.
 	Corners Corners
@@ -27,10 +32,22 @@ type Config struct {
 	Density Density
 	// Fonts replaces the type stacks. An empty field keeps its stock stack.
 	Fonts Fonts
+	// Breakpoints changes the widths at which the layout changes. Unlike the
+	// rest of a Config it is process-wide: see Breakpoints.
+	Breakpoints Breakpoints
 	// Tokens overrides any other token by name, after everything above. An
 	// empty Dark takes Light, and an empty Contrast keeps the stock contrast
-	// value. An unknown name is a programming error and panics.
+	// value. An unknown name is a programming error and panics, and so is a
+	// breakpoint, which is set through Breakpoints.
 	Tokens []Token
+	// Extra declares the application's own tokens, emitted in every colour mode
+	// like the stock ones. A name starts with "--" and not "--fw-", and is made
+	// of ASCII letters, digits, hyphens and underscores. An empty Dark takes
+	// Light, and an empty Contrast takes Dark, because the contrast mode is a
+	// dark one. A bad name, a repeated name or an empty Light panics. Read them
+	// with ValueIn. They are not in Configurable or Overrides, which describe
+	// the stock tokens only.
+	Extra []Token
 }
 
 // Pair is a colour for the light and the dark mode. An empty Dark takes Light.
@@ -107,8 +124,8 @@ func parseFonts(row string) Fonts {
 
 // Names of the tokens each part of a Config sets.
 var (
-	accentNames = []string{"--fw-blue", "--fw-cobalt", "--fw-cyan-hi", "--fw-focus"}
-	signalNames = []string{"--fw-red"}
+	accentNames = []string{"--fw-blue", "--fw-cyan-hi", "--fw-focus"}
+	signalNames = []string{"--fw-signal"}
 	fontNames   = [3]string{"--fw-font-display", "--fw-font-body", "--fw-font-code"}
 )
 
@@ -152,9 +169,10 @@ func (c Config) Overrides() []Token {
 			out = append(out, every(fontNames[i], stack))
 		}
 	}
+	out = append(out, c.Breakpoints.overrides()...)
 	for _, t := range c.Tokens {
-		if stock(t.Name) == nil {
-			panic("ds: Config.Tokens names " + t.Name + ", which is not a token")
+		if problem := overrideProblem(t); problem != "" {
+			panic(problem)
 		}
 		if t.Dark == "" {
 			t.Dark = t.Light
@@ -196,11 +214,81 @@ func stock(name string) *Token {
 	return nil
 }
 
+// extra checks Config.Extra and returns it with every mode filled in. It
+// panics on a bad declaration, so one fails at start-up, not on a page.
+func (c Config) extra() []Token {
+	seen := map[string]bool{}
+	out := make([]Token, 0, len(c.Extra))
+	for _, t := range c.Extra {
+		if problem := extraProblem(t, seen[t.Name]); problem != "" {
+			panic(problem)
+		}
+		seen[t.Name] = true
+		if t.Dark == "" {
+			t.Dark = t.Light
+		}
+		if t.Contrast == "" {
+			t.Contrast = t.Dark
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// overrideProblem says what is wrong with the name of a Config.Tokens entry, or
+// "".
+func overrideProblem(t Token) string {
+	switch {
+	case stock(t.Name) == nil:
+		return "ds: Config.Tokens names " + t.Name + ", which is not a stock token; declare an application token in Config.Extra"
+	case isBreakpoint(t.Name):
+		return "ds: Config.Tokens names " + t.Name + ", a breakpoint; set it in Config.Breakpoints"
+	}
+	return ""
+}
+
+// extraProblem says what is wrong with a Config.Extra entry, or "". Repeated is
+// whether an earlier entry has its name.
+func extraProblem(t Token, repeated bool) string {
+	switch {
+	case !customName(t.Name):
+		return "ds: Config.Extra names " + t.Name + ", which is not a custom property name: use \"--\" then ASCII letters, digits, hyphens or underscores"
+	case strings.HasPrefix(t.Name, "--fw-"):
+		return "ds: Config.Extra names " + t.Name + ", which is in the --fw- namespace of the stock tokens; change a stock token through Config.Tokens"
+	case repeated:
+		return "ds: Config.Extra declares " + t.Name + " more than once"
+	case t.Light == "":
+		return "ds: Config.Extra token " + t.Name + " has no Light value"
+	}
+	return ""
+}
+
+// customName reports whether name is "--" followed by one or more ASCII
+// letters, digits, hyphens or underscores, the subset of custom property names
+// this package accepts.
+func customName(name string) bool {
+	body, ok := strings.CutPrefix(name, "--")
+	if !ok || body == "" {
+		return false
+	}
+	for _, r := range body {
+		if r != '-' && r != '_' && !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
 // ValueIn returns a token's value in a colour mode ("light", "dark" or
 // "contrast") under this configuration. An unknown name panics, like Value.
 func (c Config) ValueIn(name, mode string) string {
 	t := stock(name)
 	if t == nil {
+		for _, x := range c.extra() {
+			if x.Name == name {
+				return pick(x, mode)
+			}
+		}
 		panic("ds: there is no token named " + name)
 	}
 	v := pick(*t, mode)
@@ -243,8 +331,11 @@ func Derived() []Token {
 
 // Globals returns the global CSS for this configuration: the reset, the light
 // tokens on :root, one block per colour mode, and the keyframes. Pass it to
-// app.WithGlobalCSS.
+// app.WithGlobalCSS. It also sets the breakpoints for Go to c.Breakpoints, so
+// call it once at start-up; see Breakpoints. Overrides and ValueIn change
+// nothing, so a page may use them to show a configuration live.
 func (c Config) Globals() []css.GlobalRule {
+	useBreakpoints(c.Breakpoints)
 	over := map[string]Token{}
 	for _, o := range c.Overrides() {
 		over[o.Name] = o
@@ -284,13 +375,63 @@ func (c Config) Globals() []css.GlobalRule {
 			add(&high, t.Name, v)
 		}
 	}
+	for _, t := range c.extra() {
+		add(&day, t.Name, t.Light)
+		add(&night, t.Name, t.Dark)
+		add(&high, t.Name, t.Contrast)
+	}
 	rules := []css.GlobalRule{
 		css.Reset(css.BoxSizing("border-box"), css.ReducedMotion(css.Transition("none"))),
+		// The document reset sits in the reset layer, so any app rule beats it.
+		// The shell paints the page, so the body adds no frame; images stay
+		// inside their column; in-page links clear a sticky bar.
+		css.Global(css.LayerReset, "body", css.Decls("margin: 0")),
+		css.Global(css.LayerReset, "img", css.Decls("max-inline-size: 100%; block-size: auto")),
+		css.Global(css.LayerReset, ":target", css.Decls("scroll-margin-top: var(--fw-size-bar)")),
 		css.RootVars(day...),
 		css.Theme(`[data-theme="light"]`, day...),
 		css.Theme(`[data-theme="dark"]`, night...),
 		css.Theme(`[data-theme="contrast"]`, high...),
+		// The canvas behind the page (overscroll, the first frame, the scrollbars)
+		// takes the mode of the page inside it. The rules key on the data-page that
+		// ModeToggle.Root renders with its data-theme, not on any data-theme: a
+		// control or a toast with its own mode must not repaint the document
+		// (FRAMEWORK_ERRORS.md, FW-015). They set variables of their own, because
+		// redefining --fw-bg here would reach whatever is rendered outside Root.
+		css.Global(css.LayerReset, ":root", css.Decls("background: var(--w-canvas-bg, var(--fw-bg)); color: var(--w-canvas-fg, var(--fw-fg)); color-scheme: var(--w-canvas-color-scheme, var(--fw-color-scheme))")),
+		css.Theme(`:root:has([data-page][data-theme="light"])`, canvasVars(day)...),
+		css.Theme(`:root:has([data-page][data-theme="dark"])`, canvasVars(night)...),
+		css.Theme(`:root:has([data-page][data-theme="contrast"])`, canvasVars(high)...),
 	}
 	rules = append(rules, keyframes()...)
-	return append(rules, disclosureRules()...)
+	rules = append(rules, stackRules()...)
+	rules = append(rules, bottomBarRules()...)
+	rules = append(rules, recordListRules()...)
+	rules = append(rules, motionWaitRule())
+	rules = append(rules, disclosureRules()...)
+	return append(rules, spotlightRings()...)
+}
+
+// canvasTokens are the tokens that paint the document element: its background,
+// its text colour and the native colour scheme of its scrollbars and forms.
+var canvasTokens = []string{"--fw-bg", "--fw-fg", "--fw-color-scheme"}
+
+// canvasVars copies the canvas tokens of one mode to the --w-canvas variables.
+func canvasVars(vars []css.VarDecl) []css.VarDecl {
+	var out []css.VarDecl
+	for _, v := range vars {
+		if slices.Contains(canvasTokens, v.Name) {
+			v.Name = "--w-canvas-" + strings.TrimPrefix(v.Name, "--fw-")
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// motionWaitRule holds content transparent until it scrolls into view. Only the
+// running client sets the marker (kit.Motion), on a component or on the children
+// it staggers, so the rule is global. It never applies to a printed page or
+// under reduced motion.
+func motionWaitRule() css.GlobalRule {
+	return css.GlobalMedia(css.LayerBaseState, "screen and (prefers-reduced-motion: no-preference)", `[data-motion-wait="true"]`, css.Decls("opacity: 0"))
 }

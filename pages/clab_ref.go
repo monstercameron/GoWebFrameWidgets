@@ -41,6 +41,7 @@ var chartRef = map[string][]refRow{
 	"rangeband":   RangeBandReference(),
 	"candlestick": CandlestickReference(),
 	"sankey":      SankeyReference(),
+	"sharebar":    ShareBarReference(),
 	"line": xyRows(
 		r("Curve", "charts.Curve", "CurveLinear", "CurveLinear, CurveSmooth (monotone, never overshoots the data) or CurveStep.", "curve"),
 		r("Gaps", "charts.GapPolicy", "GapConnect", "GapConnect joins finite readings. GapBreak splits at a finite X with a missing Y; finite isolated readings stay available to keyboard navigation.", "gaps"),
@@ -63,7 +64,7 @@ var chartRef = map[string][]refRow{
 		r("Labels", "rx.Getter[[]kit.Text]", "1, 2, 3...", "One label for each category.", "labels"),
 		r("Keys", "rx.Getter[[]string]", "nil", "Stable category keys shared with other views. A key keeps its palette slot and selected state when categories reorder.", "keys"),
 		r("SelectedKeys", "rx.Getter[[]string]", "nil", "Stable category keys to mark as selected.", "selectedKeys"),
-		r("Series", "rx.Getter[[]charts.Values]", "required", "One run of values for each series; grouped by category. Set Values.Key for stable series identity.", "series"),
+		r("Series", "rx.Getter[[]charts.Values]", "required", "One run of values for each series; grouped by category. Set Values.Key for stable series identity, and Values.Slot to pin a colour.", "series"),
 		r("Horizontal", "bool", "false", "Bars run sideways and the categories run down.", "horizontal"),
 		r("Stacked", "bool", "false", "Stacks the series instead of grouping them.", "stacked"),
 		r("ShowValues", "bool", "false", "Prints the value on each bar that has room.", "showValues"),

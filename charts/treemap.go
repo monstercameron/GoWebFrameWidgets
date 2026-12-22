@@ -174,12 +174,17 @@ func (o TreemapOpts) build(e *env, path []string) *model {
 	}
 	row := make([]cell, 0, len(entries))
 	body := make([]h.Item, 0, len(positive))
-	for _, it := range entries {
+	entryKeys := make([]string, len(entries))
+	for i, it := range entries {
+		entryKeys[i] = it.key
+	}
+	slots := e.seriesSlots(entryKeys, nil)
+	for idx, it := range entries {
 		if it.key == "@treemap-parent" {
 			b := treemapBox{x: x0, y: y0, w: x1 - x0, h: mt.label + 2*mt.tight}
 			hl := "M " + num(b.x) + " " + num(b.y) + " h " + num(b.w) + " v " + num(b.h) + " h -" + num(b.w) + " Z"
 			row = append(row, cell{x: b.x + b.w/2, y: b.y + b.h/2, hl: hl, head: it.label, line: e.msg("ch.treemap.parent"), say: it.label, key: it.key, index: 0, valid: true})
-			body = append(body, h.G(chSeries.Sheet(), keyedSeriesAttr(len(body), it.key), h.SVGRect(chSolid.Sheet(), at("x", num(b.x)), at("y", num(b.y)), at("width", num(b.w)), at("height", num(b.h))), h.Elem("text", chTick.Sheet(), at("x", num(b.x+mt.tight)), at("y", num(b.y+mt.label)), h.T(it.label))))
+			body = append(body, h.G(chSeries.Sheet(), seriesAttr(slots[idx]), h.SVGRect(chSolid.Sheet(), at("x", num(b.x)), at("y", num(b.y)), at("width", num(b.w)), at("height", num(b.h))), h.Elem("text", chTick.Sheet(), at("x", num(b.x+mt.tight)), at("y", num(b.y+mt.label)), h.T(it.label))))
 			continue
 		}
 		b, shown := boxes[it.key]
@@ -197,7 +202,7 @@ func (o TreemapOpts) build(e *env, path []string) *model {
 		}
 		row = append(row, cell{x: x, y: y, hl: hl, head: it.label, line: fv(it.total) + " (" + shareText + ")", say: e.say(it.label, "", fv(it.total)+", "+shareText), key: it.key, index: len(row), valid: true, val: it.total})
 		if shown {
-			body = append(body, h.G(chSeries.Sheet(), keyedSeriesAttr(len(body), it.key),
+			body = append(body, h.G(chSeries.Sheet(), seriesAttr(slots[idx]),
 				h.SVGRect(chSolid.Sheet(), at("x", num(b.x)), at("y", num(b.y)), at("width", num(b.w)), at("height", num(b.h)), at("data-selected", "false")),
 				h.Elem("text", chTick.Sheet(), at("x", num(b.x+mt.tight)), at("y", num(b.y+mt.label+mt.tight)), at("text-anchor", "start"), h.T(it.label)),
 				h.Elem("text", chTick.Sheet(), at("x", num(b.x+mt.tight)), at("y", num(b.y+mt.label+mt.gap)), at("text-anchor", "start"), h.T(fv(it.total)))))

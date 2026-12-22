@@ -233,8 +233,8 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 		if o.Mode != nil {
 			mode = h.BindAttr("data-theme", o.Mode)
 		}
-		return h.Div(mode,
-			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
+		return h.Div(mode, reachable(dlg.IsOpen),
+			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), pressable(), dlg.Backdrop()) }),
 			h.Div(layer.Sheet(), h.Attr("data-top", "true"),
 				anim.If(dlg.IsOpen, o.Transition(ds.FadeTrans), palette)))
 	})

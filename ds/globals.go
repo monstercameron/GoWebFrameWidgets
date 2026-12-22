@@ -16,11 +16,50 @@ func disclosureRules() []css.GlobalRule {
 	const media = "(prefers-reduced-motion: no-preference)"
 	const timing = " var(--c-reveal-time) var(--fw-ease)"
 	return []css.GlobalRule{
+		// A pseudo-element cannot be styled through css.AttrSel, so the quiet marker is global.
+		css.Global(css.LayerBase, `details[data-quiet="true"] > summary::marker`, css.Decls("color: var(--fw-blue)")),
 		css.GlobalMedia(css.LayerBase, media, "details[data-disclosure]::details-content",
 			css.Decls("display: grid; grid-template-rows: 0fr; opacity: 0; transform: var(--c-reveal-from); transform-origin: top center"),
 			css.Transition("grid-template-rows"+timing+", opacity"+timing+", transform"+timing+", content-visibility var(--c-reveal-time) allow-discrete")),
 		css.GlobalMedia(css.LayerBase, media, "details[data-disclosure][open]::details-content",
 			css.Decls("grid-template-rows: 1fr; opacity: 1; transform: none")),
+	}
+}
+
+// stackRules let a narrow Stack row fill the width. A kit control sets its own
+// width on its one class (ownSize), and css.AttrSel cannot express a child
+// combinator, so the rule is global. Two attribute tests make it outrank that
+// width whatever the order of the sheets.
+func stackRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.GlobalMedia(css.LayerBase, BelowMD, `[data-row="true"][data-fill-narrow="true"] > *`, css.Decls("inline-size: 100%")),
+	}
+}
+
+// bottomBarRules publish the height of a BottomBar on the document root while
+// one is on the page. The rule sits in the phone width only, where the bar shows.
+// Fixed things and the end of the page read the property and fall back to 0
+// when it is unset.
+func bottomBarRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.GlobalMedia(css.LayerBase, BelowMD, ":root:has([data-bottom-bar])", css.Decls("--w-bottom-bar-space: calc(var(--fw-size-bottom-bar) + env(safe-area-inset-bottom))")),
+	}
+}
+
+// recordListRules draw the rule between two rows of a widgets.RecordList. It
+// belongs to the later row, so the last one has none under it.
+func recordListRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, "[data-record-list] > li + li", css.Decls("border-block-start: var(--fw-line-subtle)")),
+	}
+}
+
+// spotlightRings draw the ring of a widgets.Spotlight. The outline sits outside
+// the control, so it moves nothing. The rule names the target attribute as well
+// as the ring, which makes it outrank a control's own outline.
+func spotlightRings() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBaseState, `[data-spot-target][data-spot-ring="on"]`, css.Decls("outline: var(--fw-focus-width) solid var(--fw-focus); outline-offset: var(--fw-focus-offset)")),
 	}
 }
 

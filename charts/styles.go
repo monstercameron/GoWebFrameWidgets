@@ -171,7 +171,7 @@ var (
 		return css.Style(css.Decls("display: block; width: 100%; height: auto; max-width: var(--fw-chart-dial-max); margin-inline: auto"))
 	}}
 	chNeedle = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("stroke: var(--fw-red); stroke-width: var(--fw-border-width-accent); stroke-linecap: round"))
+		return css.Style(css.Decls("stroke: var(--fw-signal); stroke-width: var(--fw-border-width-accent); stroke-linecap: round"))
 	}}
 	chNeedleSm = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("stroke: var(--fw-blue); stroke-width: var(--fw-border-width-accent); stroke-linecap: round"))

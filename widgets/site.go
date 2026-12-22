@@ -26,11 +26,28 @@ import (
 type NavLink struct {
 	ID       string
 	Label    kit.Text
-	Href     string          // a path in this app or a full URL; a path is current while the router is exactly there
-	Current  rx.Getter[bool] // overrides that: marks the link as the current page
-	External bool            // opens in a new tab
+	Href     string                       // a path in this app or a full URL; a path is current while the router is exactly there
+	Current  rx.Getter[bool]              // overrides that: marks the link as the current page
+	External bool                         // opens in a new tab, with a drawn mark and a spoken hint
+	Trailing func(context.Context) h.Node // drawn after the label and hidden from assistive technology, such as a glyph
+	NoMark   bool                         // External without the drawn mark; the spoken hint stays
+	Show     NavShow                      // where the link appears; always when unset
+	Attrs    []h.Item                     // extra attributes, such as lang, hreflang or data-*
 	OnClick  func()
 }
+
+// NavShow chooses the widths at which a NavLink appears.
+type NavShow string
+
+// The NavLink placements.
+const (
+	// NavShowAlways shows the link at every width.
+	NavShowAlways NavShow = ""
+	// NavShowNarrow shows the link only below the split, where the bar folds.
+	NavShowNarrow NavShow = "narrow"
+	// NavShowWide shows the link only at the split and above.
+	NavShowWide NavShow = "wide"
+)
 
 // NarrowMode controls how NavBar links behave below the split breakpoint.
 type NarrowMode string
@@ -45,10 +62,26 @@ const (
 	NarrowDisclosure NarrowMode = "disclosure"
 )
 
+// NavMark is how a NavBar marks its current link.
+type NavMark string
+
+// The NavBar current-link marks.
+const (
+	// NavMarkBar draws an inset bar under the current link, as the
+	// --fw-shadow-current token sets it. That token is the override to use.
+	NavMarkBar NavMark = ""
+	// NavMarkUnderline underlines the label of the current link only.
+	NavMarkUnderline NavMark = "underline"
+	// NavMarkNone draws no mark: the current link is bold and in the full text
+	// colour, so it is told apart by weight as well as colour.
+	NavMarkNone NavMark = "none"
+)
+
 // NavBarOpts parameterises NavBar.
 type NavBarOpts struct {
 	kit.Common
 	Brand      kit.Text
+	BrandLabel kit.Text                     // the brand link's name when not the visible text; must contain Brand (WCAG 2.5.3)
 	BrandHref  string                       // where the brand goes: a path or a full URL; "/" when unset
 	Mark       func(context.Context) h.Node // the logo; a dial gauge when nil
 	NoMark     bool
@@ -58,10 +91,19 @@ type NavBarOpts struct {
 	Trailing   func(context.Context) h.Node // what sits at the end, such as a ModeToggle
 	Sticky     bool                         // stays at the top while the page scrolls
 	NarrowMode NarrowMode
-	MenuLabel  kit.Text
-	MenuOpen   *rx.Signal[bool]
-	LinkGap    *Gap
-	Fit        Fit
+	// CurrentMark is how the current link is marked. The bar is drawn with
+	// --fw-shadow-current, which stays the supported way to restyle it.
+	CurrentMark NavMark
+	// ScrollSpy marks the section of this page being read: the link whose
+	// #fragment names it gets aria-current="location", drawn as the current page
+	// is. The sections are the fragments of the links on the current path, and
+	// the section read is the last whose top has passed a third of the viewport
+	// (the last one at the end of the page). An explicit NavLink.Current wins.
+	ScrollSpy bool
+	MenuLabel kit.Text
+	MenuOpen  *rx.Signal[bool]
+	LinkGap   *Gap
+	Fit       Fit
 }
 
 var (
@@ -72,10 +114,10 @@ var (
 	navBarInner = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; column-gap: var(--fw-space-nav); min-height: var(--fw-size-bar); min-width: 0; max-width: var(--fw-size-page-site); box-sizing: border-box; padding-inline: var(--fw-gutter-site)"),
 			css.AttrSel(`[data-fit="reading"]`, css.Decls("max-width: var(--fw-size-measure)")), css.AttrSel(`[data-fit="wide"]`, css.Decls("max-width: var(--fw-page-wide)")), css.AttrSel(`[data-fit="full"]`, css.Decls("max-width: none")),
-			css.Media(belowSplit, css.Decls("padding-top: var(--fw-space-brand)")))
+			css.Media(belowSplit(), css.Decls("padding-top: var(--fw-space-brand)")))
 	}}
 	navBarBrand = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), ds.FocusRing)
+		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-brand); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), css.Media(belowSplit(), css.Decls("font-size: var(--fw-text-brand-narrow)")), ds.FocusRing)
 	}}
 	navBarMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-size-bar-mark); height: var(--fw-size-bar-mark)"))
@@ -84,35 +126,49 @@ var (
 		return css.Style(css.Decls("font-family: var(--fw-font-display); font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); color: var(--fw-muted)"))
 	}}
 	navBarLinks = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex: 1; justify-content: flex-end; align-items: center; gap: var(--fw-space-2xs); min-width: 0"),
+		// The links have a content basis and wrap inside themselves, so when they
+		// do not fit beside the brand they move to a row of their own rather than
+		// drawing over it.
+		return css.Style(css.Decls("display: flex; flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--fw-space-2xs); min-width: 0"),
 			css.AttrSel(`[data-link-gap=""]`, css.Decls("gap: var(--fw-space-md)")),
 			css.AttrSel(`[data-link-gap="none"]`, css.Decls("gap: 0")), css.AttrSel(`[data-link-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")), css.AttrSel(`[data-link-gap="sm"]`, css.Decls("gap: var(--fw-space-sm)")), css.AttrSel(`[data-link-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")), css.AttrSel(`[data-link-gap="xl"]`, css.Decls("gap: var(--fw-space-xl)")), css.AttrSel(`[data-link-gap="links"]`, css.Decls("gap: var(--fw-space-links)")),
-			css.Media(belowSplit, css.Decls("order: 3; flex: none; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-pad-nav-narrow)")),
-			css.Media(belowSplit, css.AttrSel(`[data-narrow-mode="wrap"]`, css.Decls("flex-wrap: wrap; overflow: visible"))),
-			css.Media(belowSplit, css.AttrSel(`[data-narrow-mode="disclosure"]`, css.Decls("display: none; flex-direction: column; align-items: stretch; width: 100%; overflow: visible")), css.AttrSel(`[data-menu-open="true"]`, css.Decls("display: flex"))))
+			css.Media(belowSplit(), css.Decls("order: 3; flex: none; flex-wrap: nowrap; justify-content: flex-start; width: 100%; gap: 0; overflow-x: auto; padding: var(--fw-pad-nav-narrow)")),
+			css.Media(belowSplit(), css.AttrSel(`[data-narrow-mode="wrap"]`, css.Decls("flex-wrap: wrap; overflow: visible"))),
+			css.Media(belowSplit(), css.AttrSel(`[data-narrow-mode="disclosure"]`, css.Decls("display: none; flex-direction: column; align-items: stretch; width: 100%; overflow: visible")), css.AttrSel(`[data-menu-open="true"]`, css.Decls("display: flex"))))
 	}}
 	// navBarGap pushes the actions to the end once the links have their own row.
 	navBarGap = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: none"), css.Media(belowSplit, css.Decls("display: block; flex: 1")))
+		return css.Style(css.Decls("display: none"), css.Media(belowSplit(), css.Decls("display: block; flex: 1")))
 	}}
 	navBarLink = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--fw-pad-nav-link); color: var(--fw-fg-soft); text-decoration: none; font-size: var(--fw-text-base); font-weight: var(--fw-weight-medium); border-radius: var(--fw-radius-sm); white-space: nowrap"),
 			css.Media(below("--fw-bp-narrow"), css.Decls("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
-			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)")), ds.FocusRing, ds.Touch())
+			currentLink("page"), currentLink("location"),
+			css.Media(atLeast("--fw-bp-split"), css.AttrSel(`[data-show="narrow"]`, css.Decls("display: none"))),
+			css.Media(belowSplit(), css.AttrSel(`[data-show="wide"]`, css.Decls("display: none"))),
+			ds.FocusRing, ds.Touch())
 	}}
 	navBarCommand = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(navBarLink.Sheet(), css.Decls("appearance: none; border: 0; background: transparent; font: inherit; cursor: pointer"), pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, ds.Touch())
 	}}
 	navBarMenu = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none; align-items: center; gap: var(--fw-space-xs); border: 0; padding: var(--fw-pad-control-sm); color: var(--fw-fg); background: transparent; font: inherit; cursor: pointer"), ds.FocusRing, ds.Touch(),
-			css.Media(belowSplit, css.Decls("display: inline-flex")))
+			css.Media(belowSplit(), css.Decls("display: inline-flex")))
 	}}
 	navBarActions = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline-start: var(--fw-space-actions)"))
 	}}
 )
+
+// currentLink draws the current link of a NavBar. A page and a section of the
+// page (aria-current="location") look the same.
+func currentLink(state string) css.Rule {
+	return css.AttrSel(`[aria-current="`+state+`"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"),
+		css.AttrSel(`[data-mark="underline"]`, css.Decls("box-shadow: none; text-decoration: underline; text-decoration-color: var(--fw-bar-accent); text-decoration-thickness: var(--fw-border-width-strong); text-underline-offset: var(--fw-size-underline-offset)")),
+		css.AttrSel(`[data-mark="none"]`, css.Decls("box-shadow: none; font-weight: var(--fw-weight-bold)")))
+}
 
 // dial is the gauge the library's own bar uses as its mark.
 func dial() h.Node {
@@ -128,7 +184,7 @@ func dial() h.Node {
 	el := func(tag, a string) h.Node { return h.Elem(tag, attr(a)...) }
 	return h.Elem("svg", append(attr("viewBox=0 0 32 32"), h.Attr("viewBox", "0 0 32 32"), navBarMark.Sheet(), h.Aria("hidden", "true"),
 		el("circle", "cx=16 cy=16 r=14 fill=none stroke=currentColor stroke-width=2"),
-		el("line", "x1=16 y1=16 x2=23 y2=7 stroke=var(--fw-red) stroke-width=2.5 stroke-linecap=round"),
+		el("line", "x1=16 y1=16 x2=23 y2=7 stroke=var(--fw-signal) stroke-width=2.5 stroke-linecap=round"),
 		el("circle", "cx=16 cy=16 r=2.5 fill=currentColor"))...)
 }
 
@@ -137,35 +193,20 @@ func dial() h.Node {
 // the links drop to their own scrolling row.
 func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	if ds.Dev {
-		var p []string
-		if o.Brand.Zero() && o.AriaLabel.Zero() {
-			p = append(p, "has no Brand")
-		}
-		ids := make([]string, len(o.Links))
-		for i, l := range o.Links {
-			ids[i] = l.ID
-			if l.Label.Zero() {
-				p = append(p, "Links["+strconv.Itoa(i)+"] has no Label")
-			}
-			if l.Href == "" && l.OnClick == nil {
-				p = append(p, "Links["+strconv.Itoa(i)+"] has no Href or OnClick")
-			}
-		}
-		p = append(p, unknownValue("NarrowMode", o.NarrowMode, NarrowScroll, NarrowWrap, NarrowDisclosure)...)
-		p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)
-		if o.LinkGap != nil {
-			p = append(p, unknownValue("LinkGap", *o.LinkGap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)...)
-		}
-		warn("NavBar", o.Common, append(p, duplicated("NavLink", ids)...))
+		warn("NavBar", o.Common, o.problems())
 	}
 	id := o.ElementID(ctx, "navbar")
 	mode := o.NarrowMode
 	menuOpen := signal(o.MenuOpen, false)
 	menuRef := &h.ElRef{}
 	home := cmp.Or(o.BrandHref, "/")
-	brand := []h.Item{navBarBrand.Sheet(), kit.Msg("wg.home").Attr(ctx, "aria-label")}
-	if !o.AriaLabel.Zero() {
-		brand = []h.Item{navBarBrand.Sheet(), o.AriaLabel.Attr(ctx, "aria-label")}
+	brand := []h.Item{navBarBrand.Sheet()}
+	switch {
+	case !o.BrandLabel.Zero():
+		brand = append(brand, o.BrandLabel.Attr(ctx, "aria-label"))
+	case o.Brand.Zero():
+		// A mark alone has no name of its own.
+		brand = append(brand, kit.Msg("wg.home").Attr(ctx, "aria-label"))
 	}
 	if !o.NoMark {
 		if o.Mark != nil {
@@ -177,8 +218,19 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	brand = append(brand, o.Brand.Node(ctx), text(ctx, o.Version, "span", navBarVer.Sheet()))
 	logo := router.Link(home, brand...)
 	name := o.Label
+	if !o.AriaLabel.Zero() {
+		name = o.AriaLabel
+	}
 	if name.Zero() {
 		name = kit.Msg("wg.nav.primary")
+	}
+	rc := router.From(ctx)
+	var section *rx.Signal[string]
+	if o.ScrollSpy {
+		section = rx.New("")
+		if rc != nil {
+			watchScrollSpy(ctx, rc, o.Links, section)
+		}
 	}
 	links := []h.Item{navBarLinks.Sheet(), feedback.Enter(o.Common, menuOpen.Get, "fade"), h.ID(id + "-links"), name.Attr(ctx, "aria-label"), h.Attr("data-narrow-mode", string(mode)), h.Attr("data-link-gap", siteGapValue(o.LinkGap)), h.BindAttr("data-menu-open", flag(menuOpen.Get))}
 	for _, l := range o.Links {
@@ -187,6 +239,25 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			style = navBarCommand.Sheet()
 		}
 		a := []h.Item{style, l.Label.Node(ctx)}
+		if l.Trailing != nil {
+			a = append(a, h.Span(h.Aria("hidden", "true"), l.Trailing(ctx)))
+		}
+		if l.ID != "" {
+			a = append(a, h.ID(l.ID))
+		}
+		if o.CurrentMark != NavMarkBar {
+			a = append(a, h.Attr("data-mark", string(o.CurrentMark)))
+		}
+		if l.Show != NavShowAlways {
+			a = append(a, h.Attr("data-show", string(l.Show)))
+		}
+		a = append(a, l.Attrs...)
+		if l.External && !l.NoMark {
+			a = append(a, kit.NewTabMark())
+		}
+		if l.External {
+			a = append(a, kit.NewTabHint(ctx))
+		}
 		if l.OnClick != nil || mode == NarrowDisclosure {
 			a = append(a, h.Click(func() {
 				if l.OnClick != nil {
@@ -203,17 +274,29 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 		if l.External {
 			a = append(a, h.Target("_blank"), h.Rel("noopener noreferrer"))
 		}
+		// Reading the path re-runs these bindings after the router's own mark
+		// when the page changes, so they have the last word.
 		if l.Current != nil {
 			cur := l.Current
-			rc := router.From(ctx)
 			a = append(a, h.BindAttr("aria-current", func(t *rx.Track) string {
-				// Reading the path re-runs this after the router's own mark when
-				// the page changes, so Current has the last word.
 				if rc != nil {
 					rc.Path(t)
 				}
 				if cur(t) {
 					return "page"
+				}
+				return ""
+			}))
+		} else if linkPath, frag, ok := fragmentLink(l.Href); ok {
+			// The router marks a link by its path alone, which would mark every
+			// section link on the page. A section is current only as the spy says.
+			a = append(a, h.BindAttr("aria-current", func(t *rx.Track) string {
+				current := ""
+				if rc != nil {
+					current = rc.Path(t)
+				}
+				if section != nil && onLinkPath(linkPath, current) && section.Get(t) == frag {
+					return "location"
 				}
 				return ""
 			}))
@@ -238,14 +321,6 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			}
 			return "false"
 		})}}, Label: label, OnClick: func() { menuOpen.Set(!menuOpen.Peek()) }}))
-		links = append(links, h.OnKeyDown(func(e h.Event) {
-			if e.Key() == "Escape" && menuOpen.Peek() {
-				e.PreventDefault()
-				e.StopPropagation()
-				menuOpen.Set(false)
-				menuRef.Focus()
-			}
-		}))
 	}
 	innerItems = append(innerItems, h.Nav(links...))
 	inner := innerItems
@@ -254,6 +329,18 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	}
 	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs}, id, navBarStyle.Sheet()),
 		h.Attr("data-sticky", strconv.FormatBool(o.Sticky)), h.Div(inner...))
+	if mode == NarrowDisclosure {
+		// On the bar, not the links, so Escape works from the menu button too.
+		// Without an open menu it is left alone for whatever else handles it.
+		items = append(items, h.OnKeyDown(func(e h.Event) {
+			if e.Key() == "Escape" && menuOpen.Peek() {
+				e.PreventDefault()
+				e.StopPropagation()
+				menuOpen.Set(false)
+				menuRef.Focus()
+			}
+		}))
+	}
 	return o.Themed(h.Header(items...), true)
 }
 
@@ -386,19 +473,23 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 // AppShellOpts parameterises AppShell.
 type AppShellOpts struct {
 	kit.Common
-	Header       func(context.Context) h.Node // usually a NavBar
-	Side         func(context.Context) h.Node // usually a NavRail
-	Main         func(context.Context) h.Node
-	Footer       func(context.Context) h.Node
-	SkipLabel    kit.Text // the skip link; "Skip to content" when unset
-	Fit          Fit      // how wide the main column grows
-	Embedded     bool     // fit the parent and omit the page-level main landmark
-	NarrowSide   NarrowSide
-	SideOpen     *rx.Signal[bool]
-	SideLabel    kit.Text
-	SidePosition SidePosition
-	MainPadding  *Padding
-	MainGutter   Gutter
+	Header     func(context.Context) h.Node // usually a NavBar
+	Side       func(context.Context) h.Node // usually a NavRail
+	Main       func(context.Context) h.Node
+	Footer     func(context.Context) h.Node
+	BottomBar  func(context.Context) h.Node // usually a BottomBar; the page keeps clear of it while it shows
+	SkipLabel  kit.Text                     // the skip link; "Skip to content" when unset
+	Fit        Fit                          // how wide the main column grows
+	Embedded   bool                         // fit the parent and omit the page-level main landmark
+	NarrowSide NarrowSide
+	SideOpen   *rx.Signal[bool]
+	// HideSideTrigger leaves the drawer button under the header out, for an app
+	// that opens the drawer itself through SideOpen.
+	HideSideTrigger bool
+	SideLabel       kit.Text
+	SidePosition    SidePosition
+	MainPadding     *Padding
+	MainGutter      Gutter
 }
 
 // NarrowSide controls how AppShell presents side content on narrow screens.
@@ -426,23 +517,21 @@ const (
 var (
 	shellStyle = ds.Lazy{Build: func() css.Sheet {
 		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)"),
-			css.AttrSel(`[data-embedded="true"]`, css.Decls("position: relative; min-height: 0")))
+			css.AttrSel(`[data-embedded="true"]`, css.Decls("position: relative; min-height: 0")),
+			css.AttrSel(`[data-has-bottom-bar="true"]`, css.Decls("padding-block-end: var(--w-bottom-bar-space, var(--fw-inset-bar))")))
 	}}
 	shellBody = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex: 1; align-items: flex-start; min-width: 0"), css.Media(belowSplit, css.Decls("flex-direction: column; align-items: stretch")))
+		return css.Style(css.Decls("display: flex; flex: 1; align-items: flex-start; min-width: 0"), css.Media(belowSplit(), css.Decls("flex-direction: column; align-items: stretch")))
 	}}
 	shellMain = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: 1; min-width: 0; padding-block: var(--fw-space-column); outline: none; font-size: var(--fw-text-body)"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 1")), css.AttrSel(`[data-main-padding="none"]`, css.Decls("padding-block: 0")), css.AttrSel(`[data-main-padding="sm"]`, css.Decls("padding-block: var(--fw-space-sm)")), css.AttrSel(`[data-main-padding="lg"]`, css.Decls("padding-block: var(--fw-space-lg)")))
 	}}
 	shellSide = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; flex: none"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 2")), css.Media(belowSplit, css.AttrSel(`[data-narrow-side="drawer"]`, css.Decls("display: none"))))
+		return css.Style(css.Decls("display: block; flex: none"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 2")), css.Media(belowSplit(), css.AttrSel(`[data-narrow-side="drawer"]`, css.Decls("display: none"))))
 	}}
 	shellSideTrigger = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none; align-items: center; gap: var(--fw-space-xs)"), ds.Touch(), ds.FocusRing,
-			css.Media(belowSplit, css.Decls("display: inline-flex")))
-	}}
-	shellSkip = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; inset-inline-start: var(--fw-space-md); top: calc(-1 * var(--fw-size-bar)); z-index: var(--fw-z-toast)"), css.Focus(css.Decls("top: var(--fw-space-sm)")))
+			css.Media(belowSplit(), css.Decls("display: inline-flex")))
 	}}
 )
 
@@ -459,6 +548,11 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 		p = append(p, unknownValue("SidePosition", o.SidePosition, SideStart, SideEnd)...)
 		p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)
 		p = append(p, unknownValue("MainGutter", o.MainGutter, GutterSite, GutterNone, GutterCompact, GutterRoomy)...)
+		if o.HideSideTrigger && o.NarrowSide != NarrowSideDrawer {
+			p = append(p, "HideSideTrigger only applies to NarrowSideDrawer")
+		} else if o.HideSideTrigger && o.SideOpen == nil {
+			p = append(p, "HideSideTrigger is set and SideOpen is nil, so nothing can open the side drawer")
+		}
 		warn("AppShell", o.Common, p)
 	}
 	id := o.ElementID(ctx, "shell")
@@ -469,12 +563,11 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	}
 	var main h.ElRef
 	var sideTrigger h.ElRef
-	skip := o.SkipLabel
-	if skip.Zero() {
-		skip = kit.Msg("wg.skip")
-	}
 	items := append(box(ctx, o.Common, id, shellStyle.Sheet()),
-		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-skip", Attrs: []h.Item{shellSkip.Sheet()}}, Label: skip, OnClick: func() { main.Focus() }}))
+		SkipLink(ctx, SkipLinkOpts{Common: kit.Common{ID: id + "-skip"}, Target: id + "-main", Label: o.SkipLabel}))
+	if o.BottomBar != nil {
+		items = append(items, h.Data("has-bottom-bar", "true"))
+	}
 	header := content(ctx, o.Header)
 	body := []h.Item{shellBody.Sheet(), h.Attr("data-narrow-side", string(o.NarrowSide)), h.Attr("data-side-position", string(o.SidePosition))}
 	if o.Side != nil {
@@ -498,7 +591,8 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 								main.Focus()
 							}
 						})
-					} else {
+					} else if !o.HideSideTrigger {
+						// Without the trigger, the trap returns focus to what opened it.
 						sideTrigger.Focus()
 					}
 				}
@@ -510,13 +604,15 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 			}
 			panel, panelID := drawer(ctx, DrawerOpts{SurfaceOpts: SurfaceOpts{Common: kit.Common{ID: id + "-side-drawer", Mode: o.Common.Mode, AriaLabel: sideLabel}, Open: sideOpen, Title: sideLabel, Body: o.Side}, Edge: edge})
 			body = append(body, panel)
-			header = h.Div(header, kit.Button(ctx, kit.ButtonOpts{
-				Common: kit.Common{ID: id + "-side-trigger", AriaLabel: sideLabel, Attrs: []h.Item{
-					shellSideTrigger.Sheet(), h.Ref(&sideTrigger), h.Aria("controls", panelID), h.Aria("haspopup", "dialog"),
-					h.BindAttr("aria-expanded", flag(sideOpen.Get)),
-				}},
-				Label: sideLabel, OnClick: func() { sideOpen.Set(!sideOpen.Peek()) },
-			}))
+			if !o.HideSideTrigger {
+				header = h.Div(header, kit.Button(ctx, kit.ButtonOpts{
+					Common: kit.Common{ID: id + "-side-trigger", AriaLabel: sideLabel, Attrs: []h.Item{
+						shellSideTrigger.Sheet(), h.Ref(&sideTrigger), h.Aria("controls", panelID), h.Aria("haspopup", "dialog"),
+						h.BindAttr("aria-expanded", flag(sideOpen.Get)),
+					}},
+					Label: sideLabel, OnClick: func() { sideOpen.Set(!sideOpen.Peek()) },
+				}))
+			}
 		} else {
 			body = append(body, h.Div(shellSide.Sheet(), h.Attr("data-side-position", string(o.SidePosition)), o.Side(ctx)))
 		}
@@ -533,6 +629,10 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	}
 	body = append(body, h.Elem(tag, append(mainAttrs,
 		Container(ctx, ContainerOpts{Fit: o.Fit, Gutter: o.MainGutter, Body: o.Main}))...))
-	items = append(items, h.Div(body...), content(ctx, o.Footer))
+	items = append(items, h.Div(body...))
+	if o.BottomBar != nil {
+		items = append(items, o.BottomBar(ctx))
+	}
+	items = append(items, content(ctx, o.Footer))
 	return o.Themed(h.Div(items...), true)
 }

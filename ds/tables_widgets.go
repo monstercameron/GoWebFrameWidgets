@@ -9,7 +9,22 @@ package ds
 // the hero, the ruled spec sections and the title block), so a page rebuilt from
 // the widgets looks the same as the original.
 
-const widgetsThemedTable = ``
+const widgetsThemedTable = `--fw-code-keyword|#F88479|#F88277
+--fw-code-type|#F4B87B|#F4B87B
+--fw-code-function|#D3A3F5|#D3A3F5
+--fw-code-string|#8DE29B|#8DE29B
+--fw-code-number|#8ECAF6|#8ECAF6
+--fw-code-comment|#9EA7B3|#9EA7B3
+--fw-code-meta|#F1DE7E|#F1DE7E
+--fw-code-tag|#85E0E0|#85E0E0
+--fw-code-attribute|#A8D8F0|#A8D8F0
+--fw-code-inserted|#95E4A2|#95E4A2
+--fw-code-deleted|#F4A29A|#F4A29A
+--fw-code-heading|#D9E3F2|#D9E3F2
+--fw-code-mark|#7FB2FF|#8FB8FF
+--fw-code-mark-bg|#2E3D4D|#25343F
+--fw-code-inserted-bg|#1F3D2C|#1A3A28
+--fw-code-deleted-bg|#4A2421|#43221F`
 
 const widgetsFixedTable = `--fw-text-body|1rem
 --fw-text-flow|initial
@@ -19,6 +34,8 @@ const widgetsFixedTable = `--fw-text-body|1rem
 --fw-pad-foot|0.6rem 0.75rem
 --fw-leading-spec|1.1
 --fw-text-brand|1.3125rem
+--fw-text-brand-narrow|1.3125rem
+--fw-weight-brand|600
 --fw-text-hero|clamp(2.75rem, 6.4vw, 4.75rem)
 --fw-text-spec|1.5rem
 --fw-text-figure|1.375rem
@@ -79,6 +96,7 @@ const widgetsFixedTable = `--fw-text-body|1rem
 --fw-space-icon|0.45rem
 --fw-size-bar-button|34px
 --fw-size-bar-icon|14px
+--fw-size-backtotop-reveal|320px
 --fw-pad-bar-button|0 0.7rem
 --fw-space-note|0.5rem
 --fw-pad-strip|0.6rem
@@ -97,6 +115,57 @@ const widgetsFixedTable = `--fw-text-body|1rem
 --fw-bp-title|68.75rem
 --fw-bp-narrow|32.5rem
 --fw-delay-hover|300ms
---fw-delay-carousel|6000ms`
+--fw-delay-carousel|6000ms
+--fw-glyph-stroke-thin|1.25
+--fw-glyph-stroke|1.75
+--fw-glyph-stroke-bold|2.25
+--fw-glyph-drop|-0.2em
+--fw-icon-inline|1.2em
+--fw-glyph-speed-fast|0.6
+--fw-glyph-speed-slow|1.8
+--fw-duration-glyph-quick|260ms
+--fw-duration-glyph-brisk|480ms
+--fw-duration-glyph-steady|760ms
+--fw-duration-glyph-slow|1100ms
+--fw-duration-glyph-loop|1800ms
+--fw-delay-glyph-step|120ms
+--fw-delay-glyph-beat|240ms
+--fw-delay-glyph-late|400ms
+--fw-glyph-nudge|1px
+--fw-glyph-shift|2px
+--fw-glyph-throw|4px
+--fw-glyph-reach|6px
+--fw-glyph-quarter|90deg
+--fw-glyph-half|180deg
+--fw-glyph-hand|30deg
+--fw-glyph-tilt|14deg
+--fw-glyph-tilt-sm|8deg
+--fw-glyph-tilt-xs|4deg
+--fw-glyph-shrink|0.4
+--fw-glyph-grow|1.15
+--fw-glyph-swell|1.3
+--fw-glyph-flap|0.7
+--fw-glyph-leg|0.75
+--fw-glyph-lid|0.1
+--fw-glyph-faint|0.2
+--fw-glyph-dim|0.65
+--fw-glyph-arc|0.28
+--fw-glyph-arc-short|0.12
+--fw-glyph-arc-long|0.5`
 
-const widgetsContrastTable = ``
+const widgetsContrastTable = `--fw-code-keyword|#F88479
+--fw-code-type|#F4B87B
+--fw-code-function|#D3A3F5
+--fw-code-string|#8DE29B
+--fw-code-number|#8ECAF6
+--fw-code-comment|#9EA7B3
+--fw-code-meta|#F1DE7E
+--fw-code-tag|#85E0E0
+--fw-code-attribute|#A8D8F0
+--fw-code-inserted|#95E4A2
+--fw-code-deleted|#F4A29A
+--fw-code-heading|#D9E3F2
+--fw-code-mark|#FFE14D
+--fw-code-mark-bg|#262626
+--fw-code-inserted-bg|#06360F
+--fw-code-deleted-bg|#3F0A08`

@@ -15,6 +15,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
+	glyphpkg "github.com/monstercameron/GoWebFrameWidgets/widgets/glyph"
 )
 
 // every builds each widget with options that hold nothing.
@@ -25,12 +26,16 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"DashboardGrid":    func() h.Node { return DashboardGrid(ctx, DashboardGridOpts{}) },
 		"ExpressionEditor": func() h.Node { return ExpressionEditor(ctx, ExpressionEditorOpts{}) },
 		"FilterBar":        func() h.Node { return FilterBar(ctx, FilterBarOpts{}) },
+		"FlowSteps":        func() h.Node { return FlowSteps(ctx, FlowStepsOpts{}) },
 		"Icon":             func() h.Node { return Icon(ctx, IconOpts{}) },
+		"Glyph":            func() h.Node { return glyphpkg.Glyph(ctx, glyphpkg.Opts{}) },
 		"ImageGallery":     func() h.Node { return ImageGallery(ctx, ImageGalleryOpts{}) },
+		"Lightbox":         func() h.Node { return NewLightbox(ctx, LightboxOpts{}).Node(ctx) },
 		"MatrixTable":      func() h.Node { return MatrixTable(ctx, MatrixTableOpts{}) },
 		"DataGrid":         func() h.Node { return DataGrid(ctx, DataGridOpts[string]{}) },
 		"NodeEditor":       func() h.Node { return NodeEditor(ctx, NodeEditorOpts{}) },
 		"PeriodPicker":     func() h.Node { return PeriodPicker(ctx, PeriodPickerOpts{}) },
+		"RecordList":       func() h.Node { return RecordList(ctx, RecordListOpts[string]{}) },
 		"RecordRow":        func() h.Node { return RecordRow(ctx, RecordRowOpts{}) },
 		"ReviewQueue":      func() h.Node { return ReviewQueue(ctx, ReviewQueueOpts{}) },
 		"RuleBuilder":      func() h.Node { return RuleBuilder(ctx, RuleBuilderOpts{}) },
@@ -66,21 +71,28 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"HoverCard":        func() h.Node { return HoverCard(ctx, HoverCardOpts{}) },
 		"IndexList":        func() h.Node { return IndexList(ctx, IndexListOpts{}) },
 		"List":             func() h.Node { return List(ctx, ListOpts{}) },
+		"LanguageSwitch":   func() h.Node { return LanguageSwitch(ctx, LanguageSwitchOpts{}) },
 		"ModeToggle":       func() h.Node { return NewModeToggle(ctx, ModeToggleOpts{}).Node(ctx) },
 		"NavBar":           func() h.Node { return NavBar(ctx, NavBarOpts{}) },
 		"NavRail":          func() h.Node { return NavRail(ctx, NavRailOpts{}) },
+		"BottomBar":        func() h.Node { return BottomBar(ctx, BottomBarOpts{}) },
 		"PageHeader":       func() h.Node { return PageHeader(ctx, PageHeaderOpts{}) },
 		"SpecSection":      func() h.Node { return SpecSection(ctx, SpecSectionOpts{}) },
+		"SkipLink":         func() h.Node { return SkipLink(ctx, SkipLinkOpts{}) },
 		"Stack":            func() h.Node { return Stack(ctx, StackOpts{}) },
 		"StatGrid":         func() h.Node { return StatGrid(ctx, StatGridOpts{}) },
 		"Avatar":           func() h.Node { return Avatar(ctx, AvatarOpts{}) },
 		"Badge":            func() h.Node { return Badge(ctx, BadgeOpts{}) },
+		"BackToTop":        func() h.Node { return NewBackToTop(ctx, BackToTopOpts{}).Button(ctx, kit.Lit("Back to top")) },
+		"SectionNav":       func() h.Node { return NewSectionNav(ctx, nil, SectionNavOpts{}).Node(ctx, kit.Lit("On this page")) },
 		"Breadcrumbs":      func() h.Node { return Breadcrumbs(ctx, BreadcrumbsOpts{}) },
 		"Calendar":         func() h.Node { return Calendar(ctx, CalendarOpts{}) },
 		"CommandPalette":   func() h.Node { return CommandPalette(ctx, CommandOpts{}) },
 		"ContextMenu":      func() h.Node { return ContextMenu(ctx, ContextMenuOpts{}) },
 		"Descriptions":     func() h.Node { return Descriptions(ctx, DescriptionsOpts{}) },
+		"Embed":            func() h.Node { return Embed(ctx, EmbedOpts{}) },
 		"Dialog":           func() h.Node { return Dialog(ctx, DialogOpts{}) },
+		"Video":            func() h.Node { return Video(ctx, VideoOpts{}) },
 		"Drawer":           func() h.Node { return Drawer(ctx, DrawerOpts{}) },
 		"EmptyState":       func() h.Node { return EmptyState(ctx, EmptyOpts{}) },
 		"Form":             func() h.Node { return Form(ctx, FormOpts[struct{}]{}) },
@@ -89,9 +101,11 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Pagination":       func() h.Node { return Pagination(ctx, PaginationOpts{}) },
 		"Panel":            func() h.Node { return Panel(ctx, PanelOpts{}) },
 		"Popover":          func() h.Node { return Popover(ctx, PopoverOpts{}) },
+		"ShowMore":         func() h.Node { return ShowMore(ctx, ShowMoreOpts[string]{}) },
 		"Skeleton":         func() h.Node { return Skeleton(ctx, SkeletonOpts{}) },
 		"Spinner":          func() h.Node { return Spinner(ctx, SpinnerOpts{}) },
 		"SplitPane":        func() h.Node { return SplitPane(ctx, SplitOpts{}) },
+		"Spotlight":        func() h.Node { return NewSpotlight(ctx, SpotlightOpts{}).Node(ctx) },
 		"Stat":             func() h.Node { return Stat(ctx, StatOpts{}) },
 		"Stepper":          func() h.Node { return Stepper(ctx, StepperOpts{}) },
 		"Table":            func() h.Node { return Table(ctx, TableOpts[string]{}) },
@@ -315,13 +329,19 @@ func TestProblems(t *testing.T) {
 		got  []string
 		want string
 	}{
-		"surface without title":  {SurfaceOpts{TriggerLabel: ok}.problems(), "Title is empty"},
-		"surface never opens":    {SurfaceOpts{Title: ok}.problems(), "nothing can open it"},
-		"menu without commands":  {entryProblems([]MenuEntry{{Separator: true}}), "no commands"},
-		"tabs with repeated IDs": {TabsOpts{Tabs: []Tab{{ID: "a", Label: ok}, {ID: "a", Label: ok}}}.problems(), "its own ID"},
-		"pagination unconnected": {PaginationOpts{Pages: 3}.problems(), "Page is nil"},
-		"table without key":      {TableOpts[string]{Columns: []Column[string]{{ID: "a", Title: ok}}}.problems(), "Key is nil"},
-		"calendar bad date":      {CalendarOpts{Label: ok, Min: "19-12-2026"}.problems(), "not a date"},
+		"surface without title":         {SurfaceOpts{TriggerLabel: ok}.problems(), "Title is empty"},
+		"surface never opens":           {SurfaceOpts{Title: ok}.problems(), "nothing can open it"},
+		"menu without commands":         {entryProblems([]MenuEntry{{Separator: true}}), "no commands"},
+		"tabs with repeated IDs":        {TabsOpts{Tabs: []Tab{{ID: "a", Label: ok}, {ID: "a", Label: ok}}}.problems(), "its own ID"},
+		"pagination unconnected":        {PaginationOpts{Pages: 3}.problems(), "Page is nil"},
+		"table without key":             {TableOpts[string]{Columns: []Column[string]{{ID: "a", Title: ok}}}.problems(), "Key is nil"},
+		"calendar bad date":             {CalendarOpts{Label: ok, Min: "19-12-2026"}.problems(), "not a date"},
+		"navbar label without brand":    {NavBarOpts{Brand: ok, BrandLabel: kit.Lit("Home")}.problems(), "does not contain the visible Brand"},
+		"navbar brand from common":      {NavBarOpts{Common: kit.Common{AriaLabel: ok}}.problems(), "has no Brand"},
+		"navbar link show value":        {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/", Show: "both"}}}.problems(), "Show \"both\""},
+		"navbar current mark":           {NavBarOpts{Brand: ok, CurrentMark: "dots"}.problems(), "CurrentMark \"dots\""},
+		"navbar scroll spy no fragment": {NavBarOpts{Brand: ok, ScrollSpy: true, Links: []NavLink{{Label: ok, Href: "/"}}}.problems(), "ScrollSpy has no link"},
+		"navbar repeated link ID":       {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/"}, {ID: "a", Label: ok, Href: "/"}}}.problems(), "its own ID"},
 	} {
 		if !strings.Contains(strings.Join(tt.got, "; "), tt.want) {
 			t.Errorf("%s: got %q, want it to mention %q", name, tt.got, tt.want)

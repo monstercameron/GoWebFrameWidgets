@@ -138,13 +138,14 @@ func stackLab() *lab {
 		toggle("row", "Row", false),
 		toggle("wrap", "Wrap", false),
 		toggle("between", "Between", false),
+		toggle("fillNarrow", "FillNarrow", false),
 		toggle("grid", "Grid", true),
 	}
 
 	return widgetLab("layout", "stack", "Stack", events(params),
 		func(ctx context.Context, l *lab) h.Node {
 			d := widgets.Direction{Base: widgets.FlowDirection(l.s("direction")), MD: widgets.FlowDirection(l.s("directionMD")), LG: widgets.FlowDirection(l.s("directionLG"))}
-			o := widgets.StackOpts{Common: demo(l), Items: tiles(l.num("count")), Gap: layoutGaps[l.s("gap")], Columns: l.num("columns"), Row: l.b("row"), Wrap: l.b("wrap"), Between: l.b("between"), Grid: l.b("grid"), Direction: d,
+			o := widgets.StackOpts{Common: demo(l), Items: tiles(l.num("count")), Gap: layoutGaps[l.s("gap")], Columns: l.num("columns"), Row: l.b("row"), Wrap: l.b("wrap"), Between: l.b("between"), FillNarrow: l.b("fillNarrow"), Grid: l.b("grid"), Direction: d,
 				AlignItems: widgets.AlignItems(l.s("alignItems")), JustifyContent: widgets.JustifyContent(l.s("justifyContent"))}
 			o.Responsive = widgets.ResponsiveColumns{Base: l.num("columnsBase"), MD: l.num("columnsMD"), LG: l.num("columnsLG")}
 			if l.s("rowGap") != "default" {
@@ -170,6 +171,7 @@ func stackLab() *lab {
 			g.yes("row", "Row")
 			g.yes("wrap", "Wrap")
 			g.yes("between", "Between")
+			g.yes("fillNarrow", "FillNarrow")
 			g.yes("grid", "Grid")
 			if g.val("direction") != "default" || g.val("directionMD") != "default" || g.val("directionLG") != "default" {
 				fields := []string{}
@@ -567,17 +569,21 @@ func indexListLab() *lab {
 		choose("numbering", "Numbering", "supplied", "supplied", "ordinal", "none"),
 		choose("tagPlacement", "TagPlacement", "responsive", "responsive", "below", "hidden"),
 		choose("rowPadding", "RowPadding", "default", "default", "compact"),
+		choose("limit", "Limit", "0", "0", "2"),
 	}
-	return widgetLab("data", "indexlist", "IndexList", events(params),
+	return widgetLab("data", "indexlist", "IndexList", events(params, "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			all := []widgets.IndexItem{
 				{Number: kit.Lit("01"), Title: kit.Lit("Counter"), Text: kit.Lit("A signal written straight to the node that reads it."), Tags: []string{"rx", "h"}, Href: "#/demos/01"},
 				{Number: kit.Lit("02"), Title: kit.Lit("Todo"), Text: kit.Lit("Keyed lists that move rows instead of rebuilding them."), Tags: []string{"rx", "h.For"}, Href: "#/demos/02"},
 				{Number: kit.Lit("03"), Title: kit.Lit("Forms"), Text: kit.Lit("Typed validation with errors beside the field."), Tags: []string{"validate"}, Href: "#/demos/03"},
 				{Number: kit.Lit("04"), Title: kit.Lit("Router"), Text: kit.Lit("Nested layouts, guards and loaders."), Tags: []string{"router"}, Href: "#/demos/04"}}
-			o := widgets.IndexListOpts{Common: demo(l), Label: l.text("label"), Items: all[:l.num("count")], Numbering: widgets.Numbering(l.s("numbering")), TagPlacement: widgets.TagPlacement(l.s("tagPlacement"))}
+			o := widgets.IndexListOpts{Common: demo(l), Label: l.text("label"), Items: all[:l.num("count")], Numbering: widgets.Numbering(l.s("numbering")), TagPlacement: widgets.TagPlacement(l.s("tagPlacement")), Limit: l.num("limit")}
 			if l.s("rowPadding") == "compact" {
 				o.RowPadding = widgets.IndexPaddingCompact
+			}
+			if l.b("onToggle") {
+				o.OnToggle = func(open bool) { l.logf("OnToggle(" + strconv.FormatBool(open) + ")") }
 			}
 			return wide(widgets.IndexList(ctx, o))
 		},
@@ -594,6 +600,10 @@ func indexListLab() *lab {
 			g.from("numbering", "Numbering", map[string]string{"ordinal": "widgets.NumberOrdinal", "none": "widgets.NumberNone"})
 			g.from("tagPlacement", "TagPlacement", map[string]string{"below": "widgets.TagsBelow", "hidden": "widgets.TagsHidden"})
 			g.from("rowPadding", "RowPadding", map[string]string{"compact": "widgets.IndexPaddingCompact"})
+			if n := l.num("limit"); n > 0 {
+				g.add("Limit", strconv.Itoa(n))
+			}
+			g.on("OnToggle", "func(open bool) { /* the entries past Limit opened or closed */ }")
 			return g.call("IndexList", "IndexListOpts")
 		})
 }

@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -176,17 +177,81 @@ func CopyField(ctx context.Context, o CopyFieldOpts) h.Node {
 
 // ---- CodeBlock -----------------------------------------------------------------
 
+// CodeClass names what a token is. The block colours each class with its own
+// --fw-code-* token. Chroma and Pygments short names ("k", "nf", "kt") are
+// accepted too; codeClass maps them.
+type CodeClass string
+
+// CodeBlock token classes.
+const (
+	CodeKeyword   CodeClass = "keyword"
+	CodeType      CodeClass = "type"
+	CodeFunction  CodeClass = "function"
+	CodeString    CodeClass = "string"
+	CodeNumber    CodeClass = "number"
+	CodeComment   CodeClass = "comment"
+	CodeMeta      CodeClass = "meta"
+	CodeTag       CodeClass = "tag"
+	CodeAttribute CodeClass = "attribute"
+	CodeInserted  CodeClass = "inserted"
+	CodeDeleted   CodeClass = "deleted"
+	CodeHeading   CodeClass = "heading"
+)
+
+// codeClasses lists the classes in the order the sheet styles them.
+var codeClasses = []CodeClass{CodeKeyword, CodeType, CodeFunction, CodeString, CodeNumber, CodeComment,
+	CodeMeta, CodeTag, CodeAttribute, CodeInserted, CodeDeleted, CodeHeading}
+
+// codeClassNames maps every name a token may carry to its class: the full class
+// names, and the chroma and Pygments short names for them. A name not listed
+// here renders as plain text.
+var codeClassNames = map[CodeClass]CodeClass{
+	"keyword": CodeKeyword, "k": CodeKeyword, "kc": CodeKeyword, "kd": CodeKeyword, "kn": CodeKeyword,
+	"kp": CodeKeyword, "kr": CodeKeyword, "ow": CodeKeyword,
+	"type": CodeType, "kt": CodeType, "nc": CodeType,
+	"function": CodeFunction, "nf": CodeFunction, "fm": CodeFunction,
+	"string": CodeString, "s": CodeString, "s1": CodeString, "s2": CodeString, "sa": CodeString, "sb": CodeString,
+	"sc": CodeString, "dl": CodeString, "sd": CodeString, "se": CodeString, "sh": CodeString, "si": CodeString,
+	"so": CodeString, "sr": CodeString, "ss": CodeString, "sx": CodeString,
+	"number": CodeNumber, "m": CodeNumber, "mb": CodeNumber, "mf": CodeNumber, "mh": CodeNumber,
+	"mi": CodeNumber, "mo": CodeNumber, "il": CodeNumber,
+	"comment": CodeComment, "c": CodeComment, "c1": CodeComment, "cm": CodeComment, "cs": CodeComment, "ch": CodeComment,
+	"meta": CodeMeta, "cp": CodeMeta, "cpf": CodeMeta, "nd": CodeMeta,
+	"tag": CodeTag, "nt": CodeTag,
+	"attribute": CodeAttribute, "na": CodeAttribute,
+	"inserted": CodeInserted, "gi": CodeInserted,
+	"deleted": CodeDeleted, "gd": CodeDeleted,
+	"heading": CodeHeading, "gh": CodeHeading, "gu": CodeHeading,
+}
+
+// codeClass returns the class a token's name stands for, or "" when the block
+// does not colour it.
+func codeClass(name CodeClass) CodeClass { return codeClassNames[name] }
+
+// CodeToken is a run of source text in one class. A token with no class, or a
+// class the block does not know, is plain text.
+type CodeToken struct {
+	Class CodeClass
+	Text  string
+}
+
 // CodeBlockOpts parameterises CodeBlock.
 type CodeBlockOpts struct {
 	kit.Common
-	Code           string
-	Language       string   // shown in the header, such as "go"; the code is not highlighted
-	Label          kit.Text // names the block for screen readers; "Code" when unset
-	NoCopy         bool     // leaves out the Copy button
-	Wrap           bool     // long lines wrap instead of scrolling
-	Tall           bool     // caps the height and scrolls
+	Code     string                               // the source, one line per newline; ignored when Lines is set
+	Language string                               // shown in the header, such as "go"; the code is coloured only by Lines or Tokenize
+	Title    kit.Text                             // names the file or block in the header
+	Label    kit.Text                             // names the block for screen readers; "Code" when unset
+	Lines    [][]CodeToken                        // pre-tokenised source, one slice per line; takes precedence over Code and Tokenize
+	Tokenize func(lang, src string) [][]CodeToken // splits Code into coloured lines when Lines is nil, such as a chroma lexer on the server
+	NoCopy   bool                                 // leaves out the Copy button; Copy copies the source exactly
+	Wrap     bool                                 // long lines wrap instead of scrolling
+	Tall     bool                                 // caps the height and scrolls
+	// LineNumbers shows decorative line numbers. They are hidden from assistive
+	// technology and left out of copied text and selections.
 	LineNumbers    bool
 	StartLine      int
+	Marked         []int // lines to highlight, by displayed number (from 1, or StartLine); a marked line has an edge bar and is announced as marked
 	HighlightLines []LineRange
 	HeightLimit    CodeHeight
 	OnCopy         func(ok bool)
@@ -212,22 +277,37 @@ var (
 	blockHead = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-space-2xs) var(--fw-pad-code); border-bottom: var(--fw-line-subtle)"))
 	}}
+	blockTitle = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-medium)"))
+	}}
 	blockLang = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); text-transform: lowercase"))
 	}}
 	blockPre = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("margin: 0; padding: var(--fw-pad-code); overflow: auto; font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); white-space: pre; tab-size: 4"),
+		return css.Style(css.Decls("position: relative; margin: 0; padding: var(--fw-pad-code); overflow: auto; font-family: var(--fw-font-code); font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); white-space: pre; tab-size: 4"),
 			css.AttrSel(`[data-wrap="true"]`, css.Decls("white-space: pre-wrap; overflow-wrap: anywhere")),
 			css.AttrSel(`[data-height="code"]`, css.Decls("max-height: var(--fw-size-code)")), css.AttrSel(`[data-height="tall"]`, css.Decls("max-height: var(--fw-size-panel-tall)")), ds.FocusRing)
 	}}
+	// blockLine is one line, as tall when it is empty. Every line reserves the edge bar, so marking a line
+	// does not move its text; the change backgrounds come before the mark, so a
+	// marked inserted line shows the mark.
 	blockLine = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; align-items: baseline; min-width: 0"), css.AttrSel(`[data-highlight="true"]`, css.Decls("background: var(--fw-accent-tint); border-inline-start: var(--fw-border-width-strong) solid var(--fw-cyan-hi); font-weight: var(--fw-weight-medium)")))
+		return css.Style(css.Decls("display: flex; align-items: baseline; min-width: 0; min-height: calc(var(--fw-text-sm) * var(--fw-leading-normal)); border-inline-start: var(--fw-border-width-strong) solid transparent"),
+			css.AttrSel(`[data-change="inserted"]`, css.Decls("background: var(--fw-code-inserted-bg)")),
+			css.AttrSel(`[data-change="deleted"]`, css.Decls("background: var(--fw-code-deleted-bg)")),
+			css.AttrSel(`[data-highlight="true"]`, css.Decls("background: var(--fw-code-mark-bg); border-inline-start-color: var(--fw-code-mark); font-weight: var(--fw-weight-medium)")))
 	}}
 	blockNumber = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("flex: none; min-width: var(--fw-size-mark); padding-inline-end: var(--fw-space-sm); color: var(--fw-muted); text-align: end; user-select: none"), css.AttrSel(`[data-highlight="true"]`, css.Decls("color: var(--fw-cyan-hi)")))
+		return css.Style(css.Decls("flex: none; min-width: var(--fw-size-mark); padding-inline-end: var(--fw-space-sm); color: var(--fw-muted); text-align: end; user-select: none"))
 	}}
-	blockMarker = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("flex: none; padding-inline-end: var(--fw-space-2xs); color: var(--fw-cyan-hi); font-weight: var(--fw-weight-bold)"))
+	// blockToken colours a token by its class; the sheet is on each token, so the
+	// class rules match the token's own data-token attribute.
+	blockToken = ds.Lazy{Build: func() css.Sheet {
+		rules := make([]css.Rule, 0, len(codeClasses)+1)
+		for _, c := range codeClasses {
+			rules = append(rules, css.AttrSel(`[data-token="`+string(c)+`"]`, css.Decls("color: var(--fw-code-"+string(c)+")")))
+		}
+		return css.Style(append(rules, css.AttrSel(`[data-token="heading"]`, css.Decls("font-weight: var(--fw-weight-bold)")))...)
 	}}
 	blockText = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("min-width: 0; white-space: inherit; overflow-wrap: inherit"))
@@ -246,40 +326,128 @@ func codeLineMarked(ranges []LineRange, line int) bool {
 	return false
 }
 
-func codeLines(code string, start int, numbered bool, ranges []LineRange) []h.Item {
-	lines := strings.Split(code, "\n")
-	items := make([]h.Item, 0, len(lines)*3)
-	for i, line := range lines {
-		marked := codeLineMarked(ranges, start+i)
-		row := []h.Item{blockLine.Sheet(), h.Attr("data-line", "true"), h.Attr("data-highlight", strconv.FormatBool(marked))}
-		if numbered {
-			row = append(row, h.Span(blockNumber.Sheet(), h.Attr("data-highlight", strconv.FormatBool(marked)), h.Aria("hidden", "true"), h.T(strconv.Itoa(start+i))))
+// codeLines resolves the lines CodeBlock shows: Lines when set, else what the
+// Tokenize hook returns for Code, else Code split into plain lines.
+func codeLines(o CodeBlockOpts) [][]CodeToken {
+	if o.Lines != nil {
+		return o.Lines
+	}
+	if o.Tokenize != nil {
+		if lines := o.Tokenize(o.Language, o.Code); lines != nil {
+			return lines
 		}
-		if marked {
-			row = append(row, h.Span(blockMarker.Sheet(), h.Aria("hidden", "true"), h.T("▏")))
+	}
+	plain := strings.Split(o.Code, "\n")
+	lines := make([][]CodeToken, len(plain))
+	for i, text := range plain {
+		lines[i] = []CodeToken{{Text: text}}
+	}
+	return lines
+}
+
+// codeSource is the text Copy puts on the clipboard: Code, or the text of Lines
+// joined with newlines when Lines is set.
+func codeSource(o CodeBlockOpts) string {
+	if o.Lines == nil {
+		return o.Code
+	}
+	var b strings.Builder
+	for i, line := range o.Lines {
+		if i > 0 {
+			b.WriteByte('\n')
 		}
-		row = append(row, h.Span(blockText.Sheet(), h.T(line)))
-		items = append(items, h.Span(row...))
-		if i < len(lines)-1 {
-			items = append(items, h.T("\n"))
+		for _, t := range line {
+			b.WriteString(t.Text)
+		}
+	}
+	return b.String()
+}
+
+// codeLineChange reports the change a line makes when every piece of its text is
+// inserted, or every piece deleted, as a diff lexer writes a changed line. Such a
+// line takes the change background; any other line returns "".
+func codeLineChange(line []CodeToken) CodeClass {
+	var change CodeClass
+	for _, t := range line {
+		if t.Text == "" {
+			continue
+		}
+		c := codeClass(t.Class)
+		if (c != CodeInserted && c != CodeDeleted) || (change != "" && c != change) {
+			return ""
+		}
+		change = c
+	}
+	return change
+}
+
+// codeTokens renders a line's text: a token of a known class as a coloured span,
+// anything else as plain text.
+func codeTokens(line []CodeToken) []h.Item {
+	items := make([]h.Item, 0, len(line))
+	for _, t := range line {
+		if t.Text == "" {
+			continue
+		}
+		if c := codeClass(t.Class); c != "" {
+			items = append(items, h.Span(blockToken.Sheet(), h.Attr("data-token", string(c)), h.T(t.Text)))
+		} else {
+			items = append(items, h.T(t.Text))
 		}
 	}
 	return items
 }
 
-// CodeBlock shows code in the site's code colours, with an optional language
-// label and a Copy button. It scrolls inside its own box and is a focusable
+// codeRows renders the lines, numbered from start.
+func codeRows(ctx context.Context, lines [][]CodeToken, start int, numbered bool, marked func(int) bool) []h.Item {
+	items := make([]h.Item, 0, len(lines))
+	for i, line := range lines {
+		n := start + i
+		on := marked(n)
+		row := []h.Item{blockLine.Sheet(), h.Attr("data-line", "true"), h.Attr("data-highlight", strconv.FormatBool(on))}
+		if change := codeLineChange(line); change != "" {
+			row = append(row, h.Attr("data-change", string(change)))
+		}
+		if numbered {
+			row = append(row, h.Span(blockNumber.Sheet(), h.Attr("data-highlight", strconv.FormatBool(on)), h.Aria("hidden", "true"), h.T(strconv.Itoa(n))))
+		}
+		if on {
+			row = append(row, h.Span(ds.SrOnly, kit.Msg("wg.code.marked").Node(ctx)))
+		}
+		text := append([]h.Item{blockText.Sheet()}, codeTokens(line)...)
+		if i < len(lines)-1 {
+			// The newline ends the line's own text. Between two lines it would
+			// take a line of its own and double the spacing.
+			text = append(text, h.T("\n"))
+		}
+		items = append(items, h.Span(append(row, h.Span(text...))...))
+	}
+	return items
+}
+
+// CodeBlock shows code with optional token colours, a language and title in its
+// header and a Copy button. It scrolls inside its own box and is a focusable
 // region, so the keyboard can read a long line.
 func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
+	lines := codeLines(o)
 	if ds.Dev {
 		var p []string
-		if o.Code == "" {
+		if o.Lines == nil && o.Code == "" {
 			p = append(p, "Code is empty")
+		}
+		if o.Lines != nil && o.Tokenize != nil {
+			p = append(p, "Lines and Tokenize are both set, so Tokenize is ignored; set only the one you use")
+		}
+		for _, m := range o.Marked {
+			if first := max(1, o.StartLine); m < first || m >= first+len(lines) {
+				p = append(p, "Marked line "+strconv.Itoa(m)+" is outside the lines shown, "+strconv.Itoa(first)+" to "+strconv.Itoa(first+len(lines)-1)+"; Marked counts from StartLine")
+			}
 		}
 		p = append(p, unknownValue("HeightLimit", o.HeightLimit, CodeHeightDefault, CodeHeightCode, CodeHeightTall)...)
 		warn("CodeBlock", o.Common, p)
 	}
 	id := o.ElementID(ctx, "code")
+	source := codeSource(o)
 	c := newCopier(o.OnCopy)
 	name := o.Label
 	if !o.AriaLabel.Zero() {
@@ -289,14 +457,17 @@ func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
 		name = kit.Msg("wg.code")
 	}
 	items := box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs}, id, blockStyle.Sheet())
-	if o.Language != "" || !o.NoCopy {
+	if !o.Title.Zero() || o.Language != "" || !o.NoCopy {
 		head := []h.Item{blockHead.Sheet()}
+		if !o.Title.Zero() {
+			head = append(head, h.Span(blockTitle.Sheet(), o.Title.Node(ctx)))
+		}
 		if o.Language != "" {
 			head = append(head, h.Span(blockLang.Sheet(), h.T(o.Language)))
 		}
 		if !o.NoCopy {
 			head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-copy", Size: kit.SizeSm, Disabled: o.Disabled},
-				Label: c.label(ctx, kit.Text{}, kit.Text{}), Variant: kit.Ghost, OnClick: func() { c.copy(ctx, o.Code) }}))
+				Label: c.label(ctx, kit.Text{}, kit.Text{}), Variant: kit.Ghost, OnClick: func() { c.copy(ctx, source) }}))
 		}
 		items = append(items, h.Div(head...))
 	}
@@ -304,7 +475,9 @@ func CodeBlock(ctx context.Context, o CodeBlockOpts) h.Node {
 	if height == CodeHeightDefault && o.Tall {
 		height = CodeHeightCode
 	}
-	items = append(items, h.Pre(blockPre.Sheet(), h.ID(id+"-pre"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label"),
-		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-height", string(height)), h.Code(codeLines(o.Code, max(1, o.StartLine), o.LineNumbers, o.HighlightLines)...)), c.status(ctx, o.Common, kit.Text{}, kit.Text{}))
+	marks := func(n int) bool { return slices.Contains(o.Marked, n) || codeLineMarked(o.HighlightLines, n) }
+	rows := codeRows(ctx, lines, max(1, o.StartLine), o.LineNumbers, marks)
+	items = append(items, h.Pre(blockPre.Sheet(), h.Attr("dir", "ltr"), h.ID(id+"-pre"), h.Role("region"), h.TabIndex(0), name.Attr(ctx, "aria-label"),
+		h.Attr("data-wrap", strconv.FormatBool(o.Wrap)), h.Attr("data-height", string(height)), h.Code(rows...)), c.status(ctx, o.Common, kit.Text{}, kit.Text{}))
 	return o.Themed(h.Figure(items...), true)
 }

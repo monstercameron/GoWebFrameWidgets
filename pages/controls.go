@@ -128,7 +128,7 @@ func ControlsPage(ctx context.Context, mode rx.Getter[string]) h.Node {
 		sig: func(ctor string, _ *lab) string { return ctor + "(ctx, " + ctor + "Opts{…}) h.Node" }}, labs)
 
 	items := []h.Item{ctlPage.Sheet()}
-	items = append(items, theme.props(mode)...)
+	items = append(items, ds.Bind(theme.config, mode)...)
 	items = append(items,
 		h.Header(headWrap.Sheet(),
 			h.P(headKick.Sheet(), kit.Msg("ctl.kicker").Node(ctx)),

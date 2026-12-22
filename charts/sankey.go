@@ -192,13 +192,22 @@ func (o SankeyOpts) build(e *env) *model {
 	for _, link := range links {
 		peak = max(peak, link.Value)
 	}
+	nodeKeys := make([]string, len(nodes))
+	for i, n := range nodes {
+		nodeKeys[i] = n.ID
+	}
+	nodeSlots := e.seriesSlots(nodeKeys, nil)
+	slotOf := make(map[string]int, len(nodes))
+	for i, n := range nodes {
+		slotOf[n.ID] = nodeSlots[i]
+	}
 	row := make([]cell, 0, len(links))
 	for i, link := range links {
 		a, b := points[link.Source], points[link.Target]
 		mid := (a.x + b.x) / 2
 		d := "M " + num(a.x) + " " + num(a.y) + " C " + num(mid) + " " + num(a.y) + " " + num(mid) + " " + num(b.y) + " " + num(b.x) + " " + num(b.y)
 		thick := max(2, mt.label*1.5*link.Value/peak)
-		m.body = append(m.body, h.G(chSeries.Sheet(), keyedSeriesAttr(i, link.Source),
+		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(slotOf[link.Source]),
 			h.Path(at("d", d), at("fill", "none"), at("stroke", "var(--s)"), atf("stroke-width", thick), at("stroke-opacity", "var(--fw-opacity-pulse)"))))
 		from, to, value := labels[link.Source], labels[link.Target], e.value(link.Value)
 		say := e.msg("ch.sankey.link", "source", from, "target", to, "value", value)
@@ -217,7 +226,7 @@ func (o SankeyOpts) build(e *env) *model {
 			anchor = "end"
 		}
 		label := truncate(labels[n.ID], max(mt.label, step-mt.gap), mt.tick)
-		m.body = append(m.body, h.G(chSeries.Sheet(), keyedSeriesAttr(i, n.ID),
+		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(nodeSlots[i]),
 			h.SVGRect(chSolid.Sheet(), atf("x", p.x-mt.tight), atf("y", p.y-mt.label), atf("width", 2*mt.tight), atf("height", 2*mt.label))),
 			txt(chTick.Sheet(), p.x, p.y-mt.label-mt.gap, anchor, label))
 	}

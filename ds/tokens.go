@@ -71,6 +71,9 @@ func Fixed() []Token { return fixed }
 // else write var(--fw-name), which follows the colour mode. An unknown name is a
 // programming error and panics.
 func Value(name string) string {
+	if v, ok := installedBreakpoint(name); ok {
+		return v
+	}
 	for _, set := range [][]Token{fixed, themed} {
 		for _, t := range set {
 			if t.Name == name {

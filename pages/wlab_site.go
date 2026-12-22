@@ -23,6 +23,7 @@ var siteLinkHrefs = []string{"/", "/controls", "/widgets", "/charts", "/tokens"}
 func navBarLab() *lab {
 	params := []*param{
 		content("brand", "Brand", "GoWebFrameWerks"),
+		content("brandLabel", "BrandLabel", ""),
 		content("version", "Version", "v1.6"),
 		content("label", "Label", "Primary"),
 		toggle("noMark", "NoMark", false),
@@ -31,10 +32,16 @@ func navBarLab() *lab {
 		content("menuLabel", "MenuLabel", "Open navigation"),
 		choose("linkGap", "LinkGap", "default", "default", "none", "xs", "sm", "lg", "xl", "links"),
 		choose("fit", "Fit", "site", "site", "reading", "wide", "full"),
+		choose("currentMark", "CurrentMark", "bar", "bar", "underline", "none"),
 		content("brandHref", "BrandHref", "/"),
 		toggle("customMark", "Mark", false),
 		toggle("trailing", "Trailing", true),
 		choose("links", "Links", "5", "0", "2", "5"),
+		toggle("externalLink", "Links.External", false),
+		toggle("externalNoMark", "Links.NoMark", false),
+		choose("linkShow", "Links.Show", "always", "always", "narrow", "wide"),
+		toggle("linkAttrs", "Links.Attrs", false),
+		toggle("scrollSpy", "ScrollSpy", false),
 	}
 	return widgetLab("navigation", "navbar", "NavBar", events(params),
 		func(ctx context.Context, l *lab) h.Node {
@@ -48,8 +55,15 @@ func navBarLab() *lab {
 						l.logf("Links.OnClick " + strconv.Quote(name))
 					}})
 			}
+			if l.b("externalLink") {
+				links = append(links, widgets.NavLink{ID: "docs", Label: kit.Lit("Docs"), Href: "https://example.com/docs", External: true, NoMark: l.b("externalNoMark")})
+			}
 			if len(links) > 0 {
-				links = append(links, widgets.NavLink{ID: "refresh", Label: kit.Lit("Refresh data"), OnClick: func() { l.logf("Links.OnClick refresh") }})
+				refresh := widgets.NavLink{ID: "refresh", Label: kit.Lit("Refresh data"), OnClick: func() { l.logf("Links.OnClick refresh") }, Show: map[string]widgets.NavShow{"narrow": widgets.NavShowNarrow, "wide": widgets.NavShowWide}[l.s("linkShow")]}
+				if l.b("linkAttrs") {
+					refresh.Attrs = []h.Item{h.Attr("data-source", "lab")}
+				}
+				links = append(links, refresh)
 			}
 			mode := map[string]widgets.NarrowMode{"scroll": widgets.NarrowScroll, "wrap": widgets.NarrowWrap, "disclosure": widgets.NarrowDisclosure}[l.s("narrowMode")]
 			var linkGap *widgets.Gap
@@ -57,7 +71,10 @@ func navBarLab() *lab {
 				v := gapFromLab(l.s("linkGap"))
 				linkGap = &v
 			}
-			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
+			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, CurrentMark: map[string]widgets.NavMark{"underline": widgets.NavMarkUnderline, "none": widgets.NavMarkNone}[l.s("currentMark")], ScrollSpy: l.b("scrollSpy"), LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
+			if v := l.s("brandLabel"); v != "" {
+				o.BrandLabel = kit.Lit(v)
+			}
 			if l.b("customMark") && !l.b("noMark") {
 				o.Mark = func(context.Context) h.Node { return h.Span(ds.Soft, h.Aria("hidden", "true"), h.T("FW")) }
 			}
@@ -75,6 +92,7 @@ func navBarLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("brand", "Brand")
+			g.str("brandLabel", "BrandLabel")
 			g.str("version", "Version")
 			g.str("label", "Label")
 			g.add("BrandHref", strconv.Quote(g.val("brandHref")))
@@ -83,6 +101,7 @@ func navBarLab() *lab {
 			}
 			g.yes("noMark", "NoMark")
 			g.yes("sticky", "Sticky")
+			g.yes("scrollSpy", "ScrollSpy")
 			g.from("narrowMode", "NarrowMode", map[string]string{"wrap": "widgets.NarrowWrap", "disclosure": "widgets.NarrowDisclosure"})
 			if g.val("linkGap") != "default" {
 				if gap := map[string]string{"none": "widgets.GapNone", "xs": "widgets.GapXS", "sm": "widgets.GapSM", "lg": "widgets.GapLG", "xl": "widgets.GapXL", "links": "widgets.GapLinks"}[g.val("linkGap")]; gap != "" {
@@ -90,15 +109,31 @@ func navBarLab() *lab {
 				}
 			}
 			g.from("fit", "Fit", map[string]string{"reading": "widgets.FitReading", "wide": "widgets.FitWide", "full": "widgets.FitFull"})
+			g.from("currentMark", "CurrentMark", map[string]string{"underline": "widgets.NavMarkUnderline", "none": "widgets.NavMarkNone"})
 			if g.val("narrowMode") == "disclosure" {
 				g.add("MenuOpen", "rx.New(false)")
 			}
-			if n, _ := strconv.Atoi(g.val("links")); n > 0 {
-				var rows []string
-				for i := range min(n, len(siteLinks)) {
-					rows = append(rows, "{ID: "+strconv.Quote(lowerFirst(siteLinks[i]))+", Label: kit.Lit("+strconv.Quote(siteLinks[i])+"), Href: "+strconv.Quote(siteLinkHrefs[i])+"}")
+			n, _ := strconv.Atoi(g.val("links"))
+			var rows []string
+			for i := range min(n, len(siteLinks)) {
+				rows = append(rows, "{ID: "+strconv.Quote(lowerFirst(siteLinks[i]))+", Label: kit.Lit("+strconv.Quote(siteLinks[i])+"), Href: "+strconv.Quote(siteLinkHrefs[i])+"}")
+			}
+			if g.has("externalLink") {
+				external := "ID: \"docs\", Label: kit.Lit(\"Docs\"), Href: \"https://example.com/docs\", External: true"
+				if g.has("externalNoMark") {
+					external += ", NoMark: true"
 				}
-				rows = append(rows, "{ID: \"refresh\", Label: kit.Lit(\"Refresh data\"), OnClick: func() { /* refresh data */ }}")
+				rows = append(rows, "{"+external+"}")
+			}
+			if len(rows) > 0 {
+				refresh := "{ID: \"refresh\", Label: kit.Lit(\"Refresh data\"), OnClick: func() { /* refresh data */ }"
+				if show := map[string]string{"narrow": "widgets.NavShowNarrow", "wide": "widgets.NavShowWide"}[g.val("linkShow")]; show != "" {
+					refresh += ", Show: " + show
+				}
+				if g.has("linkAttrs") {
+					refresh += ", Attrs: []h.Item{h.Attr(\"data-source\", \"lab\")}"
+				}
+				rows = append(rows, refresh+"}")
 				g.add("Links", "[]widgets.NavLink{\n\t\t"+strings.Join(rows, ",\n\t\t")+",\n\t}")
 			}
 			if g.has("customMark") && !g.has("noMark") {
@@ -115,6 +150,7 @@ func modeToggleLab() *lab {
 	params := []*param{
 		choose("modes", "Modes", "all", "all", "light and dark", "dark and contrast"),
 		content("storageKey", "StorageKey", "gwfw.lab.mode"),
+		content("cookie", "Cookie", ""),
 		toggle("segmented", "Segmented", false),
 		toggle("iconOnly", "IconOnly", false),
 		toggle("bar", "Bar", false),
@@ -123,11 +159,14 @@ func modeToggleLab() *lab {
 	}
 	modes := map[string][]string{"all": nil, "light and dark": {"light", "dark"}, "dark and contrast": {"dark", "contrast"}}
 	modeCode := map[string]string{"light and dark": `[]string{"light", "dark"}`, "dark and contrast": `[]string{"dark", "contrast"}`}
-	return widgetLab("input", "modetoggle", "ModeToggle", events(params, "OnChange"),
+	return widgetLab("input", "modetoggle", "ModeToggle", events(params, "OnChange", "OnLoad"),
 		func(ctx context.Context, l *lab) h.Node {
-			o := widgets.ModeToggleOpts{Common: demo(l), Modes: modes[l.s("modes")], StorageKey: l.s("storageKey"), Segmented: l.b("segmented"), IconOnly: l.b("iconOnly"), Bar: l.b("bar"), ShowSystem: l.b("showSystem"), SystemLabel: l.text("systemLabel")}
+			o := widgets.ModeToggleOpts{Common: demo(l), Modes: modes[l.s("modes")], StorageKey: l.s("storageKey"), Cookie: l.s("cookie"), Segmented: l.b("segmented"), IconOnly: l.b("iconOnly"), Bar: l.b("bar"), ShowSystem: l.b("showSystem"), SystemLabel: l.text("systemLabel")}
 			if l.b("onChange") {
 				o.OnChange = l.logValue("OnChange")
+			}
+			if l.b("onLoad") {
+				o.OnLoad = l.logValue("OnLoad")
 			}
 			return widgets.NewModeToggle(ctx, o).Node(ctx)
 		},
@@ -135,6 +174,7 @@ func modeToggleLab() *lab {
 			g := sourceFor(t, l)
 			g.from("modes", "Modes", modeCode)
 			g.add("StorageKey", strconv.Quote(l.s("storageKey")))
+			g.plain("cookie", "Cookie")
 			g.yes("segmented", "Segmented")
 			g.yes("iconOnly", "IconOnly")
 			g.yes("bar", "Bar")
@@ -143,6 +183,7 @@ func modeToggleLab() *lab {
 				g.add("SystemLabel", "kit.Lit("+strconv.Quote(l.s("systemLabel"))+")")
 			}
 			g.on("OnChange", "func(mode string) { /* the chosen mode, or empty for the system's */ }")
+			g.on("OnLoad", "func(mode string) { /* the stored choice at hydration, or empty */ }")
 			return "mode := " + g.render("widgets.NewModeToggle(ctx, widgets.ModeToggleOpts") + "\n// mode.Preference() reports the explicit choice; empty follows the system. mode.Mode() reports the resolved palette.\nmode.Node(ctx)"
 		})
 }
@@ -228,6 +269,7 @@ func appShellLab() *lab {
 		toggle("embedded", "Embedded", true),
 		choose("fit", "Fit", "site", "site", "reading", "wide", "full"),
 		choose("narrowSide", "NarrowSide", "stacked", "stacked", "drawer"),
+		toggle("hideSideTrigger", "HideSideTrigger", false),
 		content("sideLabel", "SideLabel", "Sections"),
 		choose("sidePosition", "SidePosition", "start", "start", "end"),
 		choose("mainGutter", "MainGutter", "site", "site", "none", "compact", "roomy"),
@@ -246,6 +288,7 @@ func appShellLab() *lab {
 				o.NarrowSide = widgets.NarrowSideDrawer
 				o.SideOpen = sideOpen
 				o.SideLabel = l.text("sideLabel")
+				o.HideSideTrigger = l.b("hideSideTrigger")
 			}
 			if l.s("sidePosition") == "end" {
 				o.SidePosition = widgets.SideEnd
@@ -258,7 +301,13 @@ func appShellLab() *lab {
 			if l.b("header") {
 				o.Header = func(ctx context.Context) h.Node {
 					barItems := []widgets.NavLink{{ID: "home", Label: kit.Lit("Home"), Href: "/"}}
-					return widgets.NavBar(ctx, widgets.NavBarOpts{Common: kit.Common{ID: "demo-shell-bar"}, Brand: kit.Lit("App"), NoMark: true, Links: barItems})
+					bar := widgets.NavBarOpts{Common: kit.Common{ID: "demo-shell-bar"}, Brand: kit.Lit("App"), NoMark: true, Links: barItems}
+					if o.HideSideTrigger {
+						bar.Trailing = func(ctx context.Context) h.Node {
+							return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: l.text("sideLabel"), Variant: kit.Ghost, OnClick: func() { sideOpen.Set(true) }})
+						}
+					}
+					return widgets.NavBar(ctx, bar)
 				}
 			}
 			if l.b("side") {
@@ -290,6 +339,7 @@ func appShellLab() *lab {
 			}
 			if g.val("narrowSide") == "drawer" {
 				g.str("sideLabel", "SideLabel")
+				g.yes("hideSideTrigger", "HideSideTrigger")
 			}
 			if g.val("sidePosition") == "end" {
 				g.from("sidePosition", "SidePosition", map[string]string{"end": "widgets.SideEnd"})
@@ -304,7 +354,11 @@ func appShellLab() *lab {
 			}
 			g.add("Main", "func(ctx context.Context) h.Node { return page(ctx) }")
 			if g.has("header") {
-				g.add("Header", "func(ctx context.Context) h.Node { return bar(ctx) } // a widgets.NavBar; AppShell adds the SideLabel trigger beside it")
+				note := "a widgets.NavBar; AppShell adds the SideLabel trigger under it"
+				if g.val("narrowSide") == "drawer" && g.has("hideSideTrigger") {
+					note = "a widgets.NavBar whose Trailing button sets sideOpen to true"
+				}
+				g.add("Header", "func(ctx context.Context) h.Node { return bar(ctx) } // "+note)
 			}
 			if g.has("side") {
 				g.add("Side", "func(ctx context.Context) h.Node { return rail(ctx) } // a widgets.NavRail")
@@ -367,10 +421,22 @@ func copyFieldLab() *lab {
 
 const sampleGo = "func main() {\n\tapp.Mount(ctx, view)\n\t// a long line shows how the block scrolls or wraps when it has to: widgets.CodeBlock(ctx, widgets.CodeBlockOpts{})\n}\n"
 
+// codeTokenizeLiteral is the Tokenize value the lab writes out: a function with
+// the hook's signature that plugs in a real lexer. This one splits lines only.
+const codeTokenizeLiteral = `func(lang, src string) [][]widgets.CodeToken {
+		// Replace the body with a lexer, such as chroma run on the server.
+		var lines [][]widgets.CodeToken
+		for _, line := range strings.Split(src, "\n") {
+			lines = append(lines, []widgets.CodeToken{{Text: line}})
+		}
+		return lines
+	}`
+
 func codeBlockLab() *lab {
 	params := []*param{
 		content("code", "Code", "func main() {\n\tapp.Mount(ctx, view)\n}"),
 		content("language", "Language", "go"),
+		content("title", "Title", ""),
 		content("label", "Label", "Example"),
 		toggle("noCopy", "NoCopy", false),
 		toggle("wrap", "Wrap", false),
@@ -378,6 +444,9 @@ func codeBlockLab() *lab {
 		toggle("lineNumbers", "LineNumbers", false),
 		choose("startLine", "StartLine", "1", "1", "10"),
 		toggle("highlight", "HighlightLines", false),
+		toggle("marked", "Marked", false),
+		toggle("lines", "Lines", false),
+		toggle("tokenize", "Tokenize", false),
 		choose("heightLimit", "HeightLimit", "default", "default", "code", "tall"),
 		flagParam("long", "Long sample", false, true).in("states"),
 	}
@@ -398,7 +467,16 @@ func codeBlockLab() *lab {
 			if l.b("highlight") {
 				ranges = []widgets.LineRange{{Start: 2, End: 3}}
 			}
-			o := widgets.CodeBlockOpts{Common: demo(l), Code: code, Language: l.s("language"), Label: l.text("label"), NoCopy: l.b("noCopy"), Wrap: l.b("wrap"), Tall: l.b("tall"), LineNumbers: l.b("lineNumbers"), StartLine: l.num("startLine"), HighlightLines: ranges, HeightLimit: height}
+			o := widgets.CodeBlockOpts{Common: demo(l), Code: code, Language: l.s("language"), Title: l.text("title"), Label: l.text("label"), NoCopy: l.b("noCopy"), Wrap: l.b("wrap"), Tall: l.b("tall"), LineNumbers: l.b("lineNumbers"), StartLine: l.num("startLine"), HighlightLines: ranges, HeightLimit: height}
+			if l.b("marked") {
+				o.Marked = []int{2, 3}
+			}
+			if l.b("lines") {
+				o.Lines = demoTokenize(l.s("language"), code)
+			}
+			if l.b("tokenize") {
+				o.Tokenize = demoTokenize
+			}
 			if l.b("onCopy") {
 				o.OnCopy = l.logBool("OnCopy")
 			}
@@ -410,8 +488,7 @@ func codeBlockLab() *lab {
 			if l.b("long") {
 				code = sampleGo
 			}
-			g.add("Code", strconv.Quote(code))
-			g.add("Language", strconv.Quote(l.s("language")))
+			g.str("title", "Title")
 			g.add("Label", "kit.Lit("+strconv.Quote(l.s("label"))+")")
 			g.yes("noCopy", "NoCopy")
 			g.yes("wrap", "Wrap")
@@ -422,6 +499,18 @@ func codeBlockLab() *lab {
 			}
 			if g.has("highlight") {
 				g.add("HighlightLines", "[]widgets.LineRange{{Start: 2, End: 3}}")
+			}
+			if g.has("marked") {
+				g.add("Marked", "[]int{2, 3}")
+			}
+			if g.has("lines") {
+				g.add("Lines", tokenLiteral(demoTokenize(l.s("language"), code)))
+			} else {
+				g.add("Code", strconv.Quote(code))
+			}
+			g.add("Language", strconv.Quote(l.s("language")))
+			if g.has("tokenize") {
+				g.add("Tokenize", codeTokenizeLiteral)
 			}
 			g.from("heightLimit", "HeightLimit", map[string]string{"code": "widgets.CodeHeightCode", "tall": "widgets.CodeHeightTall"})
 			g.on("OnCopy", "func(ok bool) { /* false when the browser blocked the copy */ }")

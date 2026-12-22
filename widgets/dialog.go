@@ -2,12 +2,13 @@ package widgets
 
 import (
 	"context"
-	"github.com/monstercameron/GoWebFrameWerks/css"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -62,6 +63,17 @@ const (
 	SheetHeightFull SheetHeight = "full"
 )
 
+// CloseReason is how the person asked to close a dialog or drawer.
+type CloseReason string
+
+// The reasons BeforeClose is given.
+const (
+	CloseByEscape  CloseReason = "escape"  // the Escape key
+	CloseByOutside CloseReason = "outside" // a press on the backdrop
+	CloseByButton  CloseReason = "button"  // the close button beside the title
+	CloseByAction  CloseReason = "action"  // an Actions button without Keep, after its OnClick
+)
+
 // SurfaceOpts is what a dialog and a drawer share.
 type SurfaceOpts struct {
 	kit.Common
@@ -81,6 +93,14 @@ type SurfaceOpts struct {
 	Portal               string       // where it renders; DefaultPortal when empty
 	OnOpenChange         func(open bool)
 	OnAction             func(id string)
+
+	// BeforeClose is asked before the person closes the surface. Returning false
+	// keeps it open with its contents as they are, so the application can ask first
+	// and set Open to false later. Setting Open closes without asking.
+	BeforeClose func(CloseReason) bool
+	// InitialFocus is the control in Body that gets the focus on opening, given to
+	// it with h.Ref. It wins over InitialFocusActionID.
+	InitialFocus *h.ElRef
 }
 
 // DialogOpts parameterises Dialog.
@@ -93,8 +113,9 @@ type DialogOpts struct {
 // DrawerOpts parameterises Drawer.
 type DrawerOpts struct {
 	SurfaceOpts
-	Edge   Edge        // screen edge from which it enters
-	Height SheetHeight // block size for top and bottom edges
+	Edge       Edge        // screen edge from which it enters
+	NarrowEdge Edge        // the edge below the medium breakpoint; empty keeps Edge
+	Height     SheetHeight // block size for top and bottom edges
 }
 
 var (
@@ -132,6 +153,14 @@ var (
 			css.AttrSel(`[data-height="compact"]`, css.Decls("height: var(--fw-size-sheet-compact); max-height: var(--fw-size-sheet-full)")),
 			css.AttrSel(`[data-height="tall"]`, css.Decls("height: var(--fw-size-sheet-tall); max-height: var(--fw-size-sheet-full)")),
 			css.AttrSel(`[data-height="full"]`, css.Decls("height: var(--fw-size-sheet-full); max-height: var(--fw-size-sheet-full)")))
+	}}
+	// The way a drawer with a NarrowEdge moves, in custom properties, so that the
+	// one transition follows the edge the drawer is on when it opens or closes.
+	sheetSlide = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.AttrSel(`[data-slide="left"]`, css.Decls("--w-slide-x: var(--fw-motion-slide-md); --w-slide-y: 0rem")),
+			css.AttrSel(`[data-slide="right"]`, css.Decls("--w-slide-x: calc(-1 * var(--fw-motion-slide-md)); --w-slide-y: 0rem")),
+			css.AttrSel(`[data-slide="up"]`, css.Decls("--w-slide-x: 0rem; --w-slide-y: var(--fw-motion-slide-md)")),
+			css.AttrSel(`[data-slide="down"]`, css.Decls("--w-slide-x: 0rem; --w-slide-y: calc(-1 * var(--fw-motion-slide-md))")))
 	}}
 	actionLayoutStyle = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.AttrSel(`[data-layout="split"]`, css.Decls("justify-content: space-between")),
@@ -176,33 +205,71 @@ func Drawer(ctx context.Context, o DrawerOpts) h.Node {
 func drawer(ctx context.Context, o DrawerOpts) (h.Node, string) {
 	if ds.Dev {
 		p := append(o.SurfaceOpts.problems(), unknownValue("Edge", o.Edge, EdgeEnd, EdgeStart, EdgeBottom, EdgeTop)...)
+		p = append(p, unknownValue("NarrowEdge", o.NarrowEdge, EdgeEnd, EdgeStart, EdgeBottom, EdgeTop)...)
 		p = append(p, unknownValue("Height", o.Height, SheetHeightDefault, SheetHeightCompact, SheetHeightTall, SheetHeightFull)...)
-		if (o.Edge == EdgeEnd || o.Edge == EdgeStart) && o.Height != SheetHeightDefault {
+		narrow := o.NarrowEdge
+		if narrow == "" {
+			narrow = o.Edge
+		}
+		if !o.Edge.block() && !narrow.block() && o.Height != SheetHeightDefault {
 			p = append(p, "Height only applies to top and bottom drawers")
 		}
-		if (o.Edge == EdgeTop || o.Edge == EdgeBottom) && o.Width != WidthMd {
+		if o.Edge.block() && narrow.block() && o.Width != WidthMd {
 			p = append(p, "Width only applies to start and end drawers")
 		}
 		warn("Drawer", o.Common, p)
 	}
-	side := o.Edge
-	if side == EdgeEnd {
-		side = "end"
-	}
-	// The panel enters moving away from its edge.
-	dir := map[Edge]anim.SlideDirection{"end": anim.SlideLeft, EdgeStart: anim.SlideRight, EdgeTop: anim.SlideDown, EdgeBottom: anim.SlideUp}[side]
-	if rtl(ctx) && (side == "end" || side == EdgeStart) {
-		dir = map[Edge]anim.SlideDirection{"end": anim.SlideRight, EdgeStart: anim.SlideLeft}[side]
-	}
-	trans := anim.Slide(dir, anim.WithDistance(int(ds.Pixels("--fw-motion-slide-md"))), anim.WithDuration(ds.Duration("--fw-duration-slow")))
-	return o.render(ctx, "drw", o.InitialFocusActionID, func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
-		height := o.Height
-		if side != EdgeTop && side != EdgeBottom {
-			height = SheetHeightDefault
+	trans := anim.Slide(o.Edge.enters(rtl(ctx)), anim.WithDistance(int(ds.Pixels("--fw-motion-slide-md"))), anim.WithDuration(ds.Duration("--fw-duration-slow")))
+	edge := rx.Const(o.Edge)
+	if o.NarrowEdge != "" && o.NarrowEdge != o.Edge {
+		narrow := observers.MatchMedia(ctx, ds.BelowMD)
+		edge = func(t *rx.Track) Edge {
+			if narrow(t) {
+				return o.NarrowEdge
+			}
+			return o.Edge
 		}
-		panel := append([]h.Item{sheetBox.Sheet(), sheetHeight.Sheet(), h.Attr("data-side", string(side)), h.Attr("data-width", string(o.Width)), h.Attr("data-height", string(height))}, attrs...)
-		return anim.If(open, o.Transition(trans), func(ctx context.Context) h.Node { return h.Aside(append(panel, body(ctx)...)...) })
+		const from, to = "translate(var(--w-slide-x), var(--w-slide-y))", "translate(0)"
+		trans.Enter = []anim.Keyframe{{"opacity": "0", "transform": from}, {"opacity": "1", "transform": to}}
+		trans.Exit = []anim.Keyframe{{"opacity": "1", "transform": to}, {"opacity": "0", "transform": from}}
+	}
+	return o.render(ctx, "drw", o.InitialFocusActionID, func(ctx context.Context, attrs []h.Item, body func(context.Context) []h.Item, open rx.Getter[bool]) h.Node {
+		// Bound, not fixed: turning a tablet moves the open drawer and keeps its contents.
+		panel := append([]h.Item{sheetBox.Sheet(), sheetHeight.Sheet(), sheetSlide.Sheet(), h.Attr("data-width", string(o.Width)),
+			h.BindAttr("data-side", func(t *rx.Track) string {
+				if side := edge(t); side != EdgeEnd {
+					return string(side)
+				}
+				return "end"
+			}),
+			h.BindAttr("data-height", func(t *rx.Track) string {
+				if edge(t).block() {
+					return string(o.Height)
+				}
+				return ""
+			}),
+			h.BindAttr("data-slide", func(t *rx.Track) string {
+				return map[anim.SlideDirection]string{anim.SlideLeft: "left", anim.SlideRight: "right", anim.SlideUp: "up", anim.SlideDown: "down"}[edge(t).enters(rtl(ctx))]
+			}),
+		}, attrs...)
+		return anim.If(open, o.Transition(trans), func(ctx context.Context) h.Node { return h.Div(append(panel, body(ctx)...)...) })
 	})
+}
+
+// block reports whether the edge is the top or the bottom one.
+func (e Edge) block() bool { return e == EdgeTop || e == EdgeBottom }
+
+// enters is the way a panel moves as it comes in: away from its edge.
+func (e Edge) enters(rtl bool) anim.SlideDirection {
+	switch {
+	case e == EdgeTop:
+		return anim.SlideDown
+	case e == EdgeBottom:
+		return anim.SlideUp
+	case (e == EdgeStart) != rtl:
+		return anim.SlideRight
+	}
+	return anim.SlideLeft
 }
 
 // render is the shared behaviour: the trigger, the state, the backdrop and the
@@ -224,7 +291,15 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 			break
 		}
 	}
-	dlg := a11y.NewDialog(ctx, a11y.DialogOptions{CloseOnBackdrop: o.CloseOnOutside, CloseOnEscape: &escape, InitialFocus: surfaceFocusRef(initialFocusSet, initialFocus), OnOpenChange: func(v bool) {
+	focusRef := surfaceFocusRef(initialFocusSet, initialFocus)
+	if o.InitialFocus != nil {
+		focusRef = o.InitialFocus
+	}
+	// The framework closes first and reports afterwards. With BeforeClose the
+	// question comes first, so its own Escape and backdrop handling is off.
+	asks := o.BeforeClose != nil
+	frameworkEscape := escape && !asks
+	dlg := a11y.NewDialog(ctx, a11y.DialogOptions{CloseOnBackdrop: o.CloseOnOutside && !asks, CloseOnEscape: &frameworkEscape, InitialFocus: focusRef, OnOpenChange: func(v bool) {
 		open.Set(v)
 		if o.OnOpenChange != nil {
 			o.OnOpenChange(v)
@@ -233,6 +308,20 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 			triggerRef.Focus()
 		}
 	}})
+	// An action of a dialog on top may close both at once. The focus trap of this one
+	// then gives the focus back while the page is still inert, and it is lost (FW-054).
+	var opener focusHolder
+	wasOpen := false
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		isOpen := dlg.IsOpen(t)
+		if isOpen && !wasOpen {
+			opener = focusNow()
+		} else if wasOpen && !isOpen {
+			from := opener
+			rx.AfterCommit(ctx, from.takeBack)
+		}
+		wasOpen = isOpen
+	})
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		if open.Get(t) {
 			dlg.Show()
@@ -240,6 +329,17 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 			dlg.Close()
 		}
 	})
+
+	closeFor := func(reason CloseReason) func() {
+		if !asks {
+			return dlg.Close
+		}
+		return func() {
+			if dlg.OpenSignal().Peek() && o.BeforeClose(reason) {
+				dlg.Close()
+			}
+		}
+	}
 
 	trigger := when(!o.TriggerLabel.Zero(), func() h.Node {
 		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Motion: o.Motion, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: append([]h.Item{dlg.Trigger(), h.Ref(triggerRef)}, o.Attrs...)},
@@ -255,12 +355,21 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 		if !o.AriaLabel.Zero() {
 			attrs = append(attrs, o.AriaLabel.Attr(ctx, "aria-label"))
 		}
+		backdrop := dlg.Backdrop()
+		if asks {
+			if o.CloseOnOutside {
+				backdrop = h.OnClick(func(h.Event) { closeFor(CloseByOutside)() })
+			}
+			if escape {
+				attrs = append(attrs, askOnEscape(dlg, closeFor(CloseByEscape))...)
+			}
+		}
 		// The contents are built when the surface opens, not when it is created, so
 		// the Body sees what is true then and nothing is mounted twice.
 		body := func(ctx context.Context) []h.Item {
 			head := []h.Item{rowSplit.Sheet(), h.H2(titleStyle.Sheet(), grow.Sheet(), dlg.Title(), o.Title.Node(ctx))}
 			if o.Dismissible {
-				head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", Label: kit.Msg("wg.close"), OnClick: dlg.Close}))
+				head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", Label: kit.Msg("wg.close"), OnClick: closeFor(CloseByButton)}))
 			}
 			parts := []h.Item{h.Div(head...), h.Div(surfaceBody.Sheet(),
 				h.P(bodyStyle.Sheet(), dlg.Desc(), o.Text.Node(ctx)),
@@ -282,15 +391,47 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 						}
 					}
 				}
-				parts = append(parts, h.Div(append([]h.Item{rowEnd.Sheet(), actionLayoutStyle.Sheet(), h.Attr("data-layout", string(o.ActionLayout))}, actions(ctx, list, o.Common, dlg.Close, o.OnAction)...)...))
+				parts = append(parts, h.Div(append([]h.Item{rowEnd.Sheet(), actionLayoutStyle.Sheet(), h.Attr("data-layout", string(o.ActionLayout))}, actions(ctx, list, o.Common, closeFor(CloseByAction), o.OnAction)...)...))
 			}
 			return parts
 		}
-		return h.Div(mode,
-			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), dlg.Backdrop()) }),
+		return h.Div(mode, reachable(dlg.IsOpen),
+			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), pressable(), backdrop) }),
 			frame(ctx, attrs, body, dlg.IsOpen))
 	})
 	return h.Fragment(trigger, overlay), dlg.ID()
+}
+
+// reachable goes on the element that holds a modal surface. A dialog makes its
+// siblings inert as it opens, and one that is closed then would stay so and open
+// dead to the keyboard and the pointer. The attribute is the framework's mark for
+// an element it leaves alone (FW-053); it goes away while the surface is open, so
+// the next one does cover it.
+func reachable(open rx.Getter[bool]) h.Item {
+	return h.BindBoolAttr("data-fw-a11y-live", func(t *rx.Track) bool { return !open(t) })
+}
+
+// pressable keeps the backdrop out of what the dialog beside it makes inert, or a
+// press on it would reach nothing (FW-053).
+func pressable() h.Item {
+	return h.Items(h.Data("fw-a11y-live", "off"), h.Aria("hidden", "true"))
+}
+
+// askOnEscape runs ask when Escape reaches an open surface, from inside it or, after
+// a press on the backdrop took the focus away, from the document. A control or a
+// popup that used the key first keeps it, and so does a dialog on top, which makes
+// this one inert.
+func askOnEscape(dlg *a11y.Dialog, ask func()) []h.Item {
+	panel := &h.ElRef{}
+	key := func(e h.Event) {
+		if e.Key() != "Escape" || e.DefaultPrevented() || e.IsComposing() || !dlg.OpenSignal().Peek() || panel.Closest("[inert]").IsConnected() {
+			return
+		}
+		e.PreventDefault()
+		e.StopPropagation()
+		ask()
+	}
+	return []h.Item{h.Ref(panel), h.OnKeyDown(key), h.OnDocument("keydown", key)}
 }
 
 func surfaceFocusRef(ok bool, ref *h.ElRef) *h.ElRef {

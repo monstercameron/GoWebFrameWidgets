@@ -209,10 +209,8 @@ func dateRangePicker(ctx context.Context, o DateRangePickerOpts, announceComplet
 		}
 		return ""
 	}
+	// The browser mirrors these characters in right-to-left text.
 	prev, next := "‹", "›"
-	if rtl(ctx) {
-		prev, next = next, prev
-	}
 	nav := func(key, icon string, move func()) h.Node {
 		return kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, IconOnly: true, Icon: icon, Label: kit.Msg(key), OnClick: move})
 	}

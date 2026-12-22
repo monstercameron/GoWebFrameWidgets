@@ -35,6 +35,7 @@ func TestZeroOptionsDoNotPanic(t *testing.T) {
 		"Progress":       func() h.Node { return Progress(ctx, ProgressOpts{}) },
 		"Meter":          func() h.Node { return Meter(ctx, MeterOpts{}) },
 		"Disclosure":     func() h.Node { return Disclosure(ctx, DisclosureOpts{}) },
+		"Image":          func() h.Node { return Image(ctx, ImageOpts{}) },
 		"SearchField":    func() h.Node { return SearchField(ctx, SearchFieldOpts{}) },
 		"Rating":         func() h.Node { return Rating(ctx, RatingOpts{}) },
 		"RangeSlider":    func() h.Node { return RangeSlider(ctx, RangeSliderOpts{}) },

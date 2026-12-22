@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -85,5 +86,60 @@ func RecordRowReference() []refRow {
 		{"Open", "*rx.Signal[bool]", "nil (starts closed)", "Controlled expanded state for the inline editor.", ""},
 		{"OnToggle", "func(bool)", "nil", "Inline editor opened or closed.", "onToggle"},
 		{"OnAction", "func(string)", "nil", "An independent row action ran, by ID.", "onAction"},
+	}
+}
+
+type recordDemo struct{ id, title, text, value string }
+
+var recordDemos = []recordDemo{
+	{"rent", "Rent", "Monthly, on the first", "$1,850.00"},
+	{"power", "Electricity", "Estimated from last month", "$96.40"},
+	{"phone", "Phone", "Two lines", "$58.00"},
+	{"water", "Water", "Every three months", "$41.25"},
+}
+
+func recordListLab() *lab {
+	params := []*param{
+		content("label", "Label", "Bills"),
+		choose("count", "Items", "3", "1", "3", "4"),
+		choose("variant", "RecordRowOpts.Variant", "default", "default", "compact", "stacked"),
+	}
+	variantCode := map[string]string{"compact": "widgets.RecordRowCompact", "stacked": "widgets.RecordRowStacked"}
+	return widgetLab("data", "recordlist", "RecordList", events(params),
+		func(ctx context.Context, l *lab) h.Node {
+			variant := map[string]widgets.RecordRowVariant{"compact": widgets.RecordRowCompact, "stacked": widgets.RecordRowStacked}[l.s("variant")]
+			none := widgets.PaddingNone
+			return wide(widgets.Panel(ctx, widgets.PanelOpts{Padding: none, Body: func(ctx context.Context) h.Node {
+				return widgets.RecordList(ctx, widgets.RecordListOpts[recordDemo]{Common: demo(l), Label: l.text("label"),
+					Items: rx.Const(recordDemos[:l.num("count")]), Key: func(r recordDemo) string { return r.id },
+					Row: func(_ context.Context, r recordDemo) widgets.RecordRowOpts {
+						return widgets.RecordRowOpts{Title: kit.Lit(r.title), Description: kit.Lit(r.text), Value: kit.Lit(r.value), Variant: variant}
+					}})
+			}}))
+		},
+		func(t *rx.Track, l *lab) string {
+			g := sourceFor(t, l)
+			g.str("label", "Label")
+			names := make([]string, 0, len(recordDemos))
+			for _, r := range recordDemos[:l.num("count")] {
+				names = append(names, strconv.Quote(r.title))
+			}
+			row := "Title: kit.Lit(name)"
+			if v := variantCode[l.s("variant")]; v != "" {
+				row += ", Variant: " + v
+			}
+			g.add("Items", "rx.Const([]string{"+strings.Join(names, ", ")+"})")
+			g.add("Key", "func(name string) string { return name }")
+			g.add("Row", "func(ctx context.Context, name string) widgets.RecordRowOpts { return widgets.RecordRowOpts{"+row+"} }")
+			return g.call("RecordList", "RecordListOpts[string]")
+		})
+}
+
+func recordListRef() []refRow {
+	return []refRow{
+		{"Label", "kit.Text", "none", "Accessible list name; AriaLabel takes precedence.", "label"},
+		{"Items", "rx.Getter[[]T]", "required", "The records, in order.", "count"},
+		{"Key", "func(T) string", "required", "Identifies a record. Its row is drawn again only when the record changes.", ""},
+		{"Row", "func(context.Context, T) widgets.RecordRowOpts", "required", "Describes the row of one record. The list draws the rules between rows, none after the last.", "variant"},
 	}
 }

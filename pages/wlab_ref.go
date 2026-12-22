@@ -8,6 +8,7 @@ import (
 
 func init() {
 	maps.Copy(widgetRef, siteRef)
+	widgetRef["video"], widgetRef["embed"] = videoRef, embedRef
 	maps.Copy(controlRef, widgetRef)
 }
 
@@ -22,10 +23,12 @@ var surfaceRef = []refRow{
 	{"Actions", "[]widgets.Action", "none", "Buttons: ID, Label, Icon, Leading, Variant, Disabled, Busy, Keep, Form, Href, Attrs, OnClick.", "actions"},
 	{"Width", "widgets.Width", "WidthMd", "WidthSm, WidthMd, WidthLg or WidthFull.", "width"},
 	{"InitialFocusActionID", "string", `""`, "Action ID to focus when the dialog opens; missing or disabled actions use the dialog's normal focus fallback.", "initialFocusActionID"},
+	{"InitialFocus", "*h.ElRef", "nil", "The control in Body to focus on opening, given the same ref with h.Ref. It wins over InitialFocusActionID.", "initialFocus"},
 	{"ActionLayout", "widgets.ActionLayout", "ActionLayoutEnd", "End, split or stacked button placement; split stacks on narrow screens.", "actionLayout"},
 	{"Dismissible", "bool", "false", "Close button beside the title.", ""},
 	{"CloseOnOutside", "bool", "false", "A press on the backdrop closes it.", ""},
 	{"KeepOnEscape", "bool", "false", "Escape does not close it.", ""},
+	{"BeforeClose", "func(widgets.CloseReason) bool", "nil", "Asked before the person closes it with CloseByEscape, CloseByOutside, CloseByButton or CloseByAction. False keeps it open with its contents. Setting Open does not ask.", "beforeClose"},
 	{"Portal", "string", `"#modal-root"`, "Where it renders.", ""},
 	{"OnOpenChange", "func(bool)", "nil", "Opened (true) or closed (false).", ""},
 	{"OnAction", "func(string)", "nil", "An action ran, by ID.", ""},
@@ -35,21 +38,26 @@ func surfaceRows(own ...refRow) []refRow { return append(append([]refRow{}, surf
 
 // widgetRef documents each widget's own options, keyed by lab id.
 var widgetRef = map[string][]refRow{
+	"languageswitch":   languageSwitchRef,
 	"avatargroup":      avatarGroupRef,
+	"glyph":            glyphRef(),
 	"conversation":     conversationRows(),
 	"dashboardgrid":    dashboardGridRef(),
 	"expressioneditor": expressionEditorRef(),
 	"filterbar":        FilterBarReference(),
 	"icon":             iconRef(),
 	"imagegallery":     ImageGalleryRef(),
+	"lightbox":         LightboxRef(),
 	"matrixtable":      MatrixTableRef(),
 	"datagrid":         DataGridRef(),
 	"nodeeditor":       nodeEditorRef,
 	"periodpicker":     periodPickerRef(),
 	"recordrow":        RecordRowReference(),
+	"recordlist":       recordListRef(),
 	"reviewqueue":      reviewQueueRef(),
 	"rulebuilder":      RuleBuilderReference(),
 	"statuspipeline":   statusPipelineRef(),
+	"flowsteps":        flowStepsRef(),
 	"transferlist":     TransferListReference(),
 	"treeselect":       TreeSelectReference(),
 	"board":            boardRef(),
@@ -61,6 +69,16 @@ var widgetRef = map[string][]refRow{
 	"splitbutton":      splitButtonRef(),
 	"tokenfield":       tokenFieldRef(),
 	"virtuallist":      virtualListRef,
+	"showmore": {
+		{"Items", "rx.Getter[[]T]", "required", "The whole collection.", "count"},
+		{"Key", "func(T) string", "required", "Identifies an item; a row keeps the render it had when its key appeared.", ""},
+		{"Render", "func(context.Context, T) h.Node", "required", "Draws one item.", ""},
+		{"Limit", "int", "0", "Items shown while closed; the rest sit behind a button. 0 shows them all.", "limit"},
+		{"MoreLabel", "func(hidden int) kit.Text", "Show {count} more", "The button's text while closed, given the number of hidden items.", ""},
+		{"LessLabel", "kit.Text", "Show less", "The button's text while open.", ""},
+		{"Open", "*rx.Signal[bool]", "nil (kept inside)", "Whether the items past Limit show.", ""},
+		{"OnToggle", "func(open bool)", "nil", "The user opened or closed the items past Limit.", "onToggle"},
+	},
 	"list": {
 		{"Label", "kit.Text", "none", "Accessible name; AriaLabel takes precedence.", ""},
 		{"Items", "[]widgets.ListItem", "none", "ID, Label, Text, Meta, Icon, Disabled, Leading and Trailing. Leading and Trailing build noninteractive content; their nodes should contain no tab stops. They replace Icon and Meta when set.", "rich"},
@@ -70,9 +88,19 @@ var widgetRef = map[string][]refRow{
 		{"ItemGap", "*widgets.Gap", "nil (standard gap)", "GapNone, GapXS, GapSM, GapMD, GapLG or GapXL between row content.", "itemGap"},
 		{"Empty", "kit.Text", "Nothing to show", "Message shown when Items is empty.", "empty"}, {"NoLoop", "bool", "false", "Arrow keys stop at the first and last enabled item.", "noLoop"},
 		{"OnSelect", "func([]string)", "nil", "Selection changed.", "onSelect"}, {"OnActivate", "func(string)", "nil", "Enter or double click activated an enabled item.", "onActivate"},
+		{"Limit", "int", "0", "Rows shown while closed; the rest sit behind a button. 0 shows every row.", "limit"},
+		{"MoreLabel", "func(hidden int) kit.Text", "Show {count} more", "The button's text while closed, given the number of hidden rows.", ""},
+		{"LessLabel", "kit.Text", "Show less", "The button's text while open.", ""},
+		{"Open", "*rx.Signal[bool]", "nil (kept inside)", "Whether the rows past Limit show.", ""},
+		{"OnToggle", "func(open bool)", "nil", "The user opened or closed the rows past Limit.", "onToggle"},
 	},
 	"indexlist": {
 		{"Label", "kit.Text", "none", "Accessible list name.", "label"}, {"Items", "[]widgets.IndexItem", "none", "Number, Title, Text, Tags and Href for every link.", "count"},
+		{"Limit", "int", "0", "Entries shown while closed; the rest sit behind a button. 0 shows every entry.", "limit"},
+		{"MoreLabel", "func(hidden int) kit.Text", "Show {count} more", "The button's text while closed, given the number of hidden entries.", ""},
+		{"LessLabel", "kit.Text", "Show less", "The button's text while open.", ""},
+		{"Open", "*rx.Signal[bool]", "nil (kept inside)", "Whether the entries past Limit show.", ""},
+		{"OnToggle", "func(open bool)", "nil", "The user opened or closed the entries past Limit.", "onToggle"},
 		{"Numbering", "widgets.Numbering", "NumberSupplied", "NumberSupplied, NumberOrdinal or NumberNone.", "numbering"},
 		{"TagPlacement", "widgets.TagPlacement", "TagsResponsive", "TagsResponsive, TagsBelow or TagsHidden.", "tagPlacement"},
 		{"RowPadding", "widgets.IndexPadding", "IndexPaddingDefault", "IndexPaddingCompact applies compact spacing tokens.", "rowPadding"},
@@ -82,6 +110,7 @@ var widgetRef = map[string][]refRow{
 		refRow{"Alert", "bool", "false", "An alertdialog: the backdrop never closes it.", ""}),
 	"drawer": surfaceRows(
 		refRow{"Edge", "widgets.Edge", "EdgeEnd", "EdgeEnd, EdgeStart, EdgeBottom or EdgeTop. Start and end follow the reading direction.", "edge"},
+		refRow{"NarrowEdge", "widgets.Edge", "empty (keeps Edge)", "The edge below the medium breakpoint. An open drawer moves when the screen turns and keeps its contents.", "narrowEdge"},
 		refRow{"Height", "widgets.SheetHeight", "SheetHeightDefault", "Compact, tall or full block size for top and bottom sheets. Inline drawers use Width.", "height"}),
 	"popover": {
 		{"Open", "*rx.Signal[bool]", "nil (kept inside)", "Set it to open or close from code.", ""},
@@ -168,6 +197,16 @@ var widgetRef = map[string][]refRow{
 		{"Variant", "kit.Variant", "Ghost", "Secondary, Ghost or Danger.", ""},
 		{"NoLoop", "bool", "false", "Arrow keys stop at the ends.", ""},
 		{"OnAction", "func(string)", "nil", "A button was pressed, by ID.", ""},
+	},
+	"sectionnav": {
+		{"Scroller", "string", `""`, "The ID of the pane that scrolls, when it is not the window. The pane must be positioned.", ""},
+	},
+	"backtotop": {
+		{"Scroller", "string", `""`, "The ID of the pane that scrolls, when it is not the window. The pane must be positioned.", ""},
+	},
+	"skiplink": {
+		{"Target", "string", `"main"`, "The ID of the element the link moves focus to, with or without the #. It needs tabindex=-1 to take focus.", "target"},
+		{"Label", "kit.Text", `"Skip to content"`, "The link text.", "label"},
 	},
 	"tabs": {
 		{"Label", "kit.Text", "none", "Accessible name of the tab list.", ""},
@@ -262,6 +301,8 @@ var widgetRef = map[string][]refRow{
 	"calendar": {
 		{"Label", "kit.Text", "none", "Accessible name and visible caption.", ""},
 		{"Clearable", "bool", "false", "Adds a Clear date action; an externally emptied Value also clears the active day.", ""},
+		{"WeekLabel", "kit.Text", "Week", "Header of the week column that WeekContent adds.", ""},
+		{"WeekContent", "func(context.Context, a11y.CalendarDate) h.Node", "nil", "A summary for each week, such as its totals, given the first date shown in that row. It sits in a week column, and under its week on phones. It is not a day: it takes no focus and the arrow, Home and End keys skip it.", "weekSummary"},
 		{"ClearLabel", "kit.Text", `"Clear date"`, "Names the clear action.", ""},
 		{"FormatDate", "func(context.Context, a11y.CalendarDate) kit.Text", "ISO date", "Formats the popup trigger without changing the ISO Value.", ""},
 		{"Placement", "a11y.Placement", "a11y.BottomStart", "Preferred popup placement; it flips to stay on screen.", ""},

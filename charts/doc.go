@@ -20,11 +20,16 @@
 //	  - Colour is never the only signal. The palette is --fw-chart-1 to
 //	    --fw-chart-8; in the contrast mode each series also gets a dash pattern,
 //	    a hatch and a marker shape.
-//	  - Give Series.Key (and Values.Key for Bar) stable series identities. Bar
-//	    and Pie share category colours and selection through Keys and
-//	    SelectedKeys; matching keys keep their token palette slot when data is
-//	    reordered. OnActive reports inspection. OnActivate reports deliberate
-//	    Enter, click, touch or data-table activation without firing on arrows.
+//	  - Give Series.Key (and Values.Key for Bar) stable series identities. A
+//	    keyed series takes the next free palette slot, keeps it as series come,
+//	    go and reorder, and so does a series whose key returns. Unkeyed series
+//	    keep their position. Two charts given the same keys in the same order
+//	    agree on colours. Set Series.Slot or Values.Slot (1 to 8) to pin a colour
+//	    where that cannot be relied on, for example when two charts' data arrive
+//	    in different orders. Hiding a series does not change any slot. Bar and
+//	    Pie share selection through Keys and SelectedKeys. OnActive reports
+//	    inspection. OnActivate reports deliberate Enter, click, touch or
+//	    data-table activation without firing on arrows.
 //	  - Charts fill their container: the SVG's viewBox follows the measured width
 //	    (web/observers), so text stays the same size from 320 px to 2560 px, and
 //	    the layout mirrors in right-to-left locales. Numbers and dates are

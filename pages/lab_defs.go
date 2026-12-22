@@ -23,7 +23,7 @@ func title(s string) string {
 func controlLabs() []*lab {
 	return []*lab{buttonLab(), segmentedLab(), checkboxLab(), switchLab(), radioLab(), selectLab(), textFieldLab(),
 		dateLab(), durationLab(), numberLab(), currencyLab(), moneyLab(), sliderLab(), colorLab(), fileLab(), progressLab(), meterLab(), disclosureLab(),
-		searchLab(), ratingLab(), rangeLab(), comboboxLab(), multiselectLab(), pinLab(), maskedInputLab(), signaturePadLab(), timeZoneSelectLab(), toggleLab(), checkGroupLab(), chipLab(), linkLab(), fieldsetLab(), kbdLab()}
+		searchLab(), ratingLab(), rangeLab(), comboboxLab(), multiselectLab(), pinLab(), maskedInputLab(), signaturePadLab(), timeZoneSelectLab(), toggleLab(), checkGroupLab(), chipLab(), linkLab(), fieldsetLab(), kbdLab(), imageLab(), relativeTimeLab()}
 }
 
 // ---- Checkbox ----------------------------------------------------------------
@@ -343,6 +343,8 @@ func textFieldLab() *lab {
 		flagParam("multiline", "Multiline", false, true),
 		choiceParam("rows", "Rows", "0", true, "0", "3", "6"),
 		flagParam("autoGrow", "AutoGrow", false, true),
+		flagParam("tabIndents", "TabIndents", false, true),
+		flagParam("selection", "Selection", false, true),
 		flagParam("clearable", "Clearable", true, true),
 		choiceParam("maxLength", "MaxLength", "0", true, "0", "40", "120"),
 		choiceParam("autocomplete", "Autocomplete", "off", true, "off", "name", "email", "tel"),
@@ -365,6 +367,12 @@ func textFieldLab() *lab {
 		if l.b("leadingAction") {
 			o.LeadingActions = []kit.TextFieldAction{{Label: kit.Lit("Action"), OnClick: l.logNone("Leading action")}}
 		}
+		var sel *kit.TextSelection
+		if l.b("selection") {
+			sel = kit.NewTextSelection()
+			o.Selection = sel
+		}
+		o.TabIndents = l.b("tabIndents")
 		if l.b("trailingAction") {
 			o.TrailingActions = []kit.TextFieldAction{{Label: kit.Lit("Action"), OnClick: l.logNone("Trailing action")}}
 		}
@@ -379,7 +387,16 @@ func textFieldLab() *lab {
 		if l.b("onChange") {
 			o.OnChange = l.logValue("OnChange")
 		}
-		return kit.TextField(ctx, o)
+		field := kit.TextField(ctx, o)
+		if sel == nil {
+			return field
+		}
+		// A press reads the field's selection from the page, so the caret stays
+		// where the user left it when focus moved to the button.
+		return h.Div(
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "lab-bold"}, Label: kit.Lit("Bold"), Variant: kit.Ghost, OnClick: func() { sel.Wrap("**", "**") }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "lab-link"}, Label: kit.Lit("Link"), Variant: kit.Ghost, OnClick: func() { sel.Wrap("[", "](https://example.com)") }}),
+			field)
 	}, func(t *rx.Track, l *lab) string {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
@@ -443,6 +460,12 @@ func textFieldLab() *lab {
 		}
 		if m := l.sT(t, "maxLength"); m != "0" {
 			g.add("MaxLength", m)
+		}
+		if l.bT(t, "tabIndents") {
+			g.add("TabIndents", "true")
+		}
+		if l.bT(t, "selection") {
+			g.add("Selection", "selection // *kit.TextSelection from kit.NewTextSelection()")
 		}
 		if l.bT(t, "required") {
 			g.add("Required", "true")

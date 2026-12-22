@@ -31,6 +31,8 @@ func surfaceParams(trigger, title string) []*param {
 		flagParam("dismissible", "Dismissible", true, true).in("behaviour"),
 		flagParam("closeOnOutside", "CloseOnOutside", false, true).in("behaviour"),
 		flagParam("keepOnEscape", "KeepOnEscape", false, true).in("behaviour"),
+		flagParam("initialFocus", "InitialFocus", false, true).in("behaviour"),
+		flagParam("beforeClose", "BeforeClose", false, true).in("behaviour"),
 	}
 }
 
@@ -46,6 +48,19 @@ func surfaceOpts(l *lab) widgets.SurfaceOpts {
 	}
 	if body := l.text("body"); l.s("body") != "" {
 		o.Body = para(body)
+	}
+	if l.b("initialFocus") {
+		field := &h.ElRef{}
+		o.InitialFocusActionID, o.InitialFocus = "", field
+		o.Body = func(ctx context.Context) h.Node {
+			return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{Attrs: []h.Item{h.Ref(field)}}, Label: kit.Lit("Note"), Value: rx.New("")})
+		}
+	}
+	if l.b("beforeClose") {
+		o.BeforeClose = func(reason widgets.CloseReason) bool {
+			l.logf("BeforeClose(" + strconv.Quote(string(reason)) + ")")
+			return reason == widgets.CloseByButton || reason == widgets.CloseByAction
+		}
 	}
 	if l.b("actions") {
 		o.Actions = []widgets.Action{
@@ -75,7 +90,10 @@ func surfaceSource(t *rx.Track, l *lab, options ...bool) *source {
 	g.from("variant", "TriggerVariant", variantCode)
 	g.str("title", "Title")
 	g.str("text", "Text")
-	if v := g.val("body"); v != "" && !formAction {
+	if g.has("initialFocus") && !formAction {
+		g.add("InitialFocus", "field")
+		g.add("Body", "func(ctx context.Context) h.Node {\n\t\treturn kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{Attrs: []h.Item{h.Ref(field)}}, Label: kit.Lit(\"Note\"), Value: rx.New(\"\")})\n\t}")
+	} else if v := g.val("body"); v != "" && !formAction {
 		g.add("Body", "func(ctx context.Context) h.Node { return h.P(h.T("+strconv.Quote(v)+")) }")
 	}
 	if g.has("actions") && !formAction {
@@ -85,10 +103,15 @@ func surfaceSource(t *rx.Track, l *lab, options ...bool) *source {
 		g.from("width", "Width", widthCode)
 	}
 	g.from("actionLayout", "ActionLayout", map[string]string{"split": "widgets.ActionLayoutSplit", "stacked": "widgets.ActionLayoutStacked"})
-	g.plain("initialFocusActionID", "InitialFocusActionID")
+	if !g.has("initialFocus") || formAction {
+		g.plain("initialFocusActionID", "InitialFocusActionID")
+	}
 	g.yes("dismissible", "Dismissible")
 	g.yes("closeOnOutside", "CloseOnOutside")
 	g.yes("keepOnEscape", "KeepOnEscape")
+	if g.has("beforeClose") {
+		g.add("BeforeClose", "func(reason widgets.CloseReason) bool {\n\t\t// Escape and the backdrop keep it open here; an app would ask first.\n\t\treturn reason == widgets.CloseByButton || reason == widgets.CloseByAction\n\t}")
+	}
 	g.on("OnOpenChange", "func(open bool) { /* shown or hidden */ }")
 	g.on("OnAction", "func(id string) { /* \"cancel\" or \"confirm\" */ }")
 	return g
@@ -103,6 +126,7 @@ func dialogLab() *lab {
 		func(ctx context.Context, l *lab) h.Node {
 			o := surfaceOpts(l)
 			if l.b("form") {
+				o.InitialFocus, o.InitialFocusActionID = nil, l.s("initialFocusActionID")
 				o.Body = func(context.Context) h.Node {
 					return h.Form(h.ID("demo-form"), h.OnSubmit(func(e h.Event) { e.PreventDefault() }))
 				}
@@ -130,39 +154,62 @@ func dialogLab() *lab {
 			if l.bT(t, "alert") {
 				own = append(own, "Alert", "true")
 			}
-			return g.surface("Dialog", "DialogOpts", own...)
+			code := g.surface("Dialog", "DialogOpts", own...)
+			if g.has("initialFocus") && !g.has("form") {
+				code = "field := &h.ElRef{}\n" + code
+			}
+			return code
 		})
+}
+
+// drawerBlocks reports whether a drawer is a top or bottom sheet on a wide and on
+// a narrow screen.
+func drawerBlocks(edge, narrow string) (wide, small bool) {
+	block := func(e string) bool { return e == "top" || e == "bottom" }
+	if narrow == "" {
+		narrow = edge
+	}
+	return block(edge), block(narrow)
 }
 
 func drawerLab() *lab {
 	params := append(surfaceParams("Open drawer", "Reading details"),
 		choose("edge", "Edge", "end", "end", "start", "bottom", "top"))
-	params = append(params, choose("height", "Height", "", "", "compact", "tall", "full"))
+	params = append(params, choose("narrowEdge", "NarrowEdge", "", "", "start", "bottom", "top"), choose("height", "Height", "", "", "compact", "tall", "full"))
 	return widgetLab("overlay", "drawer", "Drawer", events(params, "OnOpenChange", "OnAction"),
 		func(ctx context.Context, l *lab) h.Node {
 			edges := map[string]widgets.Edge{"end": widgets.EdgeEnd, "start": widgets.EdgeStart, "bottom": widgets.EdgeBottom, "top": widgets.EdgeTop}
 			s := surfaceOpts(l)
 			height := widgets.SheetHeightDefault
-			if l.s("edge") == "bottom" || l.s("edge") == "top" {
+			wideBlock, narrowBlock := drawerBlocks(l.s("edge"), l.s("narrowEdge"))
+			if wideBlock && narrowBlock {
 				s.Width = widgets.WidthMd
+			}
+			if wideBlock || narrowBlock {
 				height = widgets.SheetHeight(l.s("height"))
 			}
-			return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: s, Edge: edges[l.s("edge")], Height: height})
+			return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: s, Edge: edges[l.s("edge")], NarrowEdge: edges[l.s("narrowEdge")], Height: height})
 		},
 		func(t *rx.Track, l *lab) string {
 			var own []string
 			if code := map[string]string{"start": "widgets.EdgeStart", "bottom": "widgets.EdgeBottom", "top": "widgets.EdgeTop"}[l.sT(t, "edge")]; code != "" {
 				own = append(own, "Edge", code)
 			}
-			edge := l.sT(t, "edge")
-			block := edge == "top" || edge == "bottom"
-			g := surfaceSource(t, l, block, false)
-			if block {
+			if code := map[string]string{"start": "widgets.EdgeStart", "bottom": "widgets.EdgeBottom", "top": "widgets.EdgeTop"}[l.sT(t, "narrowEdge")]; code != "" {
+				own = append(own, "NarrowEdge", code)
+			}
+			wideBlock, narrowBlock := drawerBlocks(l.sT(t, "edge"), l.sT(t, "narrowEdge"))
+			g := surfaceSource(t, l, wideBlock && narrowBlock, false)
+			if wideBlock || narrowBlock {
 				if v := map[string]string{"compact": "widgets.SheetHeightCompact", "tall": "widgets.SheetHeightTall", "full": "widgets.SheetHeightFull"}[l.sT(t, "height")]; v != "" {
 					own = append(own, "Height", v)
 				}
 			}
-			return g.surface("Drawer", "DrawerOpts", own...)
+			code := g.surface("Drawer", "DrawerOpts", own...)
+			if g.has("initialFocus") {
+				code = "field := &h.ElRef{}\n" + code
+			}
+			return code
 		})
 }
 

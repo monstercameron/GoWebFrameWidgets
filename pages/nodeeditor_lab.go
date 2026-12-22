@@ -13,10 +13,11 @@ import (
 
 // nodeEditorLab is a standalone entry for the widget lab registry.
 func nodeEditorLab() *lab {
-	return widgetLab("data", "nodeeditor", "NodeEditor", events([]*param{content("label", "Label", "Node editor")}, "OnChange", "OnConnect", "OnDisconnect"),
+	params := []*param{content("label", "Label", "Node editor"), toggle("readOnly", "ReadOnly", false)}
+	return widgetLab("data", "nodeeditor", "NodeEditor", events(params, "OnChange", "OnConnect", "OnDisconnect"),
 		func(ctx context.Context, l *lab) h.Node {
 			nodes, edges := nodeEditorFixture()
-			o := widgets.NodeEditorOpts{Common: demo(l), Label: l.text("label"), Nodes: nodes, Edges: edges}
+			o := widgets.NodeEditorOpts{Common: demo(l), Label: l.text("label"), Nodes: nodes, Edges: edges, ReadOnly: l.bFn("readOnly")}
 			if l.b("onChange") {
 				o.OnChange = func(nodes []widgets.EditorNode, edges []widgets.EditorEdge) {
 					l.logf("OnChange(nodes=" + strconv.Itoa(len(nodes)) + ", edges=" + strconv.Itoa(len(edges)) + ")")
@@ -39,6 +40,9 @@ func nodeEditorLab() *lab {
 				{ID: "format", Label: kit.Lit("Format amount"), X: 2, Y: 3, Inputs: []widgets.NodePort{{ID: "amount", Label: kit.Lit("Amount"), Type: "number"}}, Outputs: []widgets.NodePort{{ID: "text", Label: kit.Lit("Formatted text"), Type: "text", Direction: widgets.PortOutput}}},
 			}`)
 			g.add("Edges", `nil`)
+			if g.has("readOnly") {
+				g.add("ReadOnly", "rx.Const(true)")
+			}
 			g.on("OnChange", "func(nodes []widgets.EditorNode, edges []widgets.EditorEdge) { /* persist the proposed snapshot */ }")
 			g.on("OnConnect", "func(edge widgets.EditorEdge) { /* evaluate or record the connection */ }")
 			g.on("OnDisconnect", "func(edge widgets.EditorEdge) { /* remove the host-side connection */ }")

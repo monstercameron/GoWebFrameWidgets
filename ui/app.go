@@ -14,12 +14,13 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 	"github.com/monstercameron/GoWebFrameWidgets/pages"
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets/glyph/all"
 )
 
-// rootStyle paints the whole page. The shell carries the colour mode, so it
-// also sets the colour scheme of native parts such as scrollbars and pickers.
+// rootStyle adds the line height and the mode transition to the page that
+// widgets.ModeToggle.Root paints.
 var rootStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("min-height: 100vh; background: var(--fw-bg); color: var(--fw-fg); color-scheme: var(--fw-color-scheme); font-family: var(--fw-font-body); line-height: var(--fw-leading-normal); transition: var(--fw-transition-fill)"))
+	return css.Style(css.Decls("line-height: var(--fw-leading-normal); transition: var(--fw-transition-fill)"))
 }}
 
 // theme is the design the site runs on: the stock one. An application tunes
@@ -38,26 +39,30 @@ func NewApp(opts ...router.MuxOption) *app.App {
 		return shell(ctx, rc, "layouts", newMode(ctx), pages.LayoutsPage(ctx))
 	})
 	// base.css comes first: an @import is ignored after any other rule. It
-	// holds the fonts and the document rules typed CSS cannot write
-	// (FRAMEWORK_ERRORS.md, FW-012 and FW-015).
+	// holds the font faces.
 	global := append([]css.GlobalRule{css.ImportLayered("./base.css", css.LayerReset)}, theme.Globals()...)
+	global = append(global, all.Globals()...)
 	return app.New(mux,
 		app.WithGlobalCSS(global...),
 		app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: newBundle()}))
 }
 
+// ModeCookie is the cookie that mirrors the visitor's colour mode, so the
+// server renders it on the first response (see ModeSeed).
+const ModeCookie = "gwfw-mode"
+
 // newMode is the page's colour mode switch. It follows the system until the
-// visitor chooses, and keeps the choice under widgets.DefaultModeKey.
+// visitor chooses, keeps the choice under widgets.DefaultModeKey and mirrors it
+// into ModeCookie.
 func newMode(ctx context.Context) *widgets.ModeToggle {
-	return widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Common: kit.Common{ID: "mode-toggle", Size: kit.SizeSm}})
+	return widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Common: kit.Common{ID: "mode-toggle", Size: kit.SizeSm}, Cookie: ModeCookie})
 }
 
-// shell puts the top bar above a page body. The colour mode is set here, on
-// the shell, because the framework cannot set attributes on <html>
-// (FRAMEWORK_ERRORS.md, FW-015).
+// shell puts the top bar above a page body. Root paints the page in the mode
+// in effect, and the canvas follows from its data-theme (ds.Globals).
 func shell(ctx context.Context, rc *router.Context, page string, mode *widgets.ModeToggle, body h.Node) h.Node {
 	i18n.SyncDocumentLang(ctx)
-	return h.Div(rootStyle.Sheet(), h.Attr("data-shell", ""), h.BindAttr("data-theme", mode.Mode()),
+	return mode.Root(rootStyle.Sheet(),
 		head.BindTitle(kit.Msg("bar.title."+page).Getter(ctx)),
 		TopBar(ctx, rc, page, mode),
 		body,

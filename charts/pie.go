@@ -77,6 +77,9 @@ func (o PieOpts) build(e *env) *model {
 	}
 	m := &model{w: e.w, h: e.height(), hatch: true}
 	names := make([]string, len(vals))
+	slotKeys := make([]string, len(vals))
+	copy(slotKeys, keys)
+	slots := e.seriesSlots(slotKeys, nil)
 	total := 0.0
 	for i, v := range vals {
 		var label kit.Text
@@ -177,9 +180,9 @@ func (o PieOpts) build(e *env) *model {
 		if i < len(keys) {
 			key = keys[i]
 		}
-		body = append(body, h.G(chSeries.Sheet(), keyedSeriesAttr(i, key),
+		body = append(body, h.G(chSeries.Sheet(), seriesAttr(slots[i]),
 			h.Path(chSolid.Sheet(), at("data-selected", strconv.FormatBool(e.selectedKey(key))), at("d", d)),
-			h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, paletteSlot(i, key))+")"))))
+			h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, slots[i])+")"))))
 		mid := (a0 + a1) / 2
 		anchor := polar(cx, cy, (r0+r1)/2, mid)
 		share := v / total

@@ -44,6 +44,8 @@ const chartsFixedTable = `--fw-chart-height-sm|11rem
 --fw-chart-height-lg|22rem
 --fw-chart-width|40rem
 --fw-chart-width-min|10rem
+--fw-chart-share-height|0.625rem
+--fw-chart-share-min|0.25rem
 --fw-chart-spark|2.5rem
 --fw-chart-spark-sm|2rem
 --fw-chart-spark-lg|3.5rem

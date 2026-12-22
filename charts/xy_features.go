@@ -3,7 +3,6 @@ package charts
 import (
 	"math"
 	"slices"
-	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 )
@@ -41,15 +40,9 @@ func lineSegments(s Series) [][]indexedPoint {
 	return segments
 }
 
-func styleSeriesAttr(style LineStyle, key string, index int) []h.Item {
-	var items []h.Item
-	if style.Palette >= 1 && style.Palette <= 8 {
-		items = append(items, h.Attr("data-s", strconv.Itoa(style.Palette)))
-	} else {
-		items = append(items, keyedSeriesAttr(index, key))
-	}
-	items = append(items, styleLineAttrs(style)...)
-	return items
+// styleSeriesAttr is the palette and line attributes of a series' line.
+func styleSeriesAttr(style LineStyle, slot int) []h.Item {
+	return append([]h.Item{seriesAttr(slot)}, styleLineAttrs(style)...)
 }
 
 func markerRadius(weight float64, style MarkerStyle, base float64) float64 {

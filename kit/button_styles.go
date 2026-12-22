@@ -66,7 +66,9 @@ var (
 		return css.Style(css.Decls(btnDot+"animation-delay: calc(var(--fw-delay-dot) * 2)"), ds.Calm())
 	}}
 	btnBadge = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-normal); text-align: center; border: var(--fw-border-width) solid currentColor; border-radius: var(--fw-radius-full)"))
+		return css.Style(css.Decls("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-normal); text-align: center; border: var(--fw-border-width) solid currentColor; border-radius: var(--fw-radius-full)"),
+			// An empty badge sets hidden; no display rule above may draw it.
+			css.AttrSel(`[hidden]`, css.Decls("display: none")))
 	}}
 	btnKbd = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: 0 var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); line-height: var(--fw-leading-normal); border: var(--fw-border-width) solid currentColor; border-radius: var(--fw-radius-sm); opacity: var(--fw-opacity-hint)"))

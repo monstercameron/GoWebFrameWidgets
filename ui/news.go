@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.16.0", "0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.16.0.date": "21 dic 2026", "news.0.16.0.title": "Glifos, imágenes, vídeo e idioma",
+			"news.0.16.0.body": "Hay 47 glifos animados, imágenes para cada tema, vídeo, un visor a pantalla completa y un selector de idioma. Las animaciones pueden esperar a que el contenido aparezca.",
 			"news.0.15.3.date": "20 dic 2026", "news.0.15.3.title": "Valoraciones con decimales",
 			"news.0.15.3.body": "Las flechas respetan la dirección de lectura. Los símbolos se actualizan al cambiar o borrar la valoración.",
 			"news.0.15.2.date": "20 dic 2026", "news.0.15.2.title": "Identificadores y nombres accesibles",
@@ -68,6 +70,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.16.0.date": "21 ديسمبر 2026", "news.0.16.0.title": "رموز وصور وفيديو ولغات",
+			"news.0.16.0.body": "يتوفر 47 رمزًا متحركًا وصور لكل سمة وفيديو وعارض بملء الشاشة ومبدّل للغة. ويمكن للحركة أن تنتظر ظهور المحتوى.",
 			"news.0.15.3.date": "20 ديسمبر 2026", "news.0.15.3.title": "التقييم بالكسور",
 			"news.0.15.3.body": "تتبع مفاتيح الأسهم اتجاه القراءة وتتحدّث الرموز عند تغيير التقييم أو مسحه.",
 			"news.0.15.2.date": "20 ديسمبر 2026", "news.0.15.2.title": "معرّفات العناصر وأسماؤها لقارئات الشاشة",
@@ -93,6 +97,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.16.0.date": "21 Dec 2026", "news.0.16.0.title": "Glyphs, pictures, video and languages",
+		"news.0.16.0.body": "Adds 47 animated glyphs, pictures for each theme, video, a full-screen viewer and a language switch. Motion can wait until content scrolls into view.",
 		"news.0.15.3.date": "20 Dec 2026", "news.0.15.3.title": "Fractional ratings",
 		"news.0.15.3.body": "Arrow keys follow the reading direction. Symbols update when you change or clear a rating.",
 		"news.0.15.2.date": "20 Dec 2026", "news.0.15.2.title": "Control IDs and accessible names",

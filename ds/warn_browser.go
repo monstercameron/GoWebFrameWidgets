@@ -45,3 +45,27 @@ func scanIDs() {
 		seen[id] = true
 	}
 }
+
+var priorityScanPending bool
+
+// CheckPriority schedules a look through the document for more than one image
+// with high fetch priority. The browser fetches those first, so a second one
+// delays the first. Calls made while one is pending share it.
+func CheckPriority() {
+	if !Dev || priorityScanPending {
+		return
+	}
+	priorityScanPending = true
+	rx.After(context.Background(), idScanDelay, func() {
+		priorityScanPending = false
+		scanPriority()
+	})
+}
+
+// scanPriority counts the images marked for high fetch priority.
+func scanPriority() {
+	n := js.Global().Get("document").Call("querySelectorAll", `img[fetchpriority="high"]`).Get("length").Int()
+	if n > 1 {
+		Warn("more than one image on this page has Priority, so the browser fetches several first and delays the one above the fold. Keep Priority on that image only.")
+	}
+}

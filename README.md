@@ -10,7 +10,7 @@ Build forms, dashboards and interactive charts in Go with [GoWebFrameWerks](http
 The same components render on the server and run in WebAssembly. Set colours, spacing,
 density and motion through Go options without writing CSS.
 
-**[Explore the live showcase](https://monstercameron.github.io/GoWebFrameWidgets/) · [Install](#use-it-in-your-app) · [Component guide](docs/components.md) · [Upgrade from v0.14](docs/migrations/v0.15.0.md)**
+**[Explore the live showcase](https://monstercameron.github.io/GoWebFrameWidgets/) · [Install](#use-it-in-your-app) · [Component guide](docs/components.md) · [Upgrade from v0.15](docs/migrations/v0.16.0.md)**
 
 | Open a lab | Try it |
 | --- | --- |
@@ -24,7 +24,7 @@ density and motion through Go options without writing CSS.
 Requires **Go 1.25+** and **GoWebFrameWerks v1.11.0+**. Run this in your Go module.
 
 ```sh
-go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.15.3
+go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.16.0
 ```
 
 ### A balance that updates on click
@@ -83,7 +83,15 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
+
+// Page is the screen: the balance and a mode switch. Root paints the page in
+// the mode the visitor chose, so the switch changes the colours.
+func Page(ctx context.Context) h.Node {
+	mode := widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{})
+	return mode.Root(h.Main(Balance(ctx)), h.Div(mode.Node(ctx)))
+}
 
 func NewApp() *app.App {
 	bundle := i18n.NewBundle("en")
@@ -93,7 +101,7 @@ func NewApp() *app.App {
 	})
 	mux := router.New()
 	mux.HandleIndex(func(ctx context.Context, _ *router.Context) h.Node {
-		return h.Main(Balance(ctx))
+		return Page(ctx)
 	})
 	return app.New(mux,
 		app.WithGlobalCSS(ds.Globals()...),
@@ -104,8 +112,10 @@ func NewApp() *app.App {
 }
 ```
 
-`ds.Globals()` installs the reset and theme tokens. When adding widgets or charts,
-merge their catalogues too. See [themes and languages](docs/components.md#themes-and-languages).
+`ds.Globals()` installs the reset and theme tokens. `Root` sets `data-theme` and
+paints the page, so keep the whole page inside it; a `ModeToggle` outside it changes
+nothing. When adding widgets or charts, merge their catalogues too. See
+[themes and languages](docs/components.md#themes-and-languages).
 
 </details>
 
@@ -157,6 +167,6 @@ right-to-left Arabic, then try light, dark and high-contrast themes.
 ## Documentation
 
 - **API reference** · [kit](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/kit) · [widgets](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/widgets) · [charts](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/charts) · [ds](https://pkg.go.dev/github.com/monstercameron/GoWebFrameWidgets/ds)
-- **Releases** · [Changelog](CHANGELOG.md) · [Migration guide](docs/migrations/v0.15.0.md) · [Framework compatibility](docs/compatibility.md)
+- **Releases** · [Changelog](CHANGELOG.md) · [Migration guide](docs/migrations/v0.16.0.md) · [Framework compatibility](docs/compatibility.md)
 - **Engineering** · [Tests and deployment](CONTRIBUTING.md) · [Performance and Wasm sizes](docs/measurement-matrix.md) · [Framework limitations](FRAMEWORK_ERRORS.md)
 - **Planning** · [Component roadmap](docs/component-roadmap.md) · [CashFlux coverage](docs/cashflux-coverage.md)

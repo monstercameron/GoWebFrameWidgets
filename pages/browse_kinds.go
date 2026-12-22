@@ -13,14 +13,14 @@ var controlKindOf = map[string]string{
 	"segmented": "choice", "radio": "choice", "select": "choice", "combobox": "choice",
 	"checkbox": "selection", "switch": "selection", "checkgroup": "selection", "multiselect": "selection", "toggle": "selection",
 	"slider": "range", "range": "range", "rating": "range",
-	"progress": "display", "meter": "display", "kbd": "display", "disclosure": "display", "fieldset": "display",
+	"progress": "display", "meter": "display", "kbd": "display", "disclosure": "display", "fieldset": "display", "image": "display", "relativetime": "display",
 }
 
 var chartKinds = []string{"all", "trend", "comparison", "whole", "distribution", "value"}
 
 var chartKindOf = map[string]string{
 	"line": "trend", "area": "trend", "sparkline": "trend", "combo": "trend", "candlestick": "trend", "rangeband": "trend",
-	"sankey": "whole", "treemap": "whole", "waterfall": "comparison", "boxplot": "distribution",
+	"sankey": "whole", "treemap": "whole", "sharebar": "whole", "waterfall": "comparison", "boxplot": "distribution",
 	"bar": "comparison", "radar": "comparison", "funnel": "comparison",
 	"pie":       "whole",
 	"histogram": "distribution", "scatter": "distribution", "heatmap": "distribution",

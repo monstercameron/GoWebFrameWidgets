@@ -232,7 +232,7 @@ var (
 			motion(css.Transition("var(--fw-transition-focus)")),
 			pointerHover(css.Decls("border-color: var(--fw-fg)")),
 			css.Focus(css.Decls("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")),
-			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red)")),
+			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-signal)")),
 			css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")))
 	}}
 )

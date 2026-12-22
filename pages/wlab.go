@@ -23,20 +23,20 @@ func widgetLabs() []*lab {
 	return []*lab{
 		dialogLab(), drawerLab(),
 		avatarGroupLab(), conversationLab(), dashboardGridLab(), expressionEditorLab(),
-		FilterBarLab(), iconLab(), imageGalleryLab(), matrixTableLab(),
-		dataGridLab(), nodeEditorLab(), periodPickerLab(), RecordRowLab(),
+		FilterBarLab(), iconLab(), glyphLab(), imageGalleryLab(), lightboxLab(), matrixTableLab(),
+		dataGridLab(), nodeEditorLab(), flowStepsLab(), periodPickerLab(), RecordRowLab(), recordListLab(),
 		reviewQueueLab(), ruleBuilderLab(), statusPipelineLab(), TransferListLab(),
 		TreeSelectLab(), boardLab(), uploadQueueLab(), importWizardLab(),
 		repeaterLab(), editablePanelLab(), sortableListLab(), splitButtonLab(),
 		tokenFieldLab(), popoverLab(), tooltipLab(), commandLab(),
 		menuLab(), contextMenuLab(), menubarLab(), toolbarLab(), tabsLab(), breadcrumbsLab(), paginationLab(), stepperLab(), treeLab(),
 		formLab(), calendarLab(), tagInputLab(),
-		toasterLab(), alertLab(), spinnerLab(), skeletonLab(), emptyStateLab(), badgeLab(), avatarLab(),
+		toasterLab(), spotlightLab(), alertLab(), spinnerLab(), skeletonLab(), emptyStateLab(), badgeLab(), avatarLab(),
 		tableLab(), statLab(), descriptionsLab(), timelineLab(),
 		panelLab(), splitPaneLab(), accordionLab(),
-		dataTableLab(), listLab(), virtualListLab(), cardLab(), featureGridLab(), calloutLab(), bannerLab(), statGridLab(), indexListLab(), carouselLab(), hoverCardLab(),
-		fileDropLab(), dateRangeLab(), modeToggleLab(), copyFieldLab(), codeBlockLab(),
-		navBarLab(), navRailLab(), footerLab(), appShellLab(), heroLab(), pageHeaderLab(), specSectionLab(), containerLab(), stackLab(), gridLab(), dividerLab(),
+		dataTableLab(), listLab(), showMoreLab(), virtualListLab(), cardLab(), featureGridLab(), calloutLab(), bannerLab(), statGridLab(), indexListLab(), carouselLab(), hoverCardLab(),
+		fileDropLab(), dateRangeLab(), modeToggleLab(), copyFieldLab(), codeBlockLab(), videoLab(), embedLab(),
+		navBarLab(), languageSwitchLab(), skipLinkLab(), backToTopLab(), sectionNavLab(), navRailLab(), bottomBarLab(), footerLab(), appShellLab(), heroLab(), pageHeaderLab(), specSectionLab(), containerLab(), stackLab(), gridLab(), dividerLab(),
 	}
 }
 

@@ -6,18 +6,18 @@
 | --- | --- |
 | Basics | [Catalogue](#catalogue) · [API rules](#api-rules) · [Themes and languages](#themes-and-languages) · [Motion](#motion) |
 | Input | [Typed forms](#typed-forms) · [Control options](#more-control-options) · [Files](#file-selection) · [Upload queues](#upload-queues) |
-| Data | [Large lists](#large-lists-and-controlled-fields) · [Totals](#table-totals) · [Record comparison](#comparing-records) · [Imports](#reviewing-an-import) · [Charts](#charts) |
-| Composition | [Building a page](#building-a-page) · [Boards and editors](#boards-and-editors) |
+| Data | [Large lists](#large-lists-and-controlled-fields) · [Totals](#table-totals) · [Record comparison](#comparing-records) · [Imports](#reviewing-an-import) · [Charts](#charts) · [Code blocks](#code-blocks) |
+| Composition | [Building a page](#building-a-page) · [Pictures in an article](#pictures-in-an-article) · [Boards and editors](#boards-and-editors) |
 
 ## Catalogue
 
 | Kind | Widgets |
 | --- | --- |
-| Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette` |
-| Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
+| Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
+| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
-| Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue` |
+| Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -25,8 +25,8 @@ text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
 `FileField`, `Select`, `Combobox`, `MultiSelect`, `Checkbox`,
 `CheckboxGroup`, `RadioGroup`, `Switch`, `Segmented`, `ToggleGroup`, `Chip`,
 `Slider`, `RangeSlider`, `Rating`, `PinInput`, `Fieldset`, `Disclosure`,
-`Progress`, `Meter`, `Kbd`, `MaskedInput`, `DurationField`, `CurrencyField`,
-`Money`, `SignaturePad` and `TimeZoneSelect`.
+`Progress`, `Meter`, `Kbd`, `Image`, `MaskedInput`, `DurationField`,
+`CurrencyField`, `Money`, `SignaturePad`, `TimeZoneSelect` and `RelativeTime`.
 
 ## API rules
 
@@ -45,25 +45,161 @@ Most components share these conventions.
 - A link has one `Href`. Paths inside the app navigate without a reload.
 - `OnChange` reports the new value and `OnSelect` the selected ids.
 
+## Accessible descriptions
+
+When a screen reader should hear more than the visible label, use
+`kit.Description`. It returns the hidden text and the `aria-describedby`
+attribute for the element. Place the text beside the element, not inside it,
+since text inside a button or link becomes part of its name.
+
+```go
+note, by := kit.Description(ctx, "repo-desc", kit.Lit("4,149 commits"))
+return h.Div(
+	kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Attrs: []h.Item{by}}, Label: kit.Lit("CashFlux")}),
+	note,
+)
+```
+
 ## Themes and languages
 
 - `ds.Globals()` includes a CSS reset and puts the tokens on `:root`. Set
   `data-theme="dark"` or `"contrast"` on any element to re-colour what is in it.
+- A `widgets.ModeToggle` changes the colours only through its `Root`: wrap the
+  page in `mode.Root(items...)`, which sets `data-theme` from `Mode()` and paints
+  the background, text, colour scheme and body font. A switch outside `Root`
+  changes its own label and nothing else. The document element takes the same
+  canvas (background, text colour and `color-scheme`) from the `data-theme` inside
+  it, so overscroll and the first frame match the page.
+- **No-flash setup.** A page that is rendered on the server can only be right
+  from the first paint if the server and the browser pick the same mode. Three
+  settings make that so:
+  - **One default, first in the list.** `Modes: []string{"dark", "light"}` makes
+    dark the mode with no choice. With no choice the page takes contrast or dark
+    when the system asks for them and the list offers them, and the first mode
+    otherwise. So with dark first the system never moves the page off dark: a
+    light system keeps dark until the visitor chooses light. Leave `contrast` out
+    unless it must be offered: a visitor whose system asks for more contrast and
+    who has made no choice would see the default first and the contrast mode after
+    hydration.
+  - **Follow only explicit choices, mirrored into a cookie.** `Cookie:
+    "gwfw-mode"` copies the choice into a cookie on every change, and following
+    the system removes it. At load the stored choice wins, so a cookie that
+    disagrees with local storage is corrected.
+  - **Seed each request.** The framework renders every request from the request's
+    context, so the middleware puts the mode into it. `app.WithSetup` runs for each
+    request too, but it receives only the context, and `app.WithProvide` is one
+    value for the whole app, so neither can carry a request's mode.
+
+  ```go
+  // page wraps the body in the switch's Root. The switch keeps its choice in a cookie.
+  func page(ctx context.Context, body ...h.Item) h.Node {
+  	mode := widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{Modes: []string{"dark", "light"}, Cookie: "gwfw-mode"})
+  	return mode.Root(body...)
+  }
+
+  // modeSeed wraps the handler that renders the app. net/http is server-only.
+  func modeSeed(next http.Handler) http.Handler {
+  	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+  		h := w.Header()
+  		h.Set("Accept-CH", "Sec-CH-Prefers-Color-Scheme")
+  		h.Set("Critical-CH", "Sec-CH-Prefers-Color-Scheme")
+  		h.Add("Vary", "Cookie")
+  		h.Add("Vary", "Sec-CH-Prefers-Color-Scheme")
+  		if mode := widgets.ModeFromRequest(r, "gwfw-mode", "dark", "light"); mode != "" {
+  			r = r.WithContext(widgets.WithMode(r.Context(), mode))
+  		}
+  		next.ServeHTTP(w, r)
+  	})
+  }
+
+  // Serve the app with it: mux.Handle("/", modeSeed(a.Handler(app.WithAssets(assets))))
+  ```
+
+  `ModeFromRequest` takes the same modes as the switch, in the same order. Its
+  cookie read is validated against them, so a forged or stale cookie falls back
+  to the hint and then to the default. The hint is the
+  `Sec-CH-Prefers-Color-Scheme` client hint, which Chromium sends once asked for
+  with `Accept-CH`; `Critical-CH` makes Chromium repeat a first request that lacked the hint. Other
+  browsers send no hint, so they see the default first.
+- **Vary.** Every response that depends on the cookie or the hint says so with
+  `Vary: Cookie, Sec-CH-Prefers-Color-Scheme`, so a shared cache keeps one page
+  per mode. Do not cache a page rendered for one mode and serve it to another.
+- **Hydration.** When the cookie and the stored choice agree, the server's first
+  render and the browser's first render are the same: both read the same mode,
+  hydration finds the `data-theme`, `data-mode` and label already right and writes
+  nothing, so there is no second paint. When they disagree the browser corrects
+  the attribute after it starts, which is the flash the cookie prevents. A visitor
+  with no choice and no cookie matches when the server's seed and the system rule
+  agree, which the default-first list with `contrast` left out guarantees.
 - Use `ds.Config` to choose accent and signal colours,
   corners, density, fonts and any token by name.
   `app.WithGlobalCSS(ds.Config{Accent: ds.Accents[1].Colour, Corners: ds.CornersSoft}.Globals()...)`.
   The theme playground on the Controls page writes this line for you.
+- An application's own colours go in `Config.Extra`, so they follow the colour
+  modes like the stock tokens. Names start with `--` and not `--fw-`. Use them
+  in your own styles with `var(...)`:
+
+  ```go
+  app.WithGlobalCSS(ds.Config{
+      Extra: []ds.Token{{Name: "--app-yellow", Light: "#F5C400", Dark: "#F2C94C"}},
+  }.Globals()...)
+
+  css.Style(css.Decls("background: var(--app-yellow)"))
+  ```
+
+  An empty `Dark` takes `Light`, and an empty `Contrast` takes `Dark`, since the
+  contrast mode is dark. A bad or repeated name panics at start-up.
+- To let people change the theme while the app runs, put `ds.Bind` on the
+  element that wraps the page. It follows the configuration and the colour mode:
+
+  ```go
+  cfg := rx.NewEqual(ds.Config{}, ds.Config.Equal)
+
+  h.Div(append(ds.Bind(cfg.Get, mode), page, h.Div(h.ID("modal-root")))...)
+
+  // Check what a person typed before you use it.
+  next := ds.Config{Accent: ds.Pair{Light: typed}}
+  if err := next.Validate(); err != nil {
+      problem.Set(err.Error())
+  } else {
+      cfg.Set(next)
+  }
+  ```
+
+  Keep `#modal-root` inside that element, or give it a `ds.Bind` of its own, or
+  dialogs and menus keep the old theme. In an app that renders only in the
+  browser, mount the page after the wrapper, so that overlays find
+  `#modal-root` in the document:
+  `h.OnMount(func(context.Context, *h.ElRef) { ready.Set(true) }), h.If(ready.Get, page)`.
+  A token named in `Tokens` or `Extra` has to
+  be in the first configuration. Breakpoints cannot change while the app runs.
+- The palette has a yellow beside red and cobalt: `--fw-yellow`. In light mode
+  it is a fill, not text, because it is too faint on the light page. Put
+  `--fw-yellow-ink` on it, which is at least 4.5:1 against it in all three
+  modes, so a yellow badge reads as `background: var(--fw-yellow)` with
+  `color: var(--fw-yellow-ink)`.
+- `widgets.LanguageSwitch` offers the locales of an app, each named in its own
+  language (Español, English, العربية), with `lang`, `hreflang` and the same
+  page's address in that locale. Its variants are a list of links, a menu and a
+  select. Without `Href` the choice switches the page's language in place; with
+  it the choice navigates. `Compact` shows the short code (ES) and keeps the full
+  name as the spoken name, so the visible text is part of it.
 - Catalogues exist for `en`, `es` and `ar`, in `kit`, `widgets` and `charts`.
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.
-- Build with `-tags production` to leave the development warnings out.
+- Build with `-tags production` to leave the development warnings out. In a
+  development build, a misuse is logged once per message, to the console or
+  standard error. `ds.SetWarnSink` sends them elsewhere, `ds.Warnings` lists
+  them, and a test that renders widgets calls `dstest.FailOnWarnings(t)` from
+  `github.com/monstercameron/GoWebFrameWidgets/ds/dstest` to fail on any.
 
 ## Motion
 
 Every control, widget and chart accepts `kit.Common.Motion`. The same options
 configure interactions and the optional entrance. Choose
-`MotionFade`, `MotionScale`, `MotionRise`, `MotionDrop`, `MotionLeft` or
-`MotionRight`. Directions describe physical movement. Try **Motion.Preset**
+`MotionFade`, `MotionScale`, `MotionSettle`, `MotionRise`, `MotionDrop`,
+`MotionLeft` or `MotionRight`. `MotionSettle` scales in from `--fw-scale-settle`,
+which suits images. Directions describe physical movement. Try **Motion.Preset**
 and **Motion.Speed** in a lab, then use **Replay animation** to see the
 effect again without rebuilding the preview.
 
@@ -107,7 +243,51 @@ amount := kit.Money(ctx, kit.MoneyOpts{
 | Charts | The active overlay responds to pointer and keyboard entry. Legend switches affect their swatches. Gauge uses spring motion for live values. |
 
 An explicit preset also plays on mount. Change `Replay` to repeat the entrance
-without replacing the element, losing input or resetting focus. No replay signal
+without replacing the element, losing input or resetting focus.
+
+### Scroll-in, stagger and lift
+
+`Trigger: kit.MotionInView` plays the preset once, when the element first
+enters the viewport. An element already on screen when it mounts stays visible
+and does not play. Content below the fold is held transparent only by the
+running client, and only when motion is allowed and the browser has
+IntersectionObserver. Server output, no-JavaScript pages, reduced motion and
+print always show it. Focus shows held content at once, and so does reduced
+motion switched on while it waits. A find-in-page match or an anchor jump scrolls
+the content into view, and it plays when it intersects. Replay still plays on a
+mounted element. `MotionOnMount`, the zero value, is unchanged.
+
+`Stagger: true` plays the preset on the component's direct children, one after
+another, 80 ms apart (`--fw-delay-stagger`). Only the first eight steps are
+staggered, so a long list does not wait seconds. It applies to both triggers.
+Use it on `widgets.Stack`, `Grid` or `Container`, or on any component whose items
+sit directly in its root. A component of your own that wraps its items marks
+the wrapper with `data-motion-items`, and the stagger plays on its children.
+
+`Lift: true` raises the element by `--fw-motion-lift` on hover, for pointers
+that hover, and on keyboard focus, when reduced motion is not requested. Use it
+on linked cards and images. It works without a Preset.
+
+`Trigger` and `Stagger` do nothing without a Preset, and the development checks
+report that. Replay repeats a staggered entrance too.
+
+Section reveal: the heading rises, then the body. A `Stack` staggers its items,
+and each item is one block, so the heading comes first:
+
+```go
+reveal := kit.Common{Motion: kit.Motion{Preset: kit.MotionRise, Trigger: kit.MotionInView, Stagger: true}}
+widgets.Stack(ctx, widgets.StackOpts{
+    Common: reveal,
+    Items: []func(context.Context) h.Node{
+        func(ctx context.Context) h.Node { return h.H2(h.T("Pricing")) },
+        func(ctx context.Context) h.Node { return h.P(h.T("Simple plans for teams.")) },
+    },
+})
+```
+
+The preset is shared by the whole stack, so the body rises rather than fades.
+For a fade-only body, give the body its own element with `MotionFade` and
+`MotionInView`; it fades in as it enters the view. No replay signal
 is needed for ordinary interactions. Static layout and content components have
 no state changes of their own. Their children handle interactions.
 
@@ -118,6 +298,34 @@ transitions and list reordering. CSS hover, focus and other state cues remain
 independent. Reduced motion suppresses new effects and cancels active feedback.
 An already running Werks presence transition may finish after the preference
 changes ([Werks #119](https://github.com/monstercameron/GoWebFrameWerks/issues/119)).
+
+## Images
+
+`kit.Image` is lazy by default and reserves its box from `Width` and `Height`,
+so a page does not shift as pictures arrive. `Priority` loads the one picture
+above the fold eagerly with high fetch priority; use it once per page, and the
+development build warns when a page has more.
+
+```go
+kit.Image(ctx, kit.ImageOpts{
+	Src:     "/shots/dashboard.png",
+	DarkSrc: "/shots/dashboard-dark.png",
+	Widths:  []int{720, 1200},
+	Sizes:   "(min-width: 48rem) 50vw, 100vw",
+	Alt:     kit.Lit("Dashboard with this week's totals"),
+	Width:   1200,
+	Height:  750,
+	Aspect:  kit.ImageAspect16x10,
+	Fit:     kit.ImageFitCover,
+})
+```
+
+`DarkSrc` shows in dark and contrast modes. It follows the nearest
+`data-theme`, so a `Mode` on the picture works. Both pictures are lazy, and the
+hidden one is never downloaded. `NarrowSrc` swaps in a crop below the md
+breakpoint, and `DimInDark` darkens a picture in dark mode through
+`--fw-filter-dim`. `Decorative` replaces an empty `Alt` for a picture that
+carries no meaning. The frame around the pictures takes `Motion` and `Attrs`.
 
 ## Typed forms
 
@@ -195,6 +403,110 @@ and `BarMenu.TriggerID` for each menubar command. The widget owns the
 trigger ID, `aria-controls`, `aria-expanded` and panel `aria-labelledby`
 relationship. Leave those attributes out of `Common.Attrs`.
 
+`AppShell` with `NarrowSideDrawer` puts a button under the header that opens
+the side drawer. To open it from the header or a `BottomBar` instead, share
+`SideOpen` with your own button and set `HideSideTrigger`. Focus returns to the
+button that opened the drawer.
+
+## Forms in a dialog or drawer
+
+`BeforeClose` is asked before Escape, the backdrop, the close button or an
+action closes the surface. Return false to keep it open with everything the
+person typed, ask, and set `Open` to false when they choose to leave. Setting
+`Open` never asks. A button marked `Keep` does not close, so it does not ask.
+
+`InitialFocus` names the control in `Body` that gets the focus on opening.
+Give the same `h.ElRef` to the field.
+
+`NarrowEdge` moves a drawer to another edge below the medium breakpoint. The
+drawer stays mounted when the screen turns, so its contents and the focus
+stay too. `Height` applies while it is a top or bottom sheet and `Width` while
+it is at a side.
+
+```go
+name := &h.ElRef{}
+widgets.Drawer(ctx, widgets.DrawerOpts{
+    SurfaceOpts: widgets.SurfaceOpts{
+        Open: open, Title: kit.Lit("Edit gauge"), Dismissible: true, CloseOnOutside: true,
+        InitialFocus: name,
+        BeforeClose: func(reason widgets.CloseReason) bool {
+            if !dirty.Peek() {
+                return true
+            }
+            confirm.Set(true) // opens a Dialog that sets open to false
+            return false
+        },
+        Body: func(ctx context.Context) h.Node {
+            return kit.TextField(ctx, kit.TextFieldOpts{
+                Common: kit.Common{Attrs: []h.Item{h.Ref(name)}}, Label: kit.Lit("Name"), Value: value,
+            })
+        },
+    },
+    NarrowEdge: widgets.EdgeBottom, Height: widgets.SheetHeightTall,
+})
+```
+
+## Phone navigation
+
+A `BottomBar` holds up to five destinations at the bottom of a phone, where a
+thumb reaches. Give each a visible `Label` and an `Icon`, and an `Href` (a
+router link, marked `aria-current="page"` on its page and the pages below it) or an `OnClick`
+(a button; `Open` sets `aria-expanded`). Put it in `AppShellOpts.BottomBar`.
+
+The bar is hidden from the medium width up. While it shows, it publishes its
+height as `--w-bottom-bar-space` on the document root, from a global rule in
+`ds.Globals()`. `AppShell` leaves that much room at the end of the page, and a
+`Toaster` rises above it. A fixed control of your own can read the same
+property with a fallback of `0px`, as `var(--w-bottom-bar-space, 0px)`. `Embedded` puts
+the bar in the page instead of on the edge of the screen, for a preview.
+
+## Pictures in an article
+
+`widgets.NewLightbox` is a full-screen viewer that any number of elements on the
+page can open. Build it once, render `Node` once in the page body, and give each
+picture a `Trigger`. A trigger is a link to the full-size file, so the picture
+still opens before the client has loaded. A ctrl, cmd, shift or middle click
+opens it in a new tab as the browser does.
+
+```go
+viewer := widgets.NewLightbox(ctx, widgets.LightboxOpts{
+	Images: []widgets.LightboxImage{
+		{Src: "/photos/ridge.jpg", Thumb: "/photos/ridge-640.jpg", Alt: kit.Lit("Ridge line at dawn"), Caption: kit.Lit("The ridge from the north trail"), Width: 2400, Height: 1600},
+		{Src: "/photos/tower.jpg", Thumb: "/photos/tower-640.jpg", Alt: kit.Lit("Lookout tower"), Width: 1200, Height: 2000},
+		{Src: "/photos/valley.jpg", Alt: kit.Lit("Valley in fog"), Caption: kit.Lit("Valley in fog, late October"), Width: 3000, Height: 1800},
+	},
+	Loop: true,
+})
+
+// In the page body, once:
+viewer.Node(ctx)
+
+// The banner photo opens picture 0:
+viewer.Trigger(0, h.Image("/photos/ridge-640.jpg", "Ridge line at dawn", h.ImageSize(640, 427)))
+
+// A sentence in the text can open picture 2:
+h.P(h.T("The valley was still full of fog. "), viewer.Trigger(2, h.T("See the valley")))
+
+// A gallery at the end opens pictures 1 and 2 in the same viewer:
+h.Div(viewer.Trigger(1, h.T("Lookout tower")), viewer.Trigger(2, h.T("Valley")))
+```
+
+Each picture needs an `Alt`. The viewer shows `Thumb` while the full size
+loads, fetches the full size only when it opens, and then loads the
+neighbouring pictures. A picture fits the window whole at its own shape and
+is never drawn larger than its natural `Width` and `Height`. A swipe, the arrow keys,
+or the Previous and Next buttons move between pictures. Home and End jump to
+the ends, Escape closes the viewer, and focus returns to the element that
+opened it. A single picture has no Previous, Next or counter.
+
+The viewer is dark whatever the page's mode is. Set `Mode` to choose another.
+
+Set `Index` and `Open` to hold the state in your own signals, or call
+`viewer.Open(i)` and `viewer.Close()` from code. `NoSwipe` turns the swipe off,
+`Preload` changes how many neighbours load, and `OnChange` and `OnToggle`
+report the picture and the open state. `widgets.ImageGallery` uses the same
+viewer for its grid, with `GalleryImage.Thumb` as the grid's own source.
+
 ## Boards and editors
 
 For a controlled `Board[T]`, pass `LanesFn: lanes.Get` and a stable `Key` that
@@ -241,6 +553,16 @@ and reopen it with `Restore`. For independent processing stages, give each
 group label becomes blank, the pipeline uses `Common.AriaLabel` and then
 the localized "Stage status". `Spinner` and `Skeleton` use the localized
 "Loading" whenever their label is blank, including during reactive updates.
+
+Show a graph that must not change with `NodeEditor` and `ReadOnly`, an
+`rx.Getter[bool]`. It keeps full contrast and still pans, zooms and selects
+nodes, but moving, connecting, removing and undo are refused, and the
+editing controls are not rendered. `Restore` still loads a graph. Use it when a flow branches. For a
+flow that does not branch, `FlowSteps` draws an ordered list top to bottom
+with a line between steps. Each step names its kind (start, action,
+condition or end) in the text and has its own outline. `Link` is text on the
+line into a step, such as "yes" after a condition. Every step needs a
+`Label`; a step without one warns in development.
 
 ## Large lists and controlled fields
 
@@ -289,6 +611,101 @@ the price cell without rebuilding an unrelated status filter. Changing the
 query, sort or facet can still scan the full source. See the
 [10,000-bill benchmarks](measurement-matrix.md#keyed-table-updates).
 
+## Totals beside each week
+
+`Calendar` takes `WeekContent` to draw a summary for each week, such as the
+money in and out that week. The grid gets an eighth column, headed by
+`WeekLabel`, and on phones each summary moves to a full-width line under its
+week. `WeekContent` gets the first date shown in its row, which follows
+`Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
+End keys step over it. Without `WeekContent` the calendar is unchanged.
+`WeekContent` is built twice for each week, once for the column and once for
+the phone line, so its output must not use element IDs.
+
+```go
+widgets.Calendar(ctx, widgets.CalendarOpts{
+    Label: kit.Lit("Cash"), DayContent: dayNet,
+    WeekLabel: kit.Lit("Week"),
+    WeekContent: func(ctx context.Context, first a11y.CalendarDate) h.Node { return weekNet(ctx, first) },
+})
+```
+
+## Showing part of a list
+
+`List`, `IndexList` and `ShowMore` take a `Limit`. The first `Limit` rows show,
+and a button names the hidden count and opens the rest in place. The button
+has `aria-expanded` and `aria-controls`, and it is left out when nothing is
+hidden. `Limit` of 0 shows every row. `Open` holds the state when the
+application needs it, and `OnToggle` reports each change.
+
+```go
+widgets.List(ctx, widgets.ListOpts{Label: kit.Lit("Gauges"), Items: gauges, Limit: 5})
+
+widgets.ShowMore(ctx, widgets.ShowMoreOpts[Bill]{
+    Items: rx.Const(bills), Key: func(b Bill) string { return b.ID },
+    Render: func(ctx context.Context, b Bill) h.Node { return billRow(ctx, b) },
+    Limit: 5,
+})
+```
+
+Opening keeps focus on the button. When the rows close under focus, focus
+moves to the button. Arrow keys, Home and End skip the hidden rows of a `List`.
+When an item with the same `Key` changes, `ShowMore` draws that row again and
+leaves the others alone.
+
+## Records in a list
+
+`RecordList` puts `RecordRow`s in a list with a rule between two rows. There is
+none above the first or under the last, so the list can fill a `Panel` without
+padding. When a record with the same `Key` changes, only its row is drawn
+again; keep a row's `Open` signal in the application so that an open editor
+stays open.
+
+```go
+widgets.RecordList(ctx, widgets.RecordListOpts[Account]{
+    Label: kit.Lit("Accounts"), Items: accounts.Get,
+    Key:   func(a Account) string { return a.ID },
+    Row: func(_ context.Context, a Account) widgets.RecordRowOpts {
+        return widgets.RecordRowOpts{Title: kit.Lit(a.Name), Value: kit.Lit(a.Balance)}
+    },
+})
+```
+
+## Markdown toolbar
+
+A `TextField` with `Multiline` and `Selection` lets toolbar buttons edit the
+text at the caret. Create the handle with `kit.NewTextSelection` and pass it to
+the field. `Insert` replaces the selection, `Wrap` places text around it and
+keeps the inner text selected, and `Range`, `Text` and `SetRange` read and set
+the selection. Offsets are rune offsets into the value.
+
+```go
+body := rx.New("")
+sel := kit.NewTextSelection()
+editor := kit.TextField(ctx, kit.TextFieldOpts{
+    Common:     kit.Common{ID: "post-body"},
+    Label:      kit.Msg("post.body"),
+    Value:      body,
+    Multiline:  true,
+    TabIndents: true, // Tab indents; Escape, then Tab, leaves the field
+    Selection:  sel,
+    MaxLength:  4000,
+})
+bold := kit.Button(ctx, kit.ButtonOpts{Label: kit.Msg("post.bold"), Variant: kit.Ghost,
+    OnClick: func() { sel.Wrap("**", "**") }})
+link := kit.Button(ctx, kit.ButtonOpts{Label: kit.Msg("post.link"), Variant: kit.Ghost,
+    OnClick: func() { sel.Wrap("[", "](https://example.com)") }})
+```
+
+A toolbar press reads the field's last selection from the page, so the
+caret stays where the user left it. `Insert` and `Wrap` focus the field and
+fire `OnInput`, as typing does, and they respect `MaxLength`, `ReadOnly` and
+`Disabled`. `Wrap` does nothing when the result would not fit `MaxLength`.
+On a page, edits go through the browser's editing command, so Ctrl+Z undoes
+them. `TabIndents` adds a description for screen readers that says how to
+leave the field. A handle serves one field: the last field that takes it owns
+it.
+
 ## Table totals
 
 Set `TotalsScope` to `widgets.TotalsAll` (the default), `widgets.TotalsMatched`
@@ -323,6 +740,132 @@ func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node 
   numbers or to retain trailing zeros. It takes precedence over `Value`.
   `OnInput` receives edits, including clearing. `OnChange` reports valid commits.
 - Set `AppShellOpts.Embedded` inside an existing page to avoid a second main landmark.
+- `CurrencyFieldOpts.Evaluate` reads a sum such as `12+8.50`. It runs only on
+  text that is not a plain amount. While it answers, the field is not invalid
+  and a preview under it shows the answer; Enter or blur replaces the text
+  with it. The package has no expression evaluator, so the application supplies
+  one: `Evaluate` returns the minor units and `ok` false for text it cannot
+  read. An unfinished sum is an error only after Enter or blur. `InputMode` defaults to `text` when `Evaluate` is set, because the
+  decimal keypad has no `+` or `-`.
+
+## Meter targets
+
+`MeterOpts.Target` draws a tick on the track where a value should be by now,
+such as the share of a month that has passed beside the share of a budget
+spent. The tick is clamped to `Min` and `Max` and follows the reading
+direction. It is decorative, so `MeterOpts.TargetText` says what it marks: the
+text sits under the bar and is linked with `aria-describedby`, after any
+`Description`. Set `TargetText` whenever you set `Target`; the misuse check
+warns when you do not.
+
+```go
+kit.Meter(ctx, kit.MeterOpts{
+    Label:      kit.Lit("Groceries"),
+    Value:      spent.Get,
+    Max:        400,
+    Target:     monthElapsed,            // rx.Getter[float64]
+    TargetText: kit.Lit("Day 12 of 30"),
+})
+```
+
+## Relative times
+
+`RelativeTime` shows how long ago, or how far ahead, a moment is, such as
+"4 minutes ago". Its `At` getter gives the moment, and nothing renders while
+the moment is nil or zero. Under a minute it shows `NowLabel`, which defaults to
+"just now". The unit is picked for you (minutes, hours, days, weeks, months or
+years), and the text comes from the framework's `intl.FormatRelativeTime` in the
+current locale. `Wrap` frames the text, for example `Updated 4 minutes ago`.
+
+The element is a `time` with `datetime` and `title` holding the exact moment.
+The server renders the element without its text: the text starts when the
+element mounts, and one timer keeps it current until the element leaves. The
+timer ticks every ten seconds, so the text can lag by up to that. The text is
+not a live region, because it changes as time passes rather than announcing
+news.
+
+```go
+kit.RelativeTime(ctx, kit.RelativeTimeOpts{
+    At:   updated.Get, // rx.Getter[time.Time]
+    Wrap: func(age string) string { return "Updated " + age },
+})
+```
+
+## Pointing at a control
+
+`widgets.NewSpotlight` points at a control that is already on the page, which
+the popovers, tooltips and dialogs cannot do. Put `spot.Target("export")` in the
+control's `Common.Attrs`, render `spot.Note(ctx, kit.Lit("Close"))` once in the
+shell, and call `spot.Point("export", kit.Lit("Export is here"))`. Point scrolls
+the control into view (at once under reduced motion), rings it with an outline
+from the focus tokens, and shows the note. The note is a `role="status"` region
+that is on the page before any text is put in it, so each Point is announced,
+and a Point at the same control announces again. Nothing is covered or blocked,
+and focus stays where it was. The note sits at the bottom of the viewport, clear
+of the control that Point has centred, and above a `BottomBar`. Render it in a
+router layout, which is where a change of route is seen.
+
+Clear, Close, a press on the pointed control and a change of route take the ring
+and the note down. Escape does nothing. A Point at an ID that no control carries
+rings nothing, still shows the note, and warns in development. When several
+controls carry one ID, Point uses the first of them in the document.
+
+The ring is an outline of `--fw-focus-width`, drawn `--fw-focus-offset` outside
+the control, so a box with `overflow: hidden` around the control can cut it off.
+`Current` reports the ID last pointed at, or `""` once it is cleared.
+
+## Video and embeds
+
+`widgets.Video` plays a file with the browser's own player, with its controls,
+metadata preloaded and playback inline on phones. Give it a `Title`, which is
+its accessible name, and a `Src` or `Sources`. `Tracks` carries WebVTT captions,
+and `Aspect` picks the frame: `Aspect16x9` (the zero value), `Aspect9x16`,
+`Aspect1x1` or `Aspect4x3`. A 9:16 frame is limited in height to 70% of the
+viewport. Development builds warn about a missing source, title or captions
+track, and about a URL that is not http, https or relative.
+
+`widgets.Embed` plays a YouTube or Vimeo video behind a facade. Until the reader
+presses play, the page holds only a link to the provider's watch page, so it
+makes no request to the provider and sets no cookies. Pressing the link, without
+Ctrl, Cmd, Shift, Alt or a middle click, replaces it with the provider's player
+and moves focus into the player. The modifier clicks still open the watch page.
+The link is named for what it plays: "Play Me at the zoo, from YouTube". Without
+`Poster` the frame is a plain panel, so the page makes no request for an image
+either; a poster is best served from your own site. An ID that is not valid for
+its provider is refused, and the widget shows a disabled state with no link and
+no player. Under reduced motion the player still starts on press, because the
+press is the reader's consent; the facade has no transition to drop.
+
+The embed needs one Content-Security-Policy directive:
+`frame-src https://www.youtube-nocookie.com https://player.vimeo.com`. The
+framework's default policy is `default-src 'self'`, which also governs frames,
+and the framework has no option to add a directive. Wrap the handler so that it
+appends the directive to the header the framework sends:
+
+```go
+// frameSrc adds the players' origins to the policy the framework sends.
+type frameSrc struct{ http.ResponseWriter }
+
+func (w frameSrc) WriteHeader(code int) {
+    if csp := w.Header().Get("Content-Security-Policy"); csp != "" {
+        w.Header().Set("Content-Security-Policy", csp+"; frame-src https://www.youtube-nocookie.com https://player.vimeo.com")
+    }
+    w.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap lets the framework flush streamed pages through the wrapper.
+func (w frameSrc) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func serve(a *app.App, assets fs.FS) {
+    handler := a.Handler(app.WithAssets(assets))
+    http.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        handler.ServeHTTP(frameSrc{w}, r)
+    }))
+}
+```
+
+The framework has no iframe builder, so the embed builds its iframe from
+checked parts. See [`FRAMEWORK_ERRORS.md`](../FRAMEWORK_ERRORS.md) for both gaps.
 
 ## File selection
 
@@ -425,7 +968,7 @@ Choose a chart by the question the data should answer.
 | Trends and uncertainty | `Line`, `Area`, `Sparkline`, `RangeBand`, `Combo`, `Candlestick` |
 | Comparisons and changes | `Bar`, `Radar`, `Funnel`, `Waterfall` |
 | Distributions and relationships | `Scatter`, `Heatmap`, `Histogram`, `BoxPlot` |
-| Shares and flows | `Pie`, `Treemap`, `Sankey` |
+| Shares and flows | `Pie`, `ShareBar`, `Treemap`, `Sankey` |
 | A single value | `Gauge` |
 
 Supply a title and reactive data. The chart lab shows sample datasets,
@@ -437,3 +980,140 @@ charts.Line(ctx, charts.LineOpts{
 	Series: rx.Const([]charts.Series{{Name: kit.Lit("API"), Points: points}}),
 })
 ```
+
+## Code blocks
+
+`CodeBlock` does not highlight code itself. It colours what it is given:
+`Lines` takes source that is already split into classed tokens, and `Tokenize`
+is a hook that makes those lines from `Code`. Token classes are the names in
+`widgets.CodeClass` (`CodeKeyword`, `CodeString`, ...), and the chroma and
+Pygments short names (`"k"`, `"kt"`, `"nf"`, `"s"`, `"c1"`) are accepted too.
+A class the block does not know renders as plain text.
+
+```go
+widgets.CodeBlock(ctx, widgets.CodeBlockOpts{
+	Title:  kit.Lit("main.go"),
+	Lines:  [][]widgets.CodeToken{{{Class: "k", Text: "func"}, {Text: " main() {"}}, {{Text: "}"}}},
+	Marked: []int{1},
+})
+```
+
+Plugging in chroma on the server keeps the highlighter out of the WebAssembly
+bundle (`regexp` alone would add to it). Write the hook in a file built only
+for the server, map chroma's token types to the short names, and pass the
+result to the block as `Lines`, or as `Tokenize` where the server also renders
+the block:
+
+Put the code below in a file that builds only for the server (`//go:build !js`),
+with the imports `strings`, `github.com/alecthomas/chroma/v2`,
+`github.com/alecthomas/chroma/v2/lexers` and `github.com/monstercameron/GoWebFrameWidgets/widgets`.
+
+```go
+// chromaClass maps the token types the block colours to their short names.
+var chromaClass = map[chroma.TokenType]widgets.CodeClass{
+	chroma.Keyword: "k", chroma.KeywordType: "kt", chroma.NameFunction: "nf",
+	chroma.LiteralString: "s", chroma.LiteralNumber: "m", chroma.Comment: "c1",
+	chroma.NameTag: "nt", chroma.NameAttribute: "na", chroma.GenericInserted: "gi",
+	chroma.GenericDeleted: "gd", chroma.GenericHeading: "gh",
+}
+
+// chromaTokens lexes src as lang and splits the tokens into lines.
+func chromaTokens(lang, src string) [][]widgets.CodeToken {
+	lexer := lexers.Get(lang)
+	if lexer == nil {
+		return nil
+	}
+	iter, err := lexer.Tokenise(nil, src)
+	if err != nil {
+		return nil
+	}
+	var lines [][]widgets.CodeToken
+	var line []widgets.CodeToken
+	for _, tok := range iter.Tokens() {
+		for i, part := range strings.Split(tok.Value, "\n") {
+			if i > 0 {
+				lines, line = append(lines, line), nil
+			}
+			if part != "" {
+				line = append(line, widgets.CodeToken{Class: chromaClass[tok.Type], Text: part})
+			}
+		}
+	}
+	return append(lines, line)
+}
+```
+
+Pass `Tokenize: chromaTokens` to render the block from `Code` on the server. The
+block copies the source (`Code`, or the text of `Lines`), not the tokens. When
+the client also renders the block, it needs the same function, so for code
+that must not reach the browser compute the lines on the server and send only
+the tokens to the page.
+
+`Marked` takes one-based line numbers. A marked line has a bar on its start
+edge and is announced as marked, so it does not rely on colour. Lines whose
+text is all `inserted` or all `deleted` take the change backgrounds, as a diff
+lexer writes them.
+
+## Drawn icons in a rail
+
+`NavItem.Leading` draws a destination's own icon, such as an SVG, in place of
+the `Icon` glyph. It is hidden from assistive technology, so the item keeps its
+label as its name, and a collapsed `NavRail` narrows to it.
+
+## Back to top
+
+A long list in a pane or on the page needs a way back to its start.
+`NewBackToTop` gives two parts: `Top` is an invisible mark at the start of the
+scrolling content, and `Node` (or `Button` with a label of your own) is the
+button. The button shows only while the mark is more than
+`--fw-size-backtotop-reveal` above the view, and it stays out of the page until
+the client has measured the scroll, so the server's HTML neither shows nor
+focuses it. Pressing it scrolls to the mark and moves focus there, so the next
+Tab reaches the content that follows. Under reduced motion the scroll is
+instant.
+
+```go
+top := widgets.NewBackToTop(ctx, widgets.BackToTopOpts{Scroller: "ledger"})
+
+// First in the scrolling content, which is the pane with the ID "ledger":
+top.Top()
+
+// Anywhere in the page; it floats at the end edge:
+top.Node(ctx)
+```
+
+Leave `Scroller` empty when the window scrolls. A pane that scrolls must have
+`position: relative`, as any absolutely positioned content in a scroller must.
+The button sits above the safe area and above a bottom bar: the bar sets
+`--w-bottom-bar-space` on the page root, and the button reads it, with zero as
+the fallback.
+
+## On this page
+
+`NewSectionNav` is an index of the sections of a long page, beside the content
+on a wide screen and a row that scrolls sideways on a phone. Its links are
+fragment links, so they work before the client loads. Once the client runs, the
+link of the section being read gets `aria-current="location"`: the last
+section whose start is above a line a third of the way down the scroller, or the last section once all
+of it is in view, so a short final section is read at the end of the page.
+`Mark` sets the section's ID and watches it.
+
+```go
+sections := []widgets.SectionLink{
+	{ID: "summary", Label: kit.Lit("Summary")},
+	{ID: "findings", Label: kit.Lit("Findings")},
+}
+nav := widgets.NewSectionNav(ctx, sections, widgets.SectionNavOpts{Scroller: "report"})
+
+// Beside the content:
+nav.Node(ctx, kit.Lit("On this page"))
+
+// On each section, in page order:
+h.Section(nav.Mark("summary"), h.H2(kit.Lit("Summary")))
+```
+
+Following a link scrolls the section into view, moves focus to it and sets the
+fragment, as the browser does. Modifier clicks stay native. `Current(t)` returns
+the section being read, for other parts of the page. Use fragment links only on
+a page whose router does not use the fragment; a hash-routed app cannot have
+both. `Scroller` works as it does for `BackToTop`.

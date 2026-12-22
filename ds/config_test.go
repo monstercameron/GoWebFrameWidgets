@@ -2,7 +2,10 @@ package ds
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/monstercameron/GoWebFrameWerks/css"
 )
 
 func TestConfigZeroChangesNothing(t *testing.T) {
@@ -35,9 +38,13 @@ func TestConfigValues(t *testing.T) {
 	tests := []struct {
 		name, mode, want string
 	}{
-		{"--fw-cobalt", "light", teal.Light},
-		{"--fw-cobalt", "dark", teal.Dark},
-		{"--fw-red", "dark", "#B00020"}, // an empty Dark takes Light
+		// Accent and Signal set the role tokens; the palette colours keep their values.
+		{"--fw-blue", "light", teal.Light},
+		{"--fw-blue", "dark", teal.Dark},
+		{"--fw-cobalt", "light", stock("--fw-cobalt").Light},
+		{"--fw-cobalt", "dark", stock("--fw-cobalt").Dark},
+		{"--fw-signal", "dark", "#B00020"}, // an empty Dark takes Light
+		{"--fw-red", "dark", stock("--fw-red").Dark},
 		{"--fw-radius-md", "light", "14px"},
 		{"--fw-radius-md", "contrast", "14px"},
 		{"--fw-control-px-md", "dark", "0.7rem"},
@@ -105,5 +112,59 @@ func TestTouchDensityIsFingerSized(t *testing.T) {
 		if got := (Config{}).ValueIn(tc.token, "light"); got == tc.want {
 			t.Errorf("%s in the stock density is already %q; DensityTouch changes nothing", tc.token, got)
 		}
+	}
+}
+
+// The document reset is in the reset layer, so an application rule beats it.
+func TestGlobalsResetTheDocument(t *testing.T) {
+	out := css.RenderGlobalCSS(Globals())
+	for _, want := range []string{
+		"@layer fw-reset{body{margin:0}}",
+		"@layer fw-reset{img{max-inline-size:100%;block-size:auto}}",
+		"@layer fw-reset{:target{scroll-margin-top:var(--fw-size-bar)}}",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Globals() lacks %s", want)
+		}
+	}
+}
+
+// Signal re-colours the danger and current-mark role without touching the
+// palette red that charts use.
+func TestSignalLeavesThePaletteRed(t *testing.T) {
+	c := Config{Signal: Pair{Light: "#B00020"}}
+	if got := c.ValueIn("--fw-signal", "light"); got != "#B00020" {
+		t.Errorf("--fw-signal = %q, want the configured signal", got)
+	}
+	if got := stock("--fw-bar-accent").Light; got != "var(--fw-signal)" {
+		t.Errorf("--fw-bar-accent = %q, want it to read --fw-signal", got)
+	}
+	if got, want := c.ValueIn("--fw-red", "light"), stock("--fw-red").Light; got != want {
+		t.Errorf("--fw-red = %q, want the palette %q", got, want)
+	}
+	out := css.RenderGlobalCSS(c.Globals())
+	if !strings.Contains(out, "--fw-signal:#B00020") || !strings.Contains(out, "--fw-red:"+stock("--fw-red").Light) {
+		t.Errorf("Config{Signal}.Globals() does not set --fw-signal alone")
+	}
+}
+
+// The canvas takes the mode of the page inside it: each mode sets the
+// canvas variables on the document element, keyed on the data-page and data-theme
+// that a ModeToggle Root renders, and the document element paints with them. A
+// data-theme alone (a control or a toast with its own mode) does not match.
+func TestGlobalsPaintTheCanvasOfEachMode(t *testing.T) {
+	out := css.RenderGlobalCSS(Globals())
+	for _, want := range []string{
+		"@layer fw-reset{:root{background:var(--w-canvas-bg, var(--fw-bg));color:var(--w-canvas-fg, var(--fw-fg));color-scheme:var(--w-canvas-color-scheme, var(--fw-color-scheme))}}",
+		`@layer fw-tokens{:root:has([data-page][data-theme="dark"]){--w-canvas-bg:#1F2427`,
+		`@layer fw-tokens{:root:has([data-page][data-theme="contrast"]){--w-canvas-bg:#000000`,
+		`@layer fw-tokens{:root:has([data-page][data-theme="light"]){--w-canvas-bg:#E8ECEA`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Globals() lacks %s", want)
+		}
+	}
+	if strings.Contains(out, "html:has") {
+		t.Error("Globals() still uses the html:has rule that base.css used to carry")
 	}
 }

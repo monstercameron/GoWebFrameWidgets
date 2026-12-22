@@ -11,6 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -55,6 +56,149 @@ func TestNavBarDisclosureEscapeRestoresMenuFocus(t *testing.T) {
 	dom.Flush()
 	if open.Peek() || dom.FocusedID() != "bar-menu" {
 		t.Fatalf("after Escape open=%t focus=%q, want closed and bar-menu", open.Peek(), dom.FocusedID())
+	}
+}
+
+func TestNavBarBrandLinkNamedByItsVisibleText(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Common: kit.Common{AriaLabel: kit.Lit("Site")}, Brand: kit.Lit("Earl Cameron"), NoMark: true})
+	})
+	if _, ok := dom.QueryAll("header a")[0].Attr("aria-label"); ok {
+		t.Error("the brand link has an aria-label, so its visible name is replaced")
+	}
+	if got, _ := dom.QueryAll("nav")[0].Attr("aria-label"); got != "Site" {
+		t.Errorf("navigation name = %q, want the Common AriaLabel", got)
+	}
+
+	named := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Brand: kit.Lit("Earl Cameron"), BrandLabel: kit.Lit("Earl Cameron home"), NoMark: true})
+	})
+	if got, _ := named.QueryAll("header a")[0].Attr("aria-label"); got != "Earl Cameron home" {
+		t.Errorf("brand label = %q, want the BrandLabel", got)
+	}
+
+	mark := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{})
+	})
+	if got, _ := mark.QueryAll("header a")[0].Attr("aria-label"); got != "Home" {
+		t.Errorf("mark-only brand label = %q, want Home", got)
+	}
+}
+
+func TestNavLinkExternalShowsMarkAndSpokenHint(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{
+			{Label: kit.Lit("Docs"), Href: "https://example.com/docs", External: true},
+			{Label: kit.Lit("Quiet"), Href: "https://example.com/quiet", External: true, NoMark: true},
+		}})
+	})
+	docs := dom.QueryAll("nav a[href='https://example.com/docs']")[0].Text()
+	if !strings.Contains(docs, "\u2197") || !strings.Contains(docs, "(opens in a new tab)") {
+		t.Errorf("external link text = %q, want the drawn mark and the spoken hint", docs)
+	}
+	quiet := dom.QueryAll("nav a[href='https://example.com/quiet']")[0].Text()
+	if strings.Contains(quiet, "\u2197") || !strings.Contains(quiet, "(opens in a new tab)") {
+		t.Errorf("NoMark link text = %q, want the spoken hint without the drawn mark", quiet)
+	}
+}
+
+func TestNavBarDisclosureEscapeFromMenuButton(t *testing.T) {
+	open := rx.New(false)
+	var parentSaw []string
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return h.Div(h.OnKeyDown(func(e h.Event) { parentSaw = append(parentSaw, e.Key()) }),
+			NavBar(ctx, NavBarOpts{Common: kit.Common{ID: "bar"}, Brand: kit.Lit("App"), NarrowMode: NarrowDisclosure, MenuOpen: open,
+				Links: []NavLink{{ID: "one", Label: kit.Lit("One"), Href: "/one"}}}))
+	})
+	menu := dom.QueryAll("#bar-menu")[0]
+	menu.KeyDown("Escape")
+	dom.Flush()
+	if len(parentSaw) != 1 {
+		t.Fatalf("Escape with the menu closed reached the parent %d times, want once", len(parentSaw))
+	}
+	menu.Click()
+	dom.Flush()
+	menu.KeyDown("Escape")
+	dom.Flush()
+	if open.Peek() || dom.FocusedID() != "bar-menu" {
+		t.Fatalf("after Escape on the button open=%t focus=%q, want closed and bar-menu", open.Peek(), dom.FocusedID())
+	}
+	if len(parentSaw) != 1 {
+		t.Fatalf("Escape that closed the menu reached the parent %d times, want it stopped", len(parentSaw)-1)
+	}
+}
+
+func TestNavLinkRendersIDAttrsAndShow(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{
+			{ID: "language", Label: kit.Lit("Español"), Href: "/es", Attrs: []h.Item{h.Attr("lang", "es"), h.Attr("hreflang", "es")}, Show: NavShowNarrow},
+			{Label: kit.Lit("Home"), Href: "/", Show: NavShowWide},
+		}})
+	})
+	link := dom.QueryAll("#language")
+	if len(link) != 1 {
+		t.Fatalf("got %d elements with the link ID, want 1", len(link))
+	}
+	if got, _ := link[0].Attr("lang"); got != "es" {
+		t.Errorf("lang = %q, want es", got)
+	}
+	if got, _ := link[0].Attr("data-show"); got != "narrow" {
+		t.Errorf("data-show = %q, want narrow", got)
+	}
+	if _, ok := dom.QueryAll("nav a[href='/']")[0].Attr("data-show"); !ok {
+		t.Error("a wide-only link has no data-show")
+	}
+	if _, ok := dom.QueryAll("nav a[href='/']")[0].Attr("id"); ok {
+		t.Error("a link without an ID rendered an id attribute")
+	}
+}
+
+func TestNavBarUnsetLinkIDsAreNotReportedAsDuplicates(t *testing.T) {
+	o := NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{{Label: kit.Lit("A"), Href: "/a"}, {Label: kit.Lit("B"), Href: "/b"}}}
+	if got := o.problems(); len(got) != 0 {
+		t.Errorf("links without IDs reported %q, want no problems", got)
+	}
+}
+
+func TestNavBarBrandTokensAndNarrowSize(t *testing.T) {
+	var base, narrow string
+	for _, rule := range navBarBrand.Sheet().StyleEntries() {
+		if strings.Contains(rule.CSS, "--fw-text-brand-narrow") {
+			narrow = rule.CSS
+		} else if strings.Contains(rule.CSS, "--fw-weight-brand") {
+			base = rule.CSS
+		}
+	}
+	if !strings.Contains(base, "font-size:var(--fw-text-brand)") || strings.Contains(base, "--fw-text-brand-narrow") {
+		t.Errorf("brand base rule %q, want the wide size token only", base)
+	}
+	if !strings.Contains(narrow, "@media") || !strings.Contains(narrow, ds.Value("--fw-bp-split")) {
+		t.Errorf("brand narrow rule %q, want it under the split media query", narrow)
+	}
+}
+
+func TestNavBarCurrentMarkIsDrawnPerOption(t *testing.T) {
+	for _, tt := range []struct {
+		mark NavMark
+		attr string
+	}{{NavMarkBar, ""}, {NavMarkUnderline, "underline"}, {NavMarkNone, "none"}} {
+		dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+			return NavBar(ctx, NavBarOpts{Brand: kit.Lit("App"), CurrentMark: tt.mark, Links: []NavLink{{ID: "one", Label: kit.Lit("One"), Href: "/one", Current: rx.Const(true)}}})
+		})
+		got, ok := dom.QueryAll("#one")[0].Attr("data-mark")
+		if tt.attr == "" && ok || tt.attr != "" && got != tt.attr {
+			t.Errorf("mark %q: data-mark = %q (present %t), want %q", tt.mark, got, ok, tt.attr)
+		}
+	}
+	var css strings.Builder
+	for _, rule := range navBarLink.Sheet().StyleEntries() {
+		css.WriteString(rule.CSS)
+	}
+	style := strings.ReplaceAll(css.String(), " ", "")
+	for _, want := range []string{`[data-mark="underline"]`, "text-decoration:underline", "text-underline-offset:var(--fw-size-underline-offset)", `[data-mark="none"]`, "font-weight:var(--fw-weight-bold)"} {
+		if !strings.Contains(style, want) {
+			t.Errorf("link styles lack %q", want)
+		}
 	}
 }
 
@@ -153,7 +297,7 @@ func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
 	if desktopID == "" || drawerID == "" || desktopID == drawerID {
 		t.Fatalf("desktop and drawer IDs are %q and %q, want unique generated IDs", desktopID, drawerID)
 	}
-	panel := dom.QueryAll("aside")[0]
+	panel := dom.QueryAll(`[role="dialog"]`)[0]
 	controlled, _ := trigger.Attr("aria-controls")
 	actual, _ := panel.Attr("id")
 	if controlled == "" || controlled != actual {
@@ -164,5 +308,49 @@ func TestAppShellDrawerRestoresTriggerFocusAndUsesUniqueRailIDs(t *testing.T) {
 	triggerID, _ := trigger.Attr("id")
 	if open.Peek() || dom.FocusedID() != triggerID {
 		t.Fatalf("after Escape open=%t focus=%q, want closed and trigger %q", open.Peek(), dom.FocusedID(), triggerID)
+	}
+}
+
+// The links have a content basis and wrap inside themselves, so they move to a
+// row of their own when they do not fit beside the brand; a fixed zero basis
+// drew them over it. Under the split they keep their scrolling row.
+func TestNavBarLinksWrapRatherThanOverlapTheBrand(t *testing.T) {
+	var base, narrow string
+	for _, rule := range navBarLinks.Sheet().StyleEntries() {
+		if strings.Contains(rule.CSS, "flex-wrap") && !strings.Contains(rule.CSS, "@media") {
+			base = rule.CSS
+		}
+		if strings.Contains(rule.CSS, "@media") && strings.Contains(rule.CSS, "overflow-x:auto") {
+			narrow = rule.CSS
+		}
+	}
+	if !strings.Contains(base, "flex:1 1 auto") || !strings.Contains(base, "flex-wrap:wrap") {
+		t.Errorf("links rule %q, want a content basis and flex-wrap: wrap", base)
+	}
+	if !strings.Contains(narrow, "flex-wrap:nowrap") {
+		t.Errorf("narrow links rule %q, want the scrolling row to stay nowrap", narrow)
+	}
+}
+
+// A drawn icon takes the place of the glyph and of the iconless fallback, and
+// stays out of the item's name.
+func TestNavRailItemDrawsItsOwnIcon(t *testing.T) {
+	collapsed := rx.New(true)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavRail(ctx, NavRailOpts{Collapsible: true, Collapsed: collapsed, Groups: []NavGroup{{Items: []NavItem{
+			{ID: "bills", Label: kit.Lit("Bills"), Icon: "B", Href: "/bills",
+				Leading: func(context.Context) h.Node { return h.Span(h.ID("drawn"), h.T("svg")) }},
+			{ID: "budgets", Label: kit.Lit("Budgets"), Icon: "G"},
+		}}}})
+	})
+	if got := dom.QueryAll(`li [aria-hidden="true"] #drawn`); len(got) != 1 {
+		t.Fatalf("got %d drawn icons hidden from assistive tech, want 1", len(got))
+	}
+	rows := dom.QueryAll("li")
+	if got := rows[0].Text(); got != "svgBills" {
+		t.Errorf("first item reads %q, want the drawn icon and the label with no glyph or fallback", got)
+	}
+	if got := rows[1].Text(); got != "GBudgets" {
+		t.Errorf("second item reads %q, want its glyph and label", got)
 	}
 }

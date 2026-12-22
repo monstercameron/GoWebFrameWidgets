@@ -52,6 +52,7 @@ type frame struct {
 	hidden *rx.Signal[[]bool]
 	act    *rx.Signal[pos]
 	open   *rx.Signal[bool]
+	slots  *slotter // the palette slots of this chart, for every build
 	seq    int
 }
 
@@ -59,7 +60,7 @@ type frame struct {
 // the live region and the data table.
 func render(ctx context.Context, sp frameSpec) h.Node {
 	f := &frame{sp: sp, id: sp.c.ElementID(ctx, "chart"),
-		hidden: rx.NewEqual([]bool(nil), slices.Equal[[]bool]), act: rx.New(pos{}), open: rx.New(false)}
+		hidden: rx.NewEqual([]bool(nil), slices.Equal[[]bool]), act: rx.New(pos{}), open: rx.New(false), slots: new(slotter)}
 	w := mt.widthD
 	if sp.compact {
 		w = mt.sparkW
@@ -73,7 +74,7 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		if sp.selected != nil {
 			selected = sp.selected(t)
 		}
-		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), selected: selected, locale: loc, rtl: i18n.Dir(loc) == "rtl"}
+		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), selected: selected, locale: loc, rtl: i18n.Dir(loc) == "rtl", slots: f.slots}
 		m := sp.build(e)
 		if m.empty {
 			m.desc = e.msg("ch.empty")

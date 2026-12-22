@@ -8,6 +8,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 )
 
@@ -115,6 +116,14 @@ func descNode(ctx context.Context, id string, c Common) h.Node {
 		return h.Fragment()
 	}
 	return h.P(cHint.Sheet(), h.ID(descID(id)), c.Description.Node(ctx))
+}
+
+// Description renders text that only assistive technology reads, under id, and
+// returns the aria-describedby attribute that points an element at it. Put the
+// attribute on the described element and the node beside that element, not
+// inside it: text inside a link or button becomes part of its name.
+func Description(ctx context.Context, id string, text Text) (h.Node, h.Item) {
+	return h.Span(ds.SrOnly, h.ID(id), text.Node(ctx)), h.Aria("describedby", id)
 }
 
 // errorRegion is a polite live region that shows the error text while invalid.

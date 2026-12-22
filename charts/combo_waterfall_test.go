@@ -142,7 +142,8 @@ func TestComboKeepsOppositeSameTimeEventsAndMissingObservationsAligned(t *testin
 	if !strings.Contains(dom.HTML(), "Expense: -3") {
 		t.Error("keyboard navigation did not expose the opposite-sign same-date event")
 	}
-	series := strconv.Itoa(paletteSlot(0, "balance") + 1)
+	// balance is the first keyed series, so it takes the first palette slot.
+	series := "1"
 	paths := dom.QueryAll("#combo-bridge-plot g[data-s=\"" + series + "\"] path")
 	if len(paths) == 0 {
 		t.Fatal("combo has no plotted line path")

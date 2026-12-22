@@ -114,6 +114,11 @@ func (o ComboOpts) build(e *env) *model {
 	points := make([][]comboPoint, len(data))
 	m := &model{w: e.w, h: e.height(), cross: true, flip: e.rtl, hatch: true, near: 'x'}
 	visible := make([]int, 0, len(data))
+	keys := make([]string, len(data))
+	for i, s := range data {
+		keys[i] = s.Key
+	}
+	slots := e.seriesSlots(keys, nil)
 	for i, s := range data {
 		for j, p := range s.Points {
 			if finite(p.X) && finite(p.Y) {
@@ -131,7 +136,7 @@ func (o ComboOpts) build(e *env) *model {
 			return 0
 		})
 		name := e.name(s.Name, i)
-		m.legend = append(m.legend, legendItem{name: name, key: seriesIdentity(s.Key, name, i), stable: s.Key != "", drawable: len(points[i]) > 0})
+		m.legend = append(m.legend, legendItem{name: name, key: seriesIdentity(s.Key, name, i), stable: s.Key != "", drawable: len(points[i]) > 0, slot: slots[i]})
 		if len(points[i]) > 0 && !e.hiddenAt(i) {
 			visible = append(visible, i)
 		}
@@ -268,7 +273,8 @@ func (o ComboOpts) build(e *env) *model {
 		s := data[i]
 		row := make([]cell, 0, len(points[i]))
 		name := m.legend[i].name
-		series := []h.Item{chSeries.Sheet(), keyedSeriesAttr(i, s.Key)}
+		slot := m.legend[i].slot
+		series := []h.Item{chSeries.Sheet(), seriesAttr(slot)}
 		seriesY := sy
 		if s.Axis == ComboSecondary {
 			seriesY = secondaryY
@@ -283,7 +289,7 @@ func (o ComboOpts) build(e *env) *model {
 		switch s.Kind {
 		case ComboArea:
 			d := areaPath(px, o.Curve, seriesY.at(0), nil)
-			series = append(series, h.Path(chArea.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")")), h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))))
+			series = append(series, h.Path(chArea.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, slot)+")")), h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))))
 		case ComboLine:
 			series = append(series, h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))))
 		case ComboBar, ComboTick:

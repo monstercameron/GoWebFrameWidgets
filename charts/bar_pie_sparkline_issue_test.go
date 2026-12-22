@@ -42,7 +42,8 @@ func TestBarKeepsSeriesPaletteAndDatumState(t *testing.T) {
 		t.Fatalf("got %d series palette groups, want 2", len(series))
 	}
 	for i, key := range []string{"revenue", "cost"} {
-		want := strconv.Itoa(paletteSlot(i, key) + 1)
+		// Keyed series take the palette slots in order, as unkeyed ones do.
+		want := strconv.Itoa(i + 1)
 		if got, _ := series[i].Attr("data-s"); got != want {
 			t.Errorf("series %q palette is %q, want %q", key, got, want)
 		}

@@ -7,6 +7,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/router"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/sanitize"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
@@ -15,12 +17,13 @@ import (
 type LinkOpts struct {
 	Common
 	Label    Text
-	Href     string // a path in this app, or a full URL
-	External bool   // opens in a new tab, with a spoken and a drawn hint
-	Inherit  bool   // takes the type size of the text around it
-	NoMark   bool   // External without the drawn arrow; the spoken hint stays
-	Quiet    bool   // underlined only on hover and focus, for links inside a menu or a list
-	OnClick  func() // runs before the link is followed
+	Href     string            // a path in this app, or a full URL (set External, or Target: LinkSelf to keep it in this tab)
+	HrefFn   rx.Getter[string] // a destination that follows state; overrides Href, and empty renders a disabled link
+	External bool              // opens in a new tab, with a spoken and a drawn hint
+	Inherit  bool              // takes the type size of the text around it
+	NoMark   bool              // External without the drawn arrow; the spoken hint stays
+	Quiet    bool              // underlined only on hover and focus, for links inside a menu or a list
+	OnClick  func()            // runs before the link is followed
 	Target   LinkTarget
 	Download string
 	Rel      LinkRel
@@ -48,8 +51,12 @@ const (
 
 // Link renders text that navigates. A path in this app goes through the
 // router, so it changes the page without a reload and marks the current page
-// with aria-current; a full URL is an ordinary link. While disabled it has no
-// destination and says so with aria-disabled.
+// with aria-current; a full URL is an ordinary link. A full URL without
+// External opens in this tab and draws a warning in dev builds: set External
+// for a new tab, or Target: LinkSelf to keep it in this tab on purpose. HrefFn
+// follows a getter instead of Href, on the same anchor, so the link is not
+// rebuilt when the destination changes. While disabled it has no destination
+// and says so with aria-disabled.
 func Link(ctx context.Context, o LinkOpts) h.Node {
 	if ds.Dev {
 		warn("Link", o.Common, o.Label, o.problems())
@@ -94,7 +101,7 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 		live = append(live, h.Rel(rel))
 	}
 	if o.External && !o.NoMark {
-		body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")))
+		body = append(body, NewTabMark())
 	}
 	// aria-label replaces the accessible text of an anchor. In that case,
 	// expose the hint through the description only while navigation is live.
@@ -104,7 +111,7 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	} else {
 		live = append(live, describedBy(id, o.Common, false))
 		if hint {
-			body = append(body, h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
+			body = append(body, NewTabHint(ctx))
 		}
 	}
 	anchor := func(context.Context) h.Node {
@@ -116,8 +123,24 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 		attrs := append(live[:len(live):len(live)], h.Href(o.Href))
 		return h.A(append(attrs, body...)...)
 	}
+	// bound is the anchor for a reactive destination. Its href follows the getter,
+	// so a change never rebuilds the element.
+	bound := func(context.Context) h.Node {
+		attrs := append(live[:len(live):len(live)], boundHref(ctx, o.HrefFn, target != "" || o.Download != "")...)
+		attrs = append(attrs, h.BindAttr("data-disabled", func(t *rx.Track) string {
+			if safeHref(o.HrefFn(t)) == "" {
+				return "true"
+			}
+			return ""
+		}))
+		return h.A(append(attrs, body...)...)
+	}
 	var node h.Node
 	switch {
+	case o.HrefFn != nil && o.Disabled == nil:
+		node = bound(ctx)
+	case o.HrefFn != nil:
+		node = h.IfElse(o.Disabled, passive, bound)
 	case o.Href == "":
 		node = passive(ctx)
 	case o.Disabled == nil:
@@ -129,6 +152,61 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 		return o.Themed(h.Fragment(node, h.Span(ds.SrOnly, h.ID(descID(id)), o.Description.Node(ctx))), false)
 	}
 	return o.Themed(node, false)
+}
+
+// safeHref is the destination an anchor may carry. A blocked scheme is no
+// destination at all: the framework would send it to about:blank instead.
+func safeHref(raw string) string {
+	safe, ok := sanitize.URL(raw)
+	if !ok {
+		return ""
+	}
+	return safe
+}
+
+// boundHref makes an anchor follow a reactive destination. router.Link fixes
+// its href when it is built, so an app path is followed here on a plain click,
+// as the router would follow it, and aria-current follows the router's path.
+// An empty destination, after the sanitising every URL attribute gets, leaves
+// the anchor without an href and marks it aria-disabled. native is true when
+// the browser follows the link itself: a new browsing context or a download.
+func boundHref(ctx context.Context, href rx.Getter[string], native bool) []h.Item {
+	rc := router.From(ctx)
+	return []h.Item{
+		h.BindAttr("href", func(t *rx.Track) string { return safeHref(href(t)) }),
+		h.BindAttr("aria-disabled", func(t *rx.Track) string {
+			if safeHref(href(t)) == "" {
+				return "true"
+			}
+			return ""
+		}),
+		h.BindAttr("aria-current", func(t *rx.Track) string {
+			if rc == nil || native || !localPath(href(t)) || !router.Active(ctx, href(t), true)(t) {
+				return ""
+			}
+			return "page"
+		}),
+		h.On("click", func(ev h.Event) {
+			to := href(rx.Untracked())
+			if rc == nil || native || !localPath(to) || ev.DefaultPrevented() || ev.CtrlKey() || ev.MetaKey() || ev.ShiftKey() || ev.AltKey() || ev.Button() != 0 {
+				return
+			}
+			ev.PreventDefault()
+			rc.Navigate(to)
+		}),
+	}
+}
+
+// NewTabMark is the drawn arrow that marks a link which opens in a new tab.
+// Assistive technology skips it and hears NewTabHint instead.
+func NewTabMark() h.Node {
+	return h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197"))
+}
+
+// NewTabHint is the visually hidden "(opens in a new tab)" that a screen reader
+// reads after the label of a link which opens in a new tab.
+func NewTabHint(ctx context.Context) h.Node {
+	return h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")"))
 }
 
 // Emit one rel attribute so a caller's policy cannot replace the protections

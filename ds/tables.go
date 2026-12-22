@@ -18,6 +18,9 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-border-strong|#5B666C|#8A979D
 --fw-fg|#1D2327|#E2E7E1
 --fw-fg-soft|#38434A|#C4CDC8
+--fw-image-light-display|block|none
+--fw-image-dark-display|none|block
+--fw-filter-dim|none|brightness(0.82)
 --fw-muted|#59656B|#98A5A9
 --fw-cyan|#1D2327|#E2E7E1
 --fw-cyan-hi|#2148A0|#8FA9F0
@@ -25,10 +28,13 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-blue|#2148A0|#8FA9F0
 --fw-cobalt|#2148A0|#8FA9F0
 --fw-red|#D2291C|#FF5B45
+--fw-signal|var(--fw-red)|var(--fw-red)
 --fw-emerald|#2D7A4C|#6FBF8A
 --fw-emerald-hi|#226239|#93D7AA
 --fw-amber|#A86A12|#E0A84A
 --fw-amber-hi|#84520B|#F0C27A
+--fw-yellow|#F5C400|#F2C94C
+--fw-yellow-ink|#1D2327|#1F2427
 --fw-rose|#D2291C|#FF5B45
 --fw-rose-hi|#A91F14|#FF8A78
 --fw-accent-tint|rgba(33, 72, 160, 0.10)|rgba(143, 169, 240, 0.14)
@@ -42,7 +48,7 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-red-ink|#F2F4F3|#1F2427
 --fw-scrim|rgba(20, 26, 30, 0.42)|rgba(0, 0, 0, 0.6)
 --fw-bar-bg|var(--fw-bg)|var(--fw-bg)
---fw-bar-accent|var(--fw-red)|var(--fw-red)
+--fw-bar-accent|var(--fw-signal)|var(--fw-signal)
 --fw-bar-fg|var(--fw-fg)|var(--fw-fg)
 --fw-bar-dim|var(--fw-fg-soft)|var(--fw-fg-soft)
 --fw-bar-line|var(--fw-border)|var(--fw-border)
@@ -136,12 +142,13 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-ease-spring|cubic-bezier(0.34, 1.56, 0.64, 1)
 --fw-ease-linear|linear
 --fw-delay-short|50ms
---fw-delay-stagger|40ms
+--fw-delay-stagger|80ms
 --fw-delay-dot|120ms
 --fw-delay-search|400ms
 --fw-delay-feedback|1800ms
 --fw-delay-confirm|2500ms
 --fw-delay-toast|4000ms
+--fw-delay-clock|10000ms
 --fw-motion-lift|-0.125rem
 --fw-motion-nudge|0.125rem
 --fw-motion-rise|0.375rem
@@ -153,6 +160,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-motion-collapse-sm|120px
 --fw-motion-collapse|160px
 --fw-scale-press|0.97
+--fw-scale-settle|0.97
 --fw-scale-hover|1.03
 --fw-scale-pop|1.08
 --fw-scale-enter|0.96
@@ -208,6 +216,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-drawer|min(21.25rem, 88vw)
 --fw-size-toast|20rem
 --fw-inset-toast|0rem
+--fw-inset-bar|0rem
 --fw-size-panel|25rem
 --fw-size-panel-tall|70vh
 --fw-size-viewport|100dvh
@@ -223,6 +232,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-track|9.6rem
 --fw-size-bar|3.84rem
 --fw-size-bar-wrapped|6rem
+--fw-size-bottom-bar|3.5rem
 --fw-size-browse|8rem
 --fw-size-stage|12rem
 --fw-size-stage-compact|7.2rem
@@ -237,6 +247,8 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-sheet|60vh
 --fw-size-sheet-compact|36vh
 --fw-size-sheet-tall|82vh
+--fw-size-video-fit|70vh
+--fw-size-play|4rem
 --fw-size-sheet-full|100dvh
 --fw-size-popover|18rem
 --fw-size-command|36rem
@@ -249,7 +261,15 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-skeleton-line|0.75em
 --fw-size-split|16rem
 --fw-size-calendar|17.5rem
+--fw-size-calendar-week|22rem
+--fw-size-calendar-week-col|6rem
 --fw-ratio-well|1.5
+--fw-ratio-square|1/1
+--fw-ratio-4-3|4/3
+--fw-ratio-3-2|3/2
+--fw-ratio-16-9|16/9
+--fw-ratio-16-10|16/10
+--fw-ratio-9-16|9/16
 --fw-z-raised|10
 --fw-z-sticky|50
 --fw-z-overlay|60
@@ -289,6 +309,9 @@ const contrastTable = `--fw-bg|#000000
 --fw-border-strong|#FFFFFF
 --fw-fg|#FFFFFF
 --fw-fg-soft|#F2F2F2
+--fw-image-light-display|none
+--fw-image-dark-display|block
+--fw-filter-dim|none
 --fw-muted|#D9D9D9
 --fw-cyan|#FFFFFF
 --fw-cyan-hi|#FFE14D
@@ -300,6 +323,8 @@ const contrastTable = `--fw-bg|#000000
 --fw-emerald-hi|#7DFFB5
 --fw-amber|#FFD60A
 --fw-amber-hi|#FFE680
+--fw-yellow|#FFE14D
+--fw-yellow-ink|#000000
 --fw-rose|#FF6B5E
 --fw-rose-hi|#FF9A90
 --fw-accent-tint|rgba(255, 225, 77, 0.22)

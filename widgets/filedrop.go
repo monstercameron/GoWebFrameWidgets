@@ -64,7 +64,7 @@ var (
 		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); color: var(--fw-muted); overflow-wrap: anywhere"))
 	}}
 	dropReject = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("margin: 0; color: var(--fw-red); text-align: start; font-size: var(--fw-text-sm); white-space: pre-line; overflow-wrap: anywhere"))
+		return css.Style(css.Decls("margin: 0; color: var(--fw-signal); text-align: start; font-size: var(--fw-text-sm); white-space: pre-line; overflow-wrap: anywhere"))
 	}}
 )
 

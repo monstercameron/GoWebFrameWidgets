@@ -83,9 +83,11 @@ func (o RadarOpts) build(e *env) *model {
 	m := &model{w: e.w, h: e.height(), hatch: true}
 	visible := make([]int, 0, len(data))
 	hi := 0.0
+	keys, pins := valueKeys(data)
+	slots := e.seriesSlots(keys, pins)
 	for i, s := range data {
 		drawable := n >= 3 && slices.ContainsFunc(s.Values, finite)
-		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), key: seriesIdentity(s.Key, e.name(s.Name, i), i), stable: s.Key != "", drawable: drawable})
+		m.legend = append(m.legend, legendItem{name: e.name(s.Name, i), key: seriesIdentity(s.Key, e.name(s.Name, i), i), stable: s.Key != "", drawable: drawable, slot: slots[i]})
 		if drawable && !e.hiddenAt(i) {
 			visible = append(visible, i)
 			for _, v := range s.Values {
@@ -196,7 +198,8 @@ func (o RadarOpts) build(e *env) *model {
 			row[k] = cell{x: pts[k].x, y: pts[k].y, head: axes[k], line: name + ": " + valueFmt(v), say: e.say(axes[k], name, valueFmt(v)), series: i, index: k, seriesKey: s.Key, valid: true, val: v}
 		}
 		d := polyPath(pts)
-		g := []h.Item{chSeries.Sheet(), keyedSeriesAttr(i, data[i].Key), h.Path(chPoly.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, i)+")"))}
+		slot := m.legend[i].slot
+		g := []h.Item{chSeries.Sheet(), seriesAttr(slot), h.Path(chPoly.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, slot)+")"))}
 		for _, p := range pts {
 			g = append(g, h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(i, p.x, p.y, mt.point*1.2))))
 		}
@@ -247,6 +250,7 @@ func (o RadarOpts) problems() []string {
 		return append(p, "Series is nil, so there is no data; pass rx.Const(values) or a getter")
 	}
 	data := o.Series(rx.Untracked())
+	p = append(p, slotProblems(data, "Series", func(s Values) int { return s.Slot })...)
 	n := 0
 	for i, s := range data {
 		n = max(n, len(s.Values))
@@ -455,7 +459,7 @@ func (o FunnelOpts) build(e *env) *model {
 				txt(chValTx.Sheet(), labelX, y0+stageH/2-mt.tick/2, anchor, truncate(names[i], textMax, mt.tick)),
 				txt(chValTx.Sheet(), labelX, y0+stageH/2+mt.tick/2+mt.tight, anchor, fv(v)+" · "+metric))
 		}
-		m.body = append(m.body, h.G(append([]h.Item{chSeries.Sheet(), keyedSeriesAttr(i, "")}, labelItems...)...))
+		m.body = append(m.body, h.G(append([]h.Item{chSeries.Sheet(), seriesAttr(i)}, labelItems...)...))
 		row[i] = cell{x: cx, y: y0 + stageH/2, hl: d, head: names[i], line: fv(v) + " (" + metric + ")",
 			say: e.say(names[i], "", fv(v)+", "+metric), series: i, index: i, valid: true, val: v}
 	}

@@ -100,8 +100,11 @@ func standardParams() []*param {
 		choiceParam("size", "Size", "md", false, "sm", "md", "lg").in("common"),
 		choiceParam("mode", "Mode", "inherit", false, "inherit", "light", "dark", "contrast").in("common"),
 		flagParam("disabled", "Disabled", false, false).in("common"),
-		choiceParam("motion", "Motion.Preset", "", true, "", "none", "fade", "scale", "rise", "drop", "left", "right").in("common"),
+		choiceParam("motion", "Motion.Preset", "", true, "", "none", "fade", "scale", "settle", "rise", "drop", "left", "right").in("common"),
 		choiceParam("motionSpeed", "Motion.Speed", "", true, "", "fast", "slow").in("common"),
+		choiceParam("motionTrigger", "Motion.Trigger", "", true, "", "in-view").in("common"),
+		flagParam("motionStagger", "Motion.Stagger", false, true).in("common"),
+		flagParam("motionLift", "Motion.Lift", false, true).in("common"),
 		textParam("description", "Description", "", true).in("common"),
 		textParam("ariaLabel", "AriaLabel", "", true).in("common"),
 	}
@@ -150,9 +153,10 @@ func (l *lab) revision(t *rx.Track) string {
 // common builds the shared options from the standard parameters.
 func (l *lab) common() kit.Common {
 	c := kit.Common{
-		ID:       "lab-" + l.id,
-		Attrs:    l.attrs(),
-		Motion:   kit.Motion{Preset: kit.MotionPreset(l.s("motion")), Speed: kit.MotionSpeed(l.s("motionSpeed")), Replay: l.replay.Get},
+		ID:    "lab-" + l.id,
+		Attrs: l.attrs(),
+		Motion: kit.Motion{Preset: kit.MotionPreset(l.s("motion")), Speed: kit.MotionSpeed(l.s("motionSpeed")),
+			Trigger: kit.MotionTrigger(l.s("motionTrigger")), Stagger: l.b("motionStagger"), Lift: l.b("motionLift"), Replay: l.replay.Get},
 		SizeFn:   l.sFn("size"),
 		Disabled: l.bFn("disabled"),
 		Mode: func(t *rx.Track) string {
@@ -210,12 +214,21 @@ func (l *lab) commonCode(t *rx.Track) string {
 	}
 	var motion []string
 	if preset := l.sT(t, "motion"); preset != "" {
-		name := map[string]string{"none": "MotionNone", "fade": "MotionFade", "scale": "MotionScale", "rise": "MotionRise", "drop": "MotionDrop", "left": "MotionLeft", "right": "MotionRight"}[preset]
+		name := map[string]string{"none": "MotionNone", "fade": "MotionFade", "scale": "MotionScale", "settle": "MotionSettle", "rise": "MotionRise", "drop": "MotionDrop", "left": "MotionLeft", "right": "MotionRight"}[preset]
 		motion = append(motion, "Preset: kit."+name)
 	}
 	if speed := l.sT(t, "motionSpeed"); speed != "" {
 		name := map[string]string{"fast": "MotionFast", "slow": "MotionSlow"}[speed]
 		motion = append(motion, "Speed: kit."+name)
+	}
+	if l.sT(t, "motionTrigger") == "in-view" {
+		motion = append(motion, "Trigger: kit.MotionInView")
+	}
+	if l.bT(t, "motionStagger") {
+		motion = append(motion, "Stagger: true")
+	}
+	if l.bT(t, "motionLift") {
+		motion = append(motion, "Lift: true")
 	}
 	if len(motion) != 0 {
 		parts = append(parts, "Motion: kit.Motion{"+strings.Join(motion, ", ")+"}")
@@ -278,7 +291,9 @@ var (
 	apiWrap = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: relative; overflow-x: auto; border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md)"))
 	}}
-	apiTable = css.Style(css.Decls("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)"), css.Media(ds.BelowMD, css.Decls("display: block")))
+	apiTable = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("width: 100%; border-collapse: collapse; font-size: var(--fw-text-sm)"), css.Media(ds.BelowMD, css.Decls("display: block")))
+	}}
 	// On phones each row becomes a block of its own, with the column names
 	// repeated inside the cells and the header row kept for screen readers only.
 	apiHeadGroup = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Media(ds.BelowMD, ds.SrOnly)) }}
@@ -299,7 +314,7 @@ var (
 		return css.Style(css.Decls("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word"))
 	}}
 	apiLive = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("color: var(--fw-red); text-align: center"), css.Media(ds.BelowMD, css.Decls("text-align: start")))
+		return css.Style(css.Decls("color: var(--fw-signal); text-align: center"), css.Media(ds.BelowMD, css.Decls("text-align: start")))
 	}}
 	apiLabel = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none"), css.Media(ds.BelowMD, css.Decls("display: inline; margin-inline-end: var(--fw-space-xs); font-family: var(--fw-font-body); color: var(--fw-muted)")))

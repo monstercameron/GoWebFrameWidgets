@@ -3,8 +3,10 @@ package kit
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
+	"github.com/monstercameron/GoWebFrameWerks/web/graphics"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
@@ -123,5 +125,68 @@ func TestMotionDefaultsAndListOverrides(t *testing.T) {
 	c.Motion.Preset = MotionNone
 	if c.MotionItems() != nil || len(c.Transition(base).Enter) != 0 || len(c.Transition(base).Exit) != 0 {
 		t.Error("off still animates")
+	}
+}
+
+func TestMotionLiftRules(t *testing.T) {
+	c := Common{Motion: Motion{Lift: true}}
+	items := c.MotionItems()
+	if len(items) != 2 {
+		t.Fatalf("got %d items, want the lift attribute and its rules", len(items))
+	}
+	var rules string
+	for _, entry := range liftSheet.Sheet().StyleEntries() {
+		rules += entry.CSS
+	}
+	for _, want := range []string{"(prefers-reduced-motion: no-preference)", "(hover: hover)", "focus-visible", "var(--fw-motion-lift)"} {
+		if !strings.Contains(rules, want) {
+			t.Errorf("got %s, want %s", rules, want)
+		}
+	}
+	if (Common{Motion: Motion{Preset: MotionNone, Lift: true}}).MotionItems() != nil {
+		t.Error("off still lifts")
+	}
+}
+
+func TestWithDelayHoldsTheStartState(t *testing.T) {
+	frames := []graphics.Keyframe{{"opacity": "0"}, {"opacity": "1"}, {"opacity": "1"}}
+	out := withDelay(frames, 100*time.Millisecond, 300*time.Millisecond, "ease-out")
+	if out[0]["offset"] != "0" || out[0]["opacity"] != "0" || out[1]["offset"] != "0.2500" || out[1]["opacity"] != "0" {
+		t.Errorf("got %v, want the start held to a quarter of the run", out[:2])
+	}
+	if last := out[len(out)-1]; last["offset"] != "1.0000" {
+		t.Errorf("got last offset %q, want 1", last["offset"])
+	}
+	if out[1]["easing"] != "ease-out" || frames[0]["offset"] != "" {
+		t.Errorf("got %v from %v, want eased copies of the frames", out[1], frames[0])
+	}
+}
+
+func TestMotionProblemsNeedAPreset(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		m    Motion
+		want int
+	}{
+		{"defaults", Motion{}, 0},
+		{"in view with preset", Motion{Preset: MotionFade, Trigger: MotionInView, Stagger: true}, 0},
+		{"lift alone", Motion{Lift: true}, 0},
+		{"in view alone", Motion{Trigger: MotionInView}, 1},
+		{"stagger alone", Motion{Stagger: true}, 1},
+		{"stagger off", Motion{Preset: MotionNone, Stagger: true}, 1},
+		{"unknown trigger", Motion{Preset: MotionFade, Trigger: "later"}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := (Common{Motion: tc.m}).Problems(); len(got) != tc.want {
+				t.Errorf("got %v, want %d problems", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMotionSettleScalesFromSettleToken(t *testing.T) {
+	tr := ds.MotionTransition("settle", ds.Duration("--fw-duration-base"))
+	if got := tr.Enter[0]["transform"] + tr.Enter[0]["scale"]; got != "scale(0.97)" && got != "0.97" {
+		t.Errorf("got %q, want a start at 0.97 from --fw-scale-settle", got)
 	}
 }

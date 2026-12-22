@@ -23,6 +23,7 @@ var chartOpts = map[string]any{
 	"line":        charts.LineOpts{}, "area": charts.AreaOpts{}, "scatter": charts.ScatterOpts{}, "bar": charts.BarOpts{}, "pie": charts.PieOpts{},
 	"sparkline": charts.SparklineOpts{}, "gauge": charts.GaugeOpts{}, "heatmap": charts.HeatmapOpts{}, "histogram": charts.HistogramOpts{},
 	"radar": charts.RadarOpts{}, "funnel": charts.FunnelOpts{}, "sankey": charts.SankeyOpts{},
+	"sharebar": charts.ShareBarOpts{},
 }
 
 func TestChartAPITablesListEveryOption(t *testing.T) {

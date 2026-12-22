@@ -25,6 +25,7 @@ type NavItem struct {
 	Badge    kit.Text
 	Disabled bool
 	OnClick  func()
+	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
 }
 
 // NavGroup is a titled run of destinations.
@@ -92,7 +93,7 @@ var (
 			css.AttrSel(`[data-sticky-offset="zero"]`, css.Decls("top: 0; max-height: var(--fw-size-viewport)")),
 			css.AttrSel(`[data-sticky-offset="wrapped"]`, css.Decls("top: var(--fw-size-bar-wrapped); max-height: calc(var(--fw-size-viewport) - var(--fw-size-bar-wrapped))")),
 			css.AttrSel(`[data-collapsed="true"]`, css.Decls("width: var(--fw-size-nav-rail-slim); padding-inline: var(--fw-space-2xs); align-items: center")),
-			css.Media(belowSplit, css.Decls("position: static; width: 100%; max-height: none; border-inline-end: none; border-bottom: var(--fw-line-subtle)")),
+			css.Media(belowSplit(), css.Decls("position: static; width: 100%; max-height: none; border-inline-end: none; border-bottom: var(--fw-line-subtle)")),
 			css.Media(ds.Short, css.Decls("position: static; max-height: none")))
 	}}
 	railGroup = ds.Lazy{Build: func() css.Sheet {
@@ -105,8 +106,13 @@ var (
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover(css.Decls("background: var(--fw-subtle-hover); color: var(--fw-fg)")),
-			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-red); background: var(--fw-surface)")),
+			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-bar-accent); background: var(--fw-surface)")),
+			css.AttrSel(`[data-slim="true"]`, css.Decls("justify-content: center; gap: var(--fw-space-2xs); padding-inline: 0")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.FocusRing, ds.Touch())
+	}}
+	// railLeading holds an icon the caller drew, at the size it was drawn.
+	railLeading = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: inline-flex; flex: none; align-items: center"))
 	}}
 	railLabel = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: 1; min-width: 0")) }}
 	railBadge = ds.Lazy{Build: func() css.Sheet {
@@ -174,9 +180,12 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 				// A path in this app is a router link, which marks its own current page.
 				row = append(row, h.BindAttr("aria-current", current))
 			}
-			if it.Icon != "" {
+			switch {
+			case it.Leading != nil:
+				row = append(row, h.BindAttr("data-slim", flag(collapsed.Get)), h.Span(railLeading.Sheet(), h.Aria("hidden", "true"), it.Leading(ctx)))
+			case it.Icon != "":
 				row = append(row, glyph(it.Icon))
-			} else {
+			default:
 				row = append(row, h.Span(railFallback.Sheet(), h.Attr("data-label-mode", string(o.CollapsedLabelMode)), h.BindAttr("data-collapsed", flag(collapsed.Get)), h.Aria("hidden", "true"), it.Label.Node(ctx)))
 			}
 			row = append(row, h.Span(railLabel.Sheet(), css.When(collapsed.Get, ds.SrOnly), it.Label.Node(ctx)))
