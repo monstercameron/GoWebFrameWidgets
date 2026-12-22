@@ -528,6 +528,11 @@ widgets.Drawer(ctx, widgets.DrawerOpts{
 })
 ```
 
+The surface that opens last is on top, whatever was mounted first. A `Dialog` can be
+in the `Body` of the drawer that opens it, or beside it on the page, with `Open`
+false until it is needed. The same goes for `CommandPalette` and `Lightbox`. Up to ten
+surfaces can be open at once, and toasts are above them all.
+
 ## Phone navigation
 
 A `BottomBar` holds up to five destinations at the bottom of a phone, where a

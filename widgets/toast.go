@@ -281,7 +281,7 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 		if name.Zero() {
 			name = kit.Msg("wg.notifications")
 		}
-		items := []h.Item{toastRegion.Sheet(), h.ID(t.prefix), h.Role("region"), h.Aria("live", "polite"), h.Attr("data-pos", pos), h.Attr("data-toast-width", string(o.Width)), h.Attr("data-toast-gap", string(o.Gap)), h.Attr("data-toast-inset", string(o.Inset)), o.SizeAttr(), name.Attr(ctx, "aria-label")}
+		items := []h.Item{toastRegion.Sheet(), h.ID(t.prefix), h.Role("region"), h.Aria("live", "polite"), spared(), h.Attr("data-pos", pos), h.Attr("data-toast-width", string(o.Width)), h.Attr("data-toast-gap", string(o.Gap)), h.Attr("data-toast-inset", string(o.Inset)), o.SizeAttr(), name.Attr(ctx, "aria-label")}
 		if o.Mode != nil {
 			items = append(items, h.BindAttr("data-theme", o.Mode))
 		}

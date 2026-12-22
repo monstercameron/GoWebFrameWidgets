@@ -70,10 +70,17 @@ func (l *Lightbox) Node(ctx context.Context) h.Node {
 			return "dark"
 		})
 	}
+	order := newSurfaceOrder(ctx, l.dlg.IsOpen)
 	return h.Portal(DefaultPortal, func(ctx context.Context) h.Node {
-		return h.Div(mode, reachable(l.dlg.IsOpen),
-			anim.If(l.open.Get, backdropMotion(l.opts.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), l.dlg.Backdrop()) }),
-			anim.If(l.open.Get, l.opts.Transition(ds.FadeTrans), func(ctx context.Context) h.Node { return l.newView(ctx).viewer(ctx) }))
+		return h.Div(mode, order.holder(), reachable(l.dlg.IsOpen),
+			anim.If(l.open.Get, backdropMotion(l.opts.Common), func(ctx context.Context) h.Node {
+				order.part(ctx)
+				return h.Div(scrim.Sheet(), l.dlg.Backdrop())
+			}),
+			anim.If(l.open.Get, l.opts.Transition(ds.FadeTrans), func(ctx context.Context) h.Node {
+				order.part(ctx)
+				return l.newView(ctx).viewer(ctx)
+			}))
 	})
 }
 

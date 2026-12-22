@@ -121,13 +121,8 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 			o.OnOpenChange(v)
 		}
 	}})
-	rx.WatchSync(ctx, func(t *rx.Track) {
-		if open.Get(t) {
-			dlg.Show()
-		} else {
-			dlg.Close()
-		}
-	})
+	follow(ctx, open, dlg)
+	order := newSurfaceOrder(ctx, dlg.IsOpen)
 	disabled := func() bool { return o.IsDisabled(rx.Untracked()) }
 
 	trigger := []h.Item{fit.Sheet(), o.SizeAttr(), when(!o.TriggerLabel.Zero(), func() h.Node {
@@ -156,6 +151,7 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 	}
 
 	palette := func(ctx context.Context) h.Node {
+		order.part(ctx)
 		byID := map[string]Command{}
 		keywords := map[string]string{}
 		opts := make([]a11y.ComboboxOption, len(o.Commands))
@@ -233,8 +229,11 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 		if o.Mode != nil {
 			mode = h.BindAttr("data-theme", o.Mode)
 		}
-		return h.Div(mode, reachable(dlg.IsOpen),
-			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), pressable(), dlg.Backdrop()) }),
+		return h.Div(mode, order.holder(), reachable(dlg.IsOpen),
+			anim.If(dlg.IsOpen, backdropMotion(o.Common), func(ctx context.Context) h.Node {
+				order.part(ctx)
+				return h.Div(scrim.Sheet(), pressable(), dlg.Backdrop())
+			}),
 			h.Div(layer.Sheet(), h.Attr("data-top", "true"),
 				anim.If(dlg.IsOpen, o.Transition(ds.FadeTrans), palette)))
 	})

@@ -462,7 +462,8 @@ while it is closed.
 
 The backdrop is a sibling of the dialog too, so a press on it never arrived and
 `CloseOnOutside` did nothing in a browser. `pressable` in the same file puts the
-attribute on the backdrop. Remove both when the trap spares its own backdrop and
+attribute on the backdrop. A `Toaster` is a sibling as well, and is drawn above the
+dialog with buttons that did nothing, so its region has the attribute too. Remove them when the trap spares its own backdrop and
 clears `inert` from its own ancestors.
 
 ## FW-054 Two dialogs that close together lose the focus
@@ -561,3 +562,17 @@ element through `ElRef.JS()` and `style.setProperty`. Off the browser
 `widgets/conversation_page_native.go` does nothing, and the styles alone place the
 composer. Replace it when the framework has a visual viewport getter and scroll
 getters for an element's scroller.
+
+## FW-063 Portals and focus traps follow the order of mounting
+
+`h.Portal` appends its contents to the target as they are mounted, and has no way to
+bring them to the front later. A dialog mounted before a drawer was drawn under it,
+and so was one in the body of a drawer that is mounted open, because contents mount
+before what holds them. `widgets/surface_order.go` keeps the open surfaces of each
+`rx.Runtime` in the order they opened and binds the place of each to its `z-index`.
+
+`a11y.FocusTrap` starts as the dialog mounts, so of two nested dialogs that are both
+open from the start the inner trap starts first and the outer one makes it inert.
+`follow` in the same file opens the inner one when the outer is on screen. That is after
+the server render, which has only the outer one. Remove both when the framework orders
+open dialogs itself.
