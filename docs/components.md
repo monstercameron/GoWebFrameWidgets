@@ -748,6 +748,14 @@ widgets.RecordList(ctx, widgets.RecordListOpts[Account]{
 })
 ```
 
+A row stays inert. To let the person open the record, set `Href` (the title
+becomes a link; a path in the app goes through the router) or `OnOpen` (a button
+that looks like the link, for a record that opens in place). The target covers
+the height of the row's text, at least `--fw-touch-target` under a coarse pointer,
+and stops short of the row's actions and trailing controls. `MetadataTone` (or
+`MetadataToneFn`, for a keyed list) colours the metadata line and puts the tone's
+icon before it; the icon is drawn only, so the words must say what needs a look.
+
 ## A folded filter bar
 
 `FilterBarFolded` keeps the search field next to one button and folds the
@@ -780,14 +788,6 @@ widgets.FilterBar(ctx, widgets.FilterBarOpts{
 is trimmed and an empty one is refused with a message. `OnForgetView` adds a
 button beside each saved view, named after it. `ActiveView` marks the view in
 use.
-A row stays inert. To let the person open the record, set `Href` (the title
-becomes a link; a path in the app goes through the router) or `OnOpen` (a button
-that looks like the link, for a record that opens in place). The target covers
-the height of the row's text, at least `--fw-touch-target` under a coarse pointer,
-and stops short of the row's actions and trailing controls. `MetadataTone` (or
-`MetadataToneFn`, for a keyed list) colours the metadata line and puts the tone's
-icon before it; the icon is drawn only, so the words must say what needs a look.
-
 ## Choosing rows
 
 `SelectionBar` is the bar for the chosen rows of any list: a count that is a
@@ -818,7 +818,7 @@ widgets.SelectionBar(ctx, widgets.SelectionBarOpts{
 With `Fixed`, below the medium breakpoint the bar sits at the bottom edge above the
 safe area. Over a `BottomBar` it sits above that bar's `--w-bottom-bar-space`,
 and while it is open the page ends above it: the bar publishes its height as
-`--w-selection-bar-space` on the document root (FRAMEWORK_ERRORS.md, FW-0XX), and
+`--w-selection-bar-space` on the document root (FRAMEWORK_ERRORS.md, FW-056), and
 `ds.Globals()` pads the body by that much. From the medium width up it stays
 where you put it.
 

@@ -7,6 +7,36 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
+See the [migration guide](docs/migrations/v0.17.0.md). Nothing in it needs a change to your code.
+
+### Added
+
+- widgets.PeriodPickerOpts.Layout: PeriodInline draws previous, the period and next on one line; the period opens the presets and custom range in a popover, or is plain text when there is nothing to choose. PeriodStacked, the default, is unchanged. ([#198](https://github.com/monstercameron/GoWebFrameWidgets/issues/198))
+- widgets.PeriodPickerOpts.FormatPeriod formats the whole period in words, such as "March 2026", in both layouts, in place of the date range. ([#198](https://github.com/monstercameron/GoWebFrameWidgets/issues/198))
+- widgets.MatrixCell: a MatrixTable value with Text, a muted Detail line, a Tone that also draws a glyph, and a Label read in place of Text when the two differ. MatrixRow.Cells carries them and takes precedence over Values. ([#199](https://github.com/monstercameron/GoWebFrameWidgets/issues/199))
+- widgets.MatrixPeriod.Current marks the period in progress: its header gets aria-current="date" and its column is tinted. ([#199](https://github.com/monstercameron/GoWebFrameWidgets/issues/199))
+- widgets.DashboardFlow lays Panel tiles out by order and width (DashboardQuarter, DashboardHalf, DashboardFull) instead of by row and column, so reading order, tab order and phones follow the order given. Tiles are keyed by ID: moving, hiding or adding one keeps the other tiles' content, state and focus, and a tile that holds the focus keeps it when it moves. Fill gives the last tile of each row the room that is left. ([#200](https://github.com/monstercameron/GoWebFrameWidgets/issues/200))
+- SortableListOpts.MoveButtons adds a "Move up" and a "Move down" button beside each handle, so an item can be moved with single presses (WCAG 2.5.7). A button at an end of the list is aria-disabled, and a move that reaches the end hands the focus to the row's other button. UpLabel and DownLabel replace the default names, which name the item in English, Spanish and Arabic. ([#201](https://github.com/monstercameron/GoWebFrameWidgets/issues/201))
+- SortableListOpts.ItemsFn takes the order as a getter and keys the rows by Key, so the focused handle or button and the live region survive a new order, also one that arrives after OnMove. A grab under way follows its item when the order changes. ([#201](https://github.com/monstercameron/GoWebFrameWidgets/issues/201))
+- A drag in a SortableList near the top or bottom edge scrolls the nearest scrolling container, or the window, so an item can be dragged to the far end of a list longer than its container. ([#201](https://github.com/monstercameron/GoWebFrameWidgets/issues/201))
+- RecordRow: `Href` makes the title a link (a path in the app goes through the router) and `OnOpen` a button that looks like it; the row stays inert and the target covers the row's text, at least the touch target on a coarse pointer ([#202](https://github.com/monstercameron/GoWebFrameWidgets/issues/202))
+- RecordRow: `MetadataTone` and `MetadataToneFn` colour the metadata line and put the tone's icon before it; muted while unset ([#203](https://github.com/monstercameron/GoWebFrameWidgets/issues/203))
+- Form: `Field.Fold` on a `FieldHeading` folds the fields up to the next heading under a button with `aria-expanded`; folded fields keep their values and are still validated, and a rejected one (control, validation, `OnSubmit` or an error-summary link) opens its fold before it takes focus. `Field.FoldOpen` controls and reports the state. ([#204](https://github.com/monstercameron/GoWebFrameWidgets/issues/204))
+- `FilterBar` has a `FilterBarFolded` preset: the search field stays beside a button named with the number of facets on ("Filters, 2 on", in en, es and ar), and the facets open in a drawer. The search applies on its own and leaves the drawer's draft alone; `Live` applies each facet change at once. ([#205](https://github.com/monstercameron/GoWebFrameWidgets/issues/205))
+- `FilterFacet.Single` allows one value, and `FilterFacet.Control` edits a facet with a select or a combobox (chips with type-ahead when it takes several values). Every control has a way back to no value. ([#205](https://github.com/monstercameron/GoWebFrameWidgets/issues/205))
+- `FilterBarOpts.ActiveView`, `OnSaveView` and `OnForgetView` mark the saved view in use, save the current state under a trimmed, non-empty name, and forget a view with a button named after it. ([#205](https://github.com/monstercameron/GoWebFrameWidgets/issues/205))
+- SelectionBar: a bar for the chosen rows of any list, with a live count, Select all, buttons and menus, Escape to close, and `Fixed` to sit at the bottom edge on phones above the safe area and any BottomBar ([#206](https://github.com/monstercameron/GoWebFrameWidgets/issues/206))
+- RecordRow: `SelectKey`, `Selected` and `Selecting` show a checkbox in the leading slot while a SelectionBar is open ([#206](https://github.com/monstercameron/GoWebFrameWidgets/issues/206))
+- `BoardOpts.Lane` shows one lane at a time below the medium breakpoint, chosen by a switch that names each lane and its card count; all lanes stay in the move menu, and after a move the board stays on the lane and the focus goes to the next card. ([#207](https://github.com/monstercameron/GoWebFrameWidgets/issues/207))
+- `LegendInline` for `Line` and `Area` names each line at its end with its series name and the `FormatY` value of its last point that is not missing. The plot keeps room for the labels (mirrored in right-to-left locales), labels that would overlap are moved apart and kept inside the plot, and the chart falls back to `LegendTop` where they do not fit or with more than four series. Other charts treat it as `LegendAuto`, with a development warning. ([#208](https://github.com/monstercameron/GoWebFrameWidgets/issues/208))
+- `FormatXFull` on `Line`, `Area`, `Scatter`, `Combo` and `RangeBand` formats x in the tooltip, the announcement and the data table, while `FormatX` keeps the axis. With only `FormatX` set it serves both, as before. ([#209](https://github.com/monstercameron/GoWebFrameWidgets/issues/209))
+
+### Changed
+
+- With `XScale: XTime`, the tooltip, announcement and data table of `Line`, `Area`, `Scatter`, `Combo`, `RangeBand` and `Candlestick` leave the time out when every point is at midnight UTC, so a month or day series reads "Jul 1, 2026" rather than "Jul 1, 2026, 12:00 AM". ([#209](https://github.com/monstercameron/GoWebFrameWidgets/issues/209))
+
 ## [0.16.0] - 2026-12-21
 
 See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.

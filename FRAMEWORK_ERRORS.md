@@ -471,7 +471,7 @@ focuses it after the commit, only when the focus was lost. Off the browser
 `widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
 traps above it.
 
-## FW-0XX Scroll container and focus during a drag
+## FW-055 Scroll container and focus during a drag
 
 A drag that is held near the edge of a scrolling container has to scroll it, and
 the framework has no scroll setter, no way to find the nearest scrolling ancestor
@@ -483,7 +483,7 @@ focus falls back to the body), and `SortableList` puts it back on the same contr
 only when that has happened. Use `ElRef` scroll and focus queries, and the
 framework's frame loop, once they exist.
 
-## FW-0XX A widget cannot publish a length to the page
+## FW-056 A widget cannot publish a length to the page
 
 A fixed `SelectionBar` covers the end of the page unless the page leaves room as
 tall as the bar, and the bar's height depends on how its buttons wrap. The

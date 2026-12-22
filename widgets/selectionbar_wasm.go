@@ -23,7 +23,7 @@ func (f focusHolder) restore() {
 
 // publishSelectionBarSpace keeps --w-selection-bar-space on the document root at
 // the bar's height, so the end of the page can leave room for a fixed bar
-// (FW-0XX).
+// (FW-056).
 func publishSelectionBarSpace(ctx context.Context, el *h.ElRef) {
 	node, ok := el.JS()
 	if !ok {

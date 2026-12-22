@@ -21,21 +21,19 @@ func Plurals(locale string) map[string]i18n.PluralForms {
 	switch locale {
 	case "es":
 		return map[string]i18n.PluralForms{"wg.showmore": {One: "Mostrar {count} más", Other: "Mostrar {count} más"},
-			"wg.board.cards": "wg.filterbar.on": {One: "{lane}, "Filtros, {count} tarjeta", activo", Other: "{lane}, "Filtros, {count} tarjetas"}}
-activos"}}
+			"wg.board.cards":  {One: "{lane}, {count} tarjeta", Other: "{lane}, {count} tarjetas"},
+			"wg.filterbar.on": {One: "Filtros, {count} activo", Other: "Filtros, {count} activos"}}
 	case "ar":
 		return map[string]i18n.PluralForms{"wg.showmore": {
 			One: "عرض عنصر إضافي واحد", Two: "عرض عنصرين إضافيين",
 			Few: "عرض {count} عناصر إضافية", Many: "عرض {count} عنصرًا إضافيًا", Other: "عرض {count} عنصر إضافي"},
 			"wg.board.cards": {Zero: "{lane}، لا بطاقات", One: "{lane}، بطاقة واحدة", Two: "{lane}، بطاقتان",
-				Few: "{lane}، {count} بطاقات", Many: "{lane}، {count} بطاقة", Other: "{lane}، {count} بطاقة"}}
-	}
-	return map[string]i18n.PluralForms{"wg.showmore": {One: "Show {count} more", Other: "Show {count} more"},
-		"wg.board.cards": {One: "{lane}, {count} card", Other: "{lane}, {count} cards"}}
+				Few: "{lane}، {count} بطاقات", Many: "{lane}، {count} بطاقة", Other: "{lane}، {count} بطاقة"},
 			"wg.filterbar.on": {
 				One: "عوامل التصفية، واحد مفعّل", Two: "عوامل التصفية، اثنان مفعّلان",
 				Few: "عوامل التصفية، {count} مفعّلة", Many: "عوامل التصفية، {count} مفعّلًا", Other: "عوامل التصفية، {count} مفعّل"}}
 	}
 	return map[string]i18n.PluralForms{"wg.showmore": {One: "Show {count} more", Other: "Show {count} more"},
+		"wg.board.cards":  {One: "{lane}, {count} card", Other: "{lane}, {count} cards"},
 		"wg.filterbar.on": {One: "Filters, {count} on", Other: "Filters, {count} on"}}
 }

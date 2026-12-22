@@ -454,7 +454,10 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			grid = append(grid, node)
 		}
 		if open := folds[i]; open != nil {
-			group = []h.Item{formFold.Sheet(), h.ID(id + "-fold-" + strconv.Itoa(i)), h.BindBoolAttr("hidden", func(t *rx.Track) bool { return !open.Get(t) })}
+			group = []h.Item{formFold.Sheet(), h.ID(id + "-fold-" + strconv.Itoa(i)), h.BindBoolAttr("hidden", func(t *rx.Track) bool {
+				// Without its heading there is no button to open the fold.
+				return !open.Get(t) && !state.hidden(t, f.Field)
+			})}
 		}
 	}
 	endFold()
