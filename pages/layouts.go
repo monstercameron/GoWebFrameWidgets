@@ -100,6 +100,7 @@ type layoutBlock struct {
 	key, label, value string
 	span              int
 	full, spark       bool
+	fullBelow         bool // a whole row until every column fits
 	field             *rx.Signal[string]
 	chip              *rx.Signal[bool]
 }
@@ -115,7 +116,7 @@ func layoutRecipeFor(pattern string) layoutRecipe {
 	case "form":
 		return layoutRecipe{columns: 2, blocks: []layoutBlock{{key: "operator"}, {key: "station"}, {key: "notes", full: true}}}
 	case "sidebar":
-		return layoutRecipe{columns: 4, blocks: []layoutBlock{{key: "station", value: "A-12"}, {key: "trend", span: 3, spark: true}}}
+		return layoutRecipe{columns: 4, blocks: []layoutBlock{{key: "station", value: "A-12", fullBelow: true}, {key: "trend", span: 3, spark: true}}}
 	case "filters":
 		return layoutRecipe{wrap: true, blocks: readings}
 	default:
@@ -136,7 +137,7 @@ func (r layoutRecipe) render(ctx context.Context, gap string) h.Node {
 	}
 	o := widgets.GridOpts{Columns: r.columns, Gap: layoutGaps[gap]}
 	for _, b := range r.blocks {
-		o.Items = append(o.Items, widgets.GridItem{Span: b.span, Full: b.full, Body: b.render})
+		o.Items = append(o.Items, widgets.GridItem{Span: b.span, Full: b.full, FullBelow: b.fullBelow, Body: b.render})
 	}
 	return widgets.Grid(ctx, o)
 }
@@ -213,6 +214,9 @@ func (r layoutRecipe) code(gap string) string {
 				out.WriteString("Full: true, ")
 			} else if b.span > 1 {
 				out.WriteString("Span: " + strconv.Itoa(b.span) + ", ")
+			}
+			if b.fullBelow {
+				out.WriteString("FullBelow: true, ")
 			}
 			out.WriteString("Body: ")
 		}

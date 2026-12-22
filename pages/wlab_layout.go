@@ -87,12 +87,13 @@ func gridLab() *lab {
 		choose("gap", "Gap", "md", "none", "xs", "sm", "md", "lg", "xl", "links"),
 		choose("span", "Items[0].Span", "2", "1", "2", "3", "4"),
 		toggle("full", "Items[last].Full", true),
+		toggle("fullBelow", "Items[1].FullBelow", false),
 	}
 	return widgetLab("layout", "grid", "Grid", events(params),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.GridOpts{Common: demo(l), Columns: l.num("columns"), Gap: layoutGaps[l.s("gap")]}
 			for i, body := range tiles(l.num("count")) {
-				item := widgets.GridItem{Body: body, Full: i == l.num("count")-1 && l.b("full")}
+				item := widgets.GridItem{Body: body, Full: i == l.num("count")-1 && l.b("full"), FullBelow: i == 1 && l.b("fullBelow")}
 				if i == 0 {
 					item.Span = l.num("span")
 				}
@@ -112,6 +113,9 @@ func gridLab() *lab {
 				}
 				if i == count-1 && g.has("full") {
 					items += "Full: true, "
+				}
+				if i == 1 && g.has("fullBelow") {
+					items += "FullBelow: true, "
 				}
 				items += "Body: func(context.Context) h.Node { return h.Div(h.T(" + strconv.Quote(strconv.Itoa(i+1)) + ")) }},\n"
 			}
