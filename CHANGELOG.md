@@ -35,6 +35,7 @@ See the [migration guide](docs/migrations/v0.20.0.md). No exported name was remo
 - An `Annotation` outside a fixed `YDomain` or the x range is no longer drawn over the axis or outside the plot, and the label of one at the top or the end edge stays inside the chart. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
 - `BottomBar`: a link to a section and one to a page below it, or two links to one path with different queries, were both `aria-current="page"`. A link to `/` with a query or fragment was current on every page. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
 - `BottomBar`: what hangs under the line of a label is no longer cut off, such as the hamza in "إضافة". ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+- `BottomBar`: a drawn icon of 32 px, such as an `Icon` of size `sm` in `Leading`, no longer pushes its label down past the edge of the bar. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
 - `BottomBar`: the entries keep clear of the safe areas at the sides of the screen, and stay on the screen when the text is set to 200%. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
 
 ## [0.19.0] - 2026-12-22
