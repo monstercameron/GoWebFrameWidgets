@@ -55,6 +55,16 @@ func seriesPreset(name string, asTime bool) []charts.Series {
 			{Name: kit.Lit("Baseline"), Points: []charts.Point{{X: 1, Y: 2}, {X: 3, Y: 2}}},
 			{Name: kit.Lit("Additional"), Points: []charts.Point{{X: 2, Y: 6}, {X: 3, Y: 6}}},
 		}
+	case "balance":
+		// The coming weeks of an account: the bills are marked, and so is the low point.
+		out = []charts.Series{
+			{Name: kit.Lit("Balance"), Points: monthlyPoints(92, 92, 71, 71, 58, 58, 34, 34, 88, 88), Marks: []charts.Mark{
+				{Index: 6, Label: kit.Lit("Lowest 34"), Tone: charts.ToneWarning},
+				{Index: 2, Label: kit.Lit("Rent"), HideLabel: true},
+				{Index: 4, Label: kit.Lit("Power"), HideLabel: true},
+			}},
+			{Name: kit.Lit("Without the trip"), Points: monthlyPoints(92, 92, 80, 80, 74, 74, 63, 63, 97, 97)},
+		}
 	case "outage":
 		out = []charts.Series{{Name: kit.Lit("Sensor"), Points: []charts.Point{{X: 1, Y: 4}, {X: 2, Y: 6}, {X: 3, Y: math.NaN()}, {X: 4, Y: 5}}}}
 	}
@@ -81,7 +91,7 @@ func monthlyPoints(values ...float64) []charts.Point {
 	return pts
 }
 
-var seriesPresets = []string{"weekly", "monthly", "daily", "single", "many", "negative", "staggered", "outage", "empty"}
+var seriesPresets = []string{"weekly", "monthly", "daily", "single", "many", "negative", "staggered", "outage", "balance", "empty"}
 
 // scatterPreset returns clusters of points.
 func scatterPreset(name string, asTime bool) []charts.Series {

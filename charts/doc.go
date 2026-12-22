@@ -34,6 +34,10 @@
 //	    (web/observers), so text stays the same size from 320 px to 2560 px, and
 //	    the layout mirrors in right-to-left locales. Numbers and dates are
 //	    formatted for the active locale.
+//	  - Series.Marks single out points with a label, a tone or a drawing, and an
+//	    Annotation is a reference line, a band or a threshold with a shaded side.
+//	    Both are also told in words: in the description, and marks in the
+//	    tooltip, the announcement and the data table.
 //	  - Motion respects prefers-reduced-motion: the gauge needle is an
 //	    anim.SpringSignal and everything else only fades in.
 //

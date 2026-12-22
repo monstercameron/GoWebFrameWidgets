@@ -1500,6 +1500,53 @@ leave the time out when every point is at midnight UTC. `FormatXFull` sets how
 a time is written in those three places, while `FormatX` keeps the axis; with
 only `FormatX` set, it serves both.
 
+`Series.Marks` single out points of a `Line`, `Area` or `Scatter`. `Index` is the
+position in `Points` as you pass them, whatever their order. A mark is a small
+shape at the point; `Tone` gives it a colour and a shape of its own, and `Draw`
+replaces it with your own SVG, with the point as the origin and `currentColor` as
+the mark's colour. `Label` is printed where it covers no other label or mark, and
+is always part of the point's tooltip, announcement and table cell and of the
+chart's description. Set `HideLabel` when the drawing needs no words.
+
+An `Annotation` with `Shade: charts.ShadeBelow` or `charts.ShadeAbove` is a
+threshold: a line at `At` with that side shaded to the end of the axis, whatever
+the axis covers. On `AxisX`, below is before and above is after. `Tone` colours
+lines, bands and thresholds.
+
+To show one filled line beside plain ones, use `Line` and set `LineStyle.Fill` for
+that series. The axis then includes zero, as in `Area`, unless you set `YDomain`.
+`LineStyle.FillFade` and `AreaOpts.FillFade` let the fill fade out towards zero.
+
+```go
+charts.Line(ctx, charts.LineOpts{
+	Title:  kit.Lit("Balance of the coming weeks"),
+	Curve:  charts.CurveStep,
+	XScale: charts.XTime,
+	Series: rx.Const([]charts.Series{
+		{Name: kit.Lit("Balance"), Points: balance, Marks: []charts.Mark{
+			{Index: lowest, Label: kit.Lit("Lowest $310"), Tone: charts.ToneWarning},
+			{Index: rentDay, Label: kit.Lit("Rent"), HideLabel: true, Draw: drop},
+		}},
+		{Name: kit.Lit("Without the trip"), Points: otherwise},
+	}),
+	Styles: []charts.LineStyle{
+		{Fill: charts.LineFillStandard, FillFade: true},
+		{Weight: charts.StrokeThin},
+	},
+	Annotations: []charts.Annotation{
+		{At: 500, Shade: charts.ShadeBelow, Tone: charts.ToneWarning, Label: kit.Lit("Amount to keep")},
+	},
+})
+```
+
+Here `drop` is a function that returns the drawing:
+
+```go
+func drop(context.Context) h.Node {
+	return h.Path(h.Attr("d", "M0 2C-3 7-5 9-5 12a5 5 0 0 0 10 0C5 9 3 7 0 2Z"))
+}
+```
+
 In a `Sankey`, `FormatValue` writes the amounts in the tooltip, the
 announcement and the data table, and `SankeyNode.Slot` (1 to 8) pins a node and
 the links that leave it to a palette colour. Give the node the slot its category

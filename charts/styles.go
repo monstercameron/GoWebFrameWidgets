@@ -107,14 +107,40 @@ var (
 		return css.Style(css.Decls("fill: var(--s); stroke: var(--fw-bg); stroke-width: var(--fw-border-width); opacity: var(--fw-chart-marker); transition: opacity var(--ch-time) var(--fw-ease)"), css.AttrSel(`[data-on="true"]`, css.Decls("opacity: 1")))
 	}}
 	chRef = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("stroke: var(--fw-chart-ref); stroke-width: var(--fw-border-width-strong); stroke-dasharray: var(--fw-chart-ref-dash); fill: none"))
+		return css.Style(css.Decls("stroke: var(--fw-chart-ref); stroke-width: var(--fw-border-width-strong); stroke-dasharray: var(--fw-chart-ref-dash); fill: none"),
+			css.AttrSel(`[data-tone="good"]`, css.Decls("stroke: var(--fw-emerald)")),
+			css.AttrSel(`[data-tone="warning"]`, css.Decls("stroke: var(--fw-amber)")),
+			css.AttrSel(`[data-tone="danger"]`, css.Decls("stroke: var(--fw-rose)")))
 	}}
-	chBand  = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("fill: var(--fw-chart-band); stroke: none")) }}
+	chBand = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("fill: var(--fw-chart-band); stroke: none"),
+			css.AttrSel(`[data-tone="good"]`, css.Decls("fill: var(--fw-emerald-tint)")),
+			css.AttrSel(`[data-tone="warning"]`, css.Decls("fill: var(--fw-amber-tint)")),
+			css.AttrSel(`[data-tone="danger"]`, css.Decls("fill: var(--fw-rose-tint)")))
+	}}
+	// A mark's colour is its series' or its tone's; a drawing of the
+	// application's own reads it as currentColor.
+	chPoint = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("color: var(--s); fill: currentColor"),
+			css.AttrSel(`[data-tone="good"]`, css.Decls("color: var(--fw-emerald)")),
+			css.AttrSel(`[data-tone="warning"]`, css.Decls("color: var(--fw-amber)")),
+			css.AttrSel(`[data-tone="danger"]`, css.Decls("color: var(--fw-rose)")))
+	}}
+	chPointShape = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("stroke: var(--fw-bg); stroke-width: var(--fw-border-width-strong); stroke-linejoin: round"))
+	}}
+	// The stops of a fading fill; the zero end has data-end.
+	chFade = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("stop-color: var(--s); stop-opacity: var(--fw-chart-fill-opacity)"),
+			css.AttrSel(`[data-fill="1"]`, css.Decls("stop-opacity: var(--fw-chart-fill-light)")),
+			css.AttrSel(`[data-fill="2"]`, css.Decls("stop-opacity: var(--fw-chart-fill-strong)")),
+			css.AttrSel(`[data-end="true"]`, css.Decls("stop-opacity: 0")))
+	}}
 	chEndTx = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("fill: var(--fw-fg); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-medium)"))
 	}}
 	chRefTx = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-fg-soft); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-medium)"))
+		return css.Style(css.Decls("fill: var(--fw-fg-soft); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-medium); paint-order: stroke; stroke: var(--fw-bg); stroke-width: var(--fw-border-width-accent); stroke-linejoin: round"))
 	}}
 
 	chLayer = ds.Lazy{Build: func() css.Sheet {

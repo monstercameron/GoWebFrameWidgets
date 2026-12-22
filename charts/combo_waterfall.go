@@ -264,7 +264,7 @@ func (o ComboOpts) build(e *env) *model {
 	}
 	c.valueAxis(yTicks, sy, fyAxis, e.tx(o.YTitle), true)
 	c.numberAxis(xTicks, sx, fxAxis, e.tx(o.XTitle), false)
-	c.annotations(o.Annotations, &sx, &sy, e)
+	c.add(c.annotations(o.Annotations, &sx, &sy, e)...)
 	if o.Placement == ComboStackedPanel {
 		panelY := c.t + (c.b-c.t)*0.68
 		c.add(h.Line(chGrid.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", panelY), atf("y2", panelY)))
@@ -321,7 +321,7 @@ func (o ComboOpts) build(e *env) *model {
 		}
 		m.grid = append(m.grid, row)
 	}
-	m.desc = e.msg("ch.auto.series", "kind", e.msg("ch.kind.combo"), "series", strconv.Itoa(len(visible)), "n", strconv.Itoa(comboCount(points, visible)), "min", fy(ylo), "max", fy(yhi))
+	m.desc = e.msg("ch.auto.series", "kind", e.msg("ch.kind.combo"), "series", strconv.Itoa(len(visible)), "n", strconv.Itoa(comboCount(points, visible)), "min", fy(ylo), "max", fy(yhi)) + e.describeRefs(o.Annotations, fx, fy)
 	m.body = c.body
 	return m
 }

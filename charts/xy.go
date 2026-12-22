@@ -36,6 +36,7 @@ type xyChart struct {
 	stackAlign   StackAlignment
 	normalize    bool
 	fill         FillStrength
+	fillFade     bool
 	weights      rx.Getter[[][]float64]
 	weightTitle  kit.Text
 	markerStyles []MarkerStyle
@@ -116,13 +117,20 @@ func (x *xyChart) build(e *env) *model {
 			visible = append(visible, i)
 		}
 	}
-	m.table = x.table(e, data, all, weights)
-	m.desc = x.describe(e, all)
+	fy, fx := x.fmtY, x.fullX(e, all)
+	if fy == nil {
+		fy = e.value
+	}
+	m.table = x.table(e, data, all, weights, fx, fy)
+	if m.desc = x.describe(e, all); slices.ContainsFunc(all, func(p []indexedPoint) bool { return len(p) > 0 }) {
+		m.desc += x.describeMarks(e, data, all, fx, fy) + e.describeRefs(x.annotations, fx, fy)
+	}
 	c := newCart(e, m.h)
 	if len(visible) == 0 {
 		m.empty = true
 		c.emptyNote(m.w, m.h, e.msg("ch.empty"))
 		m.body = c.body
+		x.markTable(e, &m.table, data)
 		return m
 	}
 
@@ -217,7 +225,7 @@ func (x *xyChart) build(e *env) *model {
 			ylo, yhi = math.Min(ylo, yAt(i, j)), math.Max(yhi, yAt(i, j))
 		}
 	}
-	if x.kind == xyArea {
+	if slices.ContainsFunc(visible, func(i int) bool { return x.fillOf(i).on }) {
 		ylo, yhi = math.Min(ylo, 0), math.Max(yhi, 0)
 		if normalized {
 			ylo, yhi = 0, 1
@@ -225,7 +233,8 @@ func (x *xyChart) build(e *env) *model {
 	}
 	for _, a := range x.annotations {
 		if a.Axis == AxisY && finite(a.At) && finite(a.To) {
-			ylo, yhi = math.Min(ylo, a.At), math.Max(yhi, math.Max(a.At, a.To))
+			lo, hi := a.span()
+			ylo, yhi = math.Min(ylo, lo), math.Max(yhi, hi)
 		}
 	}
 	if x.yDomain.set() {
@@ -246,10 +255,9 @@ func (x *xyChart) build(e *env) *model {
 		nlo, nhi = x.yDomain.Min, x.yDomain.Max
 		yTicks, ystep = ticksWithin(nlo, nhi, yCount)
 	}
-	fy := x.fmtY
-	axisY := fy
-	if fy == nil {
-		axisY, fy = e.tickFormatter(ystep), e.value
+	axisY := x.fmtY
+	if axisY == nil {
+		axisY = e.tickFormatter(ystep)
 	}
 	labels := make([]string, len(yTicks))
 	for i, v := range yTicks {
@@ -293,14 +301,15 @@ func (x *xyChart) build(e *env) *model {
 			axisX = e.tickFormatter(xstep)
 		}
 	}
-	fx := x.fullX(e, all)
 
 	c.valueAxis(yTicks, sy, axisY, e.tx(x.yTitle), true)
 	c.numberAxis(xTicks, sx, axisX, e.tx(x.xTitle), x.kind == xyScatter)
-	c.annotations(x.annotations, &sx, &sy, e)
+	refs := c.annotations(x.annotations, &sx, &sy, e)
 	m.plot = [4]float64{c.l, c.t, c.r, c.b}
 
 	base := sy.at(math.Max(math.Min(0, nhi), nlo))
+	var marks []placedMark
+	var lines [][]pt
 	for _, i := range visible {
 		pts := all[i]
 		px := make([]pt, len(pts))
@@ -308,6 +317,7 @@ func (x *xyChart) build(e *env) *model {
 			px[j] = pt{c.fx(sx.at(p.X)), sy.at(yAt(i, j))}
 		}
 		slot := m.legend[i].slot
+		fill := x.fillOf(i)
 		g := []h.Item{chSeries.Sheet(), seriesAttr(slot)}
 		if x.kind == xyArea && (x.fill == FillSubtle || x.fill == FillStrong) {
 			g = append(g, at("data-fill", strconv.Itoa(int(x.fill))))
@@ -326,12 +336,12 @@ func (x *xyChart) build(e *env) *model {
 				}
 			}
 			d := areaPath(px, x.curve, base, low)
-			areaAttrs := []h.Item{at("d", d)}
-			if x.fill == FillSubtle || x.fill == FillStrong {
-				areaAttrs = append(areaAttrs, at("data-fill", strconv.Itoa(int(x.fill))))
-			}
-			g = append(g, h.Path(append([]h.Item{chArea.Sheet()}, areaAttrs...)...), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(f0(e), slot)+")")), h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
+			g = append(g, fill.nodes(f0(e), i, slot, d, px, low, base)...)
+			g = append(g, h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
 		case xyLine:
+			if fill.on {
+				g = append(g, fill.nodes(f0(e), i, slot, x.underLine(c, data[i], px, sx, sy, base), px, nil, base)...)
+			}
 			if x.gapPolicy == GapBreak {
 				for _, segment := range lineSegments(data[i]) {
 					sp := make([]pt, 0, len(segment))
@@ -369,6 +379,10 @@ func (x *xyChart) build(e *env) *model {
 			}
 		}
 		c.add(h.G(g...))
+		marks = append(marks, placeMarks(e, c, data[i], slot, pts, px)...)
+		if x.kind != xyScatter {
+			lines = append(lines, flatten(px, x.curve))
+		}
 
 		row := make([]cell, 0, len(pts))
 		name := m.legend[i].name
@@ -396,10 +410,13 @@ func (x *xyChart) build(e *env) *model {
 					val += " (" + weightTitle + ": " + e.value(weight) + ")"
 				}
 			}
+			val = e.marked(data[i], p.index, val)
 			row = append(row, cell{x: px[j].x, y: sy.at(y), head: head, line: name + ": " + val, say: e.say(head, name, val), series: i, index: p.index, seriesKey: data[i].Key, valid: true, val: p.Y, xval: p.X, weight: weight, hasWeight: hasWeight})
 		}
 		m.grid = append(m.grid, row)
 	}
+	c.add(refs...)
+	c.add(markNodes(e, c, marks, lines)...)
 	if m.inline {
 		c.add(inlineNodes(c, ends)...)
 	}
@@ -420,9 +437,39 @@ func (x *xyChart) build(e *env) *model {
 		m.body = append(m.body, h.G(items...))
 	}
 	if len(shares) > 0 {
-		x.addSharesToTable(e, &m.table, data, shares)
+		x.decorateTable(e, &m.table, data, func(i, index int, text string) string {
+			if share, ok := shares[[2]int{i, index}]; ok {
+				text += " (" + strconv.FormatFloat(share*100, 'f', 0, 64) + "%)"
+			}
+			return text
+		})
 	}
+	x.markTable(e, &m.table, data)
 	return m
+}
+
+// underLine is the path of the area under a line, in one piece for each run of
+// readings when the gaps are left open.
+func (x *xyChart) underLine(c *cart, s Series, px []pt, sx, sy linear, base float64) string {
+	if x.gapPolicy != GapBreak {
+		return areaPath(px, x.curve, base, nil)
+	}
+	d := ""
+	for _, segment := range lineSegments(s) {
+		run := make([]pt, len(segment))
+		for j, p := range segment {
+			run[j] = pt{c.fx(sx.at(p.X)), sy.at(p.Y)}
+		}
+		d += areaPath(run, x.curve, base, nil)
+	}
+	return d
+}
+
+// markTable adds the labels of the marks to their cells.
+func (x *xyChart) markTable(e *env, table *tableData, data []Series) {
+	if slices.ContainsFunc(data, func(s Series) bool { return len(s.Marks) > 0 }) {
+		x.decorateTable(e, table, data, func(i, index int, text string) string { return e.marked(data[i], index, text) })
+	}
 }
 
 func sharedX(all [][]indexedPoint, visible []int) bool {
@@ -475,34 +522,21 @@ func unionPoints(all [][]indexedPoint, visible []int) (map[int][]indexedPoint, b
 	return out, true
 }
 
-func (x *xyChart) addSharesToTable(e *env, table *tableData, data []Series, shares map[[2]int]float64) {
-	if len(table.rows) == 0 {
-		return
-	}
+// decorateTable rewrites the value cell of every point: write gets the source
+// series, the source index and the text so far.
+func (x *xyChart) decorateTable(e *env, table *tableData, data []Series, write func(series, index int, text string) string) {
 	shared := table.corner == e.msg("ch.axis.x")
-	rowIndex := 0
-	var xValues []float64
-	if len(data) > 0 {
-		for _, p := range x.clean(data[0]) {
-			xValues = append(xValues, p.X)
-		}
-	}
+	row := 0
 	for i, s := range data {
-		for _, p := range x.clean(s) {
-			if share, ok := shares[[2]int{i, p.index}]; ok {
-				if shared {
-					rowIndex = slices.Index(xValues, p.X)
-				}
-				column := i + 1
-				if !shared {
-					column = 2
-				}
-				if rowIndex >= 0 && rowIndex < len(table.rows) && column < len(table.rows[rowIndex]) {
-					table.rows[rowIndex][column] += " (" + strconv.FormatFloat(share*100, 'f', 0, 64) + "%)"
-				}
+		for j, p := range x.clean(s) {
+			// Shared x values make a row for each x, otherwise each point has its own.
+			r, column := row, 2
+			if shared {
+				r, column = j, i+1
 			}
-			if !shared {
-				rowIndex++
+			row++
+			if r < len(table.rows) && column < len(table.rows[r]) {
+				table.rows[r][column] = write(i, p.index, table.rows[r][column])
 			}
 		}
 	}
@@ -553,11 +587,7 @@ func (x *xyChart) describe(e *env, all [][]indexedPoint) string {
 
 // table is the data table: one row for each x when every series shares its x
 // values, otherwise a row for each point.
-func (x *xyChart) table(e *env, data []Series, all [][]indexedPoint, weights [][]float64) tableData {
-	fx, fy := x.fullX(e, all), x.fmtY
-	if fy == nil {
-		fy = e.value
-	}
+func (x *xyChart) table(e *env, data []Series, all [][]indexedPoint, weights [][]float64, fx, fy func(float64) string) tableData {
 	var t tableData
 	shared := len(all) > 0 && x.kind != xyScatter
 	for _, pts := range all {
@@ -608,7 +638,7 @@ func (x *xyChart) table(e *env, data []Series, all [][]indexedPoint, weights [][
 				}
 				t.rows = append(t.rows, row)
 				if x.kind == xyScatter {
-					active := cell{head: fx(p.X) + ", " + fy(p.Y), say: e.say(fx(p.X)+", "+fy(p.Y), e.name(s.Name, i), fy(p.Y)), series: i, index: p.index, val: p.Y, xval: p.X, weight: weight, hasWeight: hasWeight, seriesKey: s.Key, valid: true}
+					active := cell{head: fx(p.X) + ", " + fy(p.Y), say: e.say(fx(p.X)+", "+fy(p.Y), e.name(s.Name, i), e.marked(s, p.index, fy(p.Y))), series: i, index: p.index, val: p.Y, xval: p.X, weight: weight, hasWeight: hasWeight, seriesKey: s.Key, valid: true}
 					cells := make([]cell, len(row)-1)
 					for j := range cells {
 						cells[j] = active
@@ -632,7 +662,7 @@ type LineOpts struct {
 	XScale      XScale // XLinear (default) or XTime
 	Curve       Curve  // CurveLinear, CurveSmooth or CurveStep
 	Gaps        GapPolicy
-	Styles      []LineStyle // indexed by source series
+	Styles      []LineStyle // indexed by source series; Fill fills the area under one
 	Markers     bool        // always draw a marker on every point
 	XTitle      kit.Text
 	YTitle      kit.Text
@@ -668,6 +698,7 @@ type AreaOpts struct {
 	StackAlignment StackAlignment
 	Normalize      bool
 	Fill           FillStrength
+	FillFade       bool // let the fill fade out towards zero, or towards the foot of a stacked band
 	Markers        bool
 	XTitle         kit.Text
 	YTitle         kit.Text
@@ -685,7 +716,7 @@ type AreaOpts struct {
 // Area renders an area chart: lines filled down to zero, or stacked.
 func Area(ctx context.Context, o AreaOpts) h.Node {
 	return xyRender(ctx, o.Common, o.Title, o.Legend, o.DataToggle, o.OnActive, o.OnToggle, o.problems, &xyChart{
-		kind: xyArea, series: o.Series, xscale: o.XScale, curve: o.Curve, markers: o.Markers, stacked: o.Stacked || o.Normalize, stackAlign: o.StackAlignment, normalize: o.Normalize, fill: o.Fill, xTitle: o.XTitle, yTitle: o.YTitle,
+		kind: xyArea, series: o.Series, xscale: o.XScale, curve: o.Curve, markers: o.Markers, stacked: o.Stacked || o.Normalize, stackAlign: o.StackAlignment, normalize: o.Normalize, fill: o.Fill, fillFade: o.FillFade, xTitle: o.XTitle, yTitle: o.YTitle,
 		yDomain: o.YDomain, annotations: o.Annotations, fmtX: o.FormatX, fmtXFull: o.FormatXFull, fmtY: o.FormatY})
 }
 

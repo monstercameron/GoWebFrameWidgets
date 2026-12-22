@@ -19,7 +19,7 @@ func init() {
 func ComboLab() *lab {
 	return newLab("combo", "Combo", chartEvents([]*param{
 		cText("title", "Title", "Daily balance and events"), cText("xTitle", "XTitle", "Date"), cText("yTitle", "YTitle", "Balance / change"),
-		cChoice("annotations", "Annotations", "none", "none", "line", "band"),
+		cChoice("annotations", "Annotations", "none", "none", "line", "band", "shade"),
 		cChoice("placement", "Placement", "overlay", "overlay", "stacked panel"),
 		cChoice("xScale", "XScale", "time", "linear", "time"),
 		cChoice("curve", "Curve", "linear", "linear", "smooth", "step"),

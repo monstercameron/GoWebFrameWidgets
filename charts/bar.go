@@ -83,6 +83,9 @@ func (b *barChart) build(e *env) *model {
 	m.table = b.table(e, datumKeys, labels, data, fv)
 	m.desc = b.describe(e, data)
 	c := newCart(e, m.h)
+	if n > 0 {
+		m.desc += b.describeRefs(e, fv)
+	}
 	if n == 0 || len(visible) == 0 {
 		m.empty = true
 		c.emptyNote(m.w, m.h, e.msg("ch.empty"))
@@ -118,7 +121,8 @@ func (b *barChart) build(e *env) *model {
 		if !finite(a.At) || !finite(a.To) {
 			continue
 		}
-		lo, hi = math.Min(lo, a.At), math.Max(hi, math.Max(a.At, a.To))
+		from, to := a.span()
+		lo, hi = math.Min(lo, from), math.Max(hi, to)
 	}
 	if b.domain.set() {
 		lo, hi = b.domain.Min, b.domain.Max
@@ -163,7 +167,7 @@ func (b *barChart) build(e *env) *model {
 		bd := newBand(n, c.t, c.b, inner, outer)
 		c.bottomAxis(ticks, sx, axisFmt, vt)
 		c.rowAxis(labels, bd)
-		c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)
+		c.add(c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)...)
 		m.plot = [4]float64{c.l, c.t, c.r, c.b}
 		b.draw(e, m, c, data, visible, labels, datumKeys, n, fv, val, func(j, k, kn int, v0, v1 float64) (x, y, w, hh float64) {
 			subInner, subOuter := 0.0, 0.0
@@ -190,15 +194,15 @@ func (b *barChart) build(e *env) *model {
 			sampleFmt = b.format
 		}
 		c.numberAxis(xTicks, sx, sampleFmt, ct, false)
-		c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)
+		c.add(c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)...)
 	} else {
 		c.bandAxis(labels, bd, ct)
-		c.annotations(valueAnnots(b.annots, AxisX), nil, nil, e)
+		c.add(c.annotations(valueAnnots(b.annots, AxisX), nil, nil, e)...)
 	}
 	if len(b.binEdges) > 0 {
-		c.annotations(axisAnnots(b.annots, AxisY), nil, &sy, e)
+		c.add(c.annotations(axisAnnots(b.annots, AxisY), nil, &sy, e)...)
 	} else {
-		c.annotations(valueAnnots(b.annots, AxisY), nil, &sy, e)
+		c.add(c.annotations(valueAnnots(b.annots, AxisY), nil, &sy, e)...)
 	}
 	m.plot = [4]float64{c.l, c.t, c.r, c.b}
 	// Categories run along x, so the band is mirrored in right-to-left locales.
@@ -257,6 +261,18 @@ func valueAnnots(list []Annotation, axis Axis) []Annotation {
 		out[i] = a
 	}
 	return out
+}
+
+// describeRefs describes the annotations the chart draws. Only the bins of a
+// histogram have numbers on the axis across the values.
+func (b *barChart) describeRefs(e *env, fv func(float64) string) string {
+	list, fx := b.annots, fv
+	if b.horizontal {
+		list = axisAnnots(list, AxisX)
+	} else if b.sampleFmt != nil {
+		fx = b.sampleFmt
+	}
+	return e.describeRefs(list, fx, fv)
 }
 
 func axisAnnots(list []Annotation, axis Axis) []Annotation {

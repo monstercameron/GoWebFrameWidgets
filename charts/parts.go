@@ -90,6 +90,9 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 		if it.hasMarkerStyle {
 			markerShape = it.markerStyle.Shape
 		}
+		if fill := it.lineStyle.areaFill(); fill.on {
+			sw = append(sw, h.SVGRect(append([]h.Item{chArea.Sheet(), at("x", "0"), at("y", "8"), at("width", "16"), at("height", "8")}, fill.attrs()...)...))
+		}
 		sw = append(sw, h.Line(append([]h.Item{chLine.Sheet()}, line...)...),
 			h.Path(chMark.Sheet(), at("data-on", "true"), at("d", markerStylePath(i, markerShape, 8, 8, 3.5))))
 	}

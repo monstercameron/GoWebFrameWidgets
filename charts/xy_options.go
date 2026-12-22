@@ -41,12 +41,34 @@ const (
 	LineDashLong
 )
 
-// LineStyle overrides a source series' palette slot, width and dash pattern.
-// Zero values preserve the chart's existing series styling.
+// LineFill fills the area between one line of a Line chart and zero.
+type LineFill int
+
+// The line fills.
+const (
+	// LineFillNone draws the line alone.
+	LineFillNone LineFill = iota
+	// LineFillStandard uses the opacity of FillStandard.
+	LineFillStandard
+	// LineFillSubtle uses the opacity of FillSubtle.
+	LineFillSubtle
+	// LineFillStrong uses the opacity of FillStrong.
+	LineFillStrong
+)
+
+// LineStyle overrides a source series' palette slot, width and dash pattern,
+// and can fill the area under it. Zero values preserve the chart's existing
+// series styling.
 type LineStyle struct {
 	Palette int
 	Weight  StrokeWeight
 	Dash    LineDash
+	// Fill fills down to zero, as Area does, so one filled line and plain ones
+	// share a chart. While a filled line is shown, the axis includes zero
+	// unless YDomain is set.
+	Fill LineFill
+	// FillFade lets Fill fade out towards zero.
+	FillFade bool
 }
 
 // StackAlignment controls how stacked areas associate values across series.

@@ -13,6 +13,7 @@ type cart struct {
 	e          *env
 	l, t, r, b float64
 	body       []h.Item
+	taken      []box // the reference labels, which mark labels keep clear of
 }
 
 func newCart(e *env, h float64) *cart { return &cart{e: e, l: 0, t: 0, r: e.w, b: h} }
@@ -167,9 +168,13 @@ func (c *cart) bottomAxis(ticks []float64, sx linear, label func(float64) string
 	c.numberAxis(ticks, sx, label, title, true)
 }
 
-// annotations draws reference lines and bands. scaleX and scaleY map data to
-// px; either may be nil when the chart has no such axis.
-func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) {
+// annotations draws reference lines, bands and thresholds. sx and sy map data to
+// px; either may be nil when the chart has no such axis. What lies outside the
+// plot is not drawn. It returns the labels, for the caller to add at once or
+// over the data.
+func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) []h.Item {
+	var labels []h.Item
+	const slack = 0.5 // rounding must not drop a line on the plot's edge
 	for _, a := range list {
 		if !finite(a.At) || !finite(a.To) {
 			continue
@@ -178,45 +183,94 @@ func (c *cart) annotations(list []Annotation, sx, sy *linear, e *env) {
 		if !a.Label.Zero() {
 			label = e.tx(a.Label)
 		}
+		tone := func(style h.Item, i ...h.Item) []h.Item {
+			if a.Tone != "" {
+				i = append(i, at("data-tone", string(a.Tone)))
+			}
+			return append([]h.Item{style}, i...)
+		}
+		lo, hi := a.span()
 		switch {
 		case a.Axis == AxisY && sy != nil:
-			y := sy.at(a.At)
-			if a.To > a.At {
-				y2 := sy.at(a.To)
-				top, bot := math.Min(y, y2), math.Max(y, y2)
-				c.body = append([]h.Item{h.SVGRect(chBand.Sheet(), atf("x", c.l), atf("y", math.Max(top, c.t)), atf("width", c.r-c.l), atf("height", math.Max(math.Min(bot, c.b)-math.Max(top, c.t), 0)))}, c.body...)
-				y = top
-			} else {
-				c.add(h.Line(chRef.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y)))
+			y, y2 := sy.at(lo), sy.at(hi)
+			line := lo == hi && y >= c.t-slack && y <= c.b+slack
+			switch a.Shade {
+			case ShadeBelow:
+				y2 = c.b
+			case ShadeAbove:
+				y2 = c.t
 			}
-			c.refLabel(label, y)
+			top, bot := math.Max(math.Min(y, y2), c.t), math.Min(math.Max(y, y2), c.b)
+			if bot > top {
+				c.body = append([]h.Item{h.SVGRect(tone(chBand.Sheet(), atf("x", c.l), atf("y", top), atf("width", c.r-c.l), atf("height", bot-top))...)}, c.body...)
+			}
+			if line {
+				c.add(h.Line(tone(chRef.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", y), atf("y2", y))...))
+				labels = append(labels, c.refLabel(label, y)...)
+			} else if bot > top {
+				labels = append(labels, c.refLabel(label, top)...)
+			}
 		case a.Axis == AxisX && sx != nil:
-			x := c.fx(sx.at(a.At))
-			if a.To > a.At {
-				x2 := c.fx(sx.at(a.To))
-				left, right := math.Min(x, x2), math.Max(x, x2)
-				c.body = append([]h.Item{h.SVGRect(chBand.Sheet(), atf("x", math.Max(left, c.l)), atf("y", c.t), atf("width", math.Max(math.Min(right, c.r)-math.Max(left, c.l), 0)), atf("height", c.b-c.t))}, c.body...)
-				x = left
-			} else {
-				c.add(h.Line(chRef.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b)))
+			x, x2 := c.fx(sx.at(lo)), c.fx(sx.at(hi))
+			line := lo == hi && x >= c.l-slack && x <= c.r+slack
+			switch a.Shade {
+			case ShadeBelow:
+				x2 = c.fx(c.l)
+			case ShadeAbove:
+				x2 = c.fx(c.r)
 			}
-			if label != "" {
-				c.add(txt(chRefTx.Sheet(), x+mt.tight, c.t+mt.tick/2+mt.tight, "start", label))
+			left, right := math.Max(math.Min(x, x2), c.l), math.Min(math.Max(x, x2), c.r)
+			if right > left {
+				c.body = append([]h.Item{h.SVGRect(tone(chBand.Sheet(), atf("x", left), atf("y", c.t), atf("width", right-left), atf("height", c.b-c.t))...)}, c.body...)
+			}
+			if line {
+				c.add(h.Line(tone(chRef.Sheet(), atf("x1", x), atf("x2", x), atf("y1", c.t), atf("y2", c.b))...))
+				labels = append(labels, c.refLabelX(label, x)...)
+			} else if right > left {
+				labels = append(labels, c.refLabelX(label, left)...)
 			}
 		}
 	}
+	return labels
 }
 
-// refLabel puts a reference label just above its line, at the end of the plot.
-func (c *cart) refLabel(label string, y float64) {
+// refLabel puts a reference label just above its line, at the end of the plot,
+// or below the line where the plot has no room above it.
+func (c *cart) refLabel(label string, y float64) []h.Item {
 	if label == "" {
-		return
+		return nil
 	}
+	y -= mt.tick/2 + mt.tight
+	if y-mt.tick/2 < 0 {
+		y += mt.tick + 2*mt.tight
+	}
+	w := textW(label, mt.tick)
+	x, anchor, left := c.r-mt.tight, "end", c.r-mt.tight-w
 	if c.e.rtl {
-		c.add(txt(chRefTx.Sheet(), c.l+mt.tight, y-mt.tick/2-mt.tight, "start", label))
-		return
+		x, anchor, left = c.l+mt.tight, "start", c.l+mt.tight
 	}
-	c.add(txt(chRefTx.Sheet(), c.r-mt.tight, y-mt.tick/2-mt.tight, "end", label))
+	return c.refText(label, x, y, anchor, left, w)
+}
+
+// refLabelX puts a reference label at the top of its line, on the other side of
+// the line where it would run out of the chart.
+func (c *cart) refLabelX(label string, x float64) []h.Item {
+	if label == "" {
+		return nil
+	}
+	w := textW(label, mt.tick)
+	anchor, left := "start", x+mt.tight
+	x += mt.tight
+	if left+w > c.e.w && left-2*mt.tight-w >= 0 {
+		anchor, x = "end", x-2*mt.tight
+		left = x - w
+	}
+	return c.refText(label, x, c.t+mt.tick/2+mt.tight, anchor, left, w)
+}
+
+func (c *cart) refText(label string, x, y float64, anchor string, left, w float64) []h.Item {
+	c.taken = append(c.taken, box{left, y - mt.tick/2, left + w, y + mt.tick/2})
+	return []h.Item{txt(chRefTx.Sheet(), x, y, anchor, label)}
 }
 
 // emptyNote is the message drawn when there is nothing to plot.
