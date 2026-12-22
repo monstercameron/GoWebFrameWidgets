@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue` |
+| Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -587,6 +587,59 @@ func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node 
   numbers or to retain trailing zeros. It takes precedence over `Value`.
   `OnInput` receives edits, including clearing. `OnChange` reports valid commits.
 - Set `AppShellOpts.Embedded` inside an existing page to avoid a second main landmark.
+
+## Video and embeds
+
+`widgets.Video` plays a file with the browser's own player, with its controls,
+metadata preloaded and playback inline on phones. Give it a `Title`, which is
+its accessible name, and a `Src` or `Sources`. `Tracks` carries WebVTT captions,
+and `Aspect` picks the frame: `Aspect16x9` (the zero value), `Aspect9x16`,
+`Aspect1x1` or `Aspect4x3`. A 9:16 frame is limited in height to 70% of the
+viewport. Development builds warn about a missing source, title or captions
+track, and about a URL that is not http, https or relative.
+
+`widgets.Embed` plays a YouTube or Vimeo video behind a facade. Until the reader
+presses play, the page holds only a link to the provider's watch page, so it
+makes no request to the provider and sets no cookies. Pressing the link, without
+Ctrl, Cmd, Shift, Alt or a middle click, replaces it with the provider's player
+and moves focus into the player. The modifier clicks still open the watch page.
+The link is named for what it plays: "Play Me at the zoo, from YouTube". Without
+`Poster` the frame is a plain panel, so the page makes no request for an image
+either; a poster is best served from your own site. An ID that is not valid for
+its provider is refused, and the widget shows a disabled state with no link and
+no player. Under reduced motion the player still starts on press, because the
+press is the reader's consent; the facade has no transition to drop.
+
+The embed needs one Content-Security-Policy directive:
+`frame-src https://www.youtube-nocookie.com https://player.vimeo.com`. The
+framework's default policy is `default-src 'self'`, which also governs frames,
+and the framework has no option to add a directive. Wrap the handler so that it
+appends the directive to the header the framework sends:
+
+```go
+// frameSrc adds the players' origins to the policy the framework sends.
+type frameSrc struct{ http.ResponseWriter }
+
+func (w frameSrc) WriteHeader(code int) {
+    if csp := w.Header().Get("Content-Security-Policy"); csp != "" {
+        w.Header().Set("Content-Security-Policy", csp+"; frame-src https://www.youtube-nocookie.com https://player.vimeo.com")
+    }
+    w.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap lets the framework flush streamed pages through the wrapper.
+func (w frameSrc) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func serve(a *app.App, assets fs.FS) {
+    handler := a.Handler(app.WithAssets(assets))
+    http.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        handler.ServeHTTP(frameSrc{w}, r)
+    }))
+}
+```
+
+The framework has no iframe builder, so the embed builds its iframe from
+checked parts. See [`FRAMEWORK_ERRORS.md`](../FRAMEWORK_ERRORS.md) for both gaps.
 
 ## File selection
 

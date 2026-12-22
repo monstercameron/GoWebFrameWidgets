@@ -372,3 +372,23 @@ preloads pictures that are hidden in the page, and a hidden lazy image never
 fetches, so it needs `loading="eager"` alone. `widgets/lightbox_view.go` uses
 `ImagePriority` for every picture the viewer draws, which asks for more than it
 needs on the neighbours. Use a `loading` option on `h.Image` once there is one.
+
+## FW-048 No iframe builder, and no way to add a frame-src directive
+
+`widgets.Embed` plays YouTube and Vimeo in an iframe, and the framework has no
+way to write one. `h.Elem` refuses `iframe` (it panics in dev and drops the node
+in production), and `sanitize.HTML` drops it. The embed's iframe is therefore
+built as a string and passed through `sanitize.TrustedHTML` to `h.RawHTML` in
+`widgets/embed.go` (`embedFrame`). The string is assembled from parts that are
+checked or escaped: the ID matches the provider's character check, the start is
+an integer and the title is HTML-escaped. `widgets/media_test.go` tests hostile
+titles and IDs. Use an iframe builder once the framework has one.
+
+The default Content-Security-Policy that `a.Handler` sends has
+`default-src 'self'`, which also governs frames, so the provider's player is
+blocked until the app allows it. The framework has no public option to add a
+directive; `WithTrustedTypes` appends its own to the header internally. The
+application has to wrap the handler and append
+`frame-src https://www.youtube-nocookie.com https://player.vimeo.com` to the
+`Content-Security-Policy` header in its `WriteHeader`. `docs/components.md`
+shows the wrapper. Remove the workaround when the framework can set a directive.

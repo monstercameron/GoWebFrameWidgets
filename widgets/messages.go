@@ -51,6 +51,8 @@ func mergeComponentMessages(out map[string]string, locale string) {
 	maps.Copy(out, BoardCatalog(locale))
 	maps.Copy(out, ReviewQueueCatalog(locale))
 	maps.Copy(out, ConversationCatalog(locale))
+	maps.Copy(out, VideoCatalog(locale))
+	maps.Copy(out, EmbedCatalog(locale))
 }
 
 // base is the strings of the first widgets.

@@ -8,6 +8,7 @@ import (
 
 func init() {
 	maps.Copy(widgetRef, siteRef)
+	widgetRef["video"], widgetRef["embed"] = videoRef, embedRef
 	maps.Copy(controlRef, widgetRef)
 }
 
