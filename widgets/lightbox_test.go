@@ -293,3 +293,24 @@ func TestLightboxSurvivesAnIndexOutsideThePictures(t *testing.T) {
 		t.Errorf("a viewer without pictures: got %d figures, want none", len(got))
 	}
 }
+
+func TestLightboxIsDarkUnlessModeNamesAnother(t *testing.T) {
+	tests := []struct {
+		name string
+		mode rx.Getter[string]
+		want string
+	}{
+		{"unset", nil, "dark"},
+		{"empty", func(*rx.Track) string { return "" }, "dark"},
+		{"contrast", func(*rx.Track) string { return "contrast" }, "contrast"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dom, _ := lightboxFixture(t, LightboxOpts{Common: kit.Common{Mode: tc.mode}, Images: lightboxImages(2), Open: rx.New(true)})
+			dom.Flush()
+			if got := dom.QueryAll(`[data-theme="` + tc.want + `"]`); len(got) == 0 {
+				t.Errorf("the viewer has no data-theme %q", tc.want)
+			}
+		})
+	}
+}

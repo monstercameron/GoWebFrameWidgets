@@ -23,7 +23,8 @@ type LightboxImage struct {
 	Height  int      // Intrinsic height in pixels.
 }
 
-// LightboxOpts parameterises Lightbox.
+// LightboxOpts parameterises Lightbox. The viewer is dark whatever the page's
+// mode is, unless Mode names another.
 type LightboxOpts struct {
 	kit.Common
 	Images   []LightboxImage

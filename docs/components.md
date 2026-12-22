@@ -418,6 +418,8 @@ or the Previous and Next buttons move between pictures. Home and End jump to
 the ends, Escape closes the viewer, and focus returns to the element that
 opened it. A single picture has no Previous, Next or counter.
 
+The viewer is dark whatever the page's mode is. Set `Mode` to choose another.
+
 Set `Index` and `Open` to hold the state in your own signals, or call
 `viewer.Open(i)` and `viewer.Close()` from code. `NoSwipe` turns the swipe off,
 `Preload` changes how many neighbours load, and `OnChange` and `OnToggle`

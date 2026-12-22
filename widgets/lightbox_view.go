@@ -58,7 +58,12 @@ func stopPress(e h.Event) { e.StopPropagation() }
 func (l *Lightbox) Node(ctx context.Context) h.Node {
 	mode := h.Attr("data-theme", "dark")
 	if l.opts.Mode != nil {
-		mode = h.BindAttr("data-theme", l.opts.Mode)
+		mode = h.BindAttr("data-theme", func(t *rx.Track) string {
+			if m := l.opts.Mode(t); m != "" {
+				return m
+			}
+			return "dark"
+		})
 	}
 	return h.Portal(DefaultPortal, func(ctx context.Context) h.Node {
 		return h.Div(mode,
