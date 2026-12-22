@@ -513,8 +513,8 @@ the localized "Stage status". `Spinner` and `Skeleton` use the localized
 
 Show a graph that must not change with `NodeEditor` and `ReadOnly`, an
 `rx.Getter[bool]`. It keeps full contrast and still pans, zooms and selects
-nodes, but moving, connecting, removing, undo and restore are refused, and
-the editing controls are not rendered. Use it when a flow branches. For a
+nodes, but moving, connecting, removing and undo are refused, and the
+editing controls are not rendered. `Restore` still loads a graph. Use it when a flow branches. For a
 flow that does not branch, `FlowSteps` draws an ordered list top to bottom
 with a line between steps. Each step names its kind (start, action,
 condition or end) in the text and has its own outline. `Link` is text on the

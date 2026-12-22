@@ -60,12 +60,6 @@ func TestNodeEditorReadOnlyRefRoutesChangeNothing(t *testing.T) {
 		{"connect", func(r *NodeEditorRef) bool { return r.Connect("source", "value", "second", "value") }},
 		{"remove", func(r *NodeEditorRef) bool { return r.Remove("wire") }},
 		{"undo", func(r *NodeEditorRef) bool { return r.Undo() }},
-		// Restore has no result. The wrapper reports false so every route
-		// is held to the same refusal; the graph comparison is the real check.
-		{"restore", func(r *NodeEditorRef) bool {
-			r.Restore(EditorSnapshot{Nodes: []EditorNode{{ID: "lone"}}})
-			return false
-		}},
 	}
 	for _, route := range routes {
 		t.Run(route.name, func(t *testing.T) {
@@ -102,6 +96,15 @@ func TestNodeEditorReadOnlyKeepsViewAndSelection(t *testing.T) {
 	}
 	if g.changes+g.connects+g.disconnects != 0 {
 		t.Fatalf("view changes ran %d graph callbacks", g.changes+g.connects+g.disconnects)
+	}
+}
+
+// Restore is how a host loads a graph, so read-only does not refuse it.
+func TestNodeEditorReadOnlyStillLoadsAGraph(t *testing.T) {
+	g := newReadOnlyGraph(t, context.Background())
+	g.ref.Restore(EditorSnapshot{Nodes: []EditorNode{{ID: "lone"}}})
+	if got := g.ref.Snapshot().Nodes; len(got) != 1 || got[0].ID != "lone" {
+		t.Errorf("nodes after Restore = %+v, want the one loaded", got)
 	}
 }
 
@@ -207,5 +210,32 @@ func TestNodeEditorReadOnlySwitchDropsOpenConnection(t *testing.T) {
 	dom.ByRole("button", "Choose a compatible input port. Output · Value").Click()
 	if connected != 0 {
 		t.Fatalf("a dropped connection was completed, got %d connections", connected)
+	}
+}
+
+func TestNodeEditorPanButtonsAndFitMoveTheView(t *testing.T) {
+	ref := &NodeEditorRef{}
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NodeEditor(ctx, NodeEditorOpts{Ref: ref, Nodes: []EditorNode{{ID: "a", X: 2, Y: 1}}})
+	})
+	press := func(label string) {
+		t.Helper()
+		for _, b := range dom.QueryAll("button") {
+			if b.Text() == label {
+				b.Click()
+				return
+			}
+		}
+		t.Fatalf("no button %q", label)
+	}
+	press("Pan right")
+	press("Pan up")
+	if x, y := ref.editor.panX.Peek(), ref.editor.panY.Peek(); x <= 0 || y >= 0 {
+		t.Errorf("after Pan right and Pan up got offsets %d, %d, want right and up", x, y)
+	}
+	press("Zoom in")
+	press("Fit graph")
+	if x, y, zoom := ref.editor.panX.Peek(), ref.editor.panY.Peek(), ref.editor.zoom.Peek(); x != 0 || y != 0 || zoom != 100 {
+		t.Errorf("after Fit graph got offsets %d, %d at %d%%, want 0, 0 at 100%%", x, y, zoom)
 	}
 }

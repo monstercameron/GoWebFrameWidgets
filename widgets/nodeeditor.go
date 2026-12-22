@@ -59,8 +59,8 @@ type EditorSnapshot struct {
 //
 // ReadOnly shows the graph without letting anyone change it. Panning, zooming,
 // focus and selecting a node still work, and the editing controls are not
-// rendered. The graph cannot be moved, connected, removed, undone or restored
-// by any route, including the Ref methods. A connection that is being made
+// rendered. Move, Connect, Remove and Undo on the Ref are refused too. Restore
+// still works, so the host can load another graph. A connection that is being made
 // when ReadOnly turns on is dropped. Without ReadOnly nothing changes.
 type NodeEditorOpts struct {
 	kit.Common
@@ -123,6 +123,9 @@ var nodeEditorControls = ds.Lazy{Build: func() css.Sheet {
 var nodeEditorPanel = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: grid; align-content: start; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-sm); border: var(--fw-line-default); border-radius: var(--fw-radius-md); background: var(--fw-surface)"))
 }}
+
+// nodeEditorPanStep is how far one press of a pan button moves the canvas, in pixels.
+func nodeEditorPanStep() int { return int(ds.Pixels("--fw-touch-target")) }
 
 // NodeEditor renders a graph as a structured, keyboard and touch operable
 // editor. Connections are selected from port buttons and can be removed in
@@ -222,10 +225,10 @@ func (e *nodeEditor) render(ctx context.Context, id string) h.Node {
 			h.Text(func(t *rx.Track) string { return strconv.Itoa(e.zoom.Get(t)) + "%" }),
 			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("zoomIn"), Variant: kit.Secondary, OnClick: func() { e.changeZoom(10) }}),
 			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("fit"), Variant: kit.Secondary, OnClick: func() { ref.Fit() }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panLeft"), Variant: kit.Secondary, OnClick: func() { ref.Pan(-int(ds.Pixels("--fw-space-xl")), 0) }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panRight"), Variant: kit.Secondary, OnClick: func() { ref.Pan(int(ds.Pixels("--fw-space-xl")), 0) }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panUp"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, -int(ds.Pixels("--fw-space-xl"))) }}),
-			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panDown"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, int(ds.Pixels("--fw-space-xl"))) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panLeft"), Variant: kit.Secondary, OnClick: func() { ref.Pan(-nodeEditorPanStep(), 0) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panRight"), Variant: kit.Secondary, OnClick: func() { ref.Pan(nodeEditorPanStep(), 0) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panUp"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, -nodeEditorPanStep()) }}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: o.Disabled}, Label: nodeEditorText("panDown"), Variant: kit.Secondary, OnClick: func() { ref.Pan(0, nodeEditorPanStep()) }}),
 			e.editOnly(ctx, func(ctx context.Context) h.Node {
 				return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Disabled: func(t *rx.Track) bool { return o.IsDisabled(t) || len(e.undo.Get(t)) == 0 }}, Label: nodeEditorText("undo"), Variant: kit.Secondary, OnClick: func() { ref.Undo() }})
 			})),
@@ -274,9 +277,15 @@ func (e *nodeEditor) render(ctx context.Context, id string) h.Node {
 			if n.Details != nil {
 				return n.Details(ctx)
 			}
-			return h.P(nodeEditorText("help").Node(ctx))
+			return e.editOnly(ctx, func(ctx context.Context) h.Node { return h.P(nodeEditorText("help").Node(ctx)) })
 		}),
-		h.P(h.Attr("role", "status"), h.Attr("aria-live", "polite"), h.Text(func(t *rx.Track) string { return nodeEditorText(e.status.Get(t)).Getter(ctx)(t) }))))
+		h.P(h.Attr("role", "status"), h.Attr("aria-live", "polite"), h.Text(func(t *rx.Track) string {
+			// Every status is about editing.
+			if e.readOnly(t) {
+				return ""
+			}
+			return nodeEditorText(e.status.Get(t)).Getter(ctx)(t)
+		}))))
 	return o.Themed(h.Div(root...), true)
 }
 
@@ -385,24 +394,14 @@ func (r *NodeEditorRef) Zoom(delta int) bool {
 	return true
 }
 
-// Fit moves the graph's minimum node coordinates to the canvas origin and
-// returns to 100% zoom (clamped by MinZoom and MaxZoom).
+// Fit takes panning back to the start of the graph and returns to 100% zoom (clamped by MinZoom and MaxZoom).
 func (r *NodeEditorRef) Fit() bool {
 	if r == nil || r.editor == nil {
 		return false
 	}
 	e := r.editor
-	minX, minY := 0, 0
-	if len(e.nodes.Peek()) > 0 {
-		minX, minY = e.nodes.Peek()[0].X, e.nodes.Peek()[0].Y
-		for _, node := range e.nodes.Peek()[1:] {
-			minX = min(minX, node.X)
-			minY = min(minY, node.Y)
-		}
-	}
-	step := int(ds.Pixels("--fw-space-xl"))
-	e.panX.Set(-minX * step)
-	e.panY.Set(-minY * step)
+	e.panX.Set(0)
+	e.panY.Set(0)
 	e.zoom.Set(max(e.MinZoom, min(e.MaxZoom, 100)))
 	return true
 }
@@ -519,9 +518,10 @@ func (r *NodeEditorRef) Snapshot() EditorSnapshot {
 	return EditorSnapshot{Nodes: r.Nodes(), Edges: r.Edges()}
 }
 
-// Restore replaces the graph from a snapshot and clears undo history.
+// Restore replaces the graph from a snapshot and clears undo history. It is how
+// the host loads a graph, so it works while ReadOnly is on.
 func (r *NodeEditorRef) Restore(snapshot EditorSnapshot) {
-	if r == nil || r.editor == nil || r.editor.locked() {
+	if r == nil || r.editor == nil {
 		return
 	}
 	nodes := normalizeEditorNodes(snapshot.Nodes)
