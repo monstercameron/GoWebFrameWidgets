@@ -7,6 +7,14 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
+See the [migration guide](docs/migrations/v0.18.0.md) before you upgrade.
+
+### Breaking
+
+- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+
 ### Added
 
 - `ConversationOpts.Layout`: with `ConversationPage` the page scrolls instead of a box. The conversation fills the window, a one-line composer that grows with its text sticks to the bottom edge above the safe area, a `BottomBar` and the on-screen keyboard, and following new messages and "Go to latest message" move the page. In a scrolling pane it fills and follows that pane. In an `AppShell`, set `MainPadding` to `PaddingNone` so that nothing is left under the composer. ([#222](https://github.com/monstercameron/GoWebFrameWidgets/issues/222))
@@ -61,9 +69,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 - The nodes of a `NodeEditor` no longer overlap in a narrow window or beyond the fourth column: a column is at least `--fw-size-editor-node` wide and the graph scrolls inside its box. The lists of nodes and connections no longer keep the browser's indent. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `NodeEditor` can connect from a node that has an input and an output with the same ID. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
-- `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
-- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 - `ExpressionEditor` replaces the whole word at the caret with the chosen variable, also a word without a `$`: `inc` became `inc${income}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - Calendar names a day with one event "1 event" instead of "1 events", and uses the plural forms of Spanish and Arabic. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - A computed label (`kit.Fn`) in CalendarDayMeta keeps the accessible name of its day up to date instead of being read once. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))
