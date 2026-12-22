@@ -422,10 +422,9 @@ would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`
 `focus({preventScroll: true})`. `widgets/sectionnav_wasm.go` (`followSection`)
 does the same for a section, after it sets the fragment with `location.hash`.
 `widgets/conversation_scroll_wasm.go` (`passFocus`) moves the focus of a button that
-leaves a `Conversation` without moving the page. All call the element through
-`ElRef.JS()` and `syscall/js`. The scroller that
+leaves a `Conversation` without moving the page.
 `AccordionRef.Reveal` uses `scrollToMark` too.
-Both call the element through `ElRef.JS()` and `syscall/js`. The scroller that
+All call the element through `ElRef.JS()` and `syscall/js`. The scroller that
 an index or button names by ID is found with `document.getElementById` in
 `widgets/scroller_wasm.go` (`scrollerRoot`), because the framework has no lookup
 of an element by ID. `widgets/lostfocus_wasm.go` (`focusInPlace`) focuses without
