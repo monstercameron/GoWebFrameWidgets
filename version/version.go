@@ -2,4 +2,4 @@
 package version
 
 // Current is the widget framework's semantic version.
-const Current = "0.18.0"
+const Current = "0.19.0"

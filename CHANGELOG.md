@@ -7,6 +7,55 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
+See the [migration guide](docs/migrations/v0.19.0.md). No exported name was removed.
+
+### Added
+
+- `FormOpts.Actions` adds buttons before Cancel, Reset and Submit. They never submit the form, and are off while it is busy. Give each a `Variant`, because the zero value looks like Submit. ([#238](https://github.com/monstercameron/GoWebFrameWidgets/issues/238))
+- `FormOpts.StickyActions` keeps the buttons of a `Form` at the lower edge while the fields scroll: above the safe area and a `BottomBar` on a page, and at the lower edge of a drawer or pane that scrolls. A field that takes the focus is not hidden behind them. On a landscape phone they stay at the end of the form. ([#238](https://github.com/monstercameron/GoWebFrameWidgets/issues/238))
+- `FormOpts.BeforeActions` draws content between the last field and the buttons, such as a live summary. ([#238](https://github.com/monstercameron/GoWebFrameWidgets/issues/238))
+- `FormOpts.HideSubmit` leaves the submit button out, for a form that an `Action` with `Form` set submits from the footer of a dialog or drawer. ([#238](https://github.com/monstercameron/GoWebFrameWidgets/issues/238))
+- `widgets.Fields` draws the fields of a typed record as `Form` does, without a `<form>` and its buttons: for the lines of a `Repeater` inside a `Form`, or a calculator whose result follows the record. `Hidden`, `Disabled`, `Validate`, `Render`, folds and columns work as in a `Form`, `Checked` shows what is wrong once it is true, and a field found wrong opens its fold. Every `Fields` has IDs of its own. ([#239](https://github.com/monstercameron/GoWebFrameWidgets/issues/239))
+- `GridItem.FullBelow` gives an item a whole row until the grid has all its `Columns`, and its usual `Span` from then on, so a narrow column beside a wide one no longer leaves half of its row empty at tablet width. It does nothing with `Columns: 0`, which has no full number of columns, and a development build says so. ([#241](https://github.com/monstercameron/GoWebFrameWidgets/issues/241))
+- kit.LinkOpts.Standalone: for a link on its own line or in a row of controls. Under a coarse pointer it is at least `--fw-touch-target` tall and wide, and its label still wraps with the new-tab arrow after the last word. With a mouse it looks the same. ([#244](https://github.com/monstercameron/GoWebFrameWidgets/issues/244))
+- `kit.MultiSelectOpts.NoBatch` leaves out the **Select visible** and **Clear all** buttons, for a short list. ([#248](https://github.com/monstercameron/GoWebFrameWidgets/issues/248))
+
+### Changed
+
+- `RadioGroup` has the role `radiogroup` instead of `group`, so tests and styles that look it up by the role `group` need a change. `aria-invalid` is on the group only and no longer on each radio, whose role does not support it. ([#242](https://github.com/monstercameron/GoWebFrameWidgets/issues/242))
+- `Fieldset` with `Invalid` sets `data-invalid` instead of `aria-invalid`, which the role `group` does not support, and so does the box of a `TagInput`, whose text field keeps `aria-invalid`. ([#242](https://github.com/monstercameron/GoWebFrameWidgets/issues/242))
+- The links of widgets.Footer and the link of widgets.Banner are standalone: with a finger each footer link is at least 44 px tall and wide, and the banner's link sits level with its text. ([#244](https://github.com/monstercameron/GoWebFrameWidgets/issues/244))
+- `Slider`, `RangeSlider` and the opacity slider of a `ColorField` are filled with `--fw-cyan`, the colour of the primary button, instead of the signal colour or the browser's own blue. A vertical `Slider` or `RangeSlider` follows the theme too. ([#246](https://github.com/monstercameron/GoWebFrameWidgets/issues/246))
+- The popup of `MultiSelect` is as wide as its box and starts at the box's edge. It used to take the width of the input behind the chips, about 110 px in a drawer with one chip. ([#248](https://github.com/monstercameron/GoWebFrameWidgets/issues/248))
+- A language switch keeps the input of `Combobox`, `MultiSelect` and a searchable `Select` in the document, with its focus and what is typed in it. ([#250](https://github.com/monstercameron/GoWebFrameWidgets/issues/250))
+
+### Fixed
+
+- `SpecSection` with `HeadingWidthEqual` or `HeadingWidthCompact` becomes one column below the split breakpoint, as with the default heading width. It kept two columns on a phone and could make the page scroll sideways. ([#235](https://github.com/monstercameron/GoWebFrameWidgets/issues/235))
+- A `StatusPipeline` of two stages is one column on a phone, as one of three is. ([#235](https://github.com/monstercameron/GoWebFrameWidgets/issues/235))
+- A `NavRail` with `StickyOffsetZero` or `StickyOffsetWrapped` is as tall as its links where it no longer sticks, on narrow and on short screens, as with the default offset. It scrolled in a box of its own. ([#235](https://github.com/monstercameron/GoWebFrameWidgets/issues/235))
+- `Form` with `OnSubmit`: the page no longer freezes when the form is removed while its task starts, finishes or is reset, such as an edit form that a save replaces with the record. The effects of the form's busy state and errors ran while the form held a lock that its own cleanup needs. ([#236](https://github.com/monstercameron/GoWebFrameWidgets/issues/236))
+- Form: after a failed save the keyboard focus is no longer lost. The first refused field takes it once the save has let go of the fields, and scrolls into view with its label and message, clear of a sticky bar. Without field errors the focus returns to where it was, or to the submit button, and the message above the fields scrolls into view. If the person has moved the focus on while the save ran, it stays there. ([#237](https://github.com/monstercameron/GoWebFrameWidgets/issues/237))
+- Form: a refused radio group takes the focus on its chosen or first option; before, it took none. ([#237](https://github.com/monstercameron/GoWebFrameWidgets/issues/237))
+- The `Dialog`, `Drawer`, `CommandPalette` or `Lightbox` that opens last is on top, whatever was mounted first. A dialog in the body of a drawer that is mounted open, or one placed before the drawer on the page, opened under the drawer and its backdrop. ([#240](https://github.com/monstercameron/GoWebFrameWidgets/issues/240))
+- A `Dialog`, `Drawer` or `CommandPalette` in the body of another surface works when both are open from the start. The outer one made it inert. ([#240](https://github.com/monstercameron/GoWebFrameWidgets/issues/240))
+- The buttons of a toast can be pressed while a dialog or drawer is open. The toast was drawn above it but did not react. ([#240](https://github.com/monstercameron/GoWebFrameWidgets/issues/240))
+- A required `RadioGroup` passes axe's `aria-allowed-attr`, and a screen reader is told that the choice is required. ([#242](https://github.com/monstercameron/GoWebFrameWidgets/issues/242))
+- A required `CheckboxGroup` or `Fieldset` with an `AriaLabel` is described as required; the label replaced the legend, which was the only place that said so. ([#242](https://github.com/monstercameron/GoWebFrameWidgets/issues/242))
+- A kit.Link outside running text can now offer the touch target. Its minimum height had no effect, because the link is inline. ([#244](https://github.com/monstercameron/GoWebFrameWidgets/issues/244))
+- `Slider` no longer keeps up to 80 pixels of room for marks above and below its track. Without marks the track follows the label directly; with marks there is room for their text only, on the side where they stand, wrapped labels included. On a finger-operated screen the horizontal track is a full touch target. ([#245](https://github.com/monstercameron/GoWebFrameWidgets/issues/245))
+- The marks of a horizontal `RangeSlider` stand above its bar instead of on top of it and the first thumb, the marks of a vertical `Slider` line up with their values, and the marks of a horizontal scale are centred on their values in right-to-left languages, where the last one could fall off a narrow screen. ([#245](https://github.com/monstercameron/GoWebFrameWidgets/issues/245))
+- `RadioGroup` and `CheckboxGroup` with `RadioInline` also report in development a computed option `Description` that is empty at first and gets its text later. It was left out without a warning. ([#247](https://github.com/monstercameron/GoWebFrameWidgets/issues/247))
+- `MultiSelect` puts **Select visible** and **Clear all** below the box when its container is too narrow for both, whatever the width of the window. The box keeps the full width of the container, and a chip breaks inside a word only when that word is wider than the box. ([#248](https://github.com/monstercameron/GoWebFrameWidgets/issues/248))
+- The popup of `MultiSelect` moves with the box when a new chip makes it taller, instead of covering it. ([#248](https://github.com/monstercameron/GoWebFrameWidgets/issues/248))
+- The lines of a `Switch` label that wraps start at one edge, as those of `Checkbox` do. They were centred. ([#249](https://github.com/monstercameron/GoWebFrameWidgets/issues/249))
+- `Combobox`, `MultiSelect` and a searchable `Select` with `OptionsFn` keep the focus while someone types and the options change. The input stays in the document with its caret, selection and input method composition, and only the rows of the open list are drawn again. Every new list of options used to replace the whole control, so a person who typed "Groceries" got "G". ([#250](https://github.com/monstercameron/GoWebFrameWidgets/issues/250))
+- `Combobox` with `AllowCustom` does not store the old label of the chosen option as custom text when that option gets a new label while the field has the focus. ([#250](https://github.com/monstercameron/GoWebFrameWidgets/issues/250))
+- Text typed into a server-rendered `Combobox`, `MultiSelect` or searchable `Select` before the client starts is not wiped by new options. ([#250](https://github.com/monstercameron/GoWebFrameWidgets/issues/250))
+- `Select` no longer warns in development that `OptionsFn` does not work with `Searchable`. It does. ([#250](https://github.com/monstercameron/GoWebFrameWidgets/issues/250))
+
 ## [0.18.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.18.0.md) before you upgrade.
