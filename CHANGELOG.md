@@ -21,6 +21,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `MatrixRow.Total` marks a row that adds up the rows above it: sorting leaves it in place, and it is drawn like a table footer. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `MatrixTableOpts.Summary` adds one more column after the periods, for a sum. It sorts and takes the keyboard as a period does, and is the last step on phones. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `MatrixTableOpts.SortByValue` sorts by `MatrixCell.Sort`, an `int64` such as an amount in cents, instead of the texts, and `Unsorted` draws plain headings and keeps the rows in their order. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `NavRailOpts.GroupsFn` takes the groups as a getter, for destinations that depend on data. Groups and items are kept by ID (`NavGroup.ID` is new), so the focus and the rail's scroll position survive adding, renaming, reordering and removing other items, and a changed label, address, icon or badge shows at once. When the focused item goes away, the focus goes to the next one, or the one before. A group without items is not drawn. ([#226](https://github.com/monstercameron/GoWebFrameWidgets/issues/226))
 
 ### Changed
 

@@ -298,7 +298,8 @@ var siteRef = map[string][]refRow{
 	},
 	"navrail": {
 		{"Label", "kit.Text", `"Side navigation"`, "Names the landmark.", ""},
-		{"Groups", "[]widgets.NavGroup", "none", "Label and Items; an item has ID, Label, Icon, Leading (a drawn icon in place of Icon), Href (a path in this app or a full URL), Badge, Disabled, OnClick.", ""},
+		{"Groups", "[]widgets.NavGroup", "none", "ID (used with GroupsFn), Label and Items; an item has ID, Label, Icon, Leading (a drawn icon in place of Icon), Href (a path in this app or a full URL), Badge, Disabled, OnClick.", ""},
+		{"GroupsFn", "rx.Getter[[]widgets.NavGroup]", "nil", "The groups as a getter, instead of Groups, for destinations that depend on data. Groups and items are kept by ID, so the focus and the scroll position of the rail survive a change to other items; when the focused item goes away, the focus goes to the next one, or the one before. A group without items is not drawn.", "groupsFn"},
 		{"Value", "*rx.Signal[string]", "nil (kept inside)", "The current item's ID.", ""},
 		{"Collapsible", "bool", "false", "Adds a button that narrows the rail to its icons.", ""},
 		{"Collapsed", "*rx.Signal[bool]", "nil (kept inside)", "Narrow while true.", ""},
