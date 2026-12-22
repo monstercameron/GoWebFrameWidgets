@@ -52,6 +52,8 @@ try {
   const held = page.locator("#held-state")
   const live = page.locator("#live-state")
   const axeCheck = async () => {
+    // A button that was just pressed fades to its colours; axe reads them at rest.
+    await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== "running"))
     const found = await page.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.map(v => v.id + ": " + v.nodes.map(n => n.html).join(" ")))
     assert.deepEqual(found, [], "axe violations")
   }
