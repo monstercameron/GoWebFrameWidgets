@@ -71,6 +71,9 @@ func TestProblems(t *testing.T) {
 		{"slider reversed", SliderOpts{Label: label, Value: number(1), Min: 10, Max: 5}.problems(), []string{"greater than Min"}},
 		{"slider outside", SliderOpts{Label: label, Value: number(101)}.problems(), []string{"above the maximum 100"}},
 
+		{"currency mode ok", CurrencyFieldOpts{InputMode: "numeric"}.problems(), nil},
+		{"currency mode case", CurrencyFieldOpts{InputMode: "TEXT"}.problems(), nil},
+		{"currency mode bad", CurrencyFieldOpts{InputMode: "number"}.problems(), []string{`InputMode "number"`}},
 		{"color ok", ColorFieldOpts{Label: label, Value: rx.New("#D2291c"), Presets: []string{"#000000"}}.problems(), nil},
 		{"color bad", ColorFieldOpts{Label: label, Value: rx.New("red"), Presets: []string{"#fff"}}.problems(), []string{`Value "red"`, "Presets[0]"}},
 		{"file capture", FileFieldOpts{Label: label, Capture: "front"}.problems(), []string{`Capture "front"`}},

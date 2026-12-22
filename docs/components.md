@@ -613,6 +613,13 @@ func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node 
   numbers or to retain trailing zeros. It takes precedence over `Value`.
   `OnInput` receives edits, including clearing. `OnChange` reports valid commits.
 - Set `AppShellOpts.Embedded` inside an existing page to avoid a second main landmark.
+- `CurrencyFieldOpts.Evaluate` reads a sum such as `12+8.50`. It runs only on
+  text that is not a plain amount. While it answers, the field is not invalid
+  and a preview under it shows the answer; Enter or blur replaces the text
+  with it. The package has no expression evaluator, so the application supplies
+  one: `Evaluate` returns the minor units and `ok` false for text it cannot
+  read. An unfinished sum is an error only after Enter or blur. `InputMode` defaults to `text` when `Evaluate` is set, because the
+  decimal keypad has no `+` or `-`.
 
 ## Video and embeds
 

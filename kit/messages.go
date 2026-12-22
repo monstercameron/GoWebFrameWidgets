@@ -22,8 +22,8 @@ func Catalog(locale string) map[string]string {
 // merges it instead of Catalog links no other locale's table.
 func CatalogEN() map[string]string {
 	base := map[string]string{
-		"kit.currency.invalid": "Enter a valid amount.",
-		"kit.required":         "required", "kit.clear": "Clear", "kit.increase": "Increase", "kit.decrease": "Decrease",
+		"kit.currency.invalid": "Enter a valid amount.", "kit.currency.preview": "= {amount}",
+		"kit.required": "required", "kit.clear": "Clear", "kit.increase": "Increase", "kit.decrease": "Decrease",
 		"kit.show": "Show", "kit.hide": "Hide", "kit.choosefile": "Choose file", "kit.nofile": "No file chosen",
 		"kit.tabindents": "Tab inserts a tab character and Shift+Tab removes one. To leave the field from the keyboard, press Escape, then Tab.",
 		"kit.presets":    "Preset colours", "kit.count": "{count} / {max}",
@@ -51,8 +51,8 @@ func CatalogEN() map[string]string {
 
 func catalogES() map[string]string {
 	base := map[string]string{
-		"kit.currency.invalid": "Escribe un importe válido.",
-		"kit.required":         "obligatorio", "kit.clear": "Borrar", "kit.increase": "Aumentar", "kit.decrease": "Disminuir",
+		"kit.currency.invalid": "Escribe un importe válido.", "kit.currency.preview": "= {amount}",
+		"kit.required": "obligatorio", "kit.clear": "Borrar", "kit.increase": "Aumentar", "kit.decrease": "Disminuir",
 		"kit.show": "Mostrar", "kit.hide": "Ocultar", "kit.choosefile": "Elegir archivo", "kit.nofile": "Ningún archivo elegido",
 		"kit.tabindents": "Tab inserta un carácter de tabulación y Mayús+Tab lo quita. Para salir del campo con el teclado, pulsa Escape y luego Tab.",
 		"kit.presets":    "Colores predefinidos", "kit.count": "{count} / {max}",
@@ -80,8 +80,8 @@ func catalogES() map[string]string {
 
 func catalogAR() map[string]string {
 	base := map[string]string{
-		"kit.currency.invalid": "أدخل مبلغًا صحيحًا.",
-		"kit.required":         "مطلوب", "kit.clear": "مسح", "kit.increase": "زيادة", "kit.decrease": "إنقاص",
+		"kit.currency.invalid": "أدخل مبلغًا صحيحًا.", "kit.currency.preview": "= {amount}",
+		"kit.required": "مطلوب", "kit.clear": "مسح", "kit.increase": "زيادة", "kit.decrease": "إنقاص",
 		"kit.show": "إظهار", "kit.hide": "إخفاء", "kit.choosefile": "اختيار ملف", "kit.nofile": "لم يتم اختيار ملف",
 		"kit.tabindents": "يُدخل مفتاح Tab محرف الجدولة، ويحذفه Shift+Tab. للخروج من الحقل بلوحة المفاتيح، اضغط Escape ثم Tab.",
 		"kit.presets":    "ألوان جاهزة", "kit.count": "{count} من {max}",

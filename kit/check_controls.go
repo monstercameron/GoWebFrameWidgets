@@ -683,3 +683,7 @@ func (o ImageOpts) problems() []string {
 	p = append(p, unknown("Position", o.Position, "", ImagePositionCenter, ImagePositionTop)...)
 	return p
 }
+
+func (o CurrencyFieldOpts) problems() []string {
+	return unknown("InputMode", strings.ToLower(o.InputMode), "", "none", "text", "decimal", "numeric", "tel", "search", "email", "url")
+}
