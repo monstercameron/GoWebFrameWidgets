@@ -64,20 +64,27 @@ type ConversationMessage struct {
 // ConversationOpts configures a streaming transcript and composer.
 type ConversationOpts struct {
 	kit.Common
-	Label              kit.Text
-	Messages           rx.Getter[[]ConversationMessage]
-	Draft              *rx.Signal[string]
-	Attachments        rx.Getter[[]ConversationAttachment]
-	Following          *rx.Signal[bool] // nil follows new output until the reader moves away
-	Busy               rx.Getter[bool]
-	Error              kit.Text
-	Placeholder        kit.Text
-	SendLabel          kit.Text
-	CancelLabel        kit.Text
-	RetryLabel         kit.Text
-	LatestLabel        kit.Text
-	OnSend             func(text string, attachments []ConversationAttachment)
-	OnCancel           func()
+	Label       kit.Text
+	Messages    rx.Getter[[]ConversationMessage]
+	Draft       *rx.Signal[string]
+	Attachments rx.Getter[[]ConversationAttachment]
+	Following   *rx.Signal[bool] // nil follows new output until the reader moves away
+	Busy        rx.Getter[bool]
+	Error       kit.Text
+	Placeholder kit.Text
+	SendLabel   kit.Text
+	CancelLabel kit.Text
+	RetryLabel  kit.Text
+	LatestLabel kit.Text
+	// EnterSends decides what Enter does in the draft; Shift+Enter always makes a
+	// new line, and Ctrl or Command with Enter always sends. Nil sends with a mouse
+	// and makes a new line on a touch screen, whose keyboard has no Shift+Enter.
+	EnterSends rx.Getter[bool]
+	// OnSubmit takes the message and reports whether it was accepted. When it
+	// returns false the draft stays. It is called in place of OnSend.
+	OnSubmit           func(text string, attachments []ConversationAttachment) bool
+	OnSend             func(text string, attachments []ConversationAttachment) // like OnSubmit, for a host that takes every message
+	OnCancel           func()                                                  // the Stop button, shown while Busy, or without Busy while a message streams
 	OnRetry            func(messageID string)
 	OnRemoveAttachment func(id string)
 }
@@ -87,7 +94,8 @@ var conversationStyles = ds.Lazy{Build: func() css.Sheet {
 }}
 
 var conversationTranscript = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-height: var(--fw-size-panel); overflow: auto; overscroll-behavior: contain; overflow-anchor: auto; padding: var(--fw-space-xs)"))
+	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; max-height: var(--fw-size-panel); overflow: auto; overscroll-behavior: contain; overflow-anchor: auto; padding: var(--fw-space-xs)"),
+		ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")))
 }}
 
 var conversationMessage = ds.Lazy{Build: func() css.Sheet {
@@ -100,13 +108,12 @@ var conversationCopy = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0"))
 }}
 
-var conversationComposer = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-xs); min-width: 0"))
-}}
-
 // Conversation renders keyed messages, a draft composer and turn controls. The host owns
 // streaming, persistence, attachment bytes and rich-content sanitization.
 func Conversation(ctx context.Context, o ConversationOpts) h.Node {
+	if ds.Dev {
+		warn("Conversation", o.Common, o.problems())
+	}
 	if o.Draft == nil {
 		o.Draft = rx.New("")
 	}
@@ -160,43 +167,10 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		label = o.AriaLabel
 	}
-	attrs := append([]h.Item(nil), o.Attrs...)
-	attrs = append(attrs, h.OnKeyDown(func(e h.Event) {
-		if !conversationShouldSend(e.Key(), e.ShiftKey(), e.IsComposing()) {
-			return
-		}
-		e.PreventDefault()
-		conversationSend(o)
-	}))
-	composer := []h.Item{conversationComposer.Sheet()}
-	composer = append(composer, kit.TextField(ctx, kit.TextFieldOpts{
-		Common: kit.Common{ID: o.ID, Size: o.Size, Disabled: o.Disabled, Mode: o.Mode, Description: o.Description, Attrs: attrs},
-		Label:  label, Value: o.Draft, Multiline: true, Rows: 3,
-		Placeholder: conversationText(ctx, o.Placeholder, "wg.conversation.placeholder"),
-	}))
-	composer = append(composer, h.ForSlice(func(t *rx.Track) []ConversationAttachment {
-		if o.Attachments == nil {
-			return nil
-		}
-		return o.Attachments(t)
-	}, func(a ConversationAttachment) string { return a.ID }, nil, func(rowCtx context.Context, item rx.Read[ConversationAttachment], _ rx.Read[int]) h.Node {
-		a := item.Get(rx.Untracked())
-		return conversationAttachment(rowCtx, a, o.OnRemoveAttachment)
-	}))
-	if !o.Error.Zero() {
-		composer = append(composer, h.P(ds.Status, h.Role("alert"), o.Error.Node(ctx)))
-	}
-	buttons := []h.Item{}
-	if o.OnCancel != nil {
-		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled}, Label: conversationText(ctx, o.CancelLabel, "wg.conversation.cancel"), Variant: kit.Secondary, OnClick: o.OnCancel}))
-	}
-	buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{feedback.Change(o.Common, o.Busy, "scale")}}, Busy: o.Busy, Label: conversationText(ctx, o.SendLabel, "wg.conversation.send"), OnClick: func() { conversationSend(o) }}))
-	composer = append(composer, h.Div(append([]h.Item{ds.RowWrap}, buttons...)...))
-
-	latest := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Attrs: []h.Item{h.BindBoolAttr("hidden", following.Get), feedback.Enter(o.Common, func(t *rx.Track) bool { return !following.Get(t) }, "rise")}},
+	latest := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Attrs: []h.Item{conversationWhen.Sheet(), h.BindBoolAttr("hidden", following.Get), feedback.Enter(o.Common, func(t *rx.Track) bool { return !following.Get(t) }, "rise")}},
 		Label: conversationText(ctx, o.LatestLabel, "wg.conversation.latest"), Variant: kit.Secondary,
 		OnClick: func() { following.Set(true) }})
-	transcript := h.Div(conversationTranscript.Sheet(), h.Ref(transcriptRef), h.Role("log"), h.Aria("label", label.Resolve(ctx)),
+	transcript := h.Div(conversationTranscript.Sheet(), h.Ref(transcriptRef), h.Role("log"), h.TabIndex(0), h.Aria("label", label.Resolve(ctx)),
 		h.OnScroll(func(e h.Event) {
 			following.Set(transcriptAtEnd(transcriptRef, e.ScrollTop()))
 		}),
@@ -233,27 +207,7 @@ func Conversation(ctx context.Context, o ConversationOpts) h.Node {
 	)
 	announcementNode := h.Div(ds.SrOnly, h.Role("status"), h.Aria("live", "polite"), h.Text(announcement.Get))
 	return o.Themed(h.Div(append(o.MotionItems(), conversationStyles.Sheet(), transcript, latest, announcementNode,
-		h.Form(h.OnSubmit(func(e h.Event) { e.PreventDefault() }), h.Div(composer...)))...), true)
-}
-
-func conversationSend(o ConversationOpts) {
-	value := o.Draft.Peek()
-	if value == "" || o.OnSend == nil || o.Busy != nil && o.Busy(rx.Untracked()) {
-		return
-	}
-	o.OnSend(value, conversationAttachments(o.Attachments))
-	o.Draft.Set("")
-}
-
-func conversationShouldSend(key string, shift, composing bool) bool {
-	return key == "Enter" && !shift && !composing
-}
-
-func conversationAttachments(getter rx.Getter[[]ConversationAttachment]) []ConversationAttachment {
-	if getter == nil {
-		return nil
-	}
-	return getter(rx.Untracked())
+		conversationForm(ctx, o, label, transcriptRef))...), true)
 }
 
 func conversationAttachment(ctx context.Context, attachment ConversationAttachment, remove func(string)) h.Node {

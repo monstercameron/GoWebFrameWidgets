@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -17,15 +18,17 @@ var conversationRef = []refRow{
 	{"Draft", "*rx.Signal[string]", "kept inside", "Reactive draft shared with the host.", ""},
 	{"Attachments", "rx.Getter[[]widgets.ConversationAttachment]", "nil", "Reactive attachment metadata. The host owns file bytes and upload behavior.", ""},
 	{"Following", "*rx.Signal[bool]", "follows latest", "Whether streamed output should move the transcript to its latest message.", "following"},
-	{"Busy", "rx.Getter[bool]", "nil", "Host-reported request state.", ""},
+	{"Busy", "rx.Getter[bool]", "nil", "Host-reported request state. While it is true, Send waits and Stop is shown.", "busy"},
 	{"Error", "kit.Text", "none", "Composer error shown in an alert region.", "error"},
 	{"Placeholder", "kit.Text", "Write a message", "Composer placeholder.", ""},
 	{"SendLabel", "kit.Text", "Send message", "Accessible send action label.", ""},
 	{"CancelLabel", "kit.Text", "Stop response", "Accessible cancel action label.", ""},
 	{"RetryLabel", "kit.Text", "Retry response", "Accessible failed-turn retry label.", ""},
 	{"LatestLabel", "kit.Text", "Go to latest message", "Action that resumes following streamed output.", ""},
-	{"OnSend", "func(string, []widgets.ConversationAttachment)", "nil", "Receives draft text and current attachment metadata after send or Enter.", "onSend"},
-	{"OnCancel", "func()", "nil", "Stops the active host request.", "onCancel"},
+	{"EnterSends", "rx.Getter[bool]", "true with a mouse, false on touch", "What Enter does in the draft. Shift+Enter always makes a new line; Ctrl or Command with Enter always sends.", "enterSends"},
+	{"OnSubmit", "func(string, []widgets.ConversationAttachment) bool", "nil", "Receives the draft and attachments. Return false to refuse them: the draft stays. Called in place of OnSend. A blank draft is never sent.", "onSubmit"},
+	{"OnSend", "func(string, []widgets.ConversationAttachment)", "nil", "Like OnSubmit, for a host that takes every message: the draft is emptied after it.", "onSend"},
+	{"OnCancel", "func()", "nil", "Stops the active host request. Stop is shown while Busy, or without Busy while a message streams.", "onCancel"},
 	{"OnRetry", "func(string)", "nil", "Retries a failed message by ID.", "onRetry"},
 	{"OnRemoveAttachment", "func(string)", "nil", "Requests removal of an attachment by ID.", ""},
 }
@@ -36,8 +39,11 @@ func conversationLab() *lab {
 		textParam("content", "Streaming content", "The reader can keep their place while this answer streams.", true).in("content"),
 		flagParam("streaming", "Streaming", true, true).in("states"),
 		flagParam("following", "Following", true, false).in("states"),
+		flagParam("busy", "Busy", false, true).in("states"),
 		textParam("error", "Error", "", false).in("states"),
+		choiceParam("enterSends", "EnterSends", "", true, "", "true", "false").in("behaviour"),
 		callback("onSend", "OnSend").in("events"),
+		flagParam("onSubmit", "OnSubmit", false, true).in("events"),
 		callback("onCancel", "OnCancel").in("events"),
 		callback("onRetry", "OnRetry").in("events"),
 	}
@@ -50,6 +56,19 @@ func conversationLab() *lab {
 			msgs := rx.NewEqual([]widgets.ConversationMessage{{ID: "assistant-1", Role: widgets.ConversationAssistant, Content: l.s("content"), Status: status}}, nil)
 			following := rx.New(l.b("following"))
 			o := widgets.ConversationOpts{Common: demo(l), Label: kit.Lit(l.s("label")), Messages: msgs.Get, Following: following, Error: kit.Lit(l.s("error"))}
+			if l.b("busy") {
+				o.Busy = rx.Const(true)
+			}
+			if v := l.s("enterSends"); v != "" {
+				o.EnterSends = rx.Const(v == "true")
+			}
+			if l.b("onSubmit") {
+				o.OnSubmit = func(text string, _ []widgets.ConversationAttachment) bool {
+					ok := !strings.HasSuffix(strings.TrimSpace(text), "?")
+					l.logf("OnSubmit: " + text + " (accepted: " + strconv.FormatBool(ok) + ")")
+					return ok
+				}
+			}
 			if l.b("onSend") {
 				o.OnSend = func(text string, _ []widgets.ConversationAttachment) { l.logf("OnSend: " + text) }
 			}
@@ -71,6 +90,15 @@ func conversationLab() *lab {
 			g.add("Label", "kit.Lit("+strconv.Quote(g.val("label"))+")")
 			g.add("Following", "rx.New("+strconv.FormatBool(g.has("following"))+")")
 			g.str("error", "Error")
+			if g.has("busy") {
+				g.add("Busy", "rx.Const(true)")
+			}
+			if v := g.val("enterSends"); v != "" {
+				g.add("EnterSends", "rx.Const("+v+")")
+			}
+			if g.has("onSubmit") {
+				g.add("OnSubmit", "func(text string, attachments []widgets.ConversationAttachment) bool { return !strings.HasSuffix(strings.TrimSpace(text), \"?\") } // false refuses a question and keeps the draft")
+			}
 			g.on("OnSend", "func(text string, attachments []widgets.ConversationAttachment) { /* submit to the host */ }")
 			g.on("OnCancel", "func() { /* cancel the host request */ }")
 			g.on("OnRetry", "func(id string) { /* retry this message */ }")

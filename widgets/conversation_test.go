@@ -10,6 +10,9 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
+	"github.com/monstercameron/GoWebFrameWerks/web/observers"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -110,11 +113,11 @@ func TestConversationFailedMessageOffersRetry(t *testing.T) {
 }
 
 func TestConversationEnterSendsAndCancelIsHostOwned(t *testing.T) {
-	draft := rx.New("Check this")
+	draft, busy := rx.New("Check this"), rx.New(false)
 	var sent string
 	cancelled := false
 	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
-		return Conversation(ctx, ConversationOpts{Label: kit.Lit("Thread"), Draft: draft,
+		return Conversation(ctx, ConversationOpts{Label: kit.Lit("Thread"), Draft: draft, Busy: busy.Get,
 			OnSend:   func(text string, _ []ConversationAttachment) { sent = text },
 			OnCancel: func() { cancelled = true },
 		})
@@ -123,6 +126,7 @@ func TestConversationEnterSendsAndCancelIsHostOwned(t *testing.T) {
 	if sent != "Check this" || draft.Peek() != "" {
 		t.Errorf("got sent %q and draft %q, want sent draft and cleared composer", sent, draft.Peek())
 	}
+	busy.Set(true)
 	for _, button := range dom.QueryAll("button") {
 		if strings.Contains(button.Text(), "Stop response") {
 			button.Click()
@@ -134,24 +138,140 @@ func TestConversationEnterSendsAndCancelIsHostOwned(t *testing.T) {
 	}
 }
 
-func TestConversationEnterHonoursIMEAndShift(t *testing.T) {
+func TestConversationShouldSend(t *testing.T) {
 	tests := []struct {
-		name      string
-		key       string
-		shift     bool
-		composing bool
-		want      bool
+		name                      string
+		key                       string
+		shift, command, composing bool
+		enterSends                bool
+		want                      bool
 	}{
-		{name: "enter sends", key: "Enter", want: true},
-		{name: "shift enter keeps a newline", key: "Enter", shift: true},
-		{name: "IME enter commits composition", key: "Enter", composing: true},
-		{name: "other key does not send", key: "a"},
+		{name: "enter sends", key: "Enter", enterSends: true, want: true},
+		{name: "shift enter keeps a newline", key: "Enter", shift: true, enterSends: true},
+		{name: "IME enter commits composition", key: "Enter", composing: true, enterSends: true},
+		{name: "other key does not send", key: "a", enterSends: true},
+		{name: "enter makes a newline when it does not send", key: "Enter"},
+		{name: "command enter sends all the same", key: "Enter", command: true, want: true},
+		{name: "command enter that commits a composition does not", key: "Enter", command: true, composing: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := conversationShouldSend(tt.key, tt.shift, tt.composing); got != tt.want {
+			if got := conversationShouldSend(tt.key, tt.shift, tt.command, tt.composing, tt.enterSends); got != tt.want {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestConversationEnterFollowsThePointer(t *testing.T) {
+	tests := []struct {
+		name       string
+		coarse     bool
+		enterSends rx.Getter[bool]
+		wantHint   string
+		wantSent   bool
+	}{
+		{name: "a mouse sends", wantHint: "send", wantSent: true},
+		{name: "a finger makes a new line", coarse: true, wantHint: "enter"},
+		{name: "a finger sends when told to", coarse: true, enterSends: rx.Const(true), wantHint: "send", wantSent: true},
+		{name: "a mouse makes a new line when told to", enterSends: rx.Const(false), wantHint: "enter"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mocks := observers.NewMocks()
+			mocks.SetMediaQuery(ds.Coarse, tt.coarse)
+			sent := false
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+				return Conversation(observers.WithMocks(ctx, mocks), ConversationOpts{Draft: rx.New("Hello"), EnterSends: tt.enterSends,
+					OnSend: func(string, []ConversationAttachment) { sent = true }})
+			})
+			field := dom.QueryAll("textarea")[0]
+			if got, _ := field.Attr("enterkeyhint"); got != tt.wantHint {
+				t.Errorf("got enterkeyhint %q, want %q", got, tt.wantHint)
+			}
+			field.KeyDown("Enter")
+			if sent != tt.wantSent {
+				t.Errorf("got sent=%v after Enter, want %v", sent, tt.wantSent)
+			}
+		})
+	}
+}
+
+func TestConversationStopIsThereOnlyWhileSomethingRuns(t *testing.T) {
+	busy := rx.New(false)
+	messages := rx.NewEqual([]ConversationMessage{{ID: "a", Role: ConversationAssistant, Status: ConversationComplete}}, nil)
+	streaming := func(on bool) {
+		status := ConversationComplete
+		if on {
+			status = ConversationStreaming
+		}
+		messages.Set([]ConversationMessage{{ID: "a", Role: ConversationAssistant, Status: status}})
+	}
+	tests := []struct {
+		name string
+		opts ConversationOpts
+		set  func(bool)
+	}{
+		{name: "Busy", opts: ConversationOpts{Busy: busy.Get, OnCancel: func() {}}, set: busy.Set},
+		{name: "a streaming message without Busy", opts: ConversationOpts{Messages: messages.Get, OnCancel: func() {}}, set: streaming},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node { return Conversation(ctx, tt.opts) })
+			hidden := func() bool {
+				for _, b := range dom.QueryAll("button") {
+					if strings.Contains(b.Text(), "Stop response") {
+						_, is := b.Attr("hidden")
+						return is
+					}
+				}
+				t.Fatal("there is no Stop button")
+				return false
+			}
+			for _, on := range []bool{false, true, false} {
+				tt.set(on)
+				dom.Flush()
+				if got := hidden(); got == on {
+					t.Errorf("got Stop hidden=%v while running=%v, want %v", got, on, !on)
+				}
+			}
+		})
+	}
+}
+
+func TestConversationSubmitDecidesWhatHappensToTheDraft(t *testing.T) {
+	tests := []struct {
+		name, draft, want string
+		accept            bool
+		wantCalls         int
+	}{
+		{name: "accepted", draft: "Hello", accept: true, wantCalls: 1},
+		{name: "refused", draft: "Hello", want: "Hello", wantCalls: 1},
+		{name: "blank", draft: " \n\t ", want: " \n\t ", accept: true},
+		{name: "empty", accept: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			draft, calls, sends := rx.New(tt.draft), 0, 0
+			conversationSend(ConversationOpts{Draft: draft,
+				OnSubmit: func(string, []ConversationAttachment) bool { calls++; return tt.accept },
+				OnSend:   func(string, []ConversationAttachment) { sends++ }})
+			if calls != tt.wantCalls || sends != 0 {
+				t.Errorf("got %d OnSubmit and %d OnSend calls, want %d and 0", calls, sends, tt.wantCalls)
+			}
+			if got := draft.Peek(); got != tt.want {
+				t.Errorf("got draft %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestConversationProblems(t *testing.T) {
+	send, submit := func(string, []ConversationAttachment) {}, func(string, []ConversationAttachment) bool { return true }
+	if got := (ConversationOpts{OnSend: send, OnSubmit: submit}).problems(); len(got) != 1 || !strings.Contains(got[0], "OnSubmit") {
+		t.Errorf("got problems %q, want one about OnSubmit and OnSend", got)
+	}
+	if got := (ConversationOpts{OnSend: send}).problems(); len(got) != 0 {
+		t.Errorf("got problems %q, want none", got)
 	}
 }

@@ -9,11 +9,18 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `ConversationOpts.OnSubmit` takes the message and reports whether it was accepted; when it returns false the draft stays. `OnSend` works as before. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
+- `ConversationOpts.EnterSends` decides what Enter does in the draft, and Ctrl or Command with Enter always sends. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
+
 ### Changed
 
+- `Conversation` shows Stop only while `Busy`, or without `Busy` while a message has the status `ConversationStreaming`, and after Send instead of before it. When it leaves with the focus, the focus goes to the text field, or on a touch screen to the messages. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
+- Enter in a `Conversation` makes a new line on a touch screen, whose keyboard has no Shift+Enter. Set `EnterSends` to `rx.Const(true)` to send with it as before. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Fixed
+
+- `Conversation` no longer sends a draft of only white space, and its scrolling messages take the keyboard focus, so they scroll with the arrow keys in every browser. ([#223](https://github.com/monstercameron/GoWebFrameWidgets/issues/223))
 
 ## [0.17.0] - 2026-12-22
 

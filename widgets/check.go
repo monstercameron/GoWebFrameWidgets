@@ -590,3 +590,11 @@ func (o DashboardFlowOpts) problems() []string {
 	}
 	return append(p, duplicated("tile", ids)...)
 }
+
+func (o ConversationOpts) problems() []string {
+	var p []string
+	if o.OnSubmit != nil && o.OnSend != nil {
+		p = append(p, "OnSubmit and OnSend are both set; only OnSubmit is called")
+	}
+	return p
+}
