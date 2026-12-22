@@ -9,11 +9,19 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `ExpressionEditorOpts.Token` gives the text a chosen variable inserts, such as its bare name; nil keeps `${id}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
+- `ExpressionEditorOpts.MaxSuggestions` caps the variables shown, keeping the best matches, and a note says how many more there are, in English, Spanish and Arabic. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
+- `ExpressionEditorOpts.SuggestEmpty` set to false opens the variables only while a word is typed or with Ctrl+Space; nil shows them from the start, as before. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
+- `ExpressionEditorOpts.IdentifiersFn` takes the variables as a getter, so they can change while the editor is open. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `ExpressionEditor` offers its variables as one listbox in place of a row of buttons, so tests and styles that look for buttons need a change. The field keeps the focus: while a word is typed the arrow keys highlight a match and Enter inserts it, with nothing highlighted Enter is a new line, and Ctrl+Space highlights the first match instead of focusing it. The list is one tab stop, and a variable's description is visible text rather than a tooltip. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 
 ### Fixed
+
+- `ExpressionEditor` replaces the whole word at the caret with the chosen variable, also a word without a `$`: `inc` became `inc${income}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 
 ## [0.17.0] - 2026-12-22
 
