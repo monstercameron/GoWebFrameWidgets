@@ -156,7 +156,7 @@ var exampleArgs = map[string]string{
 	"widget_pagination":       ", page *rx.Signal[int], pagesTotal rx.Getter[int]",
 	"widget_panel":            ", busy flag",
 	"widget_repeater":         ", splits *rx.KeyedList[int, Split], nextID func() int, renderSplit func(context.Context, widgets.RepeaterRow[int, Split]) h.Node, validateSplit func(Split) kit.Text, unallocated number, saveSplits func()",
-	"widget_sortablelist":     ", saveOrder func(int,int)",
+	"widget_sortablelist":     ", order rx.Getter[[]string], saveOrder func(int,int)",
 	"widget_specsection":      ", content body",
 	"widget_splitbutton":      ", copyLink, saveTemplate func()",
 	"widget_stack":            ", item1, item2, item3, item4, item5, item6, item7, item8, item9 body",

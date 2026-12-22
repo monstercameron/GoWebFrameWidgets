@@ -470,3 +470,15 @@ framework has no element that holds the focus to read, so
 focuses it after the commit, only when the focus was lost. Off the browser
 `widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
 traps above it.
+
+## FW-0XX Scroll container and focus during a drag
+
+A drag that is held near the edge of a scrolling container has to scroll it, and
+the framework has no scroll setter, no way to find the nearest scrolling ancestor
+of an element, and no read of `document.activeElement`. `widgets/sortable_wasm.go`
+walks the ancestors with `getComputedStyle`, sets `scrollTop` and repeats on
+`requestAnimationFrame` through `syscall/js`. It reads the focused element there
+too, because a keyed row that moves in the DOM can lose the focus (the page's
+focus falls back to the body), and `SortableList` puts it back on the same control
+only when that has happened. Use `ElRef` scroll and focus queries, and the
+framework's frame loop, once they exist.

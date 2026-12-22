@@ -554,6 +554,20 @@ says where the card went, and the focus goes to the next card (the previous one
 when it was last, the switch when the lane is empty). A `Lane` value that names
 no lane shows the first lane. With `Lane` nil the lanes stack as before, and
 above the breakpoint every lane shows.
+`SortableList` takes the same keys on its handle. Set `MoveButtons` to add a
+**Move up** and a **Move down** button beside each handle, so that a person who
+cannot drag can still reorder (WCAG 2.5.7); `UpLabel` and `DownLabel` replace
+their names, which otherwise name the item in English, Spanish and Arabic. A
+button at an end of the list is `aria-disabled`, and a move that reaches the end
+hands the focus to the row's other button. With `Items` the list is drawn
+again for each new order. Pass `ItemsFn: order.Get` and a unique `Key` to keep
+the rows instead: the focused handle or button and the live region survive a new
+order, also one that is saved in the background and comes back after `OnMove`.
+A grab that is under way follows its item when the order changes, and ends when
+the item is gone. A drag near the top or bottom edge of the nearest scrolling
+container, or of the window, scrolls it by up to a quarter of
+`--fw-size-sortable-edge` in each frame. The controls are at least
+`--fw-touch-target` tall and wide, and wrap below the handle on a 320px screen.
 
 In `ExpressionEditor`, Ctrl+Space focuses a matching identifier and Enter
 completes it. Supply diagnostic ranges as UTF-8 byte offsets. The editor
