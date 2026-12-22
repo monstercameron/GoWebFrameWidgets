@@ -31,7 +31,8 @@ var siteRef = map[string][]refRow{
 		{"Bar", "bool", "false", "The quiet outlined button of a top bar, with a drawn half-disc and the name of the next mode.", "bar"},
 		{"ShowSystem", "bool", "false", "Include a choice that follows the system preference.", "showSystem"},
 		{"SystemLabel", "kit.Text", `"System"`, "Names the automatic preference choice.", "systemLabel"},
-		{"OnChange", "func(string)", "nil", "The visitor chose a mode; empty means the system's.", "onChange"},
+		{"OnChange", "func(string)", "nil", "The visitor chose a mode; empty means the system's. Not called for the stored choice at hydration.", "onChange"},
+		{"OnLoad", "func(string)", "nil", "Called once in the browser after hydration with the stored choice, or empty while following the system. Never on the server.", "onLoad"},
 	},
 	"footer": {
 		{"Label", "kit.Text", `"Title block"`, "Names the block.", ""},

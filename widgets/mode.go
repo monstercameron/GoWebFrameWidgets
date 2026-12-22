@@ -29,7 +29,14 @@ type ModeToggleOpts struct {
 	Bar         bool     // the quiet outlined button of a top bar, with a drawn half-disc for its icon
 	ShowSystem  bool     // include the automatic system preference
 	SystemLabel kit.Text
-	OnChange    func(mode string)
+	// OnChange fires when the visitor chooses a mode, with the new mode, or empty
+	// for the system's. It does not fire for the stored choice read at hydration
+	// (use OnLoad for that), nor when the stored choice changes in another tab.
+	OnChange func(mode string)
+	// OnLoad fires once in the browser after hydration with the stored choice, or
+	// empty while following the system. The server never calls it. Use it to act
+	// on the preference the visitor left, such as mirroring it into a cookie.
+	OnLoad func(mode string)
 }
 
 // ModeToggle is the colour mode switch. It follows the system until the visitor
@@ -65,8 +72,14 @@ func NewModeToggle(ctx context.Context, o ModeToggleOpts) *ModeToggle {
 		}
 		warn("ModeToggle", o.Common, p)
 	}
-	return &ModeToggle{o: o, modes: modes, chosen: storage.LocalSignal(ctx, key, ""),
+	m := &ModeToggle{o: o, modes: modes, chosen: storage.LocalSignal(ctx, key, ""),
 		dark: observers.MatchMedia(ctx, "(prefers-color-scheme: dark)"), more: observers.MatchMedia(ctx, "(prefers-contrast: more)")}
+	if o.OnLoad != nil {
+		// Effect runs after mount and never on the server, and the stored choice
+		// is already read by then, so OnLoad sees the visitor's real preference.
+		rx.Effect(ctx, func(context.Context, *rx.Track) { o.OnLoad(m.chosen.Peek()) })
+	}
+	return m
 }
 
 // Mode is the mode in effect: the visitor's choice, or the system's until they

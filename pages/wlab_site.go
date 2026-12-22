@@ -156,11 +156,14 @@ func modeToggleLab() *lab {
 	}
 	modes := map[string][]string{"all": nil, "light and dark": {"light", "dark"}, "dark and contrast": {"dark", "contrast"}}
 	modeCode := map[string]string{"light and dark": `[]string{"light", "dark"}`, "dark and contrast": `[]string{"dark", "contrast"}`}
-	return widgetLab("input", "modetoggle", "ModeToggle", events(params, "OnChange"),
+	return widgetLab("input", "modetoggle", "ModeToggle", events(params, "OnChange", "OnLoad"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.ModeToggleOpts{Common: demo(l), Modes: modes[l.s("modes")], StorageKey: l.s("storageKey"), Segmented: l.b("segmented"), IconOnly: l.b("iconOnly"), Bar: l.b("bar"), ShowSystem: l.b("showSystem"), SystemLabel: l.text("systemLabel")}
 			if l.b("onChange") {
 				o.OnChange = l.logValue("OnChange")
+			}
+			if l.b("onLoad") {
+				o.OnLoad = l.logValue("OnLoad")
 			}
 			return widgets.NewModeToggle(ctx, o).Node(ctx)
 		},
@@ -176,6 +179,7 @@ func modeToggleLab() *lab {
 				g.add("SystemLabel", "kit.Lit("+strconv.Quote(l.s("systemLabel"))+")")
 			}
 			g.on("OnChange", "func(mode string) { /* the chosen mode, or empty for the system's */ }")
+			g.on("OnLoad", "func(mode string) { /* the stored choice at hydration, or empty */ }")
 			return "mode := " + g.render("widgets.NewModeToggle(ctx, widgets.ModeToggleOpts") + "\n// mode.Preference() reports the explicit choice; empty follows the system. mode.Mode() reports the resolved palette.\nmode.Node(ctx)"
 		})
 }

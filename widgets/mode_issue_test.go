@@ -10,6 +10,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
+	"github.com/monstercameron/GoWebFrameWerks/web/storage"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -78,5 +79,28 @@ func TestModeRootPaintsThePageInTheChosenMode(t *testing.T) {
 		if !strings.Contains(painted.String(), want) {
 			t.Errorf("root lacks %q", want)
 		}
+	}
+}
+
+func TestModeToggleOnLoadReportsStoredChoice(t *testing.T) {
+	for _, tc := range []struct {
+		name, stored string
+	}{{"stored choice", "dark"}, {"following the system", ""}} {
+		t.Run(tc.name, func(t *testing.T) {
+			var loaded []string
+			var changed int
+			testkit.Mount(t, func(ctx context.Context) h.Node {
+				if tc.stored != "" {
+					storage.LocalSignal(ctx, DefaultModeKey, "").Set(tc.stored)
+				}
+				return NewModeToggle(ctx, ModeToggleOpts{OnLoad: func(mode string) { loaded = append(loaded, mode) }, OnChange: func(string) { changed++ }}).Node(ctx)
+			})
+			if len(loaded) != 1 || loaded[0] != tc.stored {
+				t.Errorf("got OnLoad calls %q, want one call with %q", loaded, tc.stored)
+			}
+			if changed != 0 {
+				t.Errorf("got %d OnChange calls at hydration, want none", changed)
+			}
+		})
 	}
 }
