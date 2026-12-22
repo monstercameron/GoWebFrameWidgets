@@ -530,4 +530,9 @@ var controlRef = map[string][]refRow{
 		{"Body", bodyFn, "nil", "The content revealed.", ""},
 		{"OnToggle", "func(bool)", "nil", "Called when the body is shown (true) or hidden (false).", ""},
 	},
+	"relativetime": {
+		{"At", "rx.Getter[time.Time]", "nil", "The moment. Nothing renders while it is nil or zero.", ""},
+		{"NowLabel", "kit.Text", "just now", "Shown for an age under a minute.", ""},
+		{"Wrap", "func(string) string", "nil", "Frames the text, such as Updated 4 minutes ago. Also frames NowLabel. Nil shows the text alone.", ""},
+	},
 }

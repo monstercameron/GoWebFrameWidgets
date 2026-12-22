@@ -43,6 +43,7 @@ func CatalogEN() map[string]string {
 		"kit.progress.active":   "In progress", "kit.progress.paused": "Paused", "kit.progress.failed": "Failed", "kit.progress.complete": "Complete",
 		"kit.meter.low": "Low range", "kit.meter.mid": "Middle range", "kit.meter.high": "High range",
 		"kit.meter.good": "Good range", "kit.meter.caution": "Use caution", "kit.meter.poor": "Outside preferred range",
+		"kit.relative.now": "just now",
 	}
 	maps.Copy(base, more)
 	maps.Copy(base, AdvancedControlCatalog("en"))
@@ -72,6 +73,7 @@ func catalogES() map[string]string {
 		"kit.progress.active":   "En curso", "kit.progress.paused": "En pausa", "kit.progress.failed": "Fallido", "kit.progress.complete": "Completado",
 		"kit.meter.low": "Rango bajo", "kit.meter.mid": "Rango medio", "kit.meter.high": "Rango alto",
 		"kit.meter.good": "Rango adecuado", "kit.meter.caution": "Precaución", "kit.meter.poor": "Fuera del rango preferido",
+		"kit.relative.now": "justo ahora",
 	}
 	maps.Copy(base, more)
 	maps.Copy(base, AdvancedControlCatalog("es"))
@@ -101,6 +103,7 @@ func catalogAR() map[string]string {
 		"kit.progress.active":   "قيد التقدم", "kit.progress.paused": "متوقف مؤقتًا", "kit.progress.failed": "فشل", "kit.progress.complete": "مكتمل",
 		"kit.meter.low": "النطاق المنخفض", "kit.meter.mid": "النطاق المتوسط", "kit.meter.high": "النطاق المرتفع",
 		"kit.meter.good": "نطاق جيد", "kit.meter.caution": "توخ الحذر", "kit.meter.poor": "خارج النطاق المفضل",
+		"kit.relative.now": "الآن",
 	}
 	maps.Copy(base, more)
 	maps.Copy(base, AdvancedControlCatalog("ar"))

@@ -26,7 +26,7 @@ text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
 `CheckboxGroup`, `RadioGroup`, `Switch`, `Segmented`, `ToggleGroup`, `Chip`,
 `Slider`, `RangeSlider`, `Rating`, `PinInput`, `Fieldset`, `Disclosure`,
 `Progress`, `Meter`, `Kbd`, `Image`, `MaskedInput`, `DurationField`,
-`CurrencyField`, `Money`, `SignaturePad` and `TimeZoneSelect`.
+`CurrencyField`, `Money`, `SignaturePad`, `TimeZoneSelect` and `RelativeTime`.
 
 ## API rules
 
@@ -638,6 +638,29 @@ kit.Meter(ctx, kit.MeterOpts{
     Max:        400,
     Target:     monthElapsed,            // rx.Getter[float64]
     TargetText: kit.Lit("Day 12 of 30"),
+})
+```
+
+## Relative times
+
+`RelativeTime` shows how long ago, or how far ahead, a moment is, such as
+"4 minutes ago". Its `At` getter gives the moment, and nothing renders while
+the moment is nil or zero. Under a minute it shows `NowLabel`, which defaults to
+"just now". The unit is picked for you (minutes, hours, days, weeks, months or
+years), and the text comes from the framework's `intl.FormatRelativeTime` in the
+current locale. `Wrap` frames the text, for example `Updated 4 minutes ago`.
+
+The element is a `time` with `datetime` and `title` holding the exact moment.
+The server renders the element without its text: the text starts when the
+element mounts, and one timer keeps it current until the element leaves. The
+timer ticks every ten seconds, so the text can lag by up to that. The text is
+not a live region, because it changes as time passes rather than announcing
+news.
+
+```go
+kit.RelativeTime(ctx, kit.RelativeTimeOpts{
+    At:   updated.Get, // rx.Getter[time.Time]
+    Wrap: func(age string) string { return "Updated " + age },
 })
 ```
 

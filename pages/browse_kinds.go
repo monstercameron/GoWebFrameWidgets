@@ -13,7 +13,7 @@ var controlKindOf = map[string]string{
 	"segmented": "choice", "radio": "choice", "select": "choice", "combobox": "choice",
 	"checkbox": "selection", "switch": "selection", "checkgroup": "selection", "multiselect": "selection", "toggle": "selection",
 	"slider": "range", "range": "range", "rating": "range",
-	"progress": "display", "meter": "display", "kbd": "display", "disclosure": "display", "fieldset": "display", "image": "display",
+	"progress": "display", "meter": "display", "kbd": "display", "disclosure": "display", "fieldset": "display", "image": "display", "relativetime": "display",
 }
 
 var chartKinds = []string{"all", "trend", "comparison", "whole", "distribution", "value"}

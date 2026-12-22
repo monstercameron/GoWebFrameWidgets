@@ -122,6 +122,7 @@ var exampleArgs = map[string]string{
 	"control_number":          ", value number, raw text, readOnly, invalid flag",
 	"control_pin":             ", code text, invalid flag",
 	"control_progress":        ", value rx.Getter[float64], unknown flag",
+	"control_relativetime":    ", at rx.Getter[time.Time]",
 	"control_radio":           ", invalid flag, available *rx.Signal[[]kit.Option]",
 	"control_range":           ", low, high number",
 	"control_rating":          ", stars *rx.Signal[int], score number, readOnly, invalid flag",

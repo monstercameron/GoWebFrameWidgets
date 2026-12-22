@@ -148,6 +148,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-delay-feedback|1800ms
 --fw-delay-confirm|2500ms
 --fw-delay-toast|4000ms
+--fw-delay-clock|10000ms
 --fw-motion-lift|-0.125rem
 --fw-motion-nudge|0.125rem
 --fw-motion-rise|0.375rem
