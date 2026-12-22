@@ -147,6 +147,23 @@ try {
     })
   }
 
+  await check("the section before a wide space stays current in it, and none is current above the first", async () => {
+    const { page, context } = await open({})
+    await page.addStyleTag({ content: "section { margin-block: 100vh }" })
+    await settle(page)
+    assert.deepEqual(await currentSections(page), [], "a section is current above the first one")
+    await placeSection(page, false, "summary")
+    await settle(page)
+    assert.deepEqual(await currentSections(page), ["summary"])
+    await page.evaluate(() => window.scrollBy(0, document.getElementById("summary").getBoundingClientRect().bottom - 50))
+    await settle(page)
+    assert.deepEqual(await currentSections(page), ["summary"], "the space after a section has none current")
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await settle(page)
+    assert.deepEqual(await currentSections(page), [], "the first section stays current above it")
+    await context.close()
+  })
+
   await check("window: when the whole page fits, the last section is not current at the top", async () => {
     const { page, context } = await open({ path: "/?short=1" })
     await settle(page)

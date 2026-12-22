@@ -11,15 +11,16 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 )
 
-// sectionBand is the reading line, given as a root margin, the root is shrunk to
+// sectionBand is the reading line, given as a root margin: the root is shrunk to
 // the strip a third of the way down its height, so a section that crosses the line
 // is intersecting, and only one does at a time.
 const sectionBand = "-33% 0px -66% 0px"
 
-// watchSection keeps band equal to id while the section crosses the reading line,
-// and whole true while the section is wholly in view, when whole is not nil. It
+// watchSection sets band to id when the section crosses the reading line. The
+// section stays the one being read in the space before the next one; only going
+// back up above the first section leaves none. It keeps whole true while the section is wholly in view, when whole is not nil. It
 // observes the section, not the scroll, so nothing is measured per scroll frame.
-func watchSection(ctx context.Context, el *h.ElRef, scroller string, band *rx.Signal[string], id string, whole *rx.Signal[bool]) {
+func watchSection(ctx context.Context, el *h.ElRef, scroller string, band *rx.Signal[string], id string, first bool, whole *rx.Signal[bool]) {
 	node, ok := el.JS()
 	if !ok {
 		return
@@ -29,7 +30,7 @@ func watchSection(ctx context.Context, el *h.ElRef, scroller string, band *rx.Si
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		if across(t).IsIntersecting {
 			band.Set(id)
-		} else if band.Peek() == id {
+		} else if first && band.Peek() == id && belowReadingLine(node, root) {
 			band.Set("")
 		}
 	})
@@ -42,10 +43,22 @@ func watchSection(ctx context.Context, el *h.ElRef, scroller string, band *rx.Si
 	})
 }
 
+// belowReadingLine reports whether a section that has just left the reading line
+// is below it, which is so when the reader went up.
+func belowReadingLine(node js.Value, root any) bool {
+	top, height := 0.0, js.Global().Get("innerHeight").Float()
+	if pane, ok := root.(js.Value); ok {
+		box := pane.Call("getBoundingClientRect")
+		top, height = box.Get("top").Float(), box.Get("height").Float()
+	}
+	box := node.Call("getBoundingClientRect")
+	return (box.Get("top").Float()+box.Get("bottom").Float())/2 > top+height/3
+}
+
 // followSection sets the fragment to the section's ID, as a click on a fragment link
 // does: the browser scrolls the section into view and adds a history entry. Focus
 // then moves to the section without a second scroll, which the framework's focus
-// would cause (FW-0XX).
+// would cause (FW-051).
 func followSection(id string) {
 	win := js.Global()
 	win.Get("location").Set("hash", id)

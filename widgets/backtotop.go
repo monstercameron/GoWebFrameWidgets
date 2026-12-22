@@ -32,7 +32,7 @@ var backToTopMarkSheet = ds.Lazy{Build: func() css.Sheet {
 // page root; without it the offset is zero. The button is hidden while its
 // data-shown is "false", so it is neither drawn nor focusable then.
 var backToTopSheet = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("position: fixed; inset-block-end: calc(max(var(--fw-space-md), env(safe-area-inset-bottom)) + var(--w-bottom-bar-space, 0px)); inset-inline-end: max(var(--fw-space-md), env(safe-area-inset-right)); z-index: var(--fw-z-sticky)"),
+	return css.Style(css.Decls("position: fixed; inset-block-end: calc(max(var(--fw-space-md), env(safe-area-inset-bottom)) + var(--w-bottom-bar-space, var(--fw-inset-bar))); inset-inline-end: max(var(--fw-space-md), env(safe-area-inset-right)); z-index: var(--fw-z-sticky)"),
 		css.AttrSel(`[data-shown="false"]`, css.Decls("display: none")))
 }}
 

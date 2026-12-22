@@ -428,6 +428,8 @@ it has applied.
 
 ## FW-0XX Focus that does not scroll, and no scroll setter
 
+## FW-051 Focus that does not scroll, and no scroll setter
+
 `h.ElRef.Focus` moves focus, and the browser scrolls the element into view at
 once. It has no option for `preventScroll`, so a smooth scroll to an element
 would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`

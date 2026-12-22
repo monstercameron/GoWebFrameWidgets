@@ -67,7 +67,7 @@ var sectionFocus = ds.Lazy{Build: func() css.Sheet {
 type SectionNav struct {
 	opts  SectionNavOpts
 	links []SectionLink
-	// band is the section crossing the reading line, or "" when none does.
+	// band is the section that last crossed the reading line, or "" above the first.
 	band *rx.Signal[string]
 	// firstWhole and lastWhole report whether the first and the last section are
 	// wholly in view.
@@ -121,13 +121,13 @@ func (n *SectionNav) Mark(id string) h.Item {
 		case n.index(id) == 0:
 			whole = n.firstWhole
 		}
-		watchSection(ctx, el, n.opts.Scroller, n.band, id, whole)
+		watchSection(ctx, el, n.opts.Scroller, n.band, id, n.index(id) == 0, whole)
 	}))
 }
 
 // Node renders the index with label as its accessible name. It is a column beside
-// the content, and a row that scrolls sideways on a phone. Following the current
-// link in the row keeps it in view without moving the page.
+// the content, and a row that scrolls sideways on a phone. On the phone the
+// current link is kept in view without moving the page.
 func (n *SectionNav) Node(ctx context.Context, label kit.Text) h.Node {
 	items := make([]h.Item, 0, len(n.links))
 	for _, l := range n.links {

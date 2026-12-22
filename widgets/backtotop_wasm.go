@@ -43,7 +43,7 @@ func watchBackToTop(ctx context.Context, el *h.ElRef, scroller string, shown *rx
 
 // scrollToMark brings the mark to the top of its scroller and moves focus there.
 // Focus is set without scrolling, so a smooth scroll is not cut short; the
-// framework's ElRef.Focus would scroll at once (FW-0XX).
+// framework's ElRef.Focus would scroll at once (FW-051).
 func scrollToMark(mark *h.ElRef, smooth bool) {
 	node, ok := mark.JS()
 	if !ok {
