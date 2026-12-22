@@ -17,7 +17,7 @@ import (
 type HeatmapOpts struct {
 	kit.Common
 	Title        kit.Text
-	XLabels      rx.Getter[[]kit.Text]  // one label for each column
+	XLabels      rx.Getter[[]kit.Text]  // one label for each column; an empty label draws nothing, and labels that would overlap are left out
 	YLabels      rx.Getter[[]kit.Text]  // one label for each row
 	Cells        rx.Getter[[][]float64] // rows of values, top row first
 	ShowValues   bool                   // print the value in each cell that has room
@@ -126,7 +126,24 @@ func (o HeatmapOpts) build(e *env) *model {
 	if e.rtl {
 		l, r = mt.tight, m.w-side
 	}
-	t, b := mt.tight, m.h-(mt.tick+mt.gap*2)-keyH-mt.gap
+	// The colour key sits beside its ramp when both end labels fit in the room
+	// either side of it, and otherwise on a row above a full-width ramp.
+	keyW := math.Min(r-l, mt.pad*10)
+	kl := l
+	if e.rtl {
+		kl = r - keyW
+	}
+	lowText, highText := e.msg("ch.heat.low")+" "+fv(lo), fv(hi)+" "+e.msg("ch.heat.high")
+	lowRoom, highRoom := kl-mt.gap-mt.tight, m.w-mt.tight-(kl+keyW+mt.gap)
+	if e.rtl {
+		lowRoom, highRoom = highRoom, lowRoom
+	}
+	key := heatKeyLayout(lowRoom, highRoom, m.w-2*mt.tight, lowText, highText, mt.tick, mt.gap)
+	keyRows := 1.0
+	if key.stacked {
+		keyRows, kl, keyW = 2, mt.tight, m.w-2*mt.tight
+	}
+	t, b := mt.tight, m.h-(mt.tick+mt.gap*2)-keyRows*keyH-mt.gap
 	cw, chh := (r-l)/float64(cols), (b-t)/float64(nrows)
 	fx := func(x float64) float64 {
 		if e.rtl {
@@ -201,25 +218,23 @@ func (o HeatmapOpts) build(e *env) *model {
 				say: say, series: y, index: x, val: v, valid: ok}
 		}
 	}
-	// Column labels, thinned to fit.
-	wideX := 0.0
-	for _, s := range xl {
-		wideX = math.Max(wideX, textW(s, mt.tick))
+	// Column labels: the non-empty ones that fit, each clear of the last one drawn.
+	centres := make([]float64, cols)
+	for x := range centres {
+		centres[x] = fx(l + cw*(float64(x)+0.5))
 	}
-	stride := max(1, int(math.Ceil((wideX+mt.gap)/cw)))
-	for x := 0; x < cols; x += stride {
-		body = append(body, txt(chTick.Sheet(), fx(l+cw*(float64(x)+0.5)), b+mt.gap+mt.tick/2, "middle", truncate(xl[x], cw*float64(stride), mt.tick)))
+	for _, a := range thinLabels(xl, centres, mt.tick, mt.gap, 0, m.w) {
+		body = append(body, txt(chTick.Sheet(), a.x, b+mt.gap+mt.tick/2, "middle", a.text))
 	}
 	// The colour key: a ramp from low to high with its end values.
-	keyW := math.Min(r-l, mt.pad*10)
 	ky := m.h - keyH/2 - mt.tight
+	labelY := ky
+	if key.stacked {
+		labelY = ky - keyH
+	}
 	g1, g2 := "0", "1"
 	if e.rtl {
 		g1, g2 = "1", "0"
-	}
-	kl := l
-	if e.rtl {
-		kl = r - keyW
 	}
 	gid := e.id + "-heatkey"
 	stops := []h.Item{heatStop("0", lowColor, num(mt.heatLow))}
@@ -235,11 +250,18 @@ func (o HeatmapOpts) build(e *env) *model {
 	gradientItems = append(gradientItems, stops...)
 	body = append(body, h.Defs(el("linearGradient", gradientItems...)),
 		h.SVGRect(css.Style(css.Decls("stroke: var(--fw-bg); stroke-width: var(--fw-border-width)")), atf("x", kl), atf("y", ky-keyH/4), atf("width", keyW), atf("height", keyH/2), at("fill", "url(#"+gid+")"), at("fill-opacity", "1")))
+	// End labels: outside the ramp when it is beside them, else at the row's ends.
 	lowX, highX, lowA, highA := kl-mt.gap, kl+keyW+mt.gap, "end", "start"
 	if e.rtl {
 		lowX, highX, lowA, highA = kl+keyW+mt.gap, kl-mt.gap, "start", "end"
 	}
-	body = append(body, txt(chTick.Sheet(), lowX, ky, lowA, e.msg("ch.heat.low")+" "+fv(lo)), txt(chTick.Sheet(), highX, ky, highA, fv(hi)+" "+e.msg("ch.heat.high")))
+	if key.stacked {
+		lowX, highX, lowA, highA = mt.tight, m.w-mt.tight, "start", "end"
+		if e.rtl {
+			lowX, highX, lowA, highA = m.w-mt.tight, mt.tight, "end", "start"
+		}
+	}
+	body = append(body, txt(chTick.Sheet(), lowX, labelY, lowA, key.low), txt(chTick.Sheet(), highX, labelY, highA, key.high))
 	m.body, m.grid, m.plot = body, grid, [4]float64{l, t, r, b}
 	return m
 }
@@ -309,4 +331,60 @@ func (o HeatmapOpts) problems() []string {
 		p = append(p, "YLabels has "+strconv.Itoa(len(o.YLabels(rx.Untracked())))+" labels for "+strconv.Itoa(len(rows))+" rows")
 	}
 	return append(p, domainProblems(o.Domain)...)
+}
+
+// heatKey is the colour key's end labels as drawn: stacked when they sit on a
+// row above the ramp rather than beside it, with each text shortened to fit
+// its share of the row.
+type heatKey struct {
+	stacked   bool
+	low, high string
+}
+
+// heatKeyLayout chooses how the colour key's labels sit. They stay beside the
+// ramp when low fits in lowRoom and high in highRoom, the px either side of the
+// ramp less the gap. Otherwise both sit on one row of width px, each shortened
+// to half of it.
+func heatKeyLayout(lowRoom, highRoom, width float64, low, high string, font, gap float64) heatKey {
+	if textW(low, font) <= lowRoom && textW(high, font) <= highRoom {
+		return heatKey{low: low, high: high}
+	}
+	half := (width - gap) / 2
+	return heatKey{stacked: true, low: truncate(low, half, font), high: truncate(high, half, font)}
+}
+
+// axisLabel is a column label to draw: its text, and the x it is centred on.
+type axisLabel struct {
+	x    float64
+	text string
+}
+
+// thinLabels picks the column labels to draw. labels[i] is the text of the
+// column centred on centres[i], and empty labels are skipped. Centres run in
+// order, left to right or, in a right-to-left chart, right to left. A label is
+// drawn when its text clears the last label drawn by at least gap, so drawn
+// labels never overlap, and the first one always is. A label that would leave
+// the span lo to hi is shortened to fit it, and is dropped when nothing of it
+// is left.
+func thinLabels(labels []string, centres []float64, font, gap, lo, hi float64) []axisLabel {
+	var out []axisLabel
+	var drawn [2]float64 // the extent of the last label drawn
+	has := false
+	for i, s := range labels {
+		if s == "" || i >= len(centres) {
+			continue
+		}
+		c := centres[i]
+		text := truncate(s, 2*math.Min(c-lo, hi-c), font)
+		if text == "" {
+			continue
+		}
+		half := textW(text, font) / 2
+		if has && c-half < drawn[1]+gap && c+half+gap > drawn[0] {
+			continue
+		}
+		out = append(out, axisLabel{x: c, text: text})
+		drawn, has = [2]float64{c - half, c + half}, true
+	}
+	return out
 }
