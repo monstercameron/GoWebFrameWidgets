@@ -14,10 +14,11 @@ const dir = await mkdtemp(join(tmpdir(), "widget-combobox-"))
 const goRoot = execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim()
 const wasm = join(dir, "app.wasm")
 execFileSync("go", ["build", "-tags", "fwdev", "-o", wasm, "./combobox"], { env: { ...process.env, GOOS: "js", GOARCH: "wasm" }, stdio: "inherit" })
+const rendered = execFileSync("go", ["run", "-tags", "fwdev", "./combobox"], { encoding: "utf8", maxBuffer: 1 << 26 })
 const [app, exec] = await Promise.all([readFile(wasm), readFile(join(goRoot, "lib", "wasm", "wasm_exec.js"))])
-const page0 = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Combobox</title><div id="app"></div><script src="/exec.js"></script>' +
-  '<script>const go = new Go(); WebAssembly.instantiateStreaming(fetch("/app.wasm"), go.importObject).then(r => go.run(r.instance))</script>'
-const files = { "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec] }
+const start = '<script src="/exec.js"></script><script>const go = new Go(); WebAssembly.instantiateStreaming(fetch("/app.wasm"), go.importObject).then(r => go.run(r.instance))</script>'
+const page0 = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Combobox</title><div id="app"></div>' + start
+const files = { "/?ssr": ["text/html", rendered.replace("</body>", () => start + "</body>")], "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec] }
 const server = createServer((req, res) => {
   const [type, body] = files[req.url] || ["text/html", page0]
   res.writeHead(200, { "Content-Type": type })
@@ -44,7 +45,9 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 
   // Each check starts on a fresh page, so no field remembers another check.
-  async function open(id) {
+  // With before, the page comes from the server and before runs on the field
+  // while the client is still on its way.
+  async function open(id, before) {
     await page?.close()
     page = await context.newPage()
     page.setDefaultTimeout(8000)
@@ -52,8 +55,17 @@ try {
     page.on("console", msg => {
       if (msg.type() === "error" || /panic:|fatal error:|unhandled error|gowebframewidgets:/.test(msg.text())) errors.push(msg.text())
     })
-    await page.goto(origin)
-    await page.waitForFunction(() => window.__FW_WASM_READY__)
+    let release
+    if (before) {
+      const held = new Promise(done => { release = done })
+      await page.route("**/app.wasm", async route => {
+        await held
+        await route.continue()
+      })
+    }
+    const ready = () => page.waitForFunction(() => window.__FW_WASM_READY__)
+    await page.goto(origin + (before ? "/?ssr" : ""))
+    if (!before) await ready()
     const input = typeof id === "string" ? page.locator("#" + id) : id(page)
     await input.click()
     // The same element has to stay in the document, and never lose the focus.
@@ -62,6 +74,13 @@ try {
       window.blurs = 0
       el.addEventListener("blur", () => window.blurs++)
     })
+    if (before) {
+      await before()
+      assert.ok(!await page.evaluate(() => window.__FW_WASM_READY__), "the client started too early")
+      release()
+      await ready()
+      await settle()
+    }
     return input
   }
   const settle = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
@@ -249,6 +268,51 @@ try {
     assert.ok(s.kept)
     assert.equal(s.value, "Gre")
     assert.deepEqual(s.options, ["Greens", "Green tea"])
+  })
+
+  for (const [id, stored] of [["custom", "#custom-value"], [inForm("category"), "[data-value=category]"], [inForm("payee"), "[data-value=payee]"]]) {
+    await check("Text typed before the client starts is stored on leaving: " + stored, async () => {
+      await open(id, () => type("Hobby"))
+      let s = await state()
+      assert.ok(s.kept)
+      assert.equal(s.value, "Hobby")
+      assert.equal(await text(stored), "")
+      await press("arabic") // makes a new list of options
+      await settle()
+      assert.equal((await state()).value, "Hobby")
+      await page.keyboard.press("Tab")
+      await settle()
+      assert.equal(await text(stored), "Hobby")
+      await press("push-b")
+      await settle()
+      assert.equal((await state()).value, "Hobby")
+    })
+  }
+
+  for (const [id, left] of [["outside", ""], ["zone", ""], ["tags", "eta"]]) {
+    await check("New options keep text typed before the client starts: " + id, async () => {
+      await open(id, async () => {
+        await page.keyboard.press("Control+a")
+        await type("eta")
+      })
+      await press("push-b")
+      await press("arabic")
+      await settle()
+      const s = await state()
+      assert.ok(s.kept)
+      assert.equal(s.value, "eta")
+      await page.keyboard.press("Tab")
+      await settle()
+      assert.equal((await state()).value, left)
+    })
+  }
+
+  await check("A server-rendered field nobody typed in follows its label", async () => {
+    await open("zone", async () => {})
+    await press("push-b")
+    await settle()
+    assert.equal((await state()).value, "")
+    assert.equal(await text("#zone-value"), "a")
   })
 
   assert.deepEqual(errors, [], "browser errors")

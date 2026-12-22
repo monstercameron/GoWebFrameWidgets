@@ -1,5 +1,3 @@
-//go:build js && wasm
-
 // Command combobox renders the type-ahead fields with options that change while
 // someone types, inside a form and outside it, for the focus, caret and input
 // method checks in tests/browser/combobox.mjs.
@@ -25,8 +23,9 @@ import (
 
 var names = []string{"Garden", "Gifts", "Greens", "Green tea", "Groceries", "Insurance", "Rent"}
 
-func main() {
-	mux := router.New(router.WithHashMode())
+// newApp is the same page for the browser and for the server render.
+func newApp() *app.App {
+	mux := router.New()
 	mux.HandleIndex(func(ctx context.Context, _ *router.Context) h.Node {
 		return h.Main(h.ID("main"), h.TabIndex(-1), ds.ColStack, entry(ctx), h.Div(h.ID("loose"), ds.ColStack, loose(ctx)))
 	})
@@ -36,9 +35,7 @@ func main() {
 		maps.Copy(catalog, widgets.Catalog(code))
 		b.AddCatalog(code, i18n.Catalog{Messages: catalog, Plurals: kit.Plurals(code)})
 	}
-	if err := app.New(mux, app.WithGlobalCSS(ds.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "ar"}, Bundle: b})).Mount("#app"); err != nil {
-		println(err.Error())
-	}
+	return app.New(mux, app.WithGlobalCSS(ds.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "ar"}, Bundle: b}))
 }
 
 // matching is what a server would answer for a query.
@@ -117,7 +114,7 @@ func loose(ctx context.Context) h.Node {
 	rows, search := live()
 	tagRows, tagSearch := live()
 	zones := rx.NewEqual([]kit.Option{{Value: "a", Label: kit.Lit("Alpha")}, {Value: "b", Label: kit.Lit("Beta")}, {Value: "g", Label: kit.Lit("Gamma")}}, nil)
-	name, tags, zone := rx.New(""), kit.NewList("id-Rent"), rx.New("a")
+	name, tags, zone, custom := rx.New(""), kit.NewList("id-Rent"), rx.New("a"), rx.New("")
 	pushed := rx.NewEqual(matching(""), nil)
 	push := func(id string, rows ...kit.Option) h.Node {
 		return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id}, Label: kit.Lit(id), OnClick: func() {
@@ -131,6 +128,8 @@ func loose(ctx context.Context) h.Node {
 		kit.MultiSelect(ctx, kit.MultiSelectOpts{Common: kit.Common{ID: "tags"}, Label: kit.Lit("Tags"), Values: tags, OptionsFn: tagRows, OnInput: tagSearch}),
 		kit.Select(ctx, kit.SelectOpts{Common: kit.Common{ID: "zone"}, Label: kit.Lit("Zone"), Value: zone, OptionsFn: zones.Get, Searchable: true}),
 		kit.Combobox(ctx, kit.ComboboxOpts{Common: kit.Common{ID: "outside"}, Label: kit.Lit("Outside"), Value: rx.New(""), OptionsFn: pushed.Get}),
+		kit.Combobox(ctx, kit.ComboboxOpts{Common: kit.Common{ID: "custom"}, Label: kit.Lit("Custom"), Value: custom, Options: matching(""), AllowCustom: true}),
+		h.P(h.ID("custom-value"), h.Text(custom.Get)),
 		h.P(h.ID("name-value"), h.Text(name.Get)),
 		h.P(h.ID("tags-value"), h.Text(func(t *rx.Track) string { return strings.Join(tags.Get(t), ",") })),
 		h.P(h.ID("zone-value"), h.Text(zone.Get)),

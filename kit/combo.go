@@ -204,7 +204,12 @@ func (l *comboList) input() h.Item {
 			}
 			return ""
 		}),
-		h.BindValueFn(func(t *rx.Track) string { return l.at(t).Query(t) }, func(v string) { l.now().QuerySignal().Set(v) }),
+		h.BindValueFn(func(t *rx.Track) string { return l.at(t).Query(t) }, func(v string) {
+			// Only the element writes here. Hydration does it without an input
+			// event, for text typed before the client started.
+			l.typed = l.typed || v != l.query()
+			l.now().QuerySignal().Set(v)
+		}),
 		h.OnInput(func(e h.Event) {
 			l.typed = true
 			cb := l.now()
