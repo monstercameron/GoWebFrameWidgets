@@ -24,7 +24,7 @@ func main() {
 		addr = ":8080"
 	}
 	// The framework serves its own assets but no other static files, so the
-	// base stylesheet and the fonts are served here (FRAMEWORK_ERRORS.md, FW-014).
+	// base stylesheet, the fonts and the sample pictures are served here (FRAMEWORK_ERRORS.md, FW-014).
 	public := http.FileServerFS(assets.Public())
 	mux := http.NewServeMux()
 	mux.Handle("GET /base.css", public)
@@ -32,6 +32,7 @@ func main() {
 		http.ServeFileFS(w, r, assets.Public(), "favicon.svg")
 	})
 	mux.Handle("GET /fonts/", public)
+	mux.Handle("GET /image-gallery/", public)
 	mux.Handle("/", ui.ModeSeed(a.Handler(app.WithAssets(assets.Dist()), app.WithHealthChecks("/healthz", "/readyz"))))
 
 	srv := &http.Server{
