@@ -404,10 +404,22 @@ func copyFieldLab() *lab {
 
 const sampleGo = "func main() {\n\tapp.Mount(ctx, view)\n\t// a long line shows how the block scrolls or wraps when it has to: widgets.CodeBlock(ctx, widgets.CodeBlockOpts{})\n}\n"
 
+// codeTokenizeLiteral is the Tokenize value the lab writes out: a function with
+// the hook's signature that plugs in a real lexer. This one splits lines only.
+const codeTokenizeLiteral = `func(lang, src string) [][]widgets.CodeToken {
+		// Replace the body with a lexer, such as chroma run on the server.
+		var lines [][]widgets.CodeToken
+		for _, line := range strings.Split(src, "\n") {
+			lines = append(lines, []widgets.CodeToken{{Text: line}})
+		}
+		return lines
+	}`
+
 func codeBlockLab() *lab {
 	params := []*param{
 		content("code", "Code", "func main() {\n\tapp.Mount(ctx, view)\n}"),
 		content("language", "Language", "go"),
+		content("title", "Title", ""),
 		content("label", "Label", "Example"),
 		toggle("noCopy", "NoCopy", false),
 		toggle("wrap", "Wrap", false),
@@ -415,6 +427,9 @@ func codeBlockLab() *lab {
 		toggle("lineNumbers", "LineNumbers", false),
 		choose("startLine", "StartLine", "1", "1", "10"),
 		toggle("highlight", "HighlightLines", false),
+		toggle("marked", "Marked", false),
+		toggle("lines", "Lines", false),
+		toggle("tokenize", "Tokenize", false),
 		choose("heightLimit", "HeightLimit", "default", "default", "code", "tall"),
 		flagParam("long", "Long sample", false, true).in("states"),
 	}
@@ -435,7 +450,16 @@ func codeBlockLab() *lab {
 			if l.b("highlight") {
 				ranges = []widgets.LineRange{{Start: 2, End: 3}}
 			}
-			o := widgets.CodeBlockOpts{Common: demo(l), Code: code, Language: l.s("language"), Label: l.text("label"), NoCopy: l.b("noCopy"), Wrap: l.b("wrap"), Tall: l.b("tall"), LineNumbers: l.b("lineNumbers"), StartLine: l.num("startLine"), HighlightLines: ranges, HeightLimit: height}
+			o := widgets.CodeBlockOpts{Common: demo(l), Code: code, Language: l.s("language"), Title: l.text("title"), Label: l.text("label"), NoCopy: l.b("noCopy"), Wrap: l.b("wrap"), Tall: l.b("tall"), LineNumbers: l.b("lineNumbers"), StartLine: l.num("startLine"), HighlightLines: ranges, HeightLimit: height}
+			if l.b("marked") {
+				o.Marked = []int{2, 3}
+			}
+			if l.b("lines") {
+				o.Lines = demoTokenize(l.s("language"), code)
+			}
+			if l.b("tokenize") {
+				o.Tokenize = demoTokenize
+			}
 			if l.b("onCopy") {
 				o.OnCopy = l.logBool("OnCopy")
 			}
@@ -447,8 +471,7 @@ func codeBlockLab() *lab {
 			if l.b("long") {
 				code = sampleGo
 			}
-			g.add("Code", strconv.Quote(code))
-			g.add("Language", strconv.Quote(l.s("language")))
+			g.str("title", "Title")
 			g.add("Label", "kit.Lit("+strconv.Quote(l.s("label"))+")")
 			g.yes("noCopy", "NoCopy")
 			g.yes("wrap", "Wrap")
@@ -459,6 +482,18 @@ func codeBlockLab() *lab {
 			}
 			if g.has("highlight") {
 				g.add("HighlightLines", "[]widgets.LineRange{{Start: 2, End: 3}}")
+			}
+			if g.has("marked") {
+				g.add("Marked", "[]int{2, 3}")
+			}
+			if g.has("lines") {
+				g.add("Lines", tokenLiteral(demoTokenize(l.s("language"), code)))
+			} else {
+				g.add("Code", strconv.Quote(code))
+			}
+			g.add("Language", strconv.Quote(l.s("language")))
+			if g.has("tokenize") {
+				g.add("Tokenize", codeTokenizeLiteral)
 			}
 			g.from("heightLimit", "HeightLimit", map[string]string{"code": "widgets.CodeHeightCode", "tall": "widgets.CodeHeightTall"})
 			g.on("OnCopy", "func(ok bool) { /* false when the browser blocked the copy */ }")

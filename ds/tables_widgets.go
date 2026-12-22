@@ -9,7 +9,22 @@ package ds
 // the hero, the ruled spec sections and the title block), so a page rebuilt from
 // the widgets looks the same as the original.
 
-const widgetsThemedTable = ``
+const widgetsThemedTable = `--fw-code-keyword|#F88479|#F88277
+--fw-code-type|#F4B87B|#F4B87B
+--fw-code-function|#D3A3F5|#D3A3F5
+--fw-code-string|#8DE29B|#8DE29B
+--fw-code-number|#8ECAF6|#8ECAF6
+--fw-code-comment|#9EA7B3|#9EA7B3
+--fw-code-meta|#F1DE7E|#F1DE7E
+--fw-code-tag|#85E0E0|#85E0E0
+--fw-code-attribute|#A8D8F0|#A8D8F0
+--fw-code-inserted|#95E4A2|#95E4A2
+--fw-code-deleted|#F4A29A|#F4A29A
+--fw-code-heading|#D9E3F2|#D9E3F2
+--fw-code-mark|#7FB2FF|#8FB8FF
+--fw-code-mark-bg|#2E3D4D|#25343F
+--fw-code-inserted-bg|#1F3D2C|#1A3A28
+--fw-code-deleted-bg|#4A2421|#43221F`
 
 const widgetsFixedTable = `--fw-text-body|1rem
 --fw-text-flow|initial
@@ -101,4 +116,19 @@ const widgetsFixedTable = `--fw-text-body|1rem
 --fw-delay-hover|300ms
 --fw-delay-carousel|6000ms`
 
-const widgetsContrastTable = ``
+const widgetsContrastTable = `--fw-code-keyword|#F88479
+--fw-code-type|#F4B87B
+--fw-code-function|#D3A3F5
+--fw-code-string|#8DE29B
+--fw-code-number|#8ECAF6
+--fw-code-comment|#9EA7B3
+--fw-code-meta|#F1DE7E
+--fw-code-tag|#85E0E0
+--fw-code-attribute|#A8D8F0
+--fw-code-inserted|#95E4A2
+--fw-code-deleted|#F4A29A
+--fw-code-heading|#D9E3F2
+--fw-code-mark|#FFE14D
+--fw-code-mark-bg|#262626
+--fw-code-inserted-bg|#06360F
+--fw-code-deleted-bg|#3F0A08`

@@ -6,7 +6,7 @@
 | --- | --- |
 | Basics | [Catalogue](#catalogue) · [API rules](#api-rules) · [Themes and languages](#themes-and-languages) · [Motion](#motion) |
 | Input | [Typed forms](#typed-forms) · [Control options](#more-control-options) · [Files](#file-selection) · [Upload queues](#upload-queues) |
-| Data | [Large lists](#large-lists-and-controlled-fields) · [Totals](#table-totals) · [Record comparison](#comparing-records) · [Imports](#reviewing-an-import) · [Charts](#charts) |
+| Data | [Large lists](#large-lists-and-controlled-fields) · [Totals](#table-totals) · [Record comparison](#comparing-records) · [Imports](#reviewing-an-import) · [Charts](#charts) · [Code blocks](#code-blocks) |
 | Composition | [Building a page](#building-a-page) · [Boards and editors](#boards-and-editors) |
 
 ## Catalogue
@@ -479,3 +479,76 @@ charts.Line(ctx, charts.LineOpts{
 	Series: rx.Const([]charts.Series{{Name: kit.Lit("API"), Points: points}}),
 })
 ```
+
+## Code blocks
+
+`CodeBlock` does not highlight code itself. It colours what it is given:
+`Lines` takes source that is already split into classed tokens, and `Tokenize`
+is a hook that makes those lines from `Code`. Token classes are the names in
+`widgets.CodeClass` (`CodeKeyword`, `CodeString`, ...), and the chroma and
+Pygments short names (`"k"`, `"kt"`, `"nf"`, `"s"`, `"c1"`) are accepted too.
+A class the block does not know renders as plain text.
+
+```go
+widgets.CodeBlock(ctx, widgets.CodeBlockOpts{
+	Title:  kit.Lit("main.go"),
+	Lines:  [][]widgets.CodeToken{{{Class: "k", Text: "func"}, {Text: " main() {"}}, {{Text: "}"}}},
+	Marked: []int{1},
+})
+```
+
+Plugging in chroma on the server keeps the highlighter out of the WebAssembly
+bundle (`regexp` alone would add to it). Write the hook in a file built only
+for the server, map chroma's token types to the short names, and pass the
+result to the block as `Lines`, or as `Tokenize` where the server also renders
+the block:
+
+Put the code below in a file that builds only for the server (`//go:build !js`),
+with the imports `strings`, `github.com/alecthomas/chroma/v2`,
+`github.com/alecthomas/chroma/v2/lexers` and `github.com/monstercameron/GoWebFrameWidgets/widgets`.
+
+```go
+// chromaClass maps the token types the block colours to their short names.
+var chromaClass = map[chroma.TokenType]widgets.CodeClass{
+	chroma.Keyword: "k", chroma.KeywordType: "kt", chroma.NameFunction: "nf",
+	chroma.LiteralString: "s", chroma.LiteralNumber: "m", chroma.Comment: "c1",
+	chroma.NameTag: "nt", chroma.NameAttribute: "na", chroma.GenericInserted: "gi",
+	chroma.GenericDeleted: "gd", chroma.GenericHeading: "gh",
+}
+
+// chromaTokens lexes src as lang and splits the tokens into lines.
+func chromaTokens(lang, src string) [][]widgets.CodeToken {
+	lexer := lexers.Get(lang)
+	if lexer == nil {
+		return nil
+	}
+	iter, err := lexer.Tokenise(nil, src)
+	if err != nil {
+		return nil
+	}
+	var lines [][]widgets.CodeToken
+	var line []widgets.CodeToken
+	for _, tok := range iter.Tokens() {
+		for i, part := range strings.Split(tok.Value, "\n") {
+			if i > 0 {
+				lines, line = append(lines, line), nil
+			}
+			if part != "" {
+				line = append(line, widgets.CodeToken{Class: chromaClass[tok.Type], Text: part})
+			}
+		}
+	}
+	return append(lines, line)
+}
+```
+
+Pass `Tokenize: chromaTokens` to render the block from `Code` on the server. The
+block copies the source (`Code`, or the text of `Lines`), not the tokens. When
+the client also renders the block, it needs the same function, so for code
+that must not reach the browser compute the lines on the server and send only
+the tokens to the page.
+
+`Marked` takes one-based line numbers. A marked line has a bar on its start
+edge and is announced as marked, so it does not rely on colour. Lines whose
+text is all `inserted` or all `deleted` take the change backgrounds, as a diff
+lexer writes them.
