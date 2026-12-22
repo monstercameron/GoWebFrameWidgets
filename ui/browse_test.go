@@ -32,11 +32,11 @@ func TestSearchStartsFromTheURL(t *testing.T) {
 	}{
 		{"query shows a match", "/widgets?q=table", "widget-datatable", false, ""},
 		{"query hides a non match", "/widgets?q=table", "widget-dialog", true, ""},
-		{"kind hides other kinds", "/widgets?kind=overlay", "widget-table", true, "7 of 91 widgets shown"},
+		{"kind hides other kinds", "/widgets?kind=overlay", "widget-table", true, "7 of 93 widgets shown"},
 		{"kind shows its own", "/widgets?kind=overlay", "widget-dialog", false, ""},
 		{"kind and query combine", "/widgets?q=table&kind=data", "widget-tabs", true, ""},
 		{"kind and query keep a match", "/widgets?q=table&kind=data", "widget-datatable", false, ""},
-		{"unknown kind is all", "/widgets?kind=nope", "widget-table", false, "91 of 91 widgets shown"},
+		{"unknown kind is all", "/widgets?kind=nope", "widget-table", false, "93 of 93 widgets shown"},
 		{"escaped query", "/widgets?q=data%20table", "widget-datatable", false, ""},
 		{"accents are ignored", "/widgets?q=T%C3%A1ble", "widget-datatable", false, ""},
 		{"controls by option name", "/controls?q=Href", "control-link", false, "of 35 controls shown"},
