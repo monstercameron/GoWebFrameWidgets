@@ -36,6 +36,8 @@ func navBarLab() *lab {
 		toggle("customMark", "Mark", false),
 		toggle("trailing", "Trailing", true),
 		choose("links", "Links", "5", "0", "2", "5"),
+		toggle("externalLink", "Links.External", false),
+		toggle("externalNoMark", "Links.NoMark", false),
 	}
 	return widgetLab("navigation", "navbar", "NavBar", events(params),
 		func(ctx context.Context, l *lab) h.Node {
@@ -48,6 +50,9 @@ func navBarLab() *lab {
 						current.Set(i)
 						l.logf("Links.OnClick " + strconv.Quote(name))
 					}})
+			}
+			if l.b("externalLink") {
+				links = append(links, widgets.NavLink{ID: "docs", Label: kit.Lit("Docs"), Href: "https://example.com/docs", External: true, NoMark: l.b("externalNoMark")})
 			}
 			if len(links) > 0 {
 				links = append(links, widgets.NavLink{ID: "refresh", Label: kit.Lit("Refresh data"), OnClick: func() { l.logf("Links.OnClick refresh") }})
@@ -98,11 +103,19 @@ func navBarLab() *lab {
 			if g.val("narrowMode") == "disclosure" {
 				g.add("MenuOpen", "rx.New(false)")
 			}
-			if n, _ := strconv.Atoi(g.val("links")); n > 0 {
-				var rows []string
-				for i := range min(n, len(siteLinks)) {
-					rows = append(rows, "{ID: "+strconv.Quote(lowerFirst(siteLinks[i]))+", Label: kit.Lit("+strconv.Quote(siteLinks[i])+"), Href: "+strconv.Quote(siteLinkHrefs[i])+"}")
+			n, _ := strconv.Atoi(g.val("links"))
+			var rows []string
+			for i := range min(n, len(siteLinks)) {
+				rows = append(rows, "{ID: "+strconv.Quote(lowerFirst(siteLinks[i]))+", Label: kit.Lit("+strconv.Quote(siteLinks[i])+"), Href: "+strconv.Quote(siteLinkHrefs[i])+"}")
+			}
+			if g.has("externalLink") {
+				external := "ID: \"docs\", Label: kit.Lit(\"Docs\"), Href: \"https://example.com/docs\", External: true"
+				if g.has("externalNoMark") {
+					external += ", NoMark: true"
 				}
+				rows = append(rows, "{"+external+"}")
+			}
+			if len(rows) > 0 {
 				rows = append(rows, "{ID: \"refresh\", Label: kit.Lit(\"Refresh data\"), OnClick: func() { /* refresh data */ }}")
 				g.add("Links", "[]widgets.NavLink{\n\t\t"+strings.Join(rows, ",\n\t\t")+",\n\t}")
 			}

@@ -101,7 +101,7 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 		live = append(live, h.Rel(rel))
 	}
 	if o.External && !o.NoMark {
-		body = append(body, h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197")))
+		body = append(body, NewTabMark())
 	}
 	// aria-label replaces the accessible text of an anchor. In that case,
 	// expose the hint through the description only while navigation is live.
@@ -111,7 +111,7 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	} else {
 		live = append(live, describedBy(id, o.Common, false))
 		if hint {
-			body = append(body, h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")")))
+			body = append(body, NewTabHint(ctx))
 		}
 	}
 	anchor := func(context.Context) h.Node {
@@ -185,6 +185,18 @@ func boundHref(ctx context.Context, href rx.Getter[string], native bool) []h.Ite
 			rc.Navigate(to)
 		}),
 	}
+}
+
+// NewTabMark is the drawn arrow that marks a link which opens in a new tab.
+// Assistive technology skips it and hears NewTabHint instead.
+func NewTabMark() h.Node {
+	return h.Span(cLinkMark.Sheet(), h.Aria("hidden", "true"), h.T("\u2197"))
+}
+
+// NewTabHint is the visually hidden "(opens in a new tab)" that a screen reader
+// reads after the label of a link which opens in a new tab.
+func NewTabHint(ctx context.Context) h.Node {
+	return h.Span(ds.SrOnly, h.T(" ("), Msg("kit.newtab").Node(ctx), h.T(")"))
 }
 
 // Emit one rel attribute so a caller's policy cannot replace the protections

@@ -28,7 +28,8 @@ type NavLink struct {
 	Label    kit.Text
 	Href     string          // a path in this app or a full URL; a path is current while the router is exactly there
 	Current  rx.Getter[bool] // overrides that: marks the link as the current page
-	External bool            // opens in a new tab
+	External bool            // opens in a new tab, with a drawn mark and a spoken hint
+	NoMark   bool            // External without the drawn mark; the spoken hint stays
 	OnClick  func()
 }
 
@@ -176,6 +177,12 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			style = navBarCommand.Sheet()
 		}
 		a := []h.Item{style, l.Label.Node(ctx)}
+		if l.External && !l.NoMark {
+			a = append(a, kit.NewTabMark())
+		}
+		if l.External {
+			a = append(a, kit.NewTabHint(ctx))
+		}
 		if l.OnClick != nil || mode == NarrowDisclosure {
 			a = append(a, h.Click(func() {
 				if l.OnClick != nil {

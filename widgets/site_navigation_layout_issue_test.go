@@ -84,6 +84,23 @@ func TestNavBarBrandLinkNamedByItsVisibleText(t *testing.T) {
 	}
 }
 
+func TestNavLinkExternalShowsMarkAndSpokenHint(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavBar(ctx, NavBarOpts{Brand: kit.Lit("App"), Links: []NavLink{
+			{Label: kit.Lit("Docs"), Href: "https://example.com/docs", External: true},
+			{Label: kit.Lit("Quiet"), Href: "https://example.com/quiet", External: true, NoMark: true},
+		}})
+	})
+	docs := dom.QueryAll("nav a[href='https://example.com/docs']")[0].Text()
+	if !strings.Contains(docs, "\u2197") || !strings.Contains(docs, "(opens in a new tab)") {
+		t.Errorf("external link text = %q, want the drawn mark and the spoken hint", docs)
+	}
+	quiet := dom.QueryAll("nav a[href='https://example.com/quiet']")[0].Text()
+	if strings.Contains(quiet, "\u2197") || !strings.Contains(quiet, "(opens in a new tab)") {
+		t.Errorf("NoMark link text = %q, want the spoken hint without the drawn mark", quiet)
+	}
+}
+
 func TestNavRailCollapseFallbackAndCallback(t *testing.T) {
 	collapsed := rx.New(false)
 	changes := 0
