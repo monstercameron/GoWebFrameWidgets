@@ -172,7 +172,7 @@ var (
 	}}
 
 	cSwitch = ds.Lazy{Build: func() css.Sheet {
-		return touchSheet(css.Decls(ownSize+"min-height: var(--c-icon); overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer"), ds.FocusRing,
+		return touchSheet(css.Decls(ownSize+"min-height: var(--c-icon); overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: none; border: none; cursor: pointer; text-align: start"), ds.FocusRing,
 			motion(css.Active(css.Decls("--c-knob-scale: var(--fw-scale-flat)"))),
 			css.Disabled(css.Decls(ctlDisabled+"; --c-knob-scale: 1")))
 	}}
