@@ -1,7 +1,10 @@
 // Checks MatrixTable in Chromium: that the cells of every row start where the heading of
 // their column does whatever the row labels say, in both reading directions and from a phone
 // to a wide screen, that the figures of a Numeric table end under each other, that the
-// heading and the row labels stay in place while the table scrolls, and axe.
+// heading and the row labels stay in place while the table scrolls, that a total stays
+// under the rows it adds up when they are sorted by value, that the summary is a column like
+// the periods for the keyboard and the last step on a phone, that an Unsorted table has no
+// buttons in its heading, and axe.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { once } from "node:events"
@@ -67,11 +70,11 @@ try {
   for (const route of ["/", "/ar"]) {
     for (const width of [375, 768, 900, 1280, 1920]) {
       const page = await open(width, route)
-      for (const id of ["year", "quarter"]) {
+      for (const [id, columns] of [["year", 13], ["quarter", 4], ["totals", 14], ["fixed", 4]]) {
         await check(`${id} at ${width} px, ${route}: every cell stands under its heading`, async () => {
           const [head, ...rows] = await lines(page, id)
-          assert.ok(rows.length > 5, `${rows.length} rows`)
-          assert.equal(head.cells.length, width < 768 ? 2 : id === "year" ? 13 : 4, "columns")
+          assert.ok(rows.length > 3, `${rows.length} rows`)
+          assert.equal(head.cells.length, width < 768 ? 2 : columns, "columns")
           for (const row of rows) {
             assert.equal(row.cells.length, head.cells.length, row.key + ": columns")
             row.cells.forEach((cell, i) => {
@@ -121,6 +124,54 @@ try {
     })
     await page.context().close()
   }
+
+  const keys = (page, id) => page.locator(`#${id} [data-row-key]`).evaluateAll(rows => rows.map(row => row.dataset.rowKey))
+  const heading = (page, id, key) => page.locator(`#${id} [role=columnheader][data-period-key=${key}]`)
+
+  await check("sorting by value leaves the total under its rows", async () => {
+    const page = await open(1280)
+    assert.deepEqual(await keys(page, "totals"), ["short", "long", "mid", "total"])
+    await heading(page, "totals", "january").locator("button").click()
+    assert.deepEqual(await keys(page, "totals"), ["short", "mid", "long", "total"], "$38 is between $5 and $90")
+    assert.equal(await heading(page, "totals", "january").getAttribute("aria-sort"), "ascending")
+    await heading(page, "totals", "sum").locator("button").click()
+    assert.deepEqual(await keys(page, "totals"), ["short", "mid", "long", "total"], "by the sum")
+    await heading(page, "totals", "sum").locator("button").click()
+    assert.deepEqual(await keys(page, "totals"), ["short", "long", "mid", "total"], "unsorted again")
+    await page.context().close()
+  })
+  await check("the keyboard reaches the summary, and Enter reports it", async () => {
+    const page = await open(1280)
+    const cells = page.locator("#totals [data-row-key=long] [role=gridcell]")
+    await cells.first().focus()
+    await page.keyboard.press("End")
+    assert.ok(await cells.nth(12).evaluate(el => el === document.activeElement), "End does not reach the summary")
+    await page.keyboard.press("Enter")
+    assert.equal(await page.locator("#opened").textContent(), "long sum")
+    await page.keyboard.press("ArrowDown")
+    assert.ok(await page.locator("#totals [data-row-key=mid] [role=gridcell]").nth(12).evaluate(el => el === document.activeElement), "ArrowDown leaves the summary")
+    await page.context().close()
+  })
+  await check("an Unsorted table has plain headings that name the period", async () => {
+    const page = await open(1280)
+    assert.equal(await page.locator("#fixed [role=columnheader] button").count(), 0)
+    assert.equal(await page.locator("#fixed [aria-sort]").count(), 0)
+    assert.equal(await page.locator("#fixed").getByRole("columnheader", { name: "February" }).count(), 1)
+    await heading(page, "fixed", "february").click()
+    assert.deepEqual(await keys(page, "fixed"), ["short", "long", "mid", "total"])
+    await page.context().close()
+  })
+  await check("on a phone the summary is the last step, and an Unsorted table still changes period", async () => {
+    const page = await open(375)
+    const next = id => page.locator(`:has(> #${id}) > [data-matrix-controls] button`).last()
+    for (let i = 0; i < 12; i++) await next("totals").click()
+    assert.equal(await heading(page, "totals", "sum").isVisible(), true, "the summary is not shown")
+    assert.equal(await page.locator("#totals [data-row-key=total] [role=gridcell]:visible").textContent(), "$20880")
+    assert.equal(await next("totals").isDisabled(), true)
+    await next("fixed").click()
+    assert.equal(await heading(page, "fixed", "february").isVisible(), true)
+    await page.context().close()
+  })
 
   await check("axe finds no violations", async () => {
     const page = await open(1280)

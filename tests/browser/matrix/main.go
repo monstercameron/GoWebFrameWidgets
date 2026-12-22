@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"maps"
+	"slices"
 	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/app"
@@ -31,12 +32,15 @@ func periods(count int) []widgets.MatrixPeriod {
 	return out
 }
 
-// row is a budget with an amount for each month that grows by step.
+// row is a budget with an amount for each month that grows by step, and their sum.
 func row(id, parent, label string, first, step int) widgets.MatrixRow {
 	r := widgets.MatrixRow{ID: id, ParentID: parent, Label: kit.Lit(label)}
+	sum := 0
 	for i := range months {
-		r.Cells = append(r.Cells, widgets.MatrixCell{Text: "$" + strconv.Itoa(first+i*step)})
+		r.Cells = append(r.Cells, widgets.MatrixCell{Text: "$" + strconv.Itoa(first+i*step), Sort: int64(first + i*step)})
+		sum += first + i*step
 	}
+	r.Cells = append(r.Cells, widgets.MatrixCell{Text: "$" + strconv.Itoa(sum), Sort: int64(sum)})
 	return r
 }
 
@@ -56,9 +60,17 @@ func page(locale string) func(context.Context, *router.Context) h.Node {
 			row("word", "", "Donaudampfschifffahrtsgesellschaftskapitänsversicherung", 1, 1),
 		}
 		rows[1].Cells[1] = widgets.MatrixCell{Text: "$1,240", Detail: "+40", Tone: widgets.ToneDanger, Label: "1,240 of 1,200"}
+		total := row("total", "", "All budgets", 1135, 110)
+		total.Total = true
+		totals := append(slices.Clone(rows[:2]), row("mid", "", "Baby & Childcare", 38, 3), total)
+		opened := rx.New("")
 		return h.Main(h.ID("main"), h.TabIndex(-1), h.Attr("dir", dir),
 			widgets.MatrixTable(ctx, widgets.MatrixTableOpts{Common: kit.Common{ID: "year"}, Label: kit.Lit("Budgets"), Rows: rx.NewEqual(rows, nil), Periods: periods(12)}),
-			widgets.MatrixTable(ctx, widgets.MatrixTableOpts{Common: kit.Common{ID: "quarter"}, Label: kit.Lit("Quarter"), Rows: rx.NewEqual(rows, nil), Periods: periods(3), Numeric: true}))
+			widgets.MatrixTable(ctx, widgets.MatrixTableOpts{Common: kit.Common{ID: "quarter"}, Label: kit.Lit("Quarter"), Rows: rx.NewEqual(rows, nil), Periods: periods(3), Numeric: true}),
+			widgets.MatrixTable(ctx, widgets.MatrixTableOpts{Common: kit.Common{ID: "totals"}, Label: kit.Lit("Budgets and their sum"), Rows: rx.NewEqual(totals, nil), Periods: periods(12), Numeric: true, SortByValue: true,
+				Summary: &widgets.MatrixPeriod{ID: "sum", Label: kit.Msg("wg.matrix.year")}, OnActivate: func(row, column string) { opened.Set(row + " " + column) }}),
+			h.P(h.ID("opened"), h.Text(opened.Get)),
+			widgets.MatrixTable(ctx, widgets.MatrixTableOpts{Common: kit.Common{ID: "fixed"}, Label: kit.Lit("In this order"), Rows: rx.NewEqual(totals, nil), Periods: periods(3), Unsorted: true}))
 	}
 }
 

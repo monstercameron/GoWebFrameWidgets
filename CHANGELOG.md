@@ -10,10 +10,14 @@ breaking change is a minor bump and is listed under **Breaking**.
 ### Added
 
 - `MatrixTableOpts.Numeric` draws tabular figures aligned to the end, and `Align` sets where the period headings and cells sit. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
+- `MatrixRow.Total` marks a row that adds up the rows above it: sorting leaves it in place, and it is drawn like a table footer. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `MatrixTableOpts.Summary` adds one more column after the periods, for a sum. It sorts and takes the keyboard as a period does, and is the last step on phones. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `MatrixTableOpts.SortByValue` sorts by `MatrixCell.Sort`, an `int64` such as an amount in cents, instead of the texts, and `Unsorted` draws plain headings and keeps the rows in their order. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 
 ### Fixed
 

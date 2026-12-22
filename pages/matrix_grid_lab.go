@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -13,16 +14,103 @@ import (
 
 type gridLabRecord struct{ ID, Name, Amount string }
 
+// matrixLabRow is one row of the MatrixTable demo, as whole dollars per month.
+type matrixLabRow struct {
+	id, parent   string
+	group, total bool
+	limit        int // months above it are marked
+	amounts      []int
+}
+
+var matrixLabRows = []matrixLabRow{
+	{id: "group", group: true},
+	{id: "rent", parent: "group", amounts: []int{1200, 1250, 1250, 1250, 1300, 1300, 1300, 1300, 1350, 1350, 1350, 1350}},
+	{id: "parts", parent: "group", limit: 500, amounts: []int{460, 510, 475, 490, 525, 480, 530, 515, 500, 545, 520, 560}},
+	{id: "total", parent: "group", total: true, amounts: []int{1660, 1760, 1725, 1740, 1825, 1780, 1830, 1815, 1850, 1895, 1870, 1910}},
+	{id: "sales", amounts: []int{2800, 2950, 3100, 2900, 3200, 3050, 3300, 3250, 3400, 3350, 3600, 3800}},
+}
+
+var matrixLabMonths = []string{"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"}
+
+// cells are the months of the row and, with summary, their sum.
+func (r matrixLabRow) cells(summary bool) []widgets.MatrixCell {
+	var out []widgets.MatrixCell
+	sum := 0
+	for _, amount := range r.amounts {
+		cell := widgets.MatrixCell{Text: matrixLabMoney(amount), Sort: int64(amount)}
+		if r.limit > 0 && amount > r.limit {
+			cell.Tone, cell.Detail, cell.Label = widgets.ToneDanger, "+"+strconv.Itoa(amount-r.limit), strconv.Itoa(amount)+" of "+strconv.Itoa(r.limit)
+		}
+		out = append(out, cell)
+		sum += amount
+	}
+	if summary && len(out) > 0 {
+		out = append(out, widgets.MatrixCell{Text: matrixLabMoney(sum), Sort: int64(sum)})
+	}
+	return out
+}
+
+func matrixLabMoney(amount int) string {
+	digits := strconv.Itoa(amount)
+	if len(digits) > 3 {
+		digits = digits[:len(digits)-3] + "," + digits[len(digits)-3:]
+	}
+	return "$" + digits
+}
+
+// matrixLabCode writes the demo's rows as Go source.
+func matrixLabCode(summary bool) string {
+	var b strings.Builder
+	b.WriteString("rx.NewEqual([]widgets.MatrixRow{\n")
+	for _, r := range matrixLabRows {
+		b.WriteString("  {ID: " + strconv.Quote(r.id))
+		if r.parent != "" {
+			b.WriteString(", ParentID: " + strconv.Quote(r.parent))
+		}
+		b.WriteString(`, Label: kit.Msg("wg.matrix.` + r.id + `")`)
+		if r.group {
+			b.WriteString(", Group: true")
+		}
+		if r.total {
+			b.WriteString(", Total: true")
+		}
+		if cells := r.cells(summary); len(cells) > 0 {
+			b.WriteString(", Cells: []widgets.MatrixCell{")
+			for i, c := range cells {
+				if i > 0 {
+					b.WriteString(", ")
+				}
+				b.WriteString("{Text: " + strconv.Quote(c.Text) + ", Sort: " + strconv.FormatInt(c.Sort, 10))
+				if c.Tone == widgets.ToneDanger {
+					b.WriteString(", Tone: widgets.ToneDanger, Detail: " + strconv.Quote(c.Detail) + ", Label: " + strconv.Quote(c.Label))
+				}
+				b.WriteString("}")
+			}
+			b.WriteString("}")
+		}
+		b.WriteString("},\n")
+	}
+	b.WriteString(" }, nil)")
+	return b.String()
+}
+
 func matrixTableLab() *lab {
-	params := []*param{content("label", "Label", "Annual budget comparison"), toggle("numeric", "Numeric", true), choose("align", "Align", "start", "start", "center", "end"), callback("onActivate", "OnActivate"), browser(onKey, false), browser(onFocus, false)}
+	params := []*param{content("label", "Label", "Annual budget comparison"), toggle("summary", "Summary", true), toggle("numeric", "Numeric", true), choose("align", "Align", "start", "start", "center", "end"),
+		toggle("sortByValue", "SortByValue", true), toggle("unsorted", "Unsorted", false), callback("onActivate", "OnActivate"), browser(onKey, false), browser(onFocus, false)}
 	return widgetLab("data", "matrixtable", "MatrixTable", params, func(ctx context.Context, l *lab) h.Node {
-		months := []string{"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"}
-		periods := make([]widgets.MatrixPeriod, len(months))
-		for i, month := range months {
+		periods := make([]widgets.MatrixPeriod, len(matrixLabMonths))
+		for i, month := range matrixLabMonths {
 			periods[i] = widgets.MatrixPeriod{ID: month, Label: kit.Msg("wg.matrix." + month), Band: "2026", Current: month == "june"}
 		}
-		rows := []widgets.MatrixRow{{ID: "group", Label: kit.Msg("wg.matrix.group"), Group: true}, {ID: "rent", ParentID: "group", Label: kit.Msg("wg.matrix.rent"), Values: []string{"$1,200", "$1,250", "$1,250", "$1,250", "$1,300", "$1,300", "$1,300", "$1,300", "$1,350", "$1,350", "$1,350", "$1,350"}}, {ID: "parts", ParentID: "group", Label: kit.Msg("wg.matrix.parts"), Cells: []widgets.MatrixCell{{Text: "$460"}, {Text: "$510", Tone: widgets.ToneDanger, Detail: "+10", Label: "510 of 500"}, {Text: "$475"}, {Text: "$490"}, {Text: "$525", Tone: widgets.ToneDanger, Detail: "+25", Label: "525 of 500"}, {Text: "$480"}, {Text: "$530", Tone: widgets.ToneDanger, Detail: "+30", Label: "530 of 500"}, {Text: "$515", Tone: widgets.ToneDanger, Detail: "+15", Label: "515 of 500"}, {Text: "$500"}, {Text: "$545", Tone: widgets.ToneDanger, Detail: "+45", Label: "545 of 500"}, {Text: "$520", Tone: widgets.ToneDanger, Detail: "+20", Label: "520 of 500"}, {Text: "$560", Tone: widgets.ToneDanger, Detail: "+60", Label: "560 of 500"}}}, {ID: "sales", Label: kit.Msg("wg.matrix.sales"), Values: []string{"$2,800", "$2,950", "$3,100", "$2,900", "$3,200", "$3,050", "$3,300", "$3,250", "$3,400", "$3,350", "$3,600", "$3,800"}}}
-		o := widgets.MatrixTableOpts{Common: demo(l), Label: l.text("label"), Rows: rx.NewEqual(rows, nil), Periods: periods, Numeric: l.b("numeric"), Align: widgets.Align(l.enum("align", "start"))}
+		rows := make([]widgets.MatrixRow, len(matrixLabRows))
+		for i, r := range matrixLabRows {
+			rows[i] = widgets.MatrixRow{ID: r.id, ParentID: r.parent, Label: kit.Msg("wg.matrix." + r.id), Group: r.group, Total: r.total, Cells: r.cells(l.b("summary"))}
+		}
+		o := widgets.MatrixTableOpts{Common: demo(l), Label: l.text("label"), Rows: rx.NewEqual(rows, nil), Periods: periods, Numeric: l.b("numeric"), Align: widgets.Align(l.enum("align", "start")),
+			SortByValue: l.b("sortByValue"), Unsorted: l.b("unsorted")}
+		if l.b("summary") {
+			o.Summary = &widgets.MatrixPeriod{ID: "year", Label: kit.Msg("wg.matrix.year")}
+		}
 		if l.b("onActivate") {
 			o.OnActivate = func(r, c string) { l.logf("OnActivate(" + strconv.Quote(r) + ", " + strconv.Quote(c) + ")") }
 		}
@@ -30,26 +118,23 @@ func matrixTableLab() *lab {
 	}, func(t *rx.Track, l *lab) string {
 		g := sourceFor(t, l)
 		g.str("label", "Label")
-		g.add("Rows", `rx.NewEqual([]widgets.MatrixRow{{ID: "group", Label: kit.Msg("wg.matrix.group"), Group: true},
-  {ID: "rent", ParentID: "group", Label: kit.Msg("wg.matrix.rent"), Values: []string{"$1,200", "$1,250", "$1,250", "$1,250", "$1,300", "$1,300", "$1,300", "$1,300", "$1,350", "$1,350", "$1,350", "$1,350"}},
-  {ID: "parts", ParentID: "group", Label: kit.Msg("wg.matrix.parts"), Cells: []widgets.MatrixCell{{Text: "$460"}, {Text: "$510", Tone: widgets.ToneDanger, Detail: "+10", Label: "510 of 500"}, {Text: "$475"}, {Text: "$490"}, {Text: "$525", Tone: widgets.ToneDanger, Detail: "+25", Label: "525 of 500"}, {Text: "$480"}, {Text: "$530", Tone: widgets.ToneDanger, Detail: "+30", Label: "530 of 500"}, {Text: "$515", Tone: widgets.ToneDanger, Detail: "+15", Label: "515 of 500"}, {Text: "$500"}, {Text: "$545", Tone: widgets.ToneDanger, Detail: "+45", Label: "545 of 500"}, {Text: "$520", Tone: widgets.ToneDanger, Detail: "+20", Label: "520 of 500"}, {Text: "$560", Tone: widgets.ToneDanger, Detail: "+60", Label: "560 of 500"}}},
-  {ID: "sales", Label: kit.Msg("wg.matrix.sales"), Values: []string{"$2,800", "$2,950", "$3,100", "$2,900", "$3,200", "$3,050", "$3,300", "$3,250", "$3,400", "$3,350", "$3,600", "$3,800"}}}, nil)`)
-		g.add("Periods", `[]widgets.MatrixPeriod{
-  {ID:"january", Label:kit.Msg("wg.matrix.january"), Band:"2026"},
-  {ID:"february", Label:kit.Msg("wg.matrix.february"), Band:"2026"},
-  {ID:"march", Label:kit.Msg("wg.matrix.march"), Band:"2026"},
-  {ID:"april", Label:kit.Msg("wg.matrix.april"), Band:"2026"},
-  {ID:"may", Label:kit.Msg("wg.matrix.may"), Band:"2026"},
-  {ID:"june", Label:kit.Msg("wg.matrix.june"), Band:"2026", Current:true},
-  {ID:"july", Label:kit.Msg("wg.matrix.july"), Band:"2026"},
-  {ID:"august", Label:kit.Msg("wg.matrix.august"), Band:"2026"},
-  {ID:"september", Label:kit.Msg("wg.matrix.september"), Band:"2026"},
-  {ID:"october", Label:kit.Msg("wg.matrix.october"), Band:"2026"},
-  {ID:"november", Label:kit.Msg("wg.matrix.november"), Band:"2026"},
-  {ID:"december", Label:kit.Msg("wg.matrix.december"), Band:"2026"},
- }`)
+		g.add("Rows", matrixLabCode(g.has("summary")))
+		periods := "[]widgets.MatrixPeriod{\n"
+		for _, month := range matrixLabMonths {
+			periods += "  {ID: " + strconv.Quote(month) + `, Label: kit.Msg("wg.matrix.` + month + `"), Band: "2026"`
+			if month == "june" {
+				periods += ", Current: true"
+			}
+			periods += "},\n"
+		}
+		g.add("Periods", periods+" }")
+		if g.has("summary") {
+			g.add("Summary", `&widgets.MatrixPeriod{ID: "year", Label: kit.Msg("wg.matrix.year")}`)
+		}
 		g.yes("numeric", "Numeric")
 		g.from("align", "Align", map[string]string{"center": "widgets.AlignCenter", "end": "widgets.AlignEnd"})
+		g.yes("sortByValue", "SortByValue")
+		g.yes("unsorted", "Unsorted")
 		g.on("OnActivate", "func(rowID, periodID string) { /* open the month detail */ }")
 		return g.call("MatrixTable", "MatrixTableOpts")
 	})
