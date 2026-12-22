@@ -112,8 +112,11 @@ func (o ComboboxOpts) build(ctx context.Context, common []h.Item) h.Node {
 	accept := func() {
 		// A closed field can display a selected value outside the current
 		// result set. A blur alone must never clear it or turn its label into custom text.
-		if !list.typed || list.query() == shown(o.Value.Peek()) {
-			list.typed = false
+		if typed, _, _ := list.noted(); !typed {
+			return
+		}
+		if list.query() == shown(o.Value.Peek()) {
+			list.revert()
 			return
 		}
 		opts := list.view.Peek().opts

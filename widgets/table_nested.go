@@ -401,10 +401,10 @@ func (n *tableNest[T]) view(ctx context.Context, o TableOpts[T], facets []tableF
 	}
 	// A parent's figures usually include the rows below it, so a footer adds up
 	// the top-level rows alone.
-	top := func(t *rx.Track, from, to int) []T {
-		out := make([]T, 0, to-from)
-		for _, root := range n.seen.Get(t).roots[from:to] {
-			out = append(out, root.value)
+	top := func(roots []*tableNode[T]) []T {
+		out := make([]T, len(roots))
+		for i, root := range roots {
+			out[i] = root.value
 		}
 		return out
 	}
@@ -412,21 +412,15 @@ func (n *tableNest[T]) view(ctx context.Context, o TableOpts[T], facets []tableF
 	switch footer.Scope {
 	case TotalsPage:
 		footer.values = func(t *rx.Track) []T {
-			from, to := page.span(t, len(n.seen.Get(t).roots))
-			return top(t, from, to)
+			roots := n.seen.Get(t).roots
+			from, to := page.span(t, len(roots))
+			return top(roots[from:to])
 		}
 	case TotalsMatched:
-		footer.values = func(t *rx.Track) []T { return top(t, 0, len(n.seen.Get(t).roots)) }
+		footer.values = func(t *rx.Track) []T { return top(n.seen.Get(t).roots) }
 	default:
 		footer.Scope = TotalsAll
-		footer.values = func(t *rx.Track) []T {
-			roots := n.all.Get(t).roots
-			out := make([]T, len(roots))
-			for i, root := range roots {
-				out[i] = root.value
-			}
-			return out
-		}
+		footer.values = func(t *rx.Track) []T { return top(n.all.Get(t).roots) }
 	}
 	return tableResult[T]{visible: visible.Get, count: func(t *rx.Track) int { return len(lines.Get(t).rows) }, offset: offset, nav: page.nav, footer: footer}
 }

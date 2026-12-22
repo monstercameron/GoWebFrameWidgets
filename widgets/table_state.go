@@ -106,12 +106,15 @@ func newTablePager[T any](ctx context.Context, o TableOpts[T], size *rx.Signal[s
 	return tablePager{pager: pager, paging: paging, nav: nav}
 }
 
-// span is the part of total items that the current page shows.
+// span is the part of total items that the current page shows. The pager counts
+// the items itself, and on a server another goroutine can publish data between the
+// two counts, so the part stays within total.
 func (p tablePager) span(t *rx.Track, total int) (from, to int) {
 	if p.pager == nil || !p.paging.Get(t) {
 		return 0, total
 	}
-	return p.pager.SliceRange(t)
+	from, to = p.pager.SliceRange(t)
+	return min(from, total), min(to, total)
 }
 
 // tableView shares one filtered and sorted result between the count, the
@@ -150,7 +153,7 @@ func tableView[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]t
 		return out
 	})
 	offset := func(t *rx.Track) int {
-		from, _ := page.span(t, 0)
+		from, _ := page.span(t, count.Get(t))
 		return from
 	}
 	footer := TableFooter[T]{Scope: o.TotalsScope}

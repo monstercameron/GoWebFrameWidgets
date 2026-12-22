@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.20.1", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.20.1.date": "22 dic 2026", "news.0.20.1.title": "Correcciones para servidores y medidores",
+			"news.0.20.1.body": "Los campos con búsqueda, las listas y los diálogos se dibujan sin conflictos en el servidor mientras llegan datos. Un medidor sin rangos ya no muestra el nombre de un rango.",
 			"news.0.20.0.date": "22 dic 2026", "news.0.20.0.title": "Gráficos que se mueven con sus datos",
 			"news.0.20.0.body": "Las líneas y las barras pasan a su nueva forma cuando cambian los datos. Se pueden señalar puntos, sombrear un lado de un umbral y rellenar una sola línea. La barra inferior ajusta sus columnas a los textos.",
 			"news.0.19.0.date": "22 dic 2026", "news.0.19.0.title": "Formularios que se adaptan y campos que conservan el foco",
@@ -78,6 +80,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.20.1.date": "22 ديسمبر 2026", "news.0.20.1.title": "إصلاحات للخوادم والمقاييس",
+			"news.0.20.1.body": "تُرسم حقول البحث والقوائم ومربعات الحوار على الخادم دون تعارض أثناء وصول البيانات. ولم يعد المقياس الذي لا نطاقات له يعرض اسم نطاق.",
 			"news.0.20.0.date": "22 ديسمبر 2026", "news.0.20.0.title": "رسوم بيانية تتحرك مع بياناتها",
 			"news.0.20.0.body": "تنتقل الخطوط والأعمدة إلى شكلها الجديد عند تغيّر البيانات. ويمكن تمييز نقاط بعينها وتظليل أحد جانبي حدّ معيّن وتعبئة خط واحد. وتتبع أعمدة الشريط السفلي عرض نصوصها.",
 			"news.0.19.0.date": "22 ديسمبر 2026", "news.0.19.0.title": "نماذج أكثر مرونة وحقول تحتفظ بالتركيز",
@@ -113,6 +117,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.20.1.date": "22 Dec 2026", "news.0.20.1.title": "Fixes for servers and meters",
+		"news.0.20.1.body": "Search fields, lists and dialogs draw safely on a server while data arrives. A meter without ranges no longer names one.",
 		"news.0.20.0.date": "22 Dec 2026", "news.0.20.0.title": "Charts that move with their data",
 		"news.0.20.0.body": "Lines and bars move to their new shape when the data changes. Points can be marked, one side of a threshold shaded and a single line filled. The bottom bar fits its columns to their labels.",
 		"news.0.19.0.date": "22 Dec 2026", "news.0.19.0.title": "Forms that adapt and fields that keep the focus",

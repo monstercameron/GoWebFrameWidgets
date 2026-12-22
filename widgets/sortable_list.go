@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -131,6 +132,9 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 	target := rx.New(-1)
 	pointer := rx.New(-1)
 	var rows []*sortableRow
+	// On a server ItemsFn can report a new list on another goroutine while the rows
+	// are drawn, and both sides use byKey.
+	var keyed sync.Mutex
 	byKey := map[string]*sortableRow{}
 	if !fn {
 		rows = make([]*sortableRow, len(o.Items))
@@ -139,6 +143,8 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 		}
 	}
 	rowFor := func(key string) *sortableRow {
+		keyed.Lock()
+		defer keyed.Unlock()
 		r := byKey[key]
 		if r == nil {
 			r = &sortableRow{}
@@ -225,11 +231,13 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 			for i, item := range list {
 				at[o.Key(item)] = i
 			}
+			keyed.Lock()
 			for key := range byKey {
 				if _, ok := at[key]; !ok {
 					delete(byKey, key)
 				}
 			}
+			keyed.Unlock()
 			if active.Peek() >= 0 {
 				if i, ok := at[grabbed]; ok {
 					target.Set(max(0, min(len(list)-1, target.Peek()+i-active.Peek())))
@@ -241,8 +249,11 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 			if want != nil {
 				rx.AfterCommit(ctx, func() {
 					i, ok := at[want.key]
-					r := byKey[want.key]
-					if !ok || r == nil || !(focusLost() || holdsFocus(&r.row)) {
+					if !ok {
+						return
+					}
+					r := rowFor(want.key)
+					if !(focusLost() || holdsFocus(&r.row)) {
 						return
 					}
 					r.part(sortableEndPart(want.part, i, len(at))).Focus()

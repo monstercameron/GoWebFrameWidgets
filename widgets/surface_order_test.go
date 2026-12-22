@@ -103,3 +103,16 @@ func TestDialogMountedOpenInADrawerOpensAfterIt(t *testing.T) {
 		t.Errorf("surfaces on screen = %d, want 2", got)
 	}
 }
+
+// On a server a signal can open the surface on another goroutine while the request ends.
+func TestSurfaceThatOpensAfterItsOwnerIsGoneIsNotKept(t *testing.T) {
+	ctx, owner := rx.NewRootContext(context.Background())
+	s := newSurfaceOrder(ctx, rx.Const(false))
+	owner.Dispose()
+	s.move(true) // the opening decided before the cleanup ran
+	openSurfaces.Lock()
+	defer openSurfaces.Unlock()
+	if got := len(openSurfaces.in[s.runtime]); got != 0 {
+		t.Errorf("surfaces kept for a request that has ended = %d, want 0", got)
+	}
+}

@@ -7,6 +7,19 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-22
+
+See the [migration guide](docs/migrations/v0.20.1.md). No exported API changed.
+
+### Fixed
+
+- A `kit.Meter` with neither `Low` nor `High` no longer writes "Middle range" under the bar, or "Good range" or "Use caution" when only `Optimum` is set. It has one range, so there is nothing to name, and no empty line is left. `MidLabel` still shows there when it is set. ([#256](https://github.com/monstercameron/GoWebFrameWidgets/issues/256))
+- A `kit.Meter` with only one of `Low` and `High` agrees with the colour of its bar when `Optimum` is on the other side: with `Low` 20 and `Optimum` 100, a full bar says "Good range", not "Use caution". ([#256](https://github.com/monstercameron/GoWebFrameWidgets/issues/256))
+- `kit.Combobox`, `kit.MultiSelect` and a searchable `kit.Select` no longer race on a server when their options arrive from a resource while the control is drawn. Options that arrive in that moment are not lost: the field ends with their label and rows. ([#258](https://github.com/monstercameron/GoWebFrameWidgets/issues/258))
+- `widgets.SortableList` and `widgets.Tree` no longer stop a server with "concurrent map" errors when their items or selection change while they are drawn, and an open `Dialog` no longer races with a change of its `Open` signal. ([#258](https://github.com/monstercameron/GoWebFrameWidgets/issues/258))
+- A paged, windowed or nested `widgets.Table` no longer panics on a server when its rows become fewer while it is drawn. ([#258](https://github.com/monstercameron/GoWebFrameWidgets/issues/258))
+- A server no longer keeps the memory of a request whose `Dialog`, `Drawer`, `CommandPalette` or `Lightbox` is opened from another goroutine just as the request ends. ([#258](https://github.com/monstercameron/GoWebFrameWidgets/issues/258))
+
 ## [0.20.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.20.0.md). No exported name was removed.

@@ -495,7 +495,8 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 			return all
 		}
 		rangeNow := window.span.Get(t)
-		return all[rangeNow.Start:rangeNow.End]
+		// New data can arrive between the two reads on a server.
+		return all[min(rangeNow.Start, len(all)):min(rangeNow.End, len(all))]
 	}
 	body := h.ForSlice(rows, func(r tableRecord[T]) string { return r.key }, func(a, b tableRecord[T]) bool {
 		// Equal keys in the same snapshot are the same row, even after a sort.

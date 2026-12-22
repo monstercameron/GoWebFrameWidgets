@@ -1,7 +1,8 @@
 // Checks the target tick of a Meter in Chromium: it sits at the target's share of the
 // bar from the start edge in both reading directions, it is hidden from assistive
 // technology, its words are the meter's description, a meter without a target draws
-// no tick, and the tick keeps a border in forced colours.
+// no tick, and the tick keeps a border in forced colours. A meter without ranges ends
+// at its bar, and one with ranges keeps the element that names them as the value moves.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { once } from "node:events"
@@ -63,6 +64,43 @@ try {
 
   const plain = await page.evaluate(() => document.getElementById("plain").parentElement.querySelectorAll('[aria-hidden="true"]').length)
   assert.equal(plain, 0, "a meter without Target draws no tick")
+
+  // What a meter shows under its bar, and how much room it takes past the bar.
+  const under = id => page.evaluate(id => {
+    const meter = document.getElementById(id), field = meter.parentElement
+    const after = [...field.children].slice([...field.children].indexOf(meter) + 1)
+    window.lines ||= {}
+    window.lines[id] ||= after[0]
+    return {
+      lines: after.map(e => e.textContent), same: window.lines[id] === after[0], height: field.getBoundingClientRect().height,
+      room: field.getBoundingClientRect().bottom - meter.getBoundingClientRect().bottom,
+      value: meter.value, spoken: meter.getAttribute("aria-valuetext"), described: meter.getAttribute("aria-describedby"),
+    }
+  }, id)
+  const ranges = {
+    bare: [[], []], "bare-rtl": [[], []], optimum: [[], []], mid: [["Of $9,300"], ["Of $9,300"]],
+    low: [["Outside preferred range"], ["Good range"]], both: [["Low range"], ["High range"]],
+  }
+  const before = {}
+  for (const step of [0, 1]) {
+    for (const [id, want] of Object.entries(ranges)) {
+      const got = await under(id)
+      const at = `${id} at ${got.value}`
+      assert.equal(got.value, step * 100, `${id}: value`)
+      assert.equal(got.spoken, String(step * 100), `${at}: aria-valuetext is the reading`)
+      assert.equal(got.described, null, `${at}: nothing describes it`)
+      assert.deepEqual(got.lines, want[step], `${at}: lines under the bar`)
+      if (want[step].length === 0) assert.ok(Math.abs(got.room) < 0.5, `${at}: ${got.room}px left under the bar, want none`)
+      else assert.ok(got.room > 10, `${at}: the range has a line of its own`)
+      assert.ok(got.same, `${at}: the line is the same element`)
+      if (step === 0) before[id] = got.height
+      else assert.equal(got.height, before[id], `${at}: the height does not follow the value`)
+    }
+    if (step === 0) {
+      await page.click("#fill")
+      await page.waitForFunction(() => document.getElementById("bare").value === 100)
+    }
+  }
 
   await page.emulateMedia({ forcedColors: "active" })
   const border = await page.evaluate(() => {

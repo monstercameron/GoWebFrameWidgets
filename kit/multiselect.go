@@ -159,10 +159,10 @@ func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, source rx.G
 		toggle(op.Value)
 		// The list stays open for the next choice, with the field emptied and the
 		// highlight where it was.
-		cb := list.now()
-		cb.QuerySignal().Set("")
-		cb.Show()
-		cb.ActiveIndexSignal().Set(list.view.Peek().index(op.Value))
+		list.revert()
+		view := list.view.Peek()
+		view.cb.Show()
+		view.cb.ActiveIndexSignal().Set(view.index(op.Value))
 	}
 	selected := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) map[string]bool {
 		values := o.Values.Get(t)
@@ -235,8 +235,8 @@ func (o MultiSelectOpts) build(ctx context.Context, common []h.Item, source rx.G
 			return
 		}
 		cur := o.Values.Peek()
-		opts := list.view.Peek().opts
-		visible := list.now().Filtered(rx.Untracked())
+		view := list.view.Peek()
+		opts, visible := view.opts, view.cb.Filtered(rx.Untracked())
 		if len(visible) == 0 || o.Max > 0 && len(cur) >= o.Max {
 			return
 		}

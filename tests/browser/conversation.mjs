@@ -303,9 +303,9 @@ try {
     const at = await box(send)
     await fire(l, "fixture-stream")
     await stop(l).waitFor()
-    const now = await box(send) // it may still pulse as it turns busy
-    near(now.x, at.x, "Send moved sideways when Stop came")
-    near(now.y, at.y, "Send moved when Stop came")
+    const now = await box(send) // it may still pulse as it turns busy, which moves its edges but not its centre
+    near(now.x + now.width / 2, at.x + at.width / 2, "Send moved sideways when Stop came")
+    near(now.y + now.height / 2, at.y + at.height / 2, "Send moved when Stop came")
     await axeCheck(l)
     await stop(l).focus()
     await l.keyboard.press("Enter")
