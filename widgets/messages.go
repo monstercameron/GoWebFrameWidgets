@@ -64,6 +64,7 @@ func base(locale string) map[string]string {
 	case "es":
 		return map[string]string{
 			"wg.close":         "Cerrar",
+			"wg.backtotop":     "Volver arriba",
 			"wg.dismiss":       "Descartar",
 			"wg.pipeline":      "Estado de las etapas",
 			"wg.loading":       "Cargando",
@@ -131,6 +132,7 @@ func base(locale string) map[string]string {
 	case "ar":
 		return map[string]string{
 			"wg.close":         "إغلاق",
+			"wg.backtotop":     "العودة إلى الأعلى",
 			"wg.dismiss":       "تجاهل",
 			"wg.pipeline":      "حالة المراحل",
 			"wg.loading":       "جارٍ التحميل",
@@ -204,6 +206,7 @@ func base(locale string) map[string]string {
 func baseEN() map[string]string {
 	return map[string]string{
 		"wg.close":         "Close",
+		"wg.backtotop":     "Back to top",
 		"wg.dismiss":       "Dismiss",
 		"wg.pipeline":      "Stage status",
 		"wg.loading":       "Loading",

@@ -96,6 +96,7 @@ const widgetsFixedTable = `--fw-text-body|1rem
 --fw-space-icon|0.45rem
 --fw-size-bar-button|34px
 --fw-size-bar-icon|14px
+--fw-size-backtotop-reveal|320px
 --fw-pad-bar-button|0 0.7rem
 --fw-space-note|0.5rem
 --fw-pad-strip|0.6rem

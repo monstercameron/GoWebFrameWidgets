@@ -423,3 +423,13 @@ and settled at once, which makes two updates, and in Arabic the popover opened
 off the left edge. `widgets/overlay_wasm.go` writes the offsets to the element
 through `ElRef.JS()` before each `Update`. Remove it when `Update` measures what
 it has applied.
+
+## FW-0XX Focus that does not scroll
+
+`h.ElRef.Focus` moves focus, and the browser scrolls the element into view at
+once. It has no option for `preventScroll`, so a smooth scroll to an element
+would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`
+(`scrollToMark`) scrolls the mark with `scrollIntoView` and then focuses it with
+`focus({preventScroll: true})`, calling the element through `ElRef.JS()` and
+`syscall/js`. Use an `ElRef` focus option that takes `preventScroll` once the
+framework has one.

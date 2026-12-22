@@ -51,7 +51,7 @@ func WidgetsPage(ctx context.Context, rc *router.Context) h.Node {
 // widgetCtor is the widgets function a lab's code calls, such as widgets.Dialog.
 func widgetCtor(l *lab) string {
 	// Setup code can mention other widgets before the constructor.
-	if l.id == "toaster" || l.id == "modetoggle" || l.id == "lightbox" || l.id == "spotlight" {
+	if l.id == "toaster" || l.id == "modetoggle" || l.id == "lightbox" || l.id == "spotlight" "backtotop" {
 		return "widgets.New" + l.name
 	}
 	// The glyph package is a sibling of widgets, so its lab names its own package.
@@ -77,7 +77,7 @@ func widgetSignature(ctor string, l *lab) string {
 		opts += "[K, T]"
 	case "table", "datatable", "board", "sortablelist", "datagrid":
 		opts += "[T]"
-	case "toaster", "modetoggle", "lightbox":
+	case "toaster", "modetoggle", "lightbox", "backtotop":
 		// Their constructors return a handle; its Node method renders it.
 		opts = "widgets." + strings.TrimPrefix(ctor, "widgets.New") + "Opts"
 		result = "*widgets." + strings.TrimPrefix(ctor, "widgets.New")

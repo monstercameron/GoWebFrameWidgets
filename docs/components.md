@@ -14,7 +14,7 @@
 | Kind | Widgets |
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
-| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
+| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` `LanguageSwitch`, `NewBackToTop` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
@@ -992,3 +992,31 @@ the tokens to the page.
 edge and is announced as marked, so it does not rely on colour. Lines whose
 text is all `inserted` or all `deleted` take the change backgrounds, as a diff
 lexer writes them.
+
+## Back to top
+
+A long list in a pane or on the page needs a way back to its start.
+`NewBackToTop` gives two parts: `Top` is an invisible mark at the start of the
+scrolling content, and `Node` (or `Button` with a label of your own) is the
+button. The button shows only while the mark is more than
+`--fw-size-backtotop-reveal` above the view, and it stays out of the page until
+the client has measured the scroll, so the server's HTML neither shows nor
+focuses it. Pressing it scrolls to the mark and moves focus there, so the next
+Tab reaches the content that follows. Under reduced motion the scroll is
+instant.
+
+```go
+top := widgets.NewBackToTop(ctx, widgets.BackToTopOpts{Scroller: "ledger"})
+
+// First in the scrolling content, which is the pane with the ID "ledger":
+top.Top()
+
+// Anywhere in the page; it floats at the end edge:
+top.Node(ctx)
+```
+
+Leave `Scroller` empty when the window scrolls. A pane that scrolls must have
+`position: relative`, as any absolutely positioned content in a scroller must.
+The button sits above the safe area and above a bottom bar: the bar sets
+`--w-bottom-bar-space` on the page root, and the button reads it, with zero as
+the fallback.

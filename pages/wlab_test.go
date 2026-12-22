@@ -59,6 +59,7 @@ var optsTypes = map[string]any{
 	"callout": widgets.CalloutOpts{}, "banner": widgets.BannerOpts{}, "statgrid": widgets.StatGridOpts{}, "indexlist": widgets.IndexListOpts{}, "carousel": widgets.CarouselOpts{},
 	"hovercard": widgets.HoverCardOpts{}, "filedrop": widgets.FileDropOpts{}, "daterange": widgets.DateRangePickerOpts{}, "modetoggle": widgets.ModeToggleOpts{},
 	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "video": widgets.VideoOpts{}, "embed": widgets.EmbedOpts{}, "navbar": widgets.NavBarOpts{}, "languageswitch": widgets.LanguageSwitchOpts{}, "skiplink": widgets.SkipLinkOpts{},
+widgets.SkipLinkOpts{}, "backtotop": widgets.BackToTopOpts{},
 	"navrail": widgets.NavRailOpts{}, "bottombar": widgets.BottomBarOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
 	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "grid": widgets.GridOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
 }
