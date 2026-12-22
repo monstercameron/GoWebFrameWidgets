@@ -234,12 +234,13 @@ func (o SankeyOpts) build(e *env) *model {
 	}
 	for i, n := range nodes {
 		p := points[n.ID]
+		// The end columns' labels grow into the plot, whichever side they are on.
 		anchor := "middle"
-		if cols[n.ID] == 0 {
+		if cols[n.ID] == 0 || cols[n.ID] == last {
 			anchor = "start"
-		}
-		if cols[n.ID] == last {
-			anchor = "end"
+			if (cols[n.ID] == last) != e.rtl {
+				anchor = "end"
+			}
 		}
 		label := truncate(labels[n.ID], max(mt.label, step-mt.gap), mt.tick)
 		m.body = append(m.body, h.G(chSeries.Sheet(), seriesAttr(nodeSlots[i]),

@@ -18,6 +18,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- `charts.Sankey` no longer cuts off the labels of the first and last nodes in right-to-left locales. ([#230](https://github.com/monstercameron/GoWebFrameWidgets/issues/230))
+
 ## [0.17.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.17.0.md). Most apps need no change.

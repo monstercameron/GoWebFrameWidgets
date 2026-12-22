@@ -1,6 +1,7 @@
 // Checks Sankey in Chromium at 1280 and 375 px, in the three colour modes and in Arabic: that
 // FormatValue writes the amount in the tooltip, the announcement and the data table, that a
-// node with a Slot has the colour of the Bar series with that slot, and that axe finds nothing.
+// node with a Slot has the colour of the Bar series with that slot, that no label is cut
+// off, and that axe finds nothing.
 // With SHOTS=<dir> it also writes a screenshot of each pair of charts.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -60,6 +61,11 @@ try {
         return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom
       })
       assert.ok(inside, name + ": the tooltip stays in the chart")
+      const cut = await plot.evaluate(el => {
+        const box = el.querySelector("svg").getBoundingClientRect()
+        return [...el.querySelectorAll("svg text")].filter(t => { const r = t.getBoundingClientRect(); return r.left < box.left || r.right > box.right }).map(t => t.textContent)
+      })
+      assert.deepEqual(cut, [], name + ": labels cut off")
       const cells = await page.locator("#sankey-" + id + "-table tbody tr").allTextContents()
       assert.ok(cells.length === 2 && cells[0].includes("¥14400") && cells[1].includes("¥5600"), name + ": table " + cells)
       const colours = await page.evaluate(id => {
