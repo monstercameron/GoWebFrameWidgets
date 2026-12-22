@@ -40,7 +40,12 @@ type ListOpts struct {
 	Empty      kit.Text
 	NoLoop     bool // the arrow keys stop at the first and last item
 	OnSelect   func(ids []string)
-	OnActivate func(id string) // Enter or a double click on an item
+	OnActivate func(id string)           // Enter or a double click on an item
+	Limit      int                       // rows shown while closed; 0 shows every row
+	MoreLabel  func(hidden int) kit.Text // nil reads "Show {count} more" in the locale
+	LessLabel  kit.Text                  // zero reads "Show less"
+	Open       *rx.Signal[bool]          // whether the rows past Limit show; nil keeps it inside
+	OnToggle   func(open bool)           // the user opened or closed the rows past Limit
 }
 
 var (
@@ -56,6 +61,10 @@ var (
 			css.AttrSel(`[data-divided="true"]`, css.Decls("border-bottom: var(--fw-line-subtle)")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.FocusRing,
 			css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")), ds.Touch())
+	}}
+	// listCapped is added to the rows past a limit, so the hidden attribute wins over the row's display.
+	listCapped = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.AttrSel(`[hidden]`, css.Decls("display: none")))
 	}}
 	// listPick is added to the items of a list that can be chosen from.
 	listPick = ds.Lazy{Build: func() css.Sheet {
@@ -98,9 +107,21 @@ func List(ctx context.Context, o ListOpts) h.Node {
 	for i := range refs {
 		refs[i] = &h.ElRef{}
 	}
-	enabled := func(i int) bool { return i >= 0 && i < n && !o.Items[i].Disabled }
+	more := newShowMore(o.Open, o.Limit, o.OnToggle)
+	reachable := func(i int) bool { return i >= 0 && i < n && !o.Items[i].Disabled }
+	enabled := func(i int) bool { return reachable(i) && more.shown(i, rx.Untracked()) }
 	first := slices.IndexFunc(o.Items, func(it ListItem) bool { return !it.Disabled })
 	active := rx.New(max(first, 0))
+	more.watch(ctx, func() {
+		// The tab stop moves to the last row still shown.
+		last := min(more.limit, n) - 1
+		for last > 0 && !enabled(last) {
+			last--
+		}
+		if active.Peek() >= more.limit {
+			active.Set(max(last, 0))
+		}
+	})
 
 	pick := func(ids []string) {
 		selected.Set(ids)
@@ -171,8 +192,8 @@ func List(ctx context.Context, o ListOpts) h.Node {
 			if o.Selection == SelectMultiple && (e.Key() == "a" || e.Key() == "A") && !o.IsDisabled(rx.Untracked()) {
 				e.PreventDefault()
 				var all []string
-				for _, it := range o.Items {
-					if !it.Disabled {
+				for i, it := range o.Items {
+					if enabled(i) {
 						all = append(all, it.ID)
 					}
 				}
@@ -205,6 +226,7 @@ func List(ctx context.Context, o ListOpts) h.Node {
 
 	items := box(ctx, o.Common, id, listStyle.Sheet())
 	items = append(items, h.Attr("data-dense", strconv.FormatBool(o.Dense)), h.Attr("data-bordered", strconv.FormatBool(o.Bordered)))
+	items = append(items, more.rowsFocus()...)
 	if o.ItemGap != nil {
 		items = append(items, h.Attr("data-item-gap", string(*o.ItemGap)))
 	}
@@ -241,7 +263,7 @@ func List(ctx context.Context, o ListOpts) h.Node {
 		if interactive {
 			row = append(row, listPick.Sheet(), h.Role("option"), h.Ref(refs[i]), h.Attr("aria-disabled", strconv.FormatBool(it.Disabled)),
 				h.BindAttr("tabindex", func(t *rx.Track) string {
-					if enabled(i) && active.Get(t) == i {
+					if reachable(i) && more.shown(i, t) && active.Get(t) == i {
 						return "0"
 					}
 					return "-1"
@@ -291,7 +313,14 @@ func List(ctx context.Context, o ListOpts) h.Node {
 		} else {
 			row = append(row, text(ctx, it.Meta, "span", listMeta.Sheet()))
 		}
+		if more.limit > 0 && i >= more.limit {
+			row = append(row, listCapped.Sheet(), h.HiddenIf(func(t *rx.Track) bool { return !more.shown(i, t) }))
+		}
 		items = append(items, h.Li(row...))
 	}
-	return o.Themed(h.Div(colTight.Sheet(), h.Ul(items...), hint(ctx, o.Common, id)), true)
+	moreButton := h.Fragment()
+	if hidden := n - more.limit; more.limit > 0 && hidden > 0 {
+		moreButton = more.control(ctx, o.Common, id, id, func(*rx.Track) int { return hidden }, o.MoreLabel, o.LessLabel)
+	}
+	return o.Themed(h.Div(colTight.Sheet(), h.Ul(items...), moreButton, hint(ctx, o.Common, id)), true)
 }

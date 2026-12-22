@@ -392,6 +392,7 @@ func (o FormOpts[T]) problems() []string {
 
 func (o ListOpts) problems() []string {
 	p := unknownValue("Selection", o.Selection, SelectNone, SelectSingle, SelectMultiple)
+	p = append(p, capProblems(o.Limit, o.Open != nil)...)
 	interactive := o.Selection != SelectNone || o.OnActivate != nil
 	if interactive {
 		p = append(p, named(o.Label, o.AriaLabel)...)

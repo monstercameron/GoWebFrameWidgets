@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -557,6 +557,29 @@ Keyed tables reuse row identities when scrolling. A price edit can refresh
 the price cell without rebuilding an unrelated status filter. Changing the
 query, sort or facet can still scan the full source. See the
 [10,000-bill benchmarks](measurement-matrix.md#keyed-table-updates).
+
+## Showing part of a list
+
+`List`, `IndexList` and `ShowMore` take a `Limit`. The first `Limit` rows show,
+and a button names the hidden count and opens the rest in place. The button
+has `aria-expanded` and `aria-controls`, and it is left out when nothing is
+hidden. `Limit` of 0 shows every row. `Open` holds the state when the
+application needs it, and `OnToggle` reports each change.
+
+```go
+widgets.List(ctx, widgets.ListOpts{Label: kit.Lit("Gauges"), Items: gauges, Limit: 5})
+
+widgets.ShowMore(ctx, widgets.ShowMoreOpts[Bill]{
+    Items: rx.Const(bills), Key: func(b Bill) string { return b.ID },
+    Render: func(ctx context.Context, b Bill) h.Node { return billRow(ctx, b) },
+    Limit: 5,
+})
+```
+
+Opening keeps focus on the button. When the rows close under focus, focus
+moves to the button. Arrow keys, Home and End skip the hidden rows of a `List`.
+When an item with the same `Key` changes, `ShowMore` draws that row again and
+leaves the others alone.
 
 ## Markdown toolbar
 

@@ -97,6 +97,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Pagination":       func() h.Node { return Pagination(ctx, PaginationOpts{}) },
 		"Panel":            func() h.Node { return Panel(ctx, PanelOpts{}) },
 		"Popover":          func() h.Node { return Popover(ctx, PopoverOpts{}) },
+		"ShowMore":         func() h.Node { return ShowMore(ctx, ShowMoreOpts[string]{}) },
 		"Skeleton":         func() h.Node { return Skeleton(ctx, SkeletonOpts{}) },
 		"Spinner":          func() h.Node { return Spinner(ctx, SpinnerOpts{}) },
 		"SplitPane":        func() h.Node { return SplitPane(ctx, SplitOpts{}) },

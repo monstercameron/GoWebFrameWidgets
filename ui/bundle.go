@@ -30,6 +30,7 @@ func newBundle() *i18n.Bundle {
 		}
 		plurals := kit.Plurals(code)
 		maps.Copy(plurals, pages.Plurals(code))
+		maps.Copy(plurals, widgets.Plurals(code))
 		b.AddCatalog(code, i18n.Catalog{Messages: msgs, Plurals: plurals})
 	}
 	if ds.Dev {

@@ -34,7 +34,7 @@ func widgetLabs() []*lab {
 		toasterLab(), spotlightLab(), alertLab(), spinnerLab(), skeletonLab(), emptyStateLab(), badgeLab(), avatarLab(),
 		tableLab(), statLab(), descriptionsLab(), timelineLab(),
 		panelLab(), splitPaneLab(), accordionLab(),
-		dataTableLab(), listLab(), virtualListLab(), cardLab(), featureGridLab(), calloutLab(), bannerLab(), statGridLab(), indexListLab(), carouselLab(), hoverCardLab(),
+		dataTableLab(), listLab(), showMoreLab(), virtualListLab(), cardLab(), featureGridLab(), calloutLab(), bannerLab(), statGridLab(), indexListLab(), carouselLab(), hoverCardLab(),
 		fileDropLab(), dateRangeLab(), modeToggleLab(), copyFieldLab(), codeBlockLab(), videoLab(), embedLab(),
 		navBarLab(), languageSwitchLab(), skipLinkLab(), navRailLab(), bottomBarLab(), footerLab(), appShellLab(), heroLab(), pageHeaderLab(), specSectionLab(), containerLab(), stackLab(), gridLab(), dividerLab(),
 	}

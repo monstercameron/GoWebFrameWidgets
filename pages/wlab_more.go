@@ -28,9 +28,10 @@ func listLab() *lab {
 		toggle("divided", "Divided", true),
 		toggle("bordered", "Bordered", true),
 		toggle("noLoop", "NoLoop", false),
+		choose("limit", "Limit", "0", "0", "2", "3"),
 		flagParam("noItems", "No items", false, true).in("states"),
 	}
-	return widgetLab("data", "list", "List", events(params, "OnSelect", "OnActivate"),
+	return widgetLab("data", "list", "List", events(params, "OnSelect", "OnActivate", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			items := []widgets.ListItem{
 				{ID: "a", Label: kit.Lit("Dial A — primary reference gauge"), Text: kit.Lit("Bench 1"), Meta: kit.Lit("12.34"), Icon: "\u25ce", Leading: func(ctx context.Context) h.Node {
@@ -45,7 +46,7 @@ func listLab() *lab {
 			if l.b("noItems") {
 				items = nil
 			}
-			o := widgets.ListOpts{Common: demo(l), Label: l.text("label"), Empty: l.text("empty"), Items: items, Dense: l.b("dense"), Divided: l.b("divided"), Bordered: l.b("bordered"), NoLoop: l.b("noLoop")}
+			o := widgets.ListOpts{Common: demo(l), Label: l.text("label"), Empty: l.text("empty"), Items: items, Dense: l.b("dense"), Divided: l.b("divided"), Bordered: l.b("bordered"), NoLoop: l.b("noLoop"), Limit: l.num("limit")}
 			if l.s("itemGap") != "default" {
 				gap := gapFromLab(l.s("itemGap"))
 				o.ItemGap = &gap
@@ -63,6 +64,9 @@ func listLab() *lab {
 			}
 			if l.b("onActivate") {
 				o.OnActivate = l.logValue("OnActivate")
+			}
+			if l.b("onToggle") {
+				o.OnToggle = func(open bool) { l.logf("OnToggle(" + strconv.FormatBool(open) + ")") }
 			}
 			return wide(widgets.List(ctx, o))
 		},
@@ -89,8 +93,12 @@ func listLab() *lab {
 			g.yes("bordered", "Bordered")
 			g.yes("noLoop", "NoLoop")
 			g.str("empty", "Empty")
+			if n := l.num("limit"); n > 0 {
+				g.add("Limit", strconv.Itoa(n))
+			}
 			g.on("OnSelect", "func(ids []string) { /* the chosen items */ }")
 			g.on("OnActivate", "func(id string) { /* Enter or a double click */ }")
+			g.on("OnToggle", "func(open bool) { /* the rows past Limit opened or closed */ }")
 			return g.call("List", "ListOpts")
 		})
 }
@@ -589,4 +597,38 @@ func facetValue(value string) string {
 		return ""
 	}
 	return value
+}
+
+// showMoreRows are the sample rows of the ShowMore lab.
+var showMoreRows = []string{"Gauge A, calibrated", "Gauge B, due next week", "Caliper, in use", "Micrometer, out for repair", "Dial indicator, ready", "Height gauge, ready", "Bore gauge, due", "Surface plate, ready"}
+
+func showMoreLab() *lab {
+	params := []*param{
+		choose("count", "Items", "5", "3", "5", "8"),
+		choose("limit", "Limit", "2", "0", "2", "3"),
+	}
+	return widgetLab("data", "showmore", "ShowMore", events(params, "OnToggle"),
+		func(ctx context.Context, l *lab) h.Node {
+			o := widgets.ShowMoreOpts[string]{Common: demo(l), Items: rx.Const(showMoreRows[:l.num("count")]), Key: func(s string) string { return s },
+				Render: func(ctx context.Context, s string) h.Node { return h.P(kit.Lit(s).Node(ctx)) }, Limit: l.num("limit")}
+			if l.b("onToggle") {
+				o.OnToggle = func(open bool) { l.logf("OnToggle(" + strconv.FormatBool(open) + ")") }
+			}
+			return wide(widgets.ShowMore(ctx, o))
+		},
+		func(t *rx.Track, l *lab) string {
+			g := sourceFor(t, l)
+			rows := make([]string, 0, l.num("count"))
+			for _, r := range showMoreRows[:l.num("count")] {
+				rows = append(rows, strconv.Quote(r))
+			}
+			g.add("Items", "rx.Const([]string{"+strings.Join(rows, ", ")+"})")
+			g.add("Key", "func(s string) string { return s }")
+			g.add("Render", "func(ctx context.Context, s string) h.Node { return h.P(kit.Lit(s).Node(ctx)) }")
+			if n := l.num("limit"); n > 0 {
+				g.add("Limit", strconv.Itoa(n))
+			}
+			g.on("OnToggle", "func(open bool) { /* the items past Limit opened or closed */ }")
+			return g.call("ShowMore", "ShowMoreOpts[string]")
+		})
 }

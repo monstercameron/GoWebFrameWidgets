@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/router"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -63,6 +64,11 @@ type IndexListOpts struct {
 	Numbering    Numbering
 	TagPlacement TagPlacement
 	RowPadding   IndexPadding
+	Limit        int                       // entries shown while closed; 0 shows every entry
+	MoreLabel    func(hidden int) kit.Text // nil reads "Show {count} more" in the locale
+	LessLabel    kit.Text                  // zero reads "Show less"
+	Open         *rx.Signal[bool]          // whether the entries past Limit show; nil keeps it inside
+	OnToggle     func(open bool)           // the user opened or closed the entries past Limit
 }
 
 var (
@@ -128,6 +134,7 @@ func IndexList(ctx context.Context, o IndexListOpts) h.Node {
 		if o.RowPadding != IndexPaddingDefault && o.RowPadding != IndexPaddingCompact {
 			p = append(p, "RowPadding must be IndexPaddingDefault or IndexPaddingCompact")
 		}
+		p = append(p, capProblems(o.Limit, o.Open != nil)...)
 		warn("IndexList", o.Common, p)
 	}
 	id := o.ElementID(ctx, "index")
@@ -148,6 +155,9 @@ func IndexList(ctx context.Context, o IndexListOpts) h.Node {
 	}
 	items := box(ctx, o.Common, id, indexStyle.Sheet())
 	items = append(items, h.Attr("data-numbering", string(o.Numbering)))
+	more := newShowMore(o.Open, o.Limit, o.OnToggle)
+	items = append(items, more.rowsFocus()...)
+	more.watch(ctx, nil)
 	if !o.Label.Zero() && o.AriaLabel.Zero() {
 		items = append(items, o.Label.Attr(ctx, "aria-label"))
 	}
@@ -169,7 +179,18 @@ func IndexList(ctx context.Context, o IndexListOpts) h.Node {
 			}
 			row = append(row, h.Span(tags...))
 		}
-		items = append(items, h.Li(router.Link(it.Href, row...)))
+		entry := []h.Item{router.Link(it.Href, row...)}
+		if more.limit > 0 && i >= more.limit {
+			entry = append(entry, h.HiddenIf(func(t *rx.Track) bool { return !more.shown(i, t) }))
+		}
+		items = append(items, h.Li(entry...))
 	}
-	return o.Themed(h.Ul(items...), true)
+	if more.limit <= 0 {
+		return o.Themed(h.Ul(items...), true)
+	}
+	moreButton := h.Fragment()
+	if hidden := len(o.Items) - more.limit; hidden > 0 {
+		moreButton = more.control(ctx, o.Common, id, id, func(*rx.Track) int { return hidden }, o.MoreLabel, o.LessLabel)
+	}
+	return o.Themed(h.Div(h.Ul(items...), moreButton), true)
 }
