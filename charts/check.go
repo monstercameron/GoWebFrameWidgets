@@ -95,13 +95,13 @@ func annotationProblems(list []Annotation, axes ...Axis) []string {
 	return p
 }
 
-// slotProblems reports a Slot pin outside 1 to 8. The series then takes its
-// automatic slot.
+// slotProblems reports a Slot pin outside 1 to 8 on a series or a node, which
+// then takes its automatic slot.
 func slotProblems[T any](list []T, field string, slot func(T) int) []string {
 	var p []string
 	for i, s := range list {
 		if v := slot(s); v < 0 || v > 8 {
-			p = append(p, field+"["+strconv.Itoa(i)+"].Slot "+strconv.Itoa(v)+" is outside 1 to 8, so the series takes its automatic colour")
+			p = append(p, field+"["+strconv.Itoa(i)+"].Slot "+strconv.Itoa(v)+" is outside 1 to 8, so its colour is automatic")
 		}
 	}
 	return p
@@ -237,4 +237,11 @@ func (o HistogramOpts) problems() []string {
 	}
 	p = append(p, unknownEnum("Measure", int(o.Measure), int(HistogramDensity))...)
 	return append(p, domainProblems(o.Domain)...)
+}
+
+func (o SankeyOpts) problems() []string {
+	if o.Nodes == nil {
+		return nil
+	}
+	return slotProblems(o.Nodes(rx.Untracked()), "Nodes", func(n SankeyNode) int { return n.Slot })
 }

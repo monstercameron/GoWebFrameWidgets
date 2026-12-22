@@ -37,6 +37,7 @@ var optsTypes = map[string]any{
 	"recordlist":       widgets.RecordListOpts[string]{},
 	"selectionbar":     widgets.SelectionBarOpts{},
 	"reviewqueue":      widgets.ReviewQueueOpts{},
+	"changereview":     widgets.ChangeReviewOpts{},
 	"rulebuilder":      widgets.RuleBuilderOpts{},
 	"statuspipeline":   widgets.StatusPipelineOpts{},
 	"flowsteps":        widgets.FlowStepsOpts{},
