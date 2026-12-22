@@ -85,8 +85,13 @@ func TestHrefFnFollowsStateOnOneAnchor(t *testing.T) {
 func TestHrefFnSanitisesDestination(t *testing.T) {
 	dest := rx.New("javascript:alert(1)")
 	dom := testkit.RoundTripHydrate(t, hrefFnApp(dest), "/")
-	if got, _ := dom.QueryAll("a")[0].Attr("href"); strings.Contains(got, "javascript") {
-		t.Errorf("got href %q, want the script URL sanitised", got)
+	for i, el := range dom.QueryAll("a")[:2] {
+		if got, _ := el.Attr("href"); got != "" {
+			t.Errorf("anchor %d: got href %q, want a blocked URL to leave no destination", i, got)
+		}
+		if got, _ := el.Attr("aria-disabled"); got != "true" {
+			t.Errorf("anchor %d: got aria-disabled %q, want true", i, got)
+		}
 	}
 }
 

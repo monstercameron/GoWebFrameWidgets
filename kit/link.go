@@ -128,7 +128,7 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	bound := func(context.Context) h.Node {
 		attrs := append(live[:len(live):len(live)], boundHref(ctx, o.HrefFn, target != "" || o.Download != "")...)
 		attrs = append(attrs, h.BindAttr("data-disabled", func(t *rx.Track) string {
-			if safe, _ := sanitize.URL(o.HrefFn(t)); safe == "" {
+			if safeHref(o.HrefFn(t)) == "" {
 				return "true"
 			}
 			return ""
@@ -154,6 +154,16 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	return o.Themed(node, false)
 }
 
+// safeHref is the destination an anchor may carry. A blocked scheme is no
+// destination at all: the framework would send it to about:blank instead.
+func safeHref(raw string) string {
+	safe, ok := sanitize.URL(raw)
+	if !ok {
+		return ""
+	}
+	return safe
+}
+
 // boundHref makes an anchor follow a reactive destination. router.Link fixes
 // its href when it is built, so an app path is followed here on a plain click,
 // as the router would follow it, and aria-current follows the router's path.
@@ -163,9 +173,9 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 func boundHref(ctx context.Context, href rx.Getter[string], native bool) []h.Item {
 	rc := router.From(ctx)
 	return []h.Item{
-		h.BindAttr("href", href),
+		h.BindAttr("href", func(t *rx.Track) string { return safeHref(href(t)) }),
 		h.BindAttr("aria-disabled", func(t *rx.Track) string {
-			if safe, _ := sanitize.URL(href(t)); safe == "" {
+			if safeHref(href(t)) == "" {
 				return "true"
 			}
 			return ""
