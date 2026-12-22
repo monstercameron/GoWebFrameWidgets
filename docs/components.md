@@ -442,6 +442,11 @@ calls `OnChange` once if the selection changes. **Select visible** and
 the window, is too narrow for both. Set `NoBatch: true` to leave them out when
 the list is short.
 
+New options redraw only the list. The input of a `Combobox`, a `MultiSelect` or
+a searchable `Select` stays in the document, with its focus, caret, selection
+and input method composition, and the highlight stays on the same option while
+that option is still in the list.
+
 `DateField` treats a local date and time as wall-clock text. For time and
 local datetime inputs, `Step` is in seconds and defaults to one minute.
 Use `"0.5"` for half seconds or `"any"` to allow arbitrary steps. A rejected

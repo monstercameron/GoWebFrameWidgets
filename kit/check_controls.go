@@ -124,8 +124,8 @@ func (o SelectOpts) problems() []string {
 		p = append(p, optionProblems(o.Options)...)
 		p = append(p, strayValue(o.Value, o.Options)...)
 	}
-	if o.OptionsFn != nil && (len(o.Options) > 0 || o.Searchable) {
-		p = append(p, "OptionsFn replaces Options and does not work with Searchable; remove OptionsFn, or remove Options and Searchable")
+	if o.OptionsFn != nil && len(o.Options) > 0 {
+		p = append(p, "OptionsFn replaces Options; remove one of them")
 	}
 	if o.OptionsFn == nil && !o.Clearable && !o.Searchable && o.Placeholder.Zero() && o.Value != nil && o.Value.Peek() == "" && len(o.Options) > 0 && !hasValue(o.Options, "") {
 		p = append(p, "Value is empty and there is no Placeholder, so the browser shows the first option while Value stays empty")

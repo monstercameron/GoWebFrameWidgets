@@ -580,3 +580,13 @@ open from the start the inner trap starts first and the outer one makes it inert
 `follow` in the same file opens the inner one when the outer is on screen. That is after
 the server render, which has only the outer one. Remove both when the framework orders
 open dialogs itself.
+
+## FW-064 A combobox cannot change its options
+
+`a11y.NewCombobox` copies its options, and `Input` binds the field to that one
+model. Results that arrive while someone types need a new model, and a new
+`Input` with it takes the focused element out of the document. `comboList` in
+`kit/combo.go` makes a model for each list of options, moves the query, the open
+state and the highlight over, and builds the attributes and handlers of `Input`
+again so that they follow the current model. Use `Input` once
+`a11y.ComboboxOptions` takes a getter for the options.
