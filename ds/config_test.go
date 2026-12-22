@@ -155,10 +155,10 @@ func TestSignalLeavesThePaletteRed(t *testing.T) {
 func TestGlobalsPaintTheCanvasOfEachMode(t *testing.T) {
 	out := css.RenderGlobalCSS(Globals())
 	for _, want := range []string{
-		"@layer fw-reset{:root{background:var(--fw-canvas-bg, var(--fw-bg));color:var(--fw-canvas-fg, var(--fw-fg));color-scheme:var(--fw-canvas-color-scheme, var(--fw-color-scheme))}}",
-		`@layer fw-tokens{:root:has([data-page][data-theme="dark"]){--fw-canvas-bg:#1F2427`,
-		`@layer fw-tokens{:root:has([data-page][data-theme="contrast"]){--fw-canvas-bg:#000000`,
-		`@layer fw-tokens{:root:has([data-page][data-theme="light"]){--fw-canvas-bg:#E8ECEA`,
+		"@layer fw-reset{:root{background:var(--w-canvas-bg, var(--fw-bg));color:var(--w-canvas-fg, var(--fw-fg));color-scheme:var(--w-canvas-color-scheme, var(--fw-color-scheme))}}",
+		`@layer fw-tokens{:root:has([data-page][data-theme="dark"]){--w-canvas-bg:#1F2427`,
+		`@layer fw-tokens{:root:has([data-page][data-theme="contrast"]){--w-canvas-bg:#000000`,
+		`@layer fw-tokens{:root:has([data-page][data-theme="light"]){--w-canvas-bg:#E8ECEA`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("Globals() lacks %s", want)

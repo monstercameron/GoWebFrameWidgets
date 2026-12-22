@@ -368,7 +368,7 @@ func (c Config) Globals() []css.GlobalRule {
 		// control or a toast with its own mode must not repaint the document
 		// (FRAMEWORK_ERRORS.md, FW-015). They set variables of their own, because
 		// redefining --fw-bg here would reach whatever is rendered outside Root.
-		css.Global(css.LayerReset, ":root", css.Decls("background: var(--fw-canvas-bg, var(--fw-bg)); color: var(--fw-canvas-fg, var(--fw-fg)); color-scheme: var(--fw-canvas-color-scheme, var(--fw-color-scheme))")),
+		css.Global(css.LayerReset, ":root", css.Decls("background: var(--w-canvas-bg, var(--fw-bg)); color: var(--w-canvas-fg, var(--fw-fg)); color-scheme: var(--w-canvas-color-scheme, var(--fw-color-scheme))")),
 		css.Theme(`:root:has([data-page][data-theme="light"])`, canvasVars(day)...),
 		css.Theme(`:root:has([data-page][data-theme="dark"])`, canvasVars(night)...),
 		css.Theme(`:root:has([data-page][data-theme="contrast"])`, canvasVars(high)...),
@@ -382,12 +382,12 @@ func (c Config) Globals() []css.GlobalRule {
 // its text colour and the native colour scheme of its scrollbars and forms.
 var canvasTokens = []string{"--fw-bg", "--fw-fg", "--fw-color-scheme"}
 
-// canvasVars copies the canvas tokens of one mode to the --fw-canvas variables.
+// canvasVars copies the canvas tokens of one mode to the --w-canvas variables.
 func canvasVars(vars []css.VarDecl) []css.VarDecl {
 	var out []css.VarDecl
 	for _, v := range vars {
 		if slices.Contains(canvasTokens, v.Name) {
-			v.Name = "--fw-canvas-" + strings.TrimPrefix(v.Name, "--fw-")
+			v.Name = "--w-canvas-" + strings.TrimPrefix(v.Name, "--fw-")
 			out = append(out, v)
 		}
 	}
