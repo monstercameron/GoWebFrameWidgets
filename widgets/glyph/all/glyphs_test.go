@@ -80,6 +80,16 @@ var table = []row{
 		[]string{"M12 3a9 9 0 0 1 0 18z"}},
 	{"eye", glyph.CatDisplay, true, false, "blinks; Active strikes it through",
 		[]string{"M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z", "M4 4l16 16"}},
+	{"mail", glyph.CatCommunication, false, false, "the flap opens and closes",
+		[]string{"M3.5 7l8.5 6 8.5-6"}},
+	{"chat", glyph.CatCommunication, false, false, "the typing dots bounce in turn",
+		[]string{"M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H9l-5 4z"}},
+	{"send", glyph.CatCommunication, false, true, "the plane flies off and a new one glides in",
+		[]string{"M21 3l-6.5 18-4-7.5-7.5-4z", "M21 3 10.5 13.5"}},
+	{"link", glyph.CatCommunication, false, false, "the links pull apart and snap back together",
+		[]string{"M10 13.5a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6", "M14 10.5a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"}},
+	{"bell", glyph.CatCommunication, false, false, "the bell swings, the clapper lags and the dot pops",
+		[]string{"M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0"}},
 }
 
 var pathData = regexp.MustCompile(` d="([^"]*)"`)
