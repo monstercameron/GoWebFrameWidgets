@@ -83,6 +83,9 @@ func (b *barChart) build(e *env) *model {
 	m.table = b.table(e, datumKeys, labels, data, fv)
 	m.desc = b.describe(e, data)
 	c := newCart(e, m.h)
+	if n > 0 {
+		m.desc += b.describeRefs(e, fv)
+	}
 	if n == 0 || len(visible) == 0 {
 		m.empty = true
 		c.emptyNote(m.w, m.h, e.msg("ch.empty"))
@@ -118,7 +121,8 @@ func (b *barChart) build(e *env) *model {
 		if !finite(a.At) || !finite(a.To) {
 			continue
 		}
-		lo, hi = math.Min(lo, a.At), math.Max(hi, math.Max(a.At, a.To))
+		from, to := a.span()
+		lo, hi = math.Min(lo, from), math.Max(hi, to)
 	}
 	if b.domain.set() {
 		lo, hi = b.domain.Min, b.domain.Max
@@ -163,7 +167,7 @@ func (b *barChart) build(e *env) *model {
 		bd := newBand(n, c.t, c.b, inner, outer)
 		c.bottomAxis(ticks, sx, axisFmt, vt)
 		c.rowAxis(labels, bd)
-		c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)
+		c.add(c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)...)
 		m.plot = [4]float64{c.l, c.t, c.r, c.b}
 		b.draw(e, m, c, data, visible, labels, datumKeys, n, fv, val, func(j, k, kn int, v0, v1 float64) (x, y, w, hh float64) {
 			subInner, subOuter := 0.0, 0.0
@@ -190,15 +194,15 @@ func (b *barChart) build(e *env) *model {
 			sampleFmt = b.format
 		}
 		c.numberAxis(xTicks, sx, sampleFmt, ct, false)
-		c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)
+		c.add(c.annotations(axisAnnots(b.annots, AxisX), &sx, nil, e)...)
 	} else {
 		c.bandAxis(labels, bd, ct)
-		c.annotations(valueAnnots(b.annots, AxisX), nil, nil, e)
+		c.add(c.annotations(valueAnnots(b.annots, AxisX), nil, nil, e)...)
 	}
 	if len(b.binEdges) > 0 {
-		c.annotations(axisAnnots(b.annots, AxisY), nil, &sy, e)
+		c.add(c.annotations(axisAnnots(b.annots, AxisY), nil, &sy, e)...)
 	} else {
-		c.annotations(valueAnnots(b.annots, AxisY), nil, &sy, e)
+		c.add(c.annotations(valueAnnots(b.annots, AxisY), nil, &sy, e)...)
 	}
 	m.plot = [4]float64{c.l, c.t, c.r, c.b}
 	// Categories run along x, so the band is mirrored in right-to-left locales.
@@ -259,6 +263,18 @@ func valueAnnots(list []Annotation, axis Axis) []Annotation {
 	return out
 }
 
+// describeRefs describes the annotations the chart draws. Only the bins of a
+// histogram have numbers on the axis across the values.
+func (b *barChart) describeRefs(e *env, fv func(float64) string) string {
+	list, fx := b.annots, fv
+	if b.horizontal {
+		list = axisAnnots(list, AxisX)
+	} else if b.sampleFmt != nil {
+		fx = b.sampleFmt
+	}
+	return e.describeRefs(list, fx, fv)
+}
+
 func axisAnnots(list []Annotation, axis Axis) []Annotation {
 	out := make([]Annotation, 0, len(list))
 	for _, a := range list {
@@ -280,13 +296,13 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 	for k := range rows {
 		rows[k] = make([]cell, n)
 	}
-	groups := make([][]h.Item, len(visible))
+	groups := make([]*mark, len(visible))
 	pos := make([]float64, n)
 	neg := make([]float64, n)
 	for k, i := range visible {
 		name := m.legend[i].name
 		slot := m.legend[i].slot
-		g := []h.Item{chSeries.Sheet(), seriesAttr(slot)}
+		g := mGroup(st(chSeries.Sheet()), seriesAttr(slot), datumKey(data[i].Key, i), moving)
 		for j := 0; j < n; j++ {
 			v := val(i, j)
 			v0, v1 := 0.0, v
@@ -309,9 +325,9 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 				key = datumKeys[j]
 			}
 			selected := e.selectedKey(key)
-			g = append(g, h.G(at("data-datum", key),
-				h.SVGRect(chSolid.Sheet(), at("data-selected", strconv.FormatBool(selected)), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0))),
-				h.SVGRect(chHatch.Sheet(), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, slot)+")"))))
+			g.put(mGroup(datumKey(key, j), at("data-datum", key),
+				mRect(st(chSolid.Sheet()), at("data-selected", strconv.FormatBool(selected)), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0))),
+				mRect(st(chHatch.Sheet()), atf("x", x), atf("y", y), atf("width", math.Max(w, 0)), atf("height", math.Max(hh, 0)), at("fill", "url(#"+hatchID(e.id, slot)+")"))))
 			ax, ay := x+w/2, y
 			if b.horizontal {
 				ax, ay = x+w, y+hh/2
@@ -327,10 +343,10 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 				s := fv(v)
 				if b.horizontal {
 					if w > textW(s, mt.tick)+mt.gap {
-						g = append(g, txt(chValTx.Sheet(), x+w/2, y+hh/2, "middle", s))
+						g.put(txt(st(chValTx.Sheet()), x+w/2, y+hh/2, "middle", s, datumKey(key, j)))
 					}
 				} else if w > textW(s, mt.tick) && hh > mt.tick+mt.tight {
-					g = append(g, txt(chValTx.Sheet(), x+w/2, y+hh/2, "middle", s))
+					g.put(txt(st(chValTx.Sheet()), x+w/2, y+hh/2, "middle", s, datumKey(key, j)))
 				}
 			}
 			head := labels[j]
@@ -349,11 +365,16 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 					negTotal += v
 				}
 			}
-			for _, total := range []float64{posTotal, negTotal} {
+			for end, total := range []float64{posTotal, negTotal} {
 				if total == 0 {
 					continue
 				}
 				x, y, w, hh := box(j, 0, 1, 0, total)
+				key := datumKey("", j)
+				if j < len(datumKeys) {
+					key = datumKey(datumKeys[j], j)
+				}
+				key += markKey([]string{"+", "-"}[end])
 				if b.horizontal {
 					atX, anchor := x+w+mt.gap, "start"
 					if total < 0 {
@@ -366,19 +387,19 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 							anchor = "start"
 						}
 					}
-					c.add(txt(chValTx.Sheet(), atX, y+hh/2, anchor, fv(total)))
+					c.add(txt(st(chValTx.Sheet()), atX, y+hh/2, anchor, fv(total), key, moving))
 				} else {
 					atY := y - mt.gap
 					if total < 0 {
 						atY = y + hh + mt.gap
 					}
-					c.add(txt(chValTx.Sheet(), x+w/2, atY, "middle", fv(total)))
+					c.add(txt(st(chValTx.Sheet()), x+w/2, atY, "middle", fv(total), key, moving))
 				}
 			}
 		}
 	}
 	for _, g := range groups {
-		c.add(h.G(g...))
+		c.add(g)
 	}
 	m.grid = rows
 }
@@ -426,7 +447,6 @@ func (b *barChart) table(e *env, keys []string, labels []string, data []Values, 
 		t.rows = append(t.rows, row)
 		t.cells = append(t.cells, cells)
 	}
-	t.seal()
 	return t
 }
 
@@ -655,7 +675,6 @@ func (o HistogramOpts) build(e *env) *model {
 	if o.Measure != HistogramCount && len(m.table.head) > 0 {
 		m.table.head[0] = e.tx(histogramMeasureTitle(o.Measure))
 	}
-	m.table.seal()
 	return m
 }
 

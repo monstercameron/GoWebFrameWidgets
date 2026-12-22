@@ -299,7 +299,7 @@ var siteRef = map[string][]refRow{
 	},
 	"navrail": {
 		{"Label", "kit.Text", `"Side navigation"`, "Names the landmark.", ""},
-		{"Groups", "[]widgets.NavGroup", "none", "ID (used with GroupsFn), Label and Items; an item has ID, Label, Icon, Leading (a drawn icon in place of Icon), Href (a path in this app or a full URL), Badge, Disabled, OnClick.", ""},
+		{"Groups", "[]widgets.NavGroup", "none", "ID (used with GroupsFn), Label and Items; an item has ID, Label, Icon, Leading (a drawn icon in place of Icon), Href (a path in this app or a full URL), Command (an entry that starts something: never the current one, and Value stays as it is), Badge, Disabled, OnClick.", ""},
 		{"GroupsFn", "rx.Getter[[]widgets.NavGroup]", "nil", "The groups as a getter, instead of Groups, for destinations that depend on data. Groups and items are kept by ID, so the focus and the scroll position of the rail survive a change to other items; when the focused item goes away, the focus goes to the next one, or the one before. A group without items is not drawn.", "groupsFn"},
 		{"Value", "*rx.Signal[string]", "nil (kept inside)", "The current item's ID.", ""},
 		{"Collapsible", "bool", "false", "Adds a button that narrows the rail to its icons.", ""},
@@ -314,7 +314,7 @@ var siteRef = map[string][]refRow{
 	},
 	"bottombar": {
 		{"Label", "kit.Text", `"Bottom navigation"`, "Names the landmark.", ""},
-		{"Items", "[]widgets.BottomBarItem", "none", "Up to five; each has ID, Label, Icon or Leading (an icon of your own, such as an SVG), Href (a router link, or a full URL), Badge, Open (aria-expanded for a button) and OnClick.", ""},
+		{"Items", "[]widgets.BottomBarItem", "none", "Up to five; each has ID, Label, Icon or Leading (an icon of your own, such as an SVG), Href (a router link, or a full URL), Command (a link that starts something, such as Add at /transactions?open=new, and is never the current page), Badge, Open (aria-expanded for a button) and OnClick.", ""},
 		{"Embedded", "bool", "false", "Stays in the page at every width instead of on the screen edge, and keeps no room at the end of the page.", "embedded"},
 	},
 	"datatable": {

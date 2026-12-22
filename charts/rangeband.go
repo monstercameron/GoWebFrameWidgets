@@ -159,7 +159,7 @@ func (o RangeBandOpts) build(e *env) *model {
 	for _, i := range visible {
 		series := data[i]
 		points := cleaned[i]
-		group := []h.Item{chSeries.Sheet(), seriesAttr(m.legend[i].slot)}
+		group := mGroup(st(chSeries.Sheet()), seriesAttr(m.legend[i].slot), datumKey(series.Key, i), moving, drawing)
 		row := make([]cell, 0, len(points))
 		for start := 0; start < len(points); {
 			for start < len(points) && !validRangePoint(points[start].RangePoint) {
@@ -191,10 +191,10 @@ func (o RangeBandOpts) build(e *env) *model {
 			if len(middle) > 0 {
 				middleRuns = append(middleRuns, middle)
 			}
-			group = append(group, h.Path(chArea.Sheet(), at("d", rangeAreaPath(top, bottom))), h.Path(chHatch.Sheet(), at("d", rangeAreaPath(top, bottom)), at("fill", "url(#"+hatchID(e.id, m.legend[i].slot)+")")))
+			group.put(mPath(st(chArea.Sheet()), at("d", rangeAreaPath(top, bottom))), mPath(st(chHatch.Sheet()), at("d", rangeAreaPath(top, bottom)), at("fill", "url(#"+hatchID(e.id, m.legend[i].slot)+")")))
 			for _, run := range middleRuns {
 				if len(run) > 1 {
-					group = append(group, h.Path(chLine.Sheet(), at("d", linePath(run, CurveLinear))))
+					group.put(mPath(st(chLine.Sheet()), at("d", linePath(run, CurveLinear))))
 				}
 			}
 			for j, p := range segment {
@@ -210,12 +210,12 @@ func (o RangeBandOpts) build(e *env) *model {
 				}
 				row = append(row, cell{x: x, y: y, head: fx(p.X), line: name + ": " + interval, say: e.say(fx(p.X), name, interval), series: i, index: p.index, seriesKey: series.Key, valid: true, val: center, xval: p.X})
 				if len(segment) <= 80 || p.HasCenter {
-					group = append(group, h.Circle(chMark.Sheet(), atf("cx", top[j].x), atf("cy", y), atf("r", mt.point)))
+					group.put(mCircle(st(chMark.Sheet()), indexKey("i", p.index), atf("cx", top[j].x), atf("cy", y), atf("r", mt.point)))
 				}
 			}
 			start = end
 		}
-		c.add(h.G(group...))
+		c.add(group)
 		m.grid = append(m.grid, row)
 	}
 	m.body = c.body
@@ -298,7 +298,6 @@ func rangeBandTable(e *env, data []RangeSeries, cleaned [][]rangePoint, o RangeB
 		t.rows = append(t.rows, row)
 		t.cells = append(t.cells, cells)
 	}
-	t.seal()
 	return t
 }
 

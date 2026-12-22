@@ -54,9 +54,73 @@ var mt = metrics{
 	},
 }
 
-// textW estimates the width of s in px at a font size.
+// textW estimates the width of s in px at a font size: the average of the stock
+// font, for layout with some slack. A fallback font can be a third wider; use
+// textMax where text must not reach something else.
 func textW(s string, font float64) float64 {
 	return float64(utf8.RuneCountInString(s)) * font * mt.glyph
+}
+
+// textMax is the room s can take in px at a font size, in the widest fonts a page
+// is likely to fall back to. The server and the browser must place text alike, and
+// neither knows the font, so what must not overlap keeps this much clear.
+func textMax(s string, font float64) float64 {
+	w := 0.0
+	for _, r := range s {
+		w += runeMax(r)
+	}
+	return w * font
+}
+
+// runeMax is the advance of r in ems, from the bold DejaVu Sans, which is about as
+// wide as Verdana. Scripts outside Latin have a rounded average, and East Asian
+// letters fill the em.
+func runeMax(r rune) float64 {
+	switch {
+	case r >= 0x1F000:
+		return 1.4 // emoji
+	case r >= 0x1100 && r < 0x1200, r >= 0x2E80:
+		return 1
+	case r >= 0x250:
+		return 0.85
+	case r >= 0xC0 && r < 0xDF:
+		return 0.85
+	}
+	switch r {
+	case 'W', 'm', 'M', '%', '@', '\u00BC', '\u00BD', '\u00BE', '\u00C6', '\u00E6', '\u00A9', '\u00AE':
+		return 1.11
+	case 'w', '&':
+		return 0.95
+	case 'D', 'G', 'H', 'N', 'O', 'Q', 'U', '#', '+', '<', '=', '>', '^', '~', '\u00B1', '\u00D7', '\u00F7':
+		return 0.85
+	case 'A', 'B', 'C', 'K', 'P', 'R', 'S', 'V', 'X', 'Y', 'Z':
+		return 0.8
+	case ' ', 'i', 'j', 'l', 'I', 'J', ',', '.', '/', ':', ';', '|', '\u00A0', '\u00B7':
+		return 0.4
+	case '!', '(', ')', '[', ']', '-', '\'', 'f', 'r', 't':
+		return 0.5
+	}
+	if r < 0x20 || r >= 0x100 {
+		return 0.85
+	}
+	return 0.75
+}
+
+// fit shortens s with an ellipsis until it stays within px in any font.
+func fit(s string, px, font float64) string {
+	if textMax(s, font) <= px {
+		return s
+	}
+	left := px/font - runeMax('\u2026')
+	for i, r := range s {
+		if left -= runeMax(r); left < 0 {
+			if i == 0 {
+				return ""
+			}
+			return strings.TrimSpace(s[:i]) + "\u2026"
+		}
+	}
+	return s
 }
 
 // env is what a chart builds from: the width it was measured at, which series
@@ -73,6 +137,38 @@ type env struct {
 	id       string // the figure id, which the hatch patterns live under
 	rtl      bool
 	slots    *slotter // the chart's palette slots, shared by every build
+	texts    *texts   // the numbers and dates of this chart in words, shared by every build
+}
+
+// texts keeps formatted values. The browser formats them outside Go, which costs
+// more than everything else a build does, and most of a chart's values are the
+// same in the next build.
+type texts struct {
+	locale string
+	known  map[textKey]string
+}
+
+type textKey struct {
+	kind  byte
+	value float64
+}
+
+// maxTexts bounds what a chart that is fed for hours keeps.
+const maxTexts = 1 << 12
+
+func (c *texts) get(locale string, k textKey, format func() string) string {
+	if c == nil {
+		return format()
+	}
+	if s, ok := c.known[k]; ok && c.locale == locale {
+		return s
+	}
+	if c.known == nil || c.locale != locale || len(c.known) >= maxTexts {
+		c.locale, c.known = locale, make(map[textKey]string)
+	}
+	s := format()
+	c.known[k] = s
+	return s
 }
 
 // seriesSlots gives the series of this build their palette slots. Every view
@@ -129,7 +225,9 @@ func (e *env) number(v float64, dec int) string {
 			break
 		}
 	}
-	return intl.FormatNumber(e.locale, v, intl.NumberOptions{MinimumFractionDigits: need, MaximumFractionDigits: need})
+	return e.texts.get(e.locale, textKey{'0' + byte(need), v}, func() string {
+		return intl.FormatNumber(e.locale, v, intl.NumberOptions{MinimumFractionDigits: need, MaximumFractionDigits: need})
+	})
 }
 
 // value formats a data value for a tooltip or table: up to two decimals.
@@ -142,7 +240,9 @@ func (e *env) percent(f float64) string {
 	if math.Mod(tenths, 10) == 0 {
 		need = 0
 	}
-	return intl.FormatNumber(e.locale, tenths/1000, intl.NumberOptions{Style: "percent", MinimumFractionDigits: need, MaximumFractionDigits: need})
+	return e.texts.get(e.locale, textKey{'%', tenths}, func() string {
+		return intl.FormatNumber(e.locale, tenths/1000, intl.NumberOptions{Style: "percent", MinimumFractionDigits: need, MaximumFractionDigits: need})
+	})
 }
 
 // tickFormatter returns the default axis label format for ticks step apart.
@@ -169,11 +269,13 @@ func (e *env) timeLabel(v, step float64) string {
 // timeFull formats a time for tooltips, announcements and the table: the date
 // alone when dateOnly, otherwise to the minute.
 func (e *env) timeFull(dateOnly bool) func(float64) string {
-	opts := intl.DateTimeOptions{DateStyle: "medium", TimeStyle: "short", TimeZone: "UTC"}
+	opts, kind := intl.DateTimeOptions{DateStyle: "medium", TimeStyle: "short", TimeZone: "UTC"}, byte('t')
 	if dateOnly {
-		opts.TimeStyle = ""
+		opts.TimeStyle, kind = "", 'd'
 	}
-	return func(v float64) string { return intl.FormatDateTime(e.locale, time0(v), opts) }
+	return func(v float64) string {
+		return e.texts.get(e.locale, textKey{kind, v}, func() string { return intl.FormatDateTime(e.locale, time0(v), opts) })
+	}
 }
 
 // fullX is the format of x in tooltips, announcements and the table. The
@@ -214,17 +316,8 @@ func (e *env) say(head, name, value string) string {
 
 // ---- svg helpers ---------------------------------------------------------------
 
-func at(k, v string) h.Item             { return h.Attr(k, v) }
-func atf(k string, v float64) h.Item    { return h.Attr(k, num(v)) }
-func el(tag string, i ...h.Item) h.Node { return h.Elem(tag, i...) }
-
-// txt is an SVG text element.
-func txt(style h.Item, x, y float64, anchor, s string) h.Node {
-	return h.Elem("text", style, atf("x", x), atf("y", y), at("text-anchor", anchor), at("dominant-baseline", "central"), h.T(s))
-}
-
-// seriesAttr is the data-s number of a palette slot (0 to 7).
-func seriesAttr(slot int) h.Item { return h.Attr("data-s", strconv.Itoa(slot%8+1)) }
+// hnum is a numeric attribute of an element that the framework renders.
+func hnum(k string, v float64) h.Item { return h.Attr(k, num(v)) }
 
 func seriesIdentity(key, name string, i int) string {
 	if key != "" {

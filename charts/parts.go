@@ -22,12 +22,12 @@ func hatchID(id string, series int) string { return id + "-hatch-" + strconv.Ito
 // patterns only show in the contrast mode (--fw-chart-hatch).
 func hatchDefs(id string) h.Node {
 	pats := make([]h.Item, 0, 9)
-	pats = append(pats, chDefs.Sheet(), at("focusable", "false"), h.Aria("hidden", "true"), at("width", "0"), at("height", "0"))
+	pats = append(pats, chDefs.Sheet(), h.Attr("focusable", "false"), h.Aria("hidden", "true"), h.Attr("width", "0"), h.Attr("height", "0"))
 	defs := []h.Item{}
 	for i, a := range hatchAngles {
-		defs = append(defs, el("pattern", at("id", hatchID(id, i)), at("patternUnits", "userSpaceOnUse"), atf("width", mt.hatch), atf("height", mt.hatch),
-			at("patternTransform", "rotate("+num(a)+")"),
-			h.Line(at("x1", "0"), at("y1", "0"), at("x2", "0"), atf("y2", mt.hatch), at("stroke", "var(--fw-bg)"), atf("stroke-width", mt.hatch/3))))
+		defs = append(defs, h.Elem("pattern", h.Attr("id", hatchID(id, i)), h.Attr("patternUnits", "userSpaceOnUse"), hnum("width", mt.hatch), hnum("height", mt.hatch),
+			h.Attr("patternTransform", "rotate("+num(a)+")"),
+			h.Line(h.Attr("x1", "0"), h.Attr("y1", "0"), h.Attr("x2", "0"), hnum("y2", mt.hatch), h.Attr("stroke", "var(--fw-bg)"), hnum("stroke-width", mt.hatch/3))))
 	}
 	return h.Svg(append(pats, h.Defs(defs...))...)
 }
@@ -75,23 +75,26 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 		hidden := f.hidden.Get(t)
 		return it.drawable && (i >= len(hidden) || !hidden[i])
 	}
-	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), seriesAttr(it.slot), at("viewBox", "0 0 16 16"), at("focusable", "false"), h.Aria("hidden", "true"),
+	sw := []h.Item{chSwatch.Sheet(), chSeries.Sheet(), h.Attr("data-s", slotName(it.slot)), h.Attr("viewBox", "0 0 16 16"), h.Attr("focusable", "false"), h.Aria("hidden", "true"),
 		h.BindAttr("data-off", func(t *rx.Track) string { return strconv.FormatBool(!visible(t)) }),
 		feedback.Change(f.sp.c, visible, "fade")}
 	if f.sp.boxy {
-		sw = append(sw, h.SVGRect(chSolid.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14")),
-			h.SVGRect(chHatch.Sheet(), at("x", "1"), at("y", "1"), at("width", "14"), at("height", "14"), at("fill", "url(#"+hatchID(f.id, it.slot)+")")))
+		sw = append(sw, h.SVGRect(chSolid.Sheet(), h.Attr("x", "1"), h.Attr("y", "1"), h.Attr("width", "14"), h.Attr("height", "14")),
+			h.SVGRect(chHatch.Sheet(), h.Attr("x", "1"), h.Attr("y", "1"), h.Attr("width", "14"), h.Attr("height", "14"), h.Attr("fill", "url(#"+hatchID(f.id, it.slot)+")")))
 	} else {
-		line := []h.Item{at("x1", "0"), at("y1", "8"), at("x2", "16"), at("y2", "8")}
+		line := []h.Item{h.Attr("x1", "0"), h.Attr("y1", "8"), h.Attr("x2", "16"), h.Attr("y2", "8")}
 		if it.hasLineStyle {
-			line = append(line, styleLineAttrs(it.lineStyle)...)
+			line = append(line, styleLineAttrs(it.lineStyle).items()...)
 		}
 		markerShape := MarkerDefault
 		if it.hasMarkerStyle {
 			markerShape = it.markerStyle.Shape
 		}
+		if fill := it.lineStyle.areaFill(); fill.on {
+			sw = append(sw, h.SVGRect(append([]h.Item{chArea.Sheet(), h.Attr("x", "0"), h.Attr("y", "8"), h.Attr("width", "16"), h.Attr("height", "8")}, fill.attrs().items()...)...))
+		}
 		sw = append(sw, h.Line(append([]h.Item{chLine.Sheet()}, line...)...),
-			h.Path(chMark.Sheet(), at("data-on", "true"), at("d", markerStylePath(i, markerShape, 8, 8, 3.5))))
+			h.Path(chMark.Sheet(), h.Attr("data-on", "true"), h.Attr("d", markerStylePath(i, markerShape, 8, 8, 3.5))))
 	}
 	return kit.Button(ctx, kit.ButtonOpts{
 		Common:  kit.Common{ID: f.id + "-legend-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: disabled, Attrs: []h.Item{h.Svg(sw...)}},
@@ -102,15 +105,15 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 	})
 }
 
-func styleLineAttrs(style LineStyle) []h.Item {
-	var attrs []h.Item
+func styleLineAttrs(style LineStyle) attrList {
+	var list attrList
 	if style.Weight == StrokeThin || style.Weight == StrokeStrong {
-		attrs = append(attrs, at("data-weight", strconv.Itoa(int(style.Weight))))
+		list = append(list, at("data-weight", strconv.Itoa(int(style.Weight))))
 	}
 	if style.Dash != LineDashPalette {
-		attrs = append(attrs, at("data-dash", strconv.Itoa(int(style.Dash))))
+		list = append(list, at("data-dash", strconv.Itoa(int(style.Dash))))
 	}
-	return attrs
+	return list
 }
 
 // toggleSeries hides or shows a series. The last visible series stays.
@@ -139,37 +142,43 @@ func (f *frame) toggleSeries(i int) {
 }
 
 // tableNode is the data table, plus the switch that shows it. Without the
-// switch the table is still in the page, hidden visually.
-func (f *frame) tableNode(ctx context.Context, key rx.Getter[string]) h.Node {
+// switch the table is still in the page, hidden visually. Its cells are bound to
+// the model, so a change of the data only writes the texts that differ, and a
+// focused button stays; the table is made again when its shape changes.
+func (f *frame) tableNode(ctx context.Context, shape rx.Getter[string]) h.Node {
 	id := f.id
-	table := h.ForSlice(func(t *rx.Track) []string { return []string{key(t)} },
+	table := h.ForSlice(func(t *rx.Track) []string { return []string{shape(t)} },
 		func(s string) string { return s }, func(a, b string) bool { return a == b },
 		func(_ context.Context, _ rx.Read[string], _ rx.Read[int]) h.Node {
 			td := f.mm.Peek().table
 			head := make([]h.Item, 0, len(td.head)+1)
-			head = append(head, h.Th(chTh.Sheet(), at("scope", "col"), h.T(td.corner)))
-			for _, s := range td.head {
-				head = append(head, h.Th(chTh.Sheet(), at("scope", "col"), h.T(s)))
+			head = append(head, h.Th(chTh.Sheet(), h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return f.mm.Get(t).table.corner })))
+			for j := range td.head {
+				head = append(head, h.Th(chTh.Sheet(), h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return textAt(f.mm.Get(t).table.head, j) })))
 			}
 			body := make([]h.Item, 0, len(td.rows))
-			for _, r := range td.rows {
+			for i, r := range td.rows {
 				cells := make([]h.Item, 0, len(r))
-				rowIndex := len(body)
-				for j, s := range r {
-					if j == 0 {
-						cells = append(cells, h.Th(chTd.Sheet(), at("scope", "row"), h.T(s)))
-						continue
-					}
-					var content h.Node = h.T(s)
-					if (f.sp.onActivate != nil || f.sp.onPoint != nil) && rowIndex < len(td.cells) && j-1 < len(td.cells[rowIndex]) {
-						c := td.cells[rowIndex][j-1]
-						if c.key != "" || c.head != "" {
-							id := f.id + "-activate-" + strconv.Itoa(rowIndex) + "-" + strconv.Itoa(j)
-							content = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: kit.SizeSm, Disabled: f.sp.c.Disabled, AriaLabel: kit.Lit(c.say)},
-								Label: kit.Lit(s), Variant: kit.Ghost, Pressed: rx.Const(c.selected), OnClick: func() { f.activate(c) }})
+				for j := range r {
+					text := func(t *rx.Track) string {
+						if rows := f.mm.Get(t).table.rows; i < len(rows) {
+							return textAt(rows[i], j)
 						}
+						return ""
 					}
-					cells = append(cells, h.Td(chTd.Sheet(), content))
+					switch {
+					case j == 0:
+						cells = append(cells, h.Th(chTd.Sheet(), h.Attr("scope", "row"), h.Text(text)))
+					case f.sp.activates() && td.cellAt(i, j-1).named():
+						at := func(t *rx.Track) cell { return f.mm.Get(t).table.cellAt(i, j-1) }
+						cells = append(cells, h.Td(chTd.Sheet(), kit.Button(ctx, kit.ButtonOpts{
+							Common: kit.Common{ID: id + "-activate-" + strconv.Itoa(i) + "-" + strconv.Itoa(j), Size: kit.SizeSm, Disabled: f.sp.c.Disabled,
+								AriaLabel: kit.Fn(func(t *rx.Track) string { return at(t).say })},
+							Label: kit.Fn(text), Variant: kit.Ghost, Pressed: func(t *rx.Track) bool { return at(t).selected },
+							OnClick: func() { f.activate(at(rx.Untracked())) }})))
+					default:
+						cells = append(cells, h.Td(chTd.Sheet(), h.Text(text)))
+					}
 				}
 				body = append(body, h.Tr(cells...))
 			}
@@ -185,6 +194,14 @@ func (f *frame) tableNode(ctx context.Context, key rx.Getter[string]) h.Node {
 		return h.Fragment(items...)
 	}
 	return h.Fragment(tableSwitch(ctx, id, f.sp.c.Disabled, f.open), items[0])
+}
+
+// textAt is the text at an index of a table that may have changed its size.
+func textAt(list []string, i int) string {
+	if i < len(list) {
+		return list[i]
+	}
+	return ""
 }
 
 func tableSwitch(ctx context.Context, id string, disabled rx.Getter[bool], open *rx.Signal[bool]) h.Node {

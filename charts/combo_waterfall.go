@@ -243,10 +243,10 @@ func (o ComboOpts) build(e *env) *model {
 		}
 		for _, v := range secTicks {
 			y := secondaryY.at(v)
-			c.add(h.Line(chAxis.Sheet(), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)), txt(chTick.Sheet(), axisX+dir*(tickLen()+mt.tight), y, anchor, secFormat(v)))
+			c.add(mLine(st(chAxis.Sheet()), atf("x1", axisX), atf("x2", axisX+dir*tickLen()), atf("y1", y), atf("y2", y)), txt(st(chTick.Sheet()), axisX+dir*(tickLen()+mt.tight), y, anchor, secFormat(v)))
 		}
 		if title := e.tx(o.SecondaryYTitle); title != "" {
-			c.add(txt(chAxisTx.Sheet(), axisX, c.t-mt.tight, anchor, title))
+			c.add(txt(st(chAxisTx.Sheet()), axisX, c.t-mt.tight, anchor, title))
 		}
 	}
 	xTicks, xstep := ticksWithin(xlo, xhi, max(2, int((c.r-c.l)/mt.tickX)))
@@ -264,10 +264,10 @@ func (o ComboOpts) build(e *env) *model {
 	}
 	c.valueAxis(yTicks, sy, fyAxis, e.tx(o.YTitle), true)
 	c.numberAxis(xTicks, sx, fxAxis, e.tx(o.XTitle), false)
-	c.annotations(o.Annotations, &sx, &sy, e)
+	c.add(c.annotations(o.Annotations, &sx, &sy, e)...)
 	if o.Placement == ComboStackedPanel {
 		panelY := c.t + (c.b-c.t)*0.68
-		c.add(h.Line(chGrid.Sheet(), atf("x1", c.l), atf("x2", c.r), atf("y1", panelY), atf("y2", panelY)))
+		c.add(mLine(st(chGrid.Sheet()), atf("x1", c.l), atf("x2", c.r), atf("y1", panelY), atf("y2", panelY)))
 	}
 	m.plot = [4]float64{c.l, c.t, c.r, c.b}
 	for _, i := range visible {
@@ -275,7 +275,7 @@ func (o ComboOpts) build(e *env) *model {
 		row := make([]cell, 0, len(points[i]))
 		name := m.legend[i].name
 		slot := m.legend[i].slot
-		series := []h.Item{chSeries.Sheet(), seriesAttr(slot)}
+		series := mGroup(st(chSeries.Sheet()), seriesAttr(slot), datumKey(s.Key, i), moving)
 		seriesY := sy
 		if s.Axis == ComboSecondary {
 			seriesY = secondaryY
@@ -290,9 +290,9 @@ func (o ComboOpts) build(e *env) *model {
 		switch s.Kind {
 		case ComboArea:
 			d := areaPath(px, o.Curve, seriesY.at(0), nil)
-			series = append(series, h.Path(chArea.Sheet(), at("d", d)), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(e.id, slot)+")")), h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))))
+			series.put(mPath(st(chArea.Sheet()), at("d", d)), mPath(st(chHatch.Sheet()), at("d", d), at("fill", "url(#"+hatchID(e.id, slot)+")")), mPath(st(chLine.Sheet()), at("d", linePath(px, o.Curve))))
 		case ComboLine:
-			series = append(series, h.Path(chLine.Sheet(), at("d", linePath(px, o.Curve))))
+			series.put(mPath(st(chLine.Sheet()), at("d", linePath(px, o.Curve))))
 		case ComboBar, ComboTick:
 			base := seriesY.at(0)
 			bw := math.Max(mt.gap, (c.r-c.l)/float64(max(len(points[i]), 1))*0.6)
@@ -306,22 +306,22 @@ func (o ComboOpts) build(e *env) *model {
 					y = px[j].y - mt.tick/2
 					hh = mt.tick
 				}
-				series = append(series, h.G(chSolid.Sheet(), atf("x", x), atf("y", y), atf("width", bw), atf("height", math.Max(hh, mt.tight))))
+				series.put(mRect(st(chSolid.Sheet()), indexKey("i", points[i][j].index), atf("x", x), atf("y", y), atf("width", bw), atf("height", math.Max(hh, mt.tight))))
 			}
 		}
 		if s.Kind == ComboLine || s.Kind == ComboArea {
-			for _, p := range px {
-				series = append(series, h.Path(chMark.Sheet(), at("data-on", "true"), at("d", marker(i, p.x, p.y, mt.point))))
+			for j, p := range px {
+				series.put(mPath(st(chMark.Sheet()), indexKey("i", points[i][j].index), at("data-on", "true"), at("d", marker(i, p.x, p.y, mt.point))))
 			}
 		}
-		c.add(h.G(series...))
+		c.add(series)
 		for j, p := range points[i] {
 			value, xText := fy(p.Y), fx(p.X)
 			row = append(row, cell{x: px[j].x, y: px[j].y, head: xText, line: name + ": " + value, say: e.say(xText, name, value), series: i, index: p.index, seriesKey: s.Key, valid: true, val: p.Y, xval: p.X})
 		}
 		m.grid = append(m.grid, row)
 	}
-	m.desc = e.msg("ch.auto.series", "kind", e.msg("ch.kind.combo"), "series", strconv.Itoa(len(visible)), "n", strconv.Itoa(comboCount(points, visible)), "min", fy(ylo), "max", fy(yhi))
+	m.desc = e.msg("ch.auto.series", "kind", e.msg("ch.kind.combo"), "series", strconv.Itoa(len(visible)), "n", strconv.Itoa(comboCount(points, visible)), "min", fy(ylo), "max", fy(yhi)) + e.describeRefs(o.Annotations, fx, fy)
 	m.body = c.body
 	return m
 }
@@ -418,7 +418,6 @@ func comboTable(e *env, data []ComboSeries, points [][]comboPoint, fx, fy, fs fu
 		t.rows = append(t.rows, row)
 		t.cells = append(t.cells, cells)
 	}
-	t.seal()
 	return t
 }
 
@@ -592,7 +591,7 @@ func (o WaterfallOpts) build(e *env) *model {
 		if kind == WaterfallSubtotal {
 			styleIdx = 3
 		}
-		c.add(h.G(style, at("data-s", strconv.Itoa(styleIdx)), h.SVGRect(chSolid.Sheet(), atf("x", x), atf("y", y), atf("width", w), atf("height", hh))))
+		c.add(mGroup(st(style), at("data-s", strconv.Itoa(styleIdx)), datumKey(key, i), moving, mRect(st(chSolid.Sheet()), atf("x", x), atf("y", y), atf("width", w), atf("height", hh))))
 		value := end - start
 		if kind == WaterfallSubtotal {
 			value = end
@@ -625,7 +624,7 @@ func (o WaterfallOpts) build(e *env) *model {
 		if previousKnown && segs[i].known && s.Kind == WaterfallDelta {
 			y := sy.at(previous)
 			x0, x1 := c.fx(band.center(i)), c.fx(band.center(i+1))
-			c.add(h.Line(chRef.Sheet(), atf("x1", x0), atf("x2", x1), atf("y1", y), atf("y2", y)))
+			c.add(mLine(st(chRef.Sheet()), datumKey(s.Key, i+1), moving, atf("x1", x0), atf("x2", x1), atf("y1", y), atf("y2", y)))
 		}
 		add(i+1, segs[i].start, segs[i].end, segs[i].known, s.Kind, i, s.Key)
 	}
@@ -642,7 +641,6 @@ func (o WaterfallOpts) build(e *env) *model {
 		}
 		t.cells = append(t.cells, rowCells)
 	}
-	t.seal()
 	m.table = t
 	m.grid = [][]cell{grid}
 	m.desc = e.msg("ch.waterfall.desc", "opening", labels[0]+" "+fv(o.Opening), "steps", strconv.Itoa(len(steps)))

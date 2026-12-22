@@ -74,6 +74,41 @@ func domainProblems(d Domain) []string {
 	return nil
 }
 
+// toneProblems reports a tone that does not exist or that no label explains.
+func toneProblems(at string, t Tone, label kit.Text) []string {
+	switch t {
+	case "":
+		return nil
+	case ToneGood, ToneWarning, ToneDanger:
+		if label.Zero() {
+			return []string{at + " has a Tone but no Label, so only its colour or shape says what it means; set Label"}
+		}
+		return nil
+	}
+	return []string{at + ".Tone " + strconv.Quote(string(t)) + " is not one of the Tone constants"}
+}
+
+// markProblems reports marks that have no point or no text. A series without
+// points may still be loading.
+func markProblems(series int, s Series) []string {
+	var p []string
+	for i, k := range s.Marks {
+		at := "Series[" + strconv.Itoa(series) + "].Marks[" + strconv.Itoa(i) + "]"
+		if len(s.Points) > 0 {
+			if k.Index < 0 || k.Index >= len(s.Points) {
+				p = append(p, at+".Index "+strconv.Itoa(k.Index)+" is not a position in Points, so it is not drawn")
+			} else if q := s.Points[k.Index]; !finite(q.X) || !finite(q.Y) {
+				p = append(p, at+" is on a point that is not a number, so it is not drawn")
+			}
+		}
+		if k.Tone == "" && k.Label.Zero() {
+			p = append(p, at+" has no Label, so a screen reader does not learn of it; set Label, with HideLabel to keep it out of the drawing")
+		}
+		p = append(p, toneProblems(at, k.Tone, k.Label)...)
+	}
+	return p
+}
+
 func annotationProblems(list []Annotation, axes ...Axis) []string {
 	var p []string
 	for i, a := range list {
@@ -81,9 +116,14 @@ func annotationProblems(list []Annotation, axes ...Axis) []string {
 		if !finite(a.At) || !finite(a.To) {
 			p = append(p, at+" has a value that is not a number")
 		}
-		if a.To != 0 && a.To < a.At {
+		if a.Shade == ShadeNone && a.To != 0 && a.To < a.At {
 			p = append(p, at+" has To below At, so it draws a line at At; swap them for a band")
 		}
+		p = append(p, unknownEnum(at+".Shade", int(a.Shade), int(ShadeAbove))...)
+		if a.Shade != ShadeNone && a.To != 0 {
+			p = append(p, at+" has both Shade and To; Shade reaches the end of the axis, so To is ignored")
+		}
+		p = append(p, toneProblems(at, a.Tone, a.Label)...)
 		ok := false
 		for _, ax := range axes {
 			ok = ok || a.Axis == ax
@@ -118,6 +158,7 @@ func seriesProblems(get rx.Getter[[]Series], stacked bool) []string {
 	}
 	p = append(p, slotProblems(data, "Series", func(s Series) int { return s.Slot })...)
 	for i, s := range data {
+		p = append(p, markProblems(i, s)...)
 		for _, q := range s.Points {
 			if !finite(q.X) || !finite(q.Y) {
 				p = append(p, "Series["+strconv.Itoa(i)+"] has a point that is not a number, which is skipped")
@@ -138,6 +179,10 @@ func (o LineOpts) problems() []string {
 	for i, style := range o.Styles {
 		p = append(p, unknownEnum("Styles["+strconv.Itoa(i)+"].Weight", int(style.Weight), int(StrokeStrong))...)
 		p = append(p, unknownEnum("Styles["+strconv.Itoa(i)+"].Dash", int(style.Dash), int(LineDashLong))...)
+		p = append(p, unknownEnum("Styles["+strconv.Itoa(i)+"].Fill", int(style.Fill), int(LineFillStrong))...)
+		if style.FillFade && style.Fill == LineFillNone {
+			p = append(p, "Styles["+strconv.Itoa(i)+"].FillFade has no fill to fade; set Fill")
+		}
 	}
 	p = append(p, domainProblems(o.YDomain)...)
 	return append(p, annotationProblems(o.Annotations, AxisX, AxisY)...)

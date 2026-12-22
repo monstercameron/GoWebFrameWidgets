@@ -169,11 +169,13 @@ var annotationSets = map[string][]charts.Annotation{
 	"line":  {{Axis: charts.AxisY, At: 50, Label: kit.Lit("Target")}},
 	"band":  {{Axis: charts.AxisY, At: 30, To: 45, Label: kit.Lit("Normal range")}},
 	"event": {{Axis: charts.AxisX, At: timeBase + 3*3600, Label: kit.Lit("Deployment")}},
+	"shade": {{Axis: charts.AxisY, At: 50, Shade: charts.ShadeBelow, Tone: charts.ToneWarning, Label: kit.Lit("Amount to keep")}},
 }
 var annotationCode = map[string]string{
 	"line":  `[]charts.Annotation{{Axis: charts.AxisY, At: 50, Label: kit.Lit("Target")}}`,
 	"band":  `[]charts.Annotation{{Axis: charts.AxisY, At: 30, To: 45, Label: kit.Lit("Normal range")}}`,
 	"event": `[]charts.Annotation{{Axis: charts.AxisX, At: 1735700400, Label: kit.Lit("Deployment")}}`,
+	"shade": `[]charts.Annotation{{Axis: charts.AxisY, At: 50, Shade: charts.ShadeBelow, Tone: charts.ToneWarning, Label: kit.Lit("Amount to keep")}}`,
 }
 
 func xyAnnotations(l *lab) []charts.Annotation {
@@ -232,7 +234,7 @@ func xyParams(first ...*param) []*param {
 		cText("xTitle", "XTitle", "Day"), cText("yTitle", "YTitle", "Requests"),
 		cChoice("xScale", "XScale", "linear", "linear", "time"),
 		cChoice("yDomain", "YDomain", "auto", "auto", "0 to 100", "-50 to 50"),
-		cChoice("annotations", "Annotations", "none", "none", "line", "band", "event"),
+		cChoice("annotations", "Annotations", "none", "none", "line", "band", "event", "shade"),
 
 		legendParam(),
 		cBehaviour("dataToggle", "DataToggle", true),
@@ -247,14 +249,17 @@ func lineLab() *lab {
 		cData("series", "Series", "weekly", seriesPresets),
 		cChoice("curve", "Curve", "linear", "linear", "smooth", "step"),
 		cChoice("gaps", "Gaps", "connect", "connect", "break"),
-		cChoice("styles", "Styles", "default", "default", "contrast"),
+		cChoice("styles", "Styles", "default", "default", "contrast", "fill"),
 		cFlag("markers", "Markers", false))), "OnActive", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := charts.LineOpts{Common: cdemo(l), Title: l.txt("title"), Series: seriesGetter(l, seriesPreset), XTitle: l.txt("xTitle"), YTitle: l.txt("yTitle"),
 				XScale: map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")], Curve: curves[l.s("curve")], Markers: l.b("markers"),
 				Gaps: map[string]charts.GapPolicy{"break": charts.GapBreak}[l.s("gaps")],
 				Styles: func() []charts.LineStyle {
-					if l.s("styles") == "contrast" {
+					switch l.s("styles") {
+					case "fill":
+						return []charts.LineStyle{{Fill: charts.LineFillStrong, FillFade: true}, {Weight: charts.StrokeThin}}
+					case "contrast":
 						return []charts.LineStyle{{Palette: 2, Weight: charts.StrokeStrong, Dash: charts.LineDashShort}, {Palette: 5, Weight: charts.StrokeThin, Dash: charts.LineDashDotted}}
 					}
 					return nil
@@ -277,9 +282,9 @@ func lineLab() *lab {
 			if l.sT(t, "gaps") == "break" {
 				g.add("Gaps", "charts.GapBreak")
 			}
-			if l.sT(t, "styles") == "contrast" {
-				g.add("Styles", "[]charts.LineStyle{{Palette: 2, Weight: charts.StrokeStrong, Dash: charts.LineDashShort}, {Palette: 5, Weight: charts.StrokeThin, Dash: charts.LineDashDotted}}")
-			}
+			g.from("styles", "Styles", map[string]string{
+				"fill":     "[]charts.LineStyle{{Fill: charts.LineFillStrong, FillFade: true}, {Weight: charts.StrokeThin}}",
+				"contrast": "[]charts.LineStyle{{Palette: 2, Weight: charts.StrokeStrong, Dash: charts.LineDashShort}, {Palette: 5, Weight: charts.StrokeThin, Dash: charts.LineDashDotted}}"})
 			g.yes("markers", "Markers")
 			xyEvents(g)
 			return g.call("Line")
@@ -325,11 +330,12 @@ func areaLab() *lab {
 		cChoice("stackAlignment", "StackAlignment", "strict", "strict", "union"),
 		cFlag("normalize", "Normalize", false),
 		cChoice("fill", "Fill", "standard", "subtle", "standard", "strong"),
+		cFlag("fillFade", "FillFade", false),
 		cFlag("markers", "Markers", false))), "OnActive", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := charts.AreaOpts{Common: cdemo(l), Title: l.txt("title"), Series: seriesGetter(l, seriesPreset), XTitle: l.txt("xTitle"), YTitle: l.txt("yTitle"),
 				XScale: map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")], Curve: curves[l.s("curve")], Stacked: l.b("stacked"), Markers: l.b("markers"),
-				StackAlignment: map[string]charts.StackAlignment{"union": charts.StackUnion}[l.s("stackAlignment")], Normalize: l.b("normalize"), Fill: map[string]charts.FillStrength{"subtle": charts.FillSubtle, "strong": charts.FillStrong}[l.s("fill")],
+				StackAlignment: map[string]charts.StackAlignment{"union": charts.StackUnion}[l.s("stackAlignment")], Normalize: l.b("normalize"), Fill: map[string]charts.FillStrength{"subtle": charts.FillSubtle, "strong": charts.FillStrong}[l.s("fill")], FillFade: l.b("fillFade"),
 				YDomain: yDomains[l.s("yDomain")], Annotations: xyAnnotations(l), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
 				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")], FormatXFull: formatsFull[l.s("formatXFull")]}
 			if l.b("onActive") {
@@ -353,6 +359,7 @@ func areaLab() *lab {
 			g.from("stackAlignment", "StackAlignment", map[string]string{"union": "charts.StackUnion"})
 			g.yes("normalize", "Normalize")
 			g.from("fill", "Fill", map[string]string{"subtle": "charts.FillSubtle", "strong": "charts.FillStrong"})
+			g.yes("fillFade", "FillFade")
 			g.yes("markers", "Markers")
 			xyEvents(g)
 			return g.call("Area")
@@ -437,7 +444,7 @@ func barLab() *lab {
 		cText("valueTitle", "ValueTitle", "Revenue"), cText("categoryTitle", "CategoryTitle", "Quarter"),
 		cFlag("horizontal", "Horizontal", false), cFlag("stacked", "Stacked", false), cFlag("showValues", "ShowValues", false),
 		cChoice("domain", "Domain", "auto", "auto", "0 to 100", "-50 to 50"),
-		cChoice("annotations", "Annotations", "none", "none", "line", "band"),
+		cChoice("annotations", "Annotations", "none", "none", "line", "band", "shade"),
 		cFlag("keys", "Keys", true), cFlag("selectedKeys", "SelectedKeys", true),
 		legendParam(), cBehaviour("dataToggle", "DataToggle", true),
 		cChoice("formatValue", "FormatValue", "default", "default", "percent", "ms"),
@@ -1020,7 +1027,22 @@ func xySeriesCode(series []charts.Series) string {
 			}
 			b.WriteString("{X: " + strconv.FormatFloat(p.X, 'f', -1, 64) + ", Y: " + y + "}, ")
 		}
-		b.WriteString("}},")
+		b.WriteString("}")
+		if len(item.Marks) > 0 {
+			b.WriteString(", Marks: []charts.Mark{")
+			for _, m := range item.Marks {
+				b.WriteString("{Index: " + strconv.Itoa(m.Index) + ", Label: " + quote(m.Label.Resolve(context.Background())))
+				if m.HideLabel {
+					b.WriteString(", HideLabel: true")
+				}
+				if m.Tone == charts.ToneWarning {
+					b.WriteString(", Tone: charts.ToneWarning")
+				}
+				b.WriteString("}, ")
+			}
+			b.WriteString("}")
+		}
+		b.WriteString("},")
 	}
 	b.WriteString("\n\t})")
 	return b.String()

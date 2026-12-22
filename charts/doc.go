@@ -34,8 +34,18 @@
 //	    (web/observers), so text stays the same size from 320 px to 2560 px, and
 //	    the layout mirrors in right-to-left locales. Numbers and dates are
 //	    formatted for the active locale.
-//	  - Motion respects prefers-reduced-motion: the gauge needle is an
-//	    anim.SpringSignal and everything else only fades in.
+//	  - Series.Marks single out points with a label, a tone or a drawing, and an
+//	    Annotation is a reference line, a band or a threshold with a shaded side.
+//	    Both are also told in words: in the description, and marks in the
+//	    tooltip, the announcement and the data table.
+//	  - Marks stay mounted while the data changes. They move from where they are to
+//	    their new place over --fw-duration-long; axes, grid and annotations change
+//	    at once. A line moves point by point while it has as many points as
+//	    before; else, and after a resize, the chart jumps. Give series and data keys
+//	    so that a mark follows its datum when the order changes.
+//	  - Motion respects prefers-reduced-motion and kit.MotionNone. The gauge needle
+//	    is an anim.SpringSignal; lines draw themselves in once, in the direction of
+//	    the axis, and everything else fades in.
 //
 // Options that compile but cannot work (a misspelt enum, no series, a negative
 // pie value) are reported by the development checks in check.go.

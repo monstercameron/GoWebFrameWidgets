@@ -150,11 +150,10 @@ func (o TreemapOpts) build(e *env, path []string) *model {
 		m.table.rows = append(m.table.rows, []string{it.label, fv(it.total), share})
 		m.table.cells = append(m.table.cells, []cell{{head: it.label, line: fv(it.total), say: e.say(it.label, "", fv(it.total)), key: it.key, index: len(m.table.cells), valid: true, val: it.total}})
 	}
-	m.table.seal()
 	m.desc = e.msg("ch.treemap.summary", "n", strconv.Itoa(len(level)), "total", fv(total))
 	if total <= 0 {
 		m.empty = true
-		m.body = []h.Item{txt(chEmpty.Sheet(), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
+		m.body = []*mark{txt(st(chEmpty.Sheet()), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}
 		return m
 	}
 	pad := mt.tight
@@ -173,7 +172,7 @@ func (o TreemapOpts) build(e *env, path []string) *model {
 		}
 	}
 	row := make([]cell, 0, len(entries))
-	body := make([]h.Item, 0, len(positive))
+	body := make([]*mark, 0, len(positive))
 	entryKeys := make([]string, len(entries))
 	for i, it := range entries {
 		entryKeys[i] = it.key
@@ -184,7 +183,7 @@ func (o TreemapOpts) build(e *env, path []string) *model {
 			b := treemapBox{x: x0, y: y0, w: x1 - x0, h: mt.label + 2*mt.tight}
 			hl := "M " + num(b.x) + " " + num(b.y) + " h " + num(b.w) + " v " + num(b.h) + " h -" + num(b.w) + " Z"
 			row = append(row, cell{x: b.x + b.w/2, y: b.y + b.h/2, hl: hl, head: it.label, line: e.msg("ch.treemap.parent"), say: it.label, key: it.key, index: 0, valid: true})
-			body = append(body, h.G(chSeries.Sheet(), seriesAttr(slots[idx]), h.SVGRect(chSolid.Sheet(), at("x", num(b.x)), at("y", num(b.y)), at("width", num(b.w)), at("height", num(b.h))), h.Elem("text", chTick.Sheet(), at("x", num(b.x+mt.tight)), at("y", num(b.y+mt.label)), h.T(it.label))))
+			body = append(body, mGroup(st(chSeries.Sheet()), seriesAttr(slots[idx]), markKey(it.key), moving, mRect(st(chSolid.Sheet()), atf("x", b.x), atf("y", b.y), atf("width", b.w), atf("height", b.h)), el("text", st(chTick.Sheet()), atf("x", b.x+mt.tight), atf("y", b.y+mt.label), markText(it.label))))
 			continue
 		}
 		b, shown := boxes[it.key]
@@ -202,10 +201,10 @@ func (o TreemapOpts) build(e *env, path []string) *model {
 		}
 		row = append(row, cell{x: x, y: y, hl: hl, head: it.label, line: fv(it.total) + " (" + shareText + ")", say: e.say(it.label, "", fv(it.total)+", "+shareText), key: it.key, index: len(row), valid: true, val: it.total})
 		if shown {
-			body = append(body, h.G(chSeries.Sheet(), seriesAttr(slots[idx]),
-				h.SVGRect(chSolid.Sheet(), at("x", num(b.x)), at("y", num(b.y)), at("width", num(b.w)), at("height", num(b.h)), at("data-selected", "false")),
-				h.Elem("text", chTick.Sheet(), at("x", num(b.x+mt.tight)), at("y", num(b.y+mt.label+mt.tight)), at("text-anchor", "start"), h.T(it.label)),
-				h.Elem("text", chTick.Sheet(), at("x", num(b.x+mt.tight)), at("y", num(b.y+mt.label+mt.gap)), at("text-anchor", "start"), h.T(fv(it.total)))))
+			body = append(body, mGroup(st(chSeries.Sheet()), seriesAttr(slots[idx]), markKey(it.key), moving,
+				mRect(st(chSolid.Sheet()), atf("x", b.x), atf("y", b.y), atf("width", b.w), atf("height", b.h), at("data-selected", "false")),
+				el("text", st(chTick.Sheet()), atf("x", b.x+mt.tight), atf("y", b.y+mt.label+mt.tight), at("text-anchor", "start"), markText(it.label)),
+				el("text", st(chTick.Sheet()), atf("x", b.x+mt.tight), atf("y", b.y+mt.label+mt.gap), at("text-anchor", "start"), markText(fv(it.total)))))
 		}
 	}
 	m.body = body

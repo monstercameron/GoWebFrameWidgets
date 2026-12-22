@@ -18,6 +18,8 @@ type Series struct {
 	// in; a value outside 1 to 8 is reported in development and ignored.
 	Slot   int
 	Points []Point
+	// Marks single out points of the series, by their position in Points.
+	Marks []Mark
 }
 
 // Values is a named run of values, one for each category: the data of Bar and
@@ -85,12 +87,37 @@ const (
 )
 
 // Annotation marks a reference on a chart: a line at At, or a band from At to
-// To when To is greater than At.
+// To when To is greater than At. The chart's description names it, with its
+// values.
 type Annotation struct {
 	Axis  Axis
 	At    float64
 	To    float64
 	Label kit.Text
+	// Shade makes At a threshold: a line with one side of it shaded as far as
+	// the plot goes, whatever the axis covers. To is not used then.
+	Shade Shade
+	// Tone colours the line and the band. Give it a Label that says what the
+	// tone means.
+	Tone Tone
+}
+
+// Shade is the side of a threshold that is shaded.
+type Shade int
+
+// The shaded sides.
+const (
+	ShadeNone  Shade = iota // a line at At, or a band to To
+	ShadeBelow              // from At to the low end of the axis
+	ShadeAbove              // from At to the high end of the axis
+)
+
+// span is the values the annotation covers; equal ends are a line.
+func (a Annotation) span() (lo, hi float64) {
+	if a.Shade == ShadeBelow || a.Shade == ShadeAbove || a.To <= a.At {
+		return a.At, a.At
+	}
+	return a.At, a.To
 }
 
 // Active describes the point the keyboard or pointer is on. OnActive receives
@@ -106,8 +133,8 @@ type Active struct {
 	Value     float64
 }
 
-// Tone is the meaning a gauge band carries. It always comes with the band's
-// label, so colour is never the only signal.
+// Tone is the meaning of a gauge Band, an Annotation or a Mark. It always comes
+// with a label, so colour is never the only signal.
 type Tone string
 
 // The tones.

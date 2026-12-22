@@ -240,7 +240,7 @@ amount := kit.Money(ctx, kit.MoneyOpts{
 | Editing and validation | Error messages, reveal buttons, completed codes and committed slider readouts respond. Dragging and typing stay immediate. |
 | Popups, menus, tabs, steps, galleries | The opened surface or newly selected content transitions. Nested menus fade on exit to preserve placement. |
 | Sorting, paging, transfers, uploads | Feedback targets sort indicators, the selected page, transfer status or the changed upload. |
-| Charts | The active overlay responds to pointer and keyboard entry. Legend switches affect their swatches. Gauge uses spring motion for live values. |
+| Charts | The active overlay responds to pointer and keyboard entry. Legend switches affect their swatches. Marks move to new data, and lines draw themselves in; see [Charts](#charts). Gauge uses spring motion for live values. |
 
 An explicit preset also plays on mount. Change `Replay` to repeat the entrance
 without replacing the element, losing input or resetting focus.
@@ -636,6 +636,26 @@ A `BottomBar` holds up to five destinations at the bottom of a phone, where a
 thumb reaches. Give each a visible `Label` and an `Icon` (or `Leading`), and an `Href` (a
 router link, marked `aria-current="page"` on its page and the pages below it) or an `OnClick`
 (a button; `Open` sets `aria-expanded`). Put it in `AppShellOpts.BottomBar`.
+
+The columns follow the labels: each is as wide as its word plus an equal share of
+the space that is left, and at least a touch target wide. Whether all the labels fit
+depends on the words and the font; when they do not, the longest are shortened with
+an ellipsis first. The columns stay where
+they are when another entry becomes the current one.
+
+At most one link is current: the one whose path is nearest to the page. Between
+links to the same path it is the one whose query fits the address, or else the
+first. Set `Command` on a link that starts something, so that it is never current
+and still has an address to copy or open in a new tab:
+
+```go
+items = append(items, widgets.BottomBarItem{
+	ID: "add", Label: kit.Lit("Add"), Icon: "+", Href: "/transactions?open=new", Command: true,
+})
+```
+
+`NavItem.Command` does the same in a `NavRail`, where a command also leaves
+`Value` as it is. In a `NavBar`, set `NavLink.Current` to `rx.Const(false)`.
 
 The bar is hidden from the medium width up. While it shows, it publishes its
 height as `--w-bottom-bar-space` on the document root, from a global rule in
@@ -1495,10 +1515,79 @@ moved apart, and the legend above the plot returns where the labels do not fit
 or when there are more than four series. Series cannot be hidden while the
 labels show. Other charts treat `LegendInline` as `LegendAuto`.
 
+Every chart keeps its marks in the page while its data changes, so you can drive
+one from a slider: a new value for each frame mounts nothing, and the keyboard
+position, the tooltip and the focus stay. What stands for data moves to its new
+place over `--fw-duration-long`, and a change on the way starts from where it is:
+
+| Charts | What moves |
+| --- | --- |
+| `Line`, `Area`, `Sparkline`, `RangeBand`, `Radar`, the lines of `Combo` | Each point of the line, with its area, markers and `Marks`. With another number of points, or gaps in other places, the chart jumps. |
+| `Bar`, `Histogram`, `Waterfall`, `Funnel`, `BoxPlot`, `Candlestick`, `Treemap`, the bars of `Combo` | Place and size of each shape, with its label. |
+| `Scatter` | Each point. |
+| `Pie`, `Sankey` | The angles of the slices; the nodes and links. |
+| `Heatmap` | The strength of each cell's colour. A cell that changes to another colour does so at once. |
+| `ShareBar` | The width of each part. |
+| `Gauge` | The needle, with a spring. |
+
+Axes, grid lines, tick labels and `Annotations` stay mounted and change at once. A
+resize jumps, and so do an empty chart that gets data, reduced motion and
+`MotionNone`. `Motion.Speed` changes how long the way takes. Marks are matched by
+the `Key` of a series, category or candle, by `Keys` in `Bar` or an `ID`, and else by
+position: set them when the order can change.
+
 With `XScale: charts.XTime`, the tooltip, the announcement and the data table
 leave the time out when every point is at midnight UTC. `FormatXFull` sets how
 a time is written in those three places, while `FormatX` keeps the axis; with
 only `FormatX` set, it serves both.
+
+`Series.Marks` single out points of a `Line`, `Area` or `Scatter`. `Index` is the
+position in `Points` as you pass them, whatever their order. A mark is a small
+shape at the point; `Tone` gives it a colour and a shape of its own, and `Draw`
+replaces it with your own SVG, with the point as the origin and `currentColor` as
+the mark's colour. `Draw` runs again when the data changes, and the drawing goes with
+its point. `Label` is printed where it covers no other label or mark, and
+is always part of the point's tooltip, announcement and table cell and of the
+chart's description. Set `HideLabel` when the drawing needs no words.
+
+An `Annotation` with `Shade: charts.ShadeBelow` or `charts.ShadeAbove` is a
+threshold: a line at `At` with that side shaded to the end of the axis, whatever
+the axis covers. On `AxisX`, below is before and above is after. `Tone` colours
+lines, bands and thresholds.
+
+To show one filled line beside plain ones, use `Line` and set `LineStyle.Fill` for
+that series. The axis then includes zero, as in `Area`, unless you set `YDomain`.
+`LineStyle.FillFade` and `AreaOpts.FillFade` let the fill fade out towards zero.
+
+```go
+charts.Line(ctx, charts.LineOpts{
+	Title:  kit.Lit("Balance of the coming weeks"),
+	Curve:  charts.CurveStep,
+	XScale: charts.XTime,
+	Series: rx.Const([]charts.Series{
+		{Name: kit.Lit("Balance"), Points: balance, Marks: []charts.Mark{
+			{Index: lowest, Label: kit.Lit("Lowest $310"), Tone: charts.ToneWarning},
+			{Index: rentDay, Label: kit.Lit("Rent"), HideLabel: true, Draw: drop},
+		}},
+		{Name: kit.Lit("Without the trip"), Points: otherwise},
+	}),
+	Styles: []charts.LineStyle{
+		{Fill: charts.LineFillStandard, FillFade: true},
+		{Weight: charts.StrokeThin},
+	},
+	Annotations: []charts.Annotation{
+		{At: 500, Shade: charts.ShadeBelow, Tone: charts.ToneWarning, Label: kit.Lit("Amount to keep")},
+	},
+})
+```
+
+Here `drop` is a function that returns the drawing:
+
+```go
+func drop(context.Context) h.Node {
+	return h.Path(h.Attr("d", "M0 2C-3 7-5 9-5 12a5 5 0 0 0 10 0C5 9 3 7 0 2Z"))
+}
+```
 
 In a `Sankey`, `FormatValue` writes the amounts in the tooltip, the
 announcement and the data table, and `SankeyNode.Slot` (1 to 8) pins a node and

@@ -14,12 +14,12 @@ var (
 	rActive   = r("OnActive", "func(charts.Active)", "nil", "Inspection changed. Active includes stable Key and SeriesKey when supplied; this callback never opens a record set.", "onActive")
 	rActivate = r("OnActivate", "func(charts.Active)", "nil", "A deliberate Enter, click, touch or data-table activation. Unlike OnActive, it never fires while arrow keys inspect points.", "onActivate")
 	rOnTog    = r("OnToggle", "func(series int, visible bool)", "nil", "A legend button hid or showed a series.", "onToggle")
-	rNotes    = r("Annotations", "[]charts.Annotation", "none", "Reference lines (At) and bands (At to To) on the AxisY or AxisX, each with a Label.", "annotations")
+	rNotes    = r("Annotations", "[]charts.Annotation", "none", "Reference lines (At) and bands (At to To) on the AxisY or AxisX, each with a Label. Shade: ShadeBelow or ShadeAbove makes At a threshold with that side shaded to the end of the axis. Tone colours any of them (ToneGood, ToneWarning, ToneDanger). The description names each one.", "annotations")
 )
 
 // xyRows are the rows of Line, Area and Scatter around their own.
 func xyRows(own ...refRow) []refRow {
-	rows := []refRow{rTitle, r("Series", "rx.Getter[[]charts.Series]", "required", "Named runs of Points. Use rx.Const(v) for fixed data or signal.Get for live data.", "series")}
+	rows := []refRow{rTitle, r("Series", "rx.Getter[[]charts.Series]", "required", "Named runs of Points. Use rx.Const(v) for fixed data or signal.Get for live data. Marks single out points: each has the Index of its point, a Label for the drawing, tooltip, announcement, description and table, HideLabel, a Tone and an optional Draw for SVG of your own.", "series")}
 	rows = append(rows, own...)
 	return append(rows,
 		r("XScale", "charts.XScale", "XLinear", "XLinear, or XTime when X is seconds since the Unix epoch: the ticks fall on days, months and years.", "xScale"),
@@ -46,7 +46,7 @@ var chartRef = map[string][]refRow{
 	"line": xyRows(
 		r("Curve", "charts.Curve", "CurveLinear", "CurveLinear, CurveSmooth (monotone, never overshoots the data) or CurveStep.", "curve"),
 		r("Gaps", "charts.GapPolicy", "GapConnect", "GapConnect joins finite readings. GapBreak splits at a finite X with a missing Y; finite isolated readings stay available to keyboard navigation.", "gaps"),
-		r("Styles", "[]charts.LineStyle", "nil", "Per-source-series palette slot, token stroke weight and contrast dash preset. Empty entries keep the existing series style.", "styles"),
+		r("Styles", "[]charts.LineStyle", "nil", "Per-source-series palette slot, token stroke weight and contrast dash preset, and Fill (LineFillStandard, LineFillSubtle, LineFillStrong) with FillFade for the area down to zero, so a filled and a plain line share a chart. Empty entries keep the existing series style.", "styles"),
 		r("Markers", "bool", "false", "A marker on every point. Contrast mode always draws them.", "markers")),
 	"area": xyRows(
 		r("Curve", "charts.Curve", "CurveLinear", "CurveLinear, CurveSmooth or CurveStep.", "curve"),
@@ -54,6 +54,7 @@ var chartRef = map[string][]refRow{
 		r("StackAlignment", "charts.StackAlignment", "StackStrict", "StackStrict requires identical finite X values and falls back to separate areas on mismatch. StackUnion aligns the union and uses zero for absent values; duplicate X values are rejected.", "stackAlignment"),
 		r("Normalize", "bool", "false", "For nonnegative data, show each series as a share of the visible total at each X; enabling it also enables stacking. Active.Value remains the source value.", "normalize"),
 		r("Fill", "charts.FillStrength", "FillStandard", "FillSubtle, FillStandard or FillStrong changes opacity without changing geometry; contrast hatching remains visible.", "fill"),
+		r("FillFade", "bool", "false", "The fill fades out towards zero, or towards the foot of the band when stacked.", "fillFade"),
 		r("Markers", "bool", "false", "A marker on every point.", "markers")),
 	"scatter": append(xyRows(
 		r("Weights", "rx.Getter[[][]float64]", "nil", "Optional positive per-source-point values. Marker area follows weight; invalid or nonpositive values use the default radius.", "weights"),

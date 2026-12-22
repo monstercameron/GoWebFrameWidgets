@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -36,6 +37,9 @@ type frameSpec struct {
 	onPoint    func(ScatterPoint)
 }
 
+// activates reports whether a deliberate activation of a datum does anything.
+func (sp frameSpec) activates() bool { return sp.onActivate != nil || sp.onPoint != nil }
+
 // sizeOf reads the chart's size step.
 func sizeOf(c kit.Common, t *rx.Track) kit.Size {
 	if c.SizeFn != nil {
@@ -54,6 +58,9 @@ type frame struct {
 	act    *rx.Signal[pos]
 	open   *rx.Signal[bool]
 	slots  *slotter // the palette slots of this chart, for every build
+	lag    *rx.Signal[lag]
+	extra  *rx.Signal[[]css.Sheet] // styles of marks that came after the first render
+	again  *rx.Signal[int]         // counts the times the plot was rendered anew
 	seq    int
 }
 
@@ -64,27 +71,31 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		sp.legend = LegendAuto
 	}
 	f := &frame{sp: sp, id: sp.c.ElementID(ctx, "chart"),
-		hidden: rx.NewEqual([]bool(nil), slices.Equal[[]bool]), act: rx.New(pos{}), open: rx.New(false), slots: new(slotter)}
+		hidden: rx.NewEqual([]bool(nil), slices.Equal[[]bool]), act: rx.New(pos{}), open: rx.New(false), slots: new(slotter),
+		lag: rx.New(lag{}), extra: rx.NewEqual([]css.Sheet(nil), func(a, b []css.Sheet) bool { return len(a) == len(b) }), again: rx.New(0)}
 	w := mt.widthD
 	if sp.compact {
 		w = mt.sparkW
 	}
 	f.width = rx.New(w)
 	locale := i18n.Locale(ctx)
-	id0 := f.id
+	id0, words := f.id, new(texts)
 	f.mm = rx.NewMemo(ctx, func(t *rx.Track) *model {
 		loc := locale(t)
 		var selected []string
 		if sp.selected != nil {
 			selected = sp.selected(t)
 		}
-		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), selected: selected, locale: loc, rtl: i18n.Dir(loc) == "rtl", slots: f.slots}
+		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), selected: selected, locale: loc, rtl: i18n.Dir(loc) == "rtl", slots: f.slots, texts: words}
 		m := sp.build(e)
 		if m.empty {
 			m.desc = e.msg("ch.empty")
 		}
 		f.seq++
-		m.seq = f.seq
+		m.seq, m.size = f.seq, drawn{e.w, e.size, e.rtl}
+		for i := range m.own {
+			m.own[i].seq = f.seq
+		}
 		return m
 	})
 	// Explicit stable series keys retain visibility across data reorder. Legacy
@@ -112,7 +123,7 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		}
 	})
 	legendKey := rx.NewMemo(ctx, func(t *rx.Track) string { return f.mm.Get(t).legendKey() })
-	tableKey := rx.NewMemo(ctx, func(t *rx.Track) string { return f.mm.Get(t).table.key })
+	tableShape := rx.NewMemo(ctx, func(t *rx.Track) string { return f.mm.Get(t).table.shape() })
 
 	id := f.id
 	items := []h.Item{chFigure.Sheet(), h.ID(id), sp.c.SizeAttr(), h.Attr("data-chart", sp.kind)}
@@ -155,13 +166,9 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 			}
 			return ""
 		})),
-		f.tableNode(ctx, tableKey.Get),
-		hatchDefs(id))
-	if sp.c.Motion.Preset != kit.MotionNone {
-		speed := string(sp.c.Motion.Speed)
-		if speed == "" {
-			speed = "normal"
-		}
+		f.tableNode(ctx, tableShape.Get),
+		hatchDefs(id), f.extraStyles())
+	if speed := motionSpeed(sp.c.Motion); speed != "" {
 		items = append(items, h.Attr("data-chart-motion", speed))
 	}
 	items = append(items, sp.c.MotionItems()...)
@@ -190,12 +197,12 @@ func (f *frame) disabled() bool { return f.sp.c.IsDisabled(rx.Untracked()) }
 func (f *frame) plotNode(ctx context.Context) h.Node {
 	id := f.id
 	entered := false
-	region := h.ForSlice(func(t *rx.Track) []*model { return []*model{f.mm.Get(t)} },
-		func(m *model) *model { return m }, func(a, b *model) bool { return a == b },
-		func(_ context.Context, row rx.Read[*model], _ rx.Read[int]) h.Node {
+	region := h.ForSlice(func(t *rx.Track) []plotKey { return []plotKey{f.plotKey(t)} },
+		func(k plotKey) plotKey { return k }, func(a, b plotKey) bool { return a == b },
+		func(ctx context.Context, _ rx.Read[plotKey], _ rx.Read[int]) h.Node {
 			first := !entered
 			entered = true
-			return f.svg(row.Peek(), first)
+			return f.svg(ctx, f.mm.Peek(), first)
 		})
 	disabled := func(t *rx.Track) string { return strconv.FormatBool(f.sp.c.IsDisabled(t)) }
 	items := []h.Item{chPlot.Sheet(), h.ID(id + "-plot"), h.Role("group"),
@@ -250,6 +257,7 @@ func (f *frame) set(p pos) {
 		return
 	}
 	f.act.Set(p)
+	f.lag.Set(lag{})
 	if c, ok := f.mm.Peek().at(p); ok {
 		if f.sp.onActive != nil && (f.sp.onCell == nil || c.valid) {
 			f.sp.onActive(activeOf(c))
@@ -338,15 +346,34 @@ func (f *frame) pointer(e h.Event) {
 	}
 }
 
-// svg draws one model.
-func (f *frame) svg(m *model, first bool) h.Node {
-	items := []h.Item{chSvg.Sheet(), at("viewBox", "0 0 "+num(m.w)+" "+num(m.h)), at("focusable", "false"), h.Aria("hidden", "true")}
+// svg draws the plot. The marks are those of m; in the browser every later model
+// updates them (stage), and what is around them follows the model.
+func (f *frame) svg(ctx context.Context, m *model, first bool) h.Node {
+	now := f.mm.Get
+	items := []h.Item{chSvg.Sheet(), h.BindAttr("viewBox", func(t *rx.Track) string { return "0 0 " + num(now(t).w) + " " + num(now(t).h) }),
+		h.Attr("focusable", "false"), h.Aria("hidden", "true")}
+	draw := ""
 	if first && f.sp.c.Motion.Preset == kit.MotionDefault {
-		items = append(items, at("data-enter", "true"))
+		items = append(items, h.Attr("data-enter", "true"))
+		draw = "ltr"
+		if m.size.rtl {
+			draw = "rtl"
+		}
 	}
-	items = append(items, m.body...)
-	items = append(items, f.activeLayer(m),
-		h.SVGRect(chHit.Sheet(), at("x", "0"), at("y", "0"), atf("width", m.w), atf("height", m.h),
+	marks := make([]h.Item, 0, len(m.body)+1)
+	own, way := rx.NewEqual(m.own, func(a, b []ownMark) bool { return len(a) == 0 && len(b) == 0 }), rx.New(1.0)
+	var entered *func() // nil without an entrance
+	if draw != "" {
+		end := func() {}
+		entered = &end
+		marks = append(marks, h.OnAnimationEnd(func(h.Event) { end() }))
+	}
+	marks = append(marks, h.OnMount(func(ctx context.Context, el *h.ElRef) { f.follow(ctx, el, m, own, way, entered) }))
+	for _, k := range m.body {
+		marks = append(marks, k.node(draw))
+	}
+	items = append(items, h.G(marks...), ownLayer(own.Get, way.Get), f.activeLayer(m.cross),
+		h.SVGRect(chHit.Sheet(), h.Attr("x", "0"), h.Attr("y", "0"), h.BindAttr("width", func(t *rx.Track) string { return num(now(t).w) }), h.BindAttr("height", func(t *rx.Track) string { return num(now(t).h) }),
 			h.OnPointerMove(f.pointer, h.Throttle(ds.Duration("--fw-delay-short"))), h.OnPointerDown(f.pointer),
 			h.OnPointerLeave(func(h.Event) {
 				if !f.act.Peek().kbd {
@@ -358,8 +385,14 @@ func (f *frame) svg(m *model, first bool) h.Node {
 
 // activeLayer is the crosshair, the outline or dot and the tooltip, all bound
 // to the active cell so moving through the data redraws nothing else.
-func (f *frame) activeLayer(m *model) h.Node {
-	cur := func(t *rx.Track) (cell, bool) { return m.at(f.act.Get(t)) }
+func (f *frame) activeLayer(cross bool) h.Node {
+	cur := func(t *rx.Track) (cell, bool) {
+		c, ok := f.mm.Get(t).at(f.act.Get(t))
+		if l := f.lag.Get(t); ok && l.on {
+			c.x, c.y, c.hl = l.x, l.y, l.hl
+		}
+		return c, ok
+	}
 	val := func(read func(c cell) string) rx.Getter[string] {
 		return func(t *rx.Track) string {
 			if c, ok := cur(t); ok {
@@ -370,8 +403,8 @@ func (f *frame) activeLayer(m *model) h.Node {
 	}
 	items := []h.Item{chLayer.Sheet(), h.BindAttr("data-on", func(t *rx.Track) string { _, ok := cur(t); return strconv.FormatBool(ok) }),
 		feedback.Enter(f.sp.c, func(t *rx.Track) bool { _, ok := cur(t); return ok }, "scale")}
-	if m.cross {
-		items = append(items, h.Line(chCross.Sheet(), atf("y1", m.plot[1]), atf("y2", m.plot[3]),
+	if cross {
+		items = append(items, h.Line(chCross.Sheet(), h.BindAttr("y1", func(t *rx.Track) string { return num(f.mm.Get(t).plot[1]) }), h.BindAttr("y2", func(t *rx.Track) string { return num(f.mm.Get(t).plot[3]) }),
 			h.BindAttr("x1", val(func(c cell) string { return num(c.x) })), h.BindAttr("x2", val(func(c cell) string { return num(c.x) }))))
 	}
 	items = append(items,
@@ -383,16 +416,30 @@ func (f *frame) activeLayer(m *model) h.Node {
 				}
 				return num(mt.pointActive)
 			}))))
-	box := func(c cell) (x, y, w, hgt float64) { return tipBox(m, c) }
-	items = append(items, h.G(h.BindAttr("transform", val(func(c cell) string {
-		x, y, _, _ := box(c)
-		return "translate(" + num(x) + " " + num(y) + ")"
-	})),
-		h.SVGRect(chTipBg.Sheet(), at("rx", num(ds.Pixels("--fw-radius-sm"))),
-			h.BindAttr("width", val(func(c cell) string { _, _, w, _ := box(c); return num(w) })),
-			h.BindAttr("height", val(func(c cell) string { _, _, _, hh := box(c); return num(hh) }))),
-		h.Elem("text", chTipHd.Sheet(), atf("x", mt.tipPd), atf("y", mt.tipPd+mt.tick/2), at("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.head }))),
-		h.Elem("text", chTipTx.Sheet(), atf("x", mt.tipPd), atf("y", mt.tipPd+mt.tick+mt.tight+mt.label/2), at("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.line })))))
+	// The tooltip stands at the cell's place in the data, not on a mark that is
+	// still moving, so its text is never in motion.
+	box := func(t *rx.Track) (x, y, w, hgt float64, ok bool) {
+		m := f.mm.Get(t)
+		c, ok := m.at(f.act.Get(t))
+		if ok {
+			x, y, w, hgt = tipBox(m, c)
+		}
+		return x, y, w, hgt, ok
+	}
+	bound := func(read func(x, y, w, hgt float64) string) rx.Getter[string] {
+		return func(t *rx.Track) string {
+			if x, y, w, hgt, ok := box(t); ok {
+				return read(x, y, w, hgt)
+			}
+			return ""
+		}
+	}
+	items = append(items, h.G(h.BindAttr("transform", bound(func(x, y, _, _ float64) string { return "translate(" + num(x) + " " + num(y) + ")" })),
+		h.SVGRect(chTipBg.Sheet(), h.Attr("rx", num(ds.Pixels("--fw-radius-sm"))),
+			h.BindAttr("width", bound(func(_, _, w, _ float64) string { return num(w) })),
+			h.BindAttr("height", bound(func(_, _, _, hgt float64) string { return num(hgt) }))),
+		h.Elem("text", chTipHd.Sheet(), hnum("x", mt.tipPd), hnum("y", mt.tipPd+mt.tick/2), h.Attr("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.head }))),
+		h.Elem("text", chTipTx.Sheet(), hnum("x", mt.tipPd), hnum("y", mt.tipPd+mt.tick+mt.tight+mt.label/2), h.Attr("dominant-baseline", "central"), h.Text(val(func(c cell) string { return c.line })))))
 	return h.G(items...)
 }
 

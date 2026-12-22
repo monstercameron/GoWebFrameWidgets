@@ -540,8 +540,17 @@ the framework can observe a list of elements with one callback.
 "path", not an SVG one, so nothing is drawn. The rows of the list do not take the
 namespace of the element around them. `widgets/nodeeditor_lines.go` makes the whole
 `h.Svg` again with `h.Key` when a connection comes or goes, and binds the attributes
-of its paths for every other change. Use a list when its rows are SVG elements
-inside an SVG.
+of its paths for every other change.
+
+A chart gets and loses bars, points and ticks with every change of its data, so there
+the same way out mounts the whole plot again. `charts/stage.go` compares the marks on
+screen with the new ones instead, and `charts/stage_wasm.go` creates, moves and
+removes the SVG elements that differ through `ElRef.JS()` and `syscall/js`. The
+framework adds the styles of only what it renders itself, so `extraStyles` in
+`charts/follow.go` renders a hidden element for a style that comes later. The drawings
+of an application (`Mark.Draw`) are rows of a list whose first element is an `h.Svg`,
+which does get the right namespace. Use lists when their rows are SVG elements inside
+an SVG.
 ## FW-061 No preview URL from bytes
 
 `h.NewPreviewURL` takes a source that already holds a browser Blob: a file from
@@ -593,3 +602,21 @@ model. Results that arrive while someone types need a new model, and a new
 state and the highlight over, and builds the attributes and handlers of `Input`
 again so that they follow the current model. Use `Input` once
 `a11y.ComboboxOptions` takes a getter for the options.
+
+## FW-065 A link that is not a place
+
+`router.Link` sets `aria-current="page"` by the path alone. No `LinkOptions` field
+turns that off for a link that starts something, such as `/transactions?open=new`,
+compares the query, or picks the nearest of several links with `MatchPrefix`.
+`widgets/bottombar.go` and `widgets/navrail.go` bind `aria-current` a second time.
+That binding also reads the router's path, so it runs after the router's own and has
+the last word, as in a `NavBar`. Remove it when a link can say how it is matched.
+
+## FW-066 No interruptible tween of a length, and none of a path
+
+`anim` moves a number with a spring, or an element with CSS and the Web Animations API.
+Nothing runs a value for a set duration with an easing and takes a new target on the
+way, and nothing moves the points of a path or the angles of a slice. `charts/stage.go`
+steps `graphics.FrameScheduler` with `anim.EaseOutCubic`, and `charts/morph.go`
+interpolates path data and arcs. Use a tween of `anim` when it has one with a duration, a
+new target in the middle and a function to interpolate with.

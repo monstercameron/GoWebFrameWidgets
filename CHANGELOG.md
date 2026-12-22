@@ -7,6 +7,39 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
+See the [migration guide](docs/migrations/v0.20.0.md). No exported name was removed.
+
+### Added
+
+- Charts move to new data. Bars, points, slices, areas and labels go to their new place over `--fw-duration-long`, and a line moves point by point while it has as many points as before. A change on the way starts from where the marks are, so a slider can set a chart in every frame. Reduced motion, `MotionNone`, a resize and a line with another number of points jump. `docs/components.md` lists what moves in each chart. ([#251](https://github.com/monstercameron/GoWebFrameWidgets/issues/251))
+- `Line`, `Area`, `Sparkline` and `RangeBand` draw their lines in the direction of the axis when they first appear, from the right in right-to-left locales. The new token `--fw-anim-draw` sets the animation, and `MotionNone` or another preset turns it off. ([#251](https://github.com/monstercameron/GoWebFrameWidgets/issues/251))
+- `Series.Marks` single out points of a `Line`, `Area` or `Scatter`: each `charts.Mark` has the `Index` of its point, a `Label`, a `Tone` with a colour and a shape, and an optional `Draw` for SVG of your own. The label stays inside the plot and off other labels and marks, and is also in the tooltip, the announcement, the description and the data table; `HideLabel` keeps it out of the drawing only. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- `Annotation.Shade` makes `At` a threshold: with `ShadeBelow` or `ShadeAbove` that side is shaded to the end of the axis, whatever the axis covers. `Annotation.Tone` colours lines, bands and thresholds as good, warning or danger. Both work in every chart with `Annotations`. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- `LineStyle.Fill` fills the area under one line of a `Line` chart, so a filled line and plain ones to compare with share a chart. The axis includes zero while a filled line is shown, unless `YDomain` is set. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- `AreaOpts.FillFade` and `LineStyle.FillFade` let a fill fade out towards zero. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- `BottomBarItem.Command` and `NavItem.Command` mark an entry that starts something, such as **Add** at `/transactions?open=new`. In a `BottomBar` and a `NavRail` it stays a link with its address and is never `aria-current`. In a `NavRail` it also leaves `Value` as it is. A development build warns about `Command` on a `BottomBar` button, which is never current anyway. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+
+### Changed
+
+- A chart keeps its SVG elements while its data changes instead of drawing everything again, so the focus in its data table and on the entries of a `ShareBar` stays. A change of the data takes about a third of the time it did, and mounting a line with 60 points about 60%. ([#251](https://github.com/monstercameron/GoWebFrameWidgets/issues/251))
+- The automatic description of a chart names its `Annotations` with their values, so a screen reader learns of a target or a normal range. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- The labels of `Annotations` have an outline in the page colour, and in `Line`, `Area` and `Scatter` they are drawn over the data instead of under it. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- The columns of a `BottomBar` follow their labels: each is as wide as its word plus an equal share of the space that is left, and at least `--fw-touch-target` wide where five of them fit. They were all equally wide, which cut "Transactions" at 360 px beside half-empty columns. When the labels do not all fit, the longest are shortened first. The columns do not move when the current entry changes. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+- A `BottomBar` marks one link at most as the current page: the one whose path is nearest to the page. Between links to the same path it is the one whose query fits the address, or else the first. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+
+### Fixed
+
+- The bars of `Combo` are drawn. They were groups without a shape, so only the lines showed. ([#251](https://github.com/monstercameron/GoWebFrameWidgets/issues/251))
+- Charts no longer fade in under reduced motion. The rule that should have stopped the entrance lost to the one that starts it. ([#251](https://github.com/monstercameron/GoWebFrameWidgets/issues/251))
+- The end labels, annotation labels and tooltips of `Line`, `Area` and `Scatter` allow for fonts wider than the stock one, such as DejaVu Sans, and for East Asian text, so labels do not cover each other or leave the chart. A tooltip with several marks is cut after the value. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- An `Annotation` outside a fixed `YDomain` or the x range is no longer drawn over the axis or outside the plot, and the label of one at the top or the end edge stays inside the chart. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
+- `BottomBar`: a link to a section and one to a page below it, or two links to one path with different queries, were both `aria-current="page"`. A link to `/` with a query or fragment was current on every page. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+- `BottomBar`: what hangs under the line of a label is no longer cut off, such as the hamza in "إضافة". ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+- `BottomBar`: a drawn icon of 32 px, such as an `Icon` of size `sm` in `Leading`, no longer pushes its label down past the edge of the bar. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+- `BottomBar`: the entries keep clear of the safe areas at the sides of the screen, and stay on the screen when the text is set to 200%. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
+
 ## [0.19.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.19.0.md). No exported name was removed.
