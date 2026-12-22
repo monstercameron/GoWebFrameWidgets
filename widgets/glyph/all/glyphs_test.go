@@ -42,6 +42,22 @@ var table = []row{
 		[]string{"M3 11 12 4l9 7", "M5.5 9.5V20h13V9.5", "M10 20v-5h4v5"}},
 	{"search", glyph.CatNavigation, false, false, "the lens circles as if scanning",
 		[]string{"M20 20l-4.4-4.4"}},
+	{"plus", glyph.CatActions, false, false, "turns a quarter as it grows in",
+		[]string{"M12 5v14", "M5 12h14"}},
+	{"copy", glyph.CatActions, false, false, "the top sheet slides off the one beneath and settles",
+		[]string{"M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"}},
+	{"download", glyph.CatActions, false, false, "the arrow drops into the tray",
+		[]string{"M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3", "M12 4v11", "M7 10l5 5 5-5"}},
+	{"upload", glyph.CatActions, false, false, "the arrow lifts out of the tray and returns",
+		[]string{"M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3", "M12 15V4", "M7 9l5-5 5 5"}},
+	{"share", glyph.CatActions, false, false, "the links draw out from the source to each node",
+		[]string{"M8.2 10.7l7.6-4.4", "M8.2 13.3l7.6 4.4"}},
+	{"edit", glyph.CatActions, false, false, "the pencil scribbles and the line draws under it",
+		[]string{"M15.5 4.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4z", "M13.5 6.5l3 3", "M13 20h7"}},
+	{"trash", glyph.CatActions, false, false, "the lid lifts on its hinge and settles",
+		[]string{"M4 7h16", "M9 7V4.5h6V7", "M6 7l1 13h10l1-13", "M10 11v5.5M14 11v5.5"}},
+	{"refresh", glyph.CatActions, false, false, "a full turn that overshoots and settles",
+		[]string{"M19.5 9A8 8 0 0 0 5 7.5", "M5 3.5v4h4", "M4.5 15A8 8 0 0 0 19 16.5", "M19 20.5v-4h-4"}},
 }
 
 var pathData = regexp.MustCompile(` d="([^"]*)"`)
