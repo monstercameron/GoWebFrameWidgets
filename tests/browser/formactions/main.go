@@ -2,7 +2,9 @@
 
 // Command formactions renders a long Form with extra buttons, a live summary and a
 // sticky row of buttons in an AppShell with a BottomBar (the page at "/"), in a
-// scrolling pane over that bar ("/pane") and in a Drawer ("/drawer"), and a form
+// scrolling pane over that bar ("/pane") and in a Drawer ("/drawer"), two of
+// them in Tabs that keep both mounted ("/tabs") and one after the other ("/two",
+// where fixture-first and fixture-second remove and add them), and a form
 // whose buttons are in the drawer's footer ("/footer"), so the browser suite can
 // check where the row sits, what it covers and what submits the form.
 // The suite plays the host with window events: fixture-saved ends a save,
@@ -54,7 +56,7 @@ func main() {
 				h.Div(h.ID("modal-root")))
 		}
 	}
-	sticky := func(ctx context.Context) h.Node { return form(ctx, false) }
+	sticky := func(ctx context.Context) h.Node { return form(ctx, "rule", false) }
 	mux.HandleIndex(route(sticky))
 	mux.Handle("/pane", route(func(ctx context.Context) h.Node {
 		return h.Div(h.ID("pane"), css.Style(css.Decls("height: var(--fw-size-panel); overflow-y: auto")), sticky(ctx))
@@ -62,9 +64,20 @@ func main() {
 	mux.Handle("/drawer", route(func(ctx context.Context) h.Node {
 		return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: widgets.SurfaceOpts{Common: kit.Common{ID: "edit"}, Open: rx.New(true), Title: kit.Lit("Edit rule"), Dismissible: true, Body: sticky}})
 	}))
+	mux.Handle("/tabs", route(func(ctx context.Context) h.Node {
+		return widgets.Tabs(ctx, widgets.TabsOpts{Common: kit.Common{ID: "tabs"}, Label: kit.Lit("Rules"), KeepMounted: true, Tabs: []widgets.Tab{
+			{ID: "a", Label: kit.Lit("First"), Body: sticky},
+			{ID: "b", Label: kit.Lit("Second"), Body: func(ctx context.Context) h.Node { return form(ctx, "other", false) }},
+		}})
+	}))
+	mux.Handle("/two", route(func(ctx context.Context) h.Node {
+		first, second := rx.New(true), rx.New(true)
+		return h.Div(h.OnWindow("fixture-first", func(h.Event) { first.Set(!first.Peek()) }), h.OnWindow("fixture-second", func(h.Event) { second.Set(!second.Peek()) }),
+			h.If(first.Get, sticky), h.If(second.Get, func(ctx context.Context) h.Node { return form(ctx, "other", false) }))
+	}))
 	mux.Handle("/footer", route(func(ctx context.Context) h.Node {
 		return widgets.Drawer(ctx, widgets.DrawerOpts{SurfaceOpts: widgets.SurfaceOpts{Common: kit.Common{ID: "edit"}, Open: rx.New(true), Title: kit.Lit("Edit rule"),
-			Body:    func(ctx context.Context) h.Node { return form(ctx, true) },
+			Body:    func(ctx context.Context) h.Node { return form(ctx, "rule", true) },
 			Actions: []widgets.Action{{ID: "save", Label: kit.Lit("Save rule"), Form: "rule"}}}})
 	}))
 	b := i18n.NewBundle("en")
@@ -78,8 +91,8 @@ func main() {
 	}
 }
 
-// form is a long form. outside leaves its buttons to the surface around it.
-func form(ctx context.Context, outside bool) h.Node {
+// form is a long form called id. outside leaves its buttons to the surface around it.
+func form(ctx context.Context, id string, outside bool) h.Node {
 	model := validate.NewTypedForm(ctx, values{})
 	saves, later := rx.New(0), rx.New(0)
 	saved := make(chan error, 1)
@@ -95,8 +108,11 @@ func form(ctx context.Context, outside bool) h.Node {
 	count := func(s *rx.Signal[int]) h.Node {
 		return h.Text(func(t *rx.Track) string { return strconv.Itoa(s.Get(t)) })
 	}
-	o := widgets.FormOpts[values]{Common: kit.Common{ID: "rule"}, Model: model, Fields: fields, HideSubmit: outside, StickyActions: !outside,
+	o := widgets.FormOpts[values]{Common: kit.Common{ID: id}, Model: model, Fields: fields, HideSubmit: outside, StickyActions: !outside,
 		BeforeActions: func(context.Context) h.Node {
+			if id != "rule" {
+				return h.P(h.T("Another form"))
+			}
 			return h.P(h.ID("summary"), h.T("Saves "), h.Span(h.ID("saves"), count(saves)), h.T(", not now "), h.Span(h.ID("later"), count(later)))
 		},
 		OnSubmit: func(ctx context.Context, _ values) error {
@@ -111,6 +127,9 @@ func form(ctx context.Context, outside bool) h.Node {
 	if !outside {
 		o.CancelLabel = kit.Lit("Cancel")
 		o.Actions = []widgets.Action{{ID: "later", Label: kit.Lit("Not now"), Variant: kit.Ghost, OnClick: func() { later.Update(func(n int) int { return n + 1 }) }}}
+		if id != "rule" { // wraps on a phone, so its row is higher
+			o.Actions = append(o.Actions, widgets.Action{ID: "copy", Label: kit.Lit("Keep a copy of this rule"), Variant: kit.Ghost})
+		}
 	}
 	end := func(event string, err error) h.Item {
 		return h.OnWindow(event, func(h.Event) {

@@ -1,6 +1,6 @@
 // Checks the buttons of a Form in Chromium: that StickyActions keeps them at the lower edge,
 // above the safe area and a BottomBar on a page and at the edge of a drawer or a pane, that a
-// field reached with Tab is never under them, that extra buttons do not submit the form and are
+// field reached with Tab is never under them, also with several such forms on a page, that extra buttons do not submit the form and are
 // off while it saves, and that a button outside the form submits one without a submit button.
 // Set SHOTS to a directory to keep pictures.
 import assert from "node:assert/strict"
@@ -182,6 +182,46 @@ try {
       await settle(page)
       near((await edges(row(page))).bottom, await bottom(), "the row's lower edge after a scroll")
       await tabThrough(page)
+      await close()
+    })
+  }
+
+  // The room that the page keeps for the highest visible row, over the bar and a small gap.
+  const room = page => page.evaluate(() => ({
+    padding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+    rows: [...document.querySelectorAll("[data-form-actions]")].map(el => el.getBoundingClientRect().height),
+    bar: document.getElementById("bottom").getBoundingClientRect().height,
+  }))
+  const keepsRoom = async (page, want, what) => {
+    const { padding, rows, bar } = await room(page)
+    assert.equal(rows.filter(Boolean).length, want, what + ": visible rows")
+    const over = padding - bar - Math.max(...rows)
+    assert.ok(over >= 0 && over <= 16, `${what}: the page keeps ${padding}, the rows are ${rows} over a bar of ${bar}`)
+  }
+  await check("a sticky form in a hidden tab does not take the room of the one in view", async () => {
+    const { page, close } = await open("/tabs", 360, 640)
+    await keepsRoom(page, 1, "at first")
+    for (const name of ["Second", "First"]) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.getByRole("tab", { name }).click()
+      await settle(page)
+      await keepsRoom(page, 1, name)
+    }
+    await tabThrough(page)
+    await close()
+  })
+  for (const [gone, left] of [["first", "second"], ["second", "first"]]) {
+    await check(`two sticky forms keep the room of the higher row, and removing the ${gone} keeps that of the other`, async () => {
+      const { page, close } = await open("/two", 360, 640)
+      const { rows } = await room(page)
+      assert.ok(rows[1] > rows[0] + 20, "the rows have different heights: " + rows)
+      await keepsRoom(page, 2, "both")
+      await fire(page, "resize")
+      await keepsRoom(page, 2, "both after a resize")
+      await fire(page, "fixture-" + gone)
+      await keepsRoom(page, 1, `only the ${left}`)
+      await fire(page, "fixture-" + gone)
+      await keepsRoom(page, 2, "both again")
       await close()
     })
   }
