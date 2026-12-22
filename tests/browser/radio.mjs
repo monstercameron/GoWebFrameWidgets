@@ -1,4 +1,4 @@
-// Checks the options of RadioGroup and CheckboxGroup in Chromium's accessibility tree: an
+// Checks the options of RadioGroup, CheckboxGroup and a form's radio field in Chromium's accessibility tree: an
 // option is named after its label only and its description is read once, as the description,
 // also when a live option gains and loses one. Also that the description is drawn without
 // overflow, that a click on it chooses the option, and axe in every colour mode.
@@ -31,7 +31,7 @@ const errors = []
 
 const long = "A first $1,000, then every debt but the house, then savings that cover three to six months of expenses."
 const described = [["All debts first", long], ["Both at once", "Half to debts and half to savings."], ["No plan", ""], ["Linked accounts", "Needs a linked account."]]
-const groups = [["radio-cards", "radio"], ["check-cards", "checkbox"], ["radio-stack", "radio"], ["check-stack", "checkbox"], ["radio-columns", "radio"]]
+const groups = [["radio-cards", "radio"], ["check-cards", "checkbox"], ["radio-stack", "radio"], ["check-stack", "checkbox"], ["radio-columns", "radio"], ["form-split", "radio"]]
 
 async function check(name, run) {
   try {
@@ -118,9 +118,11 @@ try {
           for (const [w, h] of marks) assert.equal(w, h, `${group} has a squeezed mark: ${JSON.stringify(marks)}`)
           const starts = await page.locator(`#${group}-0-desc`).evaluate((el, rtl) => {
             const edge = n => { const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); return rtl ? b.right : b.left }
-            return [edge(el), edge(el.parentElement.firstElementChild)]
+            const label = el.parentElement.firstElementChild
+            return [edge(el), edge(label), el.getBoundingClientRect().top - label.getBoundingClientRect().bottom, el.getBoundingClientRect().height]
           }, direction === "rtl")
           assert.ok(Math.abs(starts[0] - starts[1]) < 2, `${group}: description starts at ${starts[0]}, label at ${starts[1]}`)
+          assert.ok(starts[2] >= -1 && starts[3] > 0, `${group}: the description is not below its label: ${starts}`)
         }
         await page.addScriptTag({ content: axeSource }).catch(() => page.evaluate(axeSource))
         const found = await page.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })).violations.map(v => v.id + ": " + v.nodes.map(n => n.html).join(" ")))

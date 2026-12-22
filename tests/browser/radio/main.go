@@ -1,7 +1,7 @@
 //go:build js && wasm
 
-// Command radio renders the RadioGroup and CheckboxGroup layouts with described
-// options, so the browser suite can read the name and description that Chromium
+// Command radio renders the RadioGroup and CheckboxGroup layouts, and a form's
+// radio field, with described options, so the browser suite can read the name and description that Chromium
 // computes for each option, and check where the description is drawn. The page's
 // hash picks the direction, the colour mode and the size: "#/rtl/dark/md".
 package main
@@ -15,9 +15,11 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
+	"github.com/monstercameron/GoWebFrameWerks/validate"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
 
 func options(rtl bool) []kit.Option {
@@ -35,6 +37,18 @@ func options(rtl bool) []kit.Option {
 		{Value: "plain", Label: kit.Lit("No plan")},
 		{Value: "off", Label: kit.Lit("Linked accounts"), Description: kit.Lit("Needs a linked account."), Disabled: true},
 	}
+}
+
+type answers struct{ Split string }
+
+// form asks one FieldRadio question whose options explain themselves.
+func form(ctx context.Context, size kit.Size, options []kit.Option) h.Node {
+	model := validate.NewTypedForm(ctx, answers{Split: "both"})
+	split := validate.RegisterField(model, "split", rx.NewLens(
+		func(a answers) string { return a.Split }, func(a *answers, v string) { a.Split = v }))
+	binding := widgets.BindTypedField(split.StringAdapter(func(v string) (string, error) { return v, nil }, func(v string) string { return v }))
+	return widgets.Form(ctx, widgets.FormOpts[answers]{Common: kit.Common{ID: "form", Size: size}, Model: model, OnSubmit: func(context.Context, answers) error { return nil },
+		Fields: []widgets.FormField[answers]{{Field: widgets.Field{Name: "split", Kind: widgets.FieldRadio, Label: kit.Lit("How to split it"), Options: options}, Binding: binding}}})
 }
 
 func main() {
@@ -61,6 +75,7 @@ func main() {
 				radio("radio-live-cards", kit.RadioCards, 0, nil, live.Get),
 				radio("radio-live-stack", kit.RadioStack, 0, nil, live.Get),
 				radio("radio-named", kit.RadioCards, 0, named, nil),
+				form(ctx, size, opts),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "describe"}, Label: kit.Lit("Describe"), OnClick: func() {
 					live.Set([]kit.Option{{Value: "x", Label: kit.Lit("Live option"), Description: kit.Lit("Described now.")}})
 				}}),
@@ -69,7 +84,9 @@ func main() {
 				}})))
 	})
 	b := i18n.NewBundle("en")
-	b.AddCatalog("en", i18n.Catalog{Messages: maps.Clone(kit.Catalog("en")), Plurals: kit.Plurals("en")})
+	messages := maps.Clone(kit.Catalog("en"))
+	maps.Copy(messages, widgets.Catalog("en"))
+	b.AddCatalog("en", i18n.Catalog{Messages: messages, Plurals: kit.Plurals("en")})
 	if err := app.New(mux, app.WithGlobalCSS(ds.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en"}, Bundle: b})).Mount("#app"); err != nil {
 		println(err.Error())
 	}

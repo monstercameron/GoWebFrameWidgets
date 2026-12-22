@@ -4,6 +4,7 @@ package kit
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -81,6 +82,36 @@ func TestGroupLiveDescriptionComesAndGoes(t *testing.T) {
 				dom.Flush()
 				if got := dom.HTML(); strings.Contains(got, "g-0-desc") || strings.Contains(got, "aria-label") {
 					t.Errorf("got %s, want the description and its attributes gone", got)
+				}
+			})
+		}
+	}
+}
+
+func TestGroupInlineWarnsOfComputedDescription(t *testing.T) {
+	if !ds.Dev {
+		t.Skip("production builds do not warn")
+	}
+	for _, g := range groupsOf {
+		for _, live := range []bool{false, true} {
+			t.Run(g.name+" live="+strconv.FormatBool(live), func(t *testing.T) {
+				var warnings []string
+				restore := ds.SetWarnSink(func(s string) { warnings = append(warnings, s) })
+				t.Cleanup(restore)
+				about := rx.New("")
+				options := []Option{{Value: "a", Label: Lit("Alpha"), Description: Fn(about.Get)}}
+				var getter rx.Getter[[]Option]
+				if live {
+					getter, options = rx.Const(options), nil
+				}
+				dom := testkit.Mount(t, func(ctx context.Context) h.Node { return g.build(ctx, RadioInline, options, getter) })
+				if len(warnings) != 0 {
+					t.Errorf("got %q while the description is empty, want no warning", warnings)
+				}
+				about.Set("About alpha.")
+				dom.Flush()
+				if len(warnings) != 1 || !strings.Contains(warnings[0], g.name+` "g": the Description of option "a" is not shown`) {
+					t.Errorf("got %q, want one warning that names the option", warnings)
 				}
 			})
 		}

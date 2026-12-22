@@ -62,13 +62,17 @@ func RadioGroup(ctx context.Context, o RadioGroupOpts) h.Node {
 		o.OptionsFn = live.Get
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			options := live.Get(t)
-			if ds.Dev {
-				warn("RadioGroup", o.Common, o.Legend, unseenDescriptions(o.Layout, options))
-			}
 			if v := o.Value.Peek(); v != "" && !hasValue(options, v) {
 				o.Value.Set("")
 			}
 		})
+	}
+	if ds.Dev {
+		options := o.OptionsFn
+		if options == nil {
+			options = rx.Const(o.Options)
+		}
+		watchDescriptions(ctx, "RadioGroup", o.Common, o.Legend, o.Layout, options)
 	}
 	list = append(list, groupRows(ctx, id, o.Options, o.OptionsFn, func(ctx context.Context, oid string, opt Option, disabled rx.Getter[bool]) h.Node {
 		checked := func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }

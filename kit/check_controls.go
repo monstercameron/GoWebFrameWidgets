@@ -3,6 +3,7 @@ package kit
 // What can go wrong with each control's own options.
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -91,7 +92,7 @@ func (o RadioGroupOpts) problems() []string {
 	if o.OptionsFn == nil {
 		p = append(p, optionProblems(o.Options)...)
 		p = append(p, strayValue(o.Value, o.Options)...)
-		p = append(p, unseenDescriptions(o.Layout, o.Options)...)
+		p = append(p, unseenDescriptions(rx.Untracked(), o.Layout, o.Options)...)
 	}
 	p = append(p, unknownLayout("Layout", o.Layout)...)
 	if o.CardColumns < 0 {
@@ -578,7 +579,7 @@ func (o CheckboxGroupOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Legend", o.Legend, o.AriaLabel)...)
 	if o.OptionsFn == nil {
 		p = append(p, optionProblems(o.Options)...)
-		p = append(p, unseenDescriptions(o.Layout, o.Options)...)
+		p = append(p, unseenDescriptions(rx.Untracked(), o.Layout, o.Options)...)
 	}
 	p = append(p, unknownLayout("Layout", o.Layout)...)
 	if o.Values == nil {
@@ -615,16 +616,28 @@ func unknownLayout(field string, l RadioLayout) []string {
 
 // unseenDescriptions reports the first option whose description an inline group
 // leaves out; one line says it for the whole group.
-func unseenDescriptions(l RadioLayout, options []Option) []string {
+func unseenDescriptions(t *rx.Track, l RadioLayout, options []Option) []string {
 	if l != RadioInline {
 		return nil
 	}
 	for _, o := range options {
-		if d := o.Description; d.key != "" || d.lit != "" || d.fn != nil && d.fn(rx.Untracked()) != "" {
+		if d := o.Description; d.key != "" || d.lit != "" || d.fn != nil && d.fn(t) != "" {
 			return []string{"the Description of option " + strconv.Quote(o.Value) + " is not shown, because RadioInline has no room for it; use RadioStack or RadioCards"}
 		}
 	}
 	return nil
+}
+
+// watchDescriptions reports a description that an inline group leaves out also
+// when it comes after the first render: in a live option, or as a computed text
+// that was empty at first. Each message is logged once.
+func watchDescriptions(ctx context.Context, control string, c Common, legend Text, l RadioLayout, options rx.Getter[[]Option]) {
+	if l != RadioInline {
+		return
+	}
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		warn(control, c, legend, unseenDescriptions(t, l, options(t)))
+	})
 }
 
 func (o ChipOpts) problems() []string {

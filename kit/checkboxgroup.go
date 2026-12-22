@@ -49,11 +49,9 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 		live := rx.NewMemoEqual(ctx, nil, o.OptionsFn)
 		o.OptionsFn = live.Get
 		options = live.Get
-		if ds.Dev {
-			rx.WatchSync(ctx, func(t *rx.Track) {
-				warn("CheckboxGroup", o.Common, o.Legend, unseenDescriptions(o.Layout, live.Get(t)))
-			})
-		}
+	}
+	if ds.Dev {
+		watchDescriptions(ctx, "CheckboxGroup", o.Common, o.Legend, o.Layout, options)
 	}
 	set := func(next []string) {
 		cur := o.Values.Peek()

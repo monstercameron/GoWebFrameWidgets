@@ -57,7 +57,7 @@ type Field struct {
 	Help                 kit.Text
 	Placeholder          kit.Text
 	Required             bool
-	Options              []kit.Option // select, combobox and radio
+	Options              []kit.Option // select, combobox and radio; a radio field shows each Description below its label
 	MinLength, MaxLength int
 	Min, Max             *float64 // number and slider
 	Step                 float64
