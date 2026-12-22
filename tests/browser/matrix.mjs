@@ -1,6 +1,6 @@
 // Checks MatrixTable in Chromium: that the cells of every row start where the heading of
 // their column does whatever the row labels say, in both reading directions and from a phone
-// to a wide screen, that the figures of a Numeric table end under each other, that the
+// to a wide screen, that the figures of a Numeric table share the end edge, that the
 // heading and the row labels stay in place while the table scrolls, that a total stays
 // under the rows it adds up when they are sorted by value, that the summary is a column like
 // the periods for the keyboard and the last step on a phone, that an Unsorted table has no
@@ -93,7 +93,7 @@ try {
 
   for (const route of ["/", "/ar"]) {
     const page = await open(1280, route)
-    await check(`the figures of a Numeric table end under each other, ${route}`, async () => {
+    await check(`the figures of a Numeric table share the end edge, ${route}`, async () => {
       // The end of the text itself, not of its box.
       const ends = await page.locator("#quarter").evaluate(grid => {
         const rtl = getComputedStyle(grid).direction === "rtl"
@@ -117,10 +117,13 @@ try {
         const corner = document.elementFromPoint(rtl ? box.right - 20 : box.left + 20, box.top + 10)
         const label = document.elementFromPoint(rtl ? box.right - 20 : box.left + 20, box.top + 100)
         const heading = document.elementFromPoint(box.left + box.width / 2, box.top + 10)
-        const role = el => el.closest("[role=columnheader], [role=rowheader], [role=gridcell]")?.getAttribute("role")
+        const role = el => {
+          const cell = el.closest("[role=columnheader], [role=rowheader], [role=gridcell]")
+          return cell && cell.getAttribute("role") + (cell.dataset.periodKey ? " of a period" : "")
+        }
         return { scrolled: [Math.abs(grid.scrollLeft), grid.scrollTop], corner: role(corner), label: role(label), heading: role(heading) }
       })
-      assert.deepEqual(got, { scrolled: [400, 100], corner: "columnheader", label: "rowheader", heading: "columnheader" })
+      assert.deepEqual(got, { scrolled: [400, 100], corner: "columnheader", label: "rowheader", heading: "columnheader of a period" })
     })
     await page.context().close()
   }

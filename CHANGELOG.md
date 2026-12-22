@@ -22,7 +22,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 ### Fixed
 
 - `MatrixTable` cells stand under their column heading whatever the row labels say: the heading and every row share one set of columns. The widest label sets the name column, and one wider than `--fw-size-col-name` wraps. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
-- `MatrixTable` row labels scroll under the heading instead of over it, cells no longer show through the heading of the current period, and `MatrixCell.Detail` meets AA contrast on that period's tint. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
+- `MatrixTable` row labels scroll under the heading instead of over it, the period headings scroll under the corner, cells no longer show through the heading of the current period, and `MatrixCell.Detail` meets AA contrast on that period's tint. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
 
 ## [0.17.0] - 2026-12-22
 
