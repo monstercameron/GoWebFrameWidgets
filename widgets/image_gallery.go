@@ -124,6 +124,9 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 	images := make([]LightboxImage, count)
 	for i, img := range o.Images {
 		images[i] = LightboxImage{Src: img.Src, Load: img.Load, Thumb: img.Thumb, ThumbPreview: img.ThumbPreview, Alt: img.Alt, Caption: img.Caption, Width: img.Width, Height: img.Height}
+		if img.Load != nil {
+			images[i].Src = "" // beside a Load it is only the grid's picture
+		}
 	}
 	viewer := NewLightbox(ctx, LightboxOpts{Common: kit.Common{Mode: o.Mode, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Images: images,
 		Index: selected, Open: open, Loop: true, OnChange: o.OnChange, OnToggle: func(v bool) {

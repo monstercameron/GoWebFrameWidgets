@@ -14,6 +14,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
 
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
@@ -222,6 +223,27 @@ func TestImageGalleryFitReachesTheThumbnail(t *testing.T) {
 	for _, want := range []string{"object-fit:cover", `[data-fit="contain"]`, "object-fit:contain"} {
 		if !strings.Contains(sheet.String(), want) {
 			t.Errorf("thumbnail rules: got %s, want %s", sheet.String(), want)
+		}
+	}
+}
+
+// Src is the grid's picture when there is no Thumb, also beside a Load.
+func TestImageGalleryDoesNotCallTheGridSourceIgnored(t *testing.T) {
+	if !ds.Dev {
+		t.Skip("production builds do not warn")
+	}
+	var warnings []string
+	t.Cleanup(ds.SetWarnSink(func(s string) { warnings = append(warnings, s) }))
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return ImageGallery(ctx, ImageGalleryOpts{Images: []GalleryImage{{Src: "/small.jpg", Alt: kit.Lit("Receipt"),
+			Load: func(context.Context) (h.PreviewURL, error) { return h.PreviewURL{}, nil }}}})
+	})
+	if got, _ := dom.QueryAll("img")[0].Attr("src"); got != "/small.jpg" {
+		t.Errorf("grid picture: got src %q, want /small.jpg", got)
+	}
+	for _, got := range warnings {
+		if strings.Contains(got, "ignored") {
+			t.Errorf("got warning %q, want none about Src, which the grid shows", got)
 		}
 	}
 }
