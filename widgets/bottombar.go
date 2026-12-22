@@ -56,8 +56,8 @@ var (
 		return css.Style(css.Decls("display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-2xs); box-sizing: border-box; width: 100%; min-width: 0; height: 100%; margin: 0; padding: var(--fw-space-2xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-bar-fg); text-decoration: none; background: none; border: none; border-block-start: var(--fw-border-width-accent) solid transparent; border-radius: var(--fw-radius-sm); cursor: pointer"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover(css.Decls("background: var(--fw-bar-hover)")),
-			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-signal)")),
-			css.AttrSel(`[aria-expanded="true"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-signal)")),
+			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-bar-accent)")),
+			css.AttrSel(`[aria-expanded="true"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-bar-accent)")),
 			ds.FocusRing, ds.Touch(), css.Media(ds.Coarse, css.Decls("min-width: var(--fw-touch-target)")))
 	}}
 	bottomBarMark = ds.Lazy{Build: func() css.Sheet {

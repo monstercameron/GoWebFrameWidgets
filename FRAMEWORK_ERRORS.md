@@ -444,3 +444,29 @@ and settled at once, which makes two updates, and in Arabic the popover opened
 off the left edge. `widgets/overlay_wasm.go` writes the offsets to the element
 through `ElRef.JS()` before each `Update`. Remove it when `Update` measures what
 it has applied.
+
+## FW-053 The focus trap makes the backdrop and the next dialog inert
+
+`a11y.FocusTrap` marks every sibling of the dialog and of its ancestors inert when
+it opens. The holder of a closed dialog in the same portal is one of them, and
+when that dialog opens on top it stays inert, so "Leave without saving?" over a
+drawer took neither keys nor presses. The trap leaves an element with
+`data-fw-a11y-live` alone, so `reachable` in `widgets/dialog.go` puts that
+attribute on the holder of a `Dialog`, `Drawer`, `Lightbox` or `CommandPalette`
+while it is closed.
+
+The backdrop is a sibling of the dialog too, so a press on it never arrived and
+`CloseOnOutside` did nothing in a browser. `pressable` in the same file puts the
+attribute on the backdrop. Remove both when the trap spares its own backdrop and
+clears `inert` from its own ancestors.
+
+## FW-054 Two dialogs that close together lose the focus
+
+`a11y.FocusTrap` returns the focus as it is released. When an action closes a
+dialog and the drawer under it, the drawer's trap focuses its opener while the
+page is still inert for the dialog on top, so the focus goes nowhere. The
+framework has no element that holds the focus to read, so
+`widgets/lostfocus_wasm.go` keeps `document.activeElement` from the opening and
+focuses it after the commit, only when the focus was lost. Off the browser
+`widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
+traps above it.

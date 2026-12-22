@@ -269,6 +269,7 @@ func appShellLab() *lab {
 		toggle("embedded", "Embedded", true),
 		choose("fit", "Fit", "site", "site", "reading", "wide", "full"),
 		choose("narrowSide", "NarrowSide", "stacked", "stacked", "drawer"),
+		toggle("hideSideTrigger", "HideSideTrigger", false),
 		content("sideLabel", "SideLabel", "Sections"),
 		choose("sidePosition", "SidePosition", "start", "start", "end"),
 		choose("mainGutter", "MainGutter", "site", "site", "none", "compact", "roomy"),
@@ -287,6 +288,7 @@ func appShellLab() *lab {
 				o.NarrowSide = widgets.NarrowSideDrawer
 				o.SideOpen = sideOpen
 				o.SideLabel = l.text("sideLabel")
+				o.HideSideTrigger = l.b("hideSideTrigger")
 			}
 			if l.s("sidePosition") == "end" {
 				o.SidePosition = widgets.SideEnd
@@ -299,7 +301,13 @@ func appShellLab() *lab {
 			if l.b("header") {
 				o.Header = func(ctx context.Context) h.Node {
 					barItems := []widgets.NavLink{{ID: "home", Label: kit.Lit("Home"), Href: "/"}}
-					return widgets.NavBar(ctx, widgets.NavBarOpts{Common: kit.Common{ID: "demo-shell-bar"}, Brand: kit.Lit("App"), NoMark: true, Links: barItems})
+					bar := widgets.NavBarOpts{Common: kit.Common{ID: "demo-shell-bar"}, Brand: kit.Lit("App"), NoMark: true, Links: barItems}
+					if o.HideSideTrigger {
+						bar.Trailing = func(ctx context.Context) h.Node {
+							return kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: l.text("sideLabel"), Variant: kit.Ghost, OnClick: func() { sideOpen.Set(true) }})
+						}
+					}
+					return widgets.NavBar(ctx, bar)
 				}
 			}
 			if l.b("side") {
@@ -331,6 +339,7 @@ func appShellLab() *lab {
 			}
 			if g.val("narrowSide") == "drawer" {
 				g.str("sideLabel", "SideLabel")
+				g.yes("hideSideTrigger", "HideSideTrigger")
 			}
 			if g.val("sidePosition") == "end" {
 				g.from("sidePosition", "SidePosition", map[string]string{"end": "widgets.SideEnd"})
@@ -345,7 +354,11 @@ func appShellLab() *lab {
 			}
 			g.add("Main", "func(ctx context.Context) h.Node { return page(ctx) }")
 			if g.has("header") {
-				g.add("Header", "func(ctx context.Context) h.Node { return bar(ctx) } // a widgets.NavBar; AppShell adds the SideLabel trigger beside it")
+				note := "a widgets.NavBar; AppShell adds the SideLabel trigger under it"
+				if g.val("narrowSide") == "drawer" && g.has("hideSideTrigger") {
+					note = "a widgets.NavBar whose Trailing button sets sideOpen to true"
+				}
+				g.add("Header", "func(ctx context.Context) h.Node { return bar(ctx) } // "+note)
 			}
 			if g.has("side") {
 				g.add("Side", "func(ctx context.Context) h.Node { return rail(ctx) } // a widgets.NavRail")

@@ -52,6 +52,8 @@ var recordRowStyle = ds.Lazy{Build: func() css.Sheet {
 			css.AttrSel(`[data-variant="compact"]`, css.Decls("padding-block: var(--fw-space-xs)")),
 			css.AttrSel(`[data-variant="divided"]`, css.Decls("border-block-end: var(--fw-line-subtle); border-radius: 0")),
 			css.AttrSel(`[data-variant="stacked"]`, css.Decls("align-items: flex-start")),
+			// A RecordList draws the rules between its rows.
+			css.AttrSel(`[data-listed="true"]`, css.Decls("border-block-end: var(--fw-line-clear); border-radius: 0")),
 			css.AttrSel(`[data-open="true"]`, css.Decls("background: var(--fw-surface-alt)")))...)
 }}
 

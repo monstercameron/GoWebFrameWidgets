@@ -87,6 +87,11 @@ See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.
 - ds.Bind applies a Config to an element and follows it as it changes, so an app can let people pick the accent, corners, density and fonts while it runs. A configuration that is not valid is not applied. ([#190](https://github.com/monstercameron/GoWebFrameWidgets/issues/190))
 - ds.Config.Validate returns an error for bad colours, names and values instead of panicking, and ds.Config.Equal lets a signal hold a Config. ([#190](https://github.com/monstercameron/GoWebFrameWidgets/issues/190))
 - `NavItem.Leading` draws an icon of your own, such as an SVG, for a `NavRail` destination, and a collapsed rail narrows to it. ([#191](https://github.com/monstercameron/GoWebFrameWidgets/issues/191))
+- `AppShellOpts.HideSideTrigger` leaves out the side drawer button under the header, for an app that opens the drawer through `SideOpen`. ([#193](https://github.com/monstercameron/GoWebFrameWidgets/issues/193))
+- `SurfaceOpts.BeforeClose` can keep a dialog or drawer open when the person tries to close it, and is told why: `CloseByEscape`, `CloseByOutside`, `CloseByButton` or `CloseByAction`. ([#195](https://github.com/monstercameron/GoWebFrameWidgets/issues/195))
+- `SurfaceOpts.InitialFocus` starts a dialog or drawer in a control of its `Body`. ([#195](https://github.com/monstercameron/GoWebFrameWidgets/issues/195))
+- `DrawerOpts.NarrowEdge` puts a drawer on another edge below the medium breakpoint, and an open one moves there with its contents. ([#195](https://github.com/monstercameron/GoWebFrameWidgets/issues/195))
+- `RecordList` puts `RecordRow`s in a list with a rule between two rows and none after the last. ([#196](https://github.com/monstercameron/GoWebFrameWidgets/issues/196))
 
 ### Changed
 
@@ -107,6 +112,7 @@ See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.
 - CodeBlock no longer draws a glyph in the marked line's text, so selecting and copying a block gives only its code. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
 - Charts give series palette slots in order: a keyed series takes the next free colour and keeps it as series come, go and reorder, instead of a hash of its key. Existing keyed charts change colour. Series.Slot and Values.Slot (1 to 8) pin a colour, and a bar's hatch pattern now follows its series rather than its category. ([#177](https://github.com/monstercameron/GoWebFrameWidgets/issues/177))
 - kit.ButtonOpts and kit.LinkOpts warn when both Href and HrefFn are set; HrefFn wins. ([#178](https://github.com/monstercameron/GoWebFrameWidgets/issues/178))
+- `NavRail` and `BottomBar` mark the current item with `--fw-bar-accent`, as `NavBar` does. Its default is unchanged. ([#194](https://github.com/monstercameron/GoWebFrameWidgets/issues/194))
 
 ### Fixed
 
@@ -125,6 +131,9 @@ See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.
 - The previous, next and submenu arrows of Calendar, DateRangePicker, Carousel, Menu, Pagination and the picture viewer point the right way in right-to-left languages.
 - The pan buttons and Fit graph of `NodeEditor` crashed the page. A pan button moves the canvas by one step, and Fit graph goes back to the start of the graph. ([#188](https://github.com/monstercameron/GoWebFrameWidgets/issues/188))
 - A popover, menu or other popup no longer opens off the edge of the page under reduced motion. In Arabic it happened nearly every time after the first.
+- `CloseOnOutside` closes a dialog or drawer, and a press beside the `CommandPalette` closes it. The page was made inert with the backdrop in it, so the press reached nothing. ([#195](https://github.com/monstercameron/GoWebFrameWidgets/issues/195))
+- A dialog that opens over another dialog or drawer takes focus, keys and presses. It stayed inert when it was on the page before the first one opened. ([#195](https://github.com/monstercameron/GoWebFrameWidgets/issues/195))
+- `Drawer` renders a `<div role="dialog">`, not an `<aside>`, which does not allow that role. ([#192](https://github.com/monstercameron/GoWebFrameWidgets/issues/192))
 
 ## [0.15.3] - 2026-12-20
 

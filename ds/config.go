@@ -406,6 +406,7 @@ func (c Config) Globals() []css.GlobalRule {
 	rules = append(rules, keyframes()...)
 	rules = append(rules, stackRules()...)
 	rules = append(rules, bottomBarRules()...)
+	rules = append(rules, recordListRules()...)
 	rules = append(rules, motionWaitRule())
 	rules = append(rules, disclosureRules()...)
 	return append(rules, spotlightRings()...)

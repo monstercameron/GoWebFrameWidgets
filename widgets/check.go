@@ -56,6 +56,9 @@ func (o SurfaceOpts) problems() []string {
 	if o.TriggerLabel.Zero() && o.Open == nil {
 		p = append(p, "nothing can open it; set TriggerLabel or Open")
 	}
+	if o.InitialFocus != nil && o.InitialFocusActionID != "" {
+		p = append(p, "InitialFocus and InitialFocusActionID are both set; InitialFocus wins")
+	}
 	if o.KeepOnEscape && !o.Dismissible && len(o.Actions) == 0 && !o.CloseOnOutside {
 		p = append(p, "there is no way to close it; set Dismissible or an Actions button")
 	}

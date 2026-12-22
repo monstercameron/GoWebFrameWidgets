@@ -23,10 +23,12 @@ var surfaceRef = []refRow{
 	{"Actions", "[]widgets.Action", "none", "Buttons: ID, Label, Icon, Leading, Variant, Disabled, Busy, Keep, Form, Href, Attrs, OnClick.", "actions"},
 	{"Width", "widgets.Width", "WidthMd", "WidthSm, WidthMd, WidthLg or WidthFull.", "width"},
 	{"InitialFocusActionID", "string", `""`, "Action ID to focus when the dialog opens; missing or disabled actions use the dialog's normal focus fallback.", "initialFocusActionID"},
+	{"InitialFocus", "*h.ElRef", "nil", "The control in Body to focus on opening, given the same ref with h.Ref. It wins over InitialFocusActionID.", "initialFocus"},
 	{"ActionLayout", "widgets.ActionLayout", "ActionLayoutEnd", "End, split or stacked button placement; split stacks on narrow screens.", "actionLayout"},
 	{"Dismissible", "bool", "false", "Close button beside the title.", ""},
 	{"CloseOnOutside", "bool", "false", "A press on the backdrop closes it.", ""},
 	{"KeepOnEscape", "bool", "false", "Escape does not close it.", ""},
+	{"BeforeClose", "func(widgets.CloseReason) bool", "nil", "Asked before the person closes it with CloseByEscape, CloseByOutside, CloseByButton or CloseByAction. False keeps it open with its contents. Setting Open does not ask.", "beforeClose"},
 	{"Portal", "string", `"#modal-root"`, "Where it renders.", ""},
 	{"OnOpenChange", "func(bool)", "nil", "Opened (true) or closed (false).", ""},
 	{"OnAction", "func(string)", "nil", "An action ran, by ID.", ""},
@@ -51,6 +53,7 @@ var widgetRef = map[string][]refRow{
 	"nodeeditor":       nodeEditorRef,
 	"periodpicker":     periodPickerRef(),
 	"recordrow":        RecordRowReference(),
+	"recordlist":       recordListRef(),
 	"reviewqueue":      reviewQueueRef(),
 	"rulebuilder":      RuleBuilderReference(),
 	"statuspipeline":   statusPipelineRef(),
@@ -107,6 +110,7 @@ var widgetRef = map[string][]refRow{
 		refRow{"Alert", "bool", "false", "An alertdialog: the backdrop never closes it.", ""}),
 	"drawer": surfaceRows(
 		refRow{"Edge", "widgets.Edge", "EdgeEnd", "EdgeEnd, EdgeStart, EdgeBottom or EdgeTop. Start and end follow the reading direction.", "edge"},
+		refRow{"NarrowEdge", "widgets.Edge", "empty (keeps Edge)", "The edge below the medium breakpoint. An open drawer moves when the screen turns and keeps its contents.", "narrowEdge"},
 		refRow{"Height", "widgets.SheetHeight", "SheetHeightDefault", "Compact, tall or full block size for top and bottom sheets. Inline drawers use Width.", "height"}),
 	"popover": {
 		{"Open", "*rx.Signal[bool]", "nil (kept inside)", "Set it to open or close from code.", ""},

@@ -55,6 +55,7 @@ var siteRef = map[string][]refRow{
 		{"Fit", "widgets.Fit", "FitSite", "How wide the main column grows.", ""},
 		{"NarrowSide", "widgets.NarrowSide", "NarrowSideStacked", "NarrowSideStacked or NarrowSideDrawer.", ""},
 		{"SideOpen", "*rx.Signal[bool]", "nil", "Controlled drawer state, shared with a trigger in the header.", ""},
+		{"HideSideTrigger", "bool", "false", "Leave out the drawer button under the header, when the app opens the drawer itself through SideOpen.", "hideSideTrigger"},
 		{"SideLabel", "kit.Text", `"Side navigation"`, "Accessible drawer name.", ""},
 		{"SidePosition", "widgets.SidePosition", "SideStart", "SideStart or SideEnd in the reading direction.", ""},
 		{"MainPadding", "*widgets.Padding", "nil", "Main block padding from the design tokens.", ""},

@@ -35,6 +35,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"DataGrid":         func() h.Node { return DataGrid(ctx, DataGridOpts[string]{}) },
 		"NodeEditor":       func() h.Node { return NodeEditor(ctx, NodeEditorOpts{}) },
 		"PeriodPicker":     func() h.Node { return PeriodPicker(ctx, PeriodPickerOpts{}) },
+		"RecordList":       func() h.Node { return RecordList(ctx, RecordListOpts[string]{}) },
 		"RecordRow":        func() h.Node { return RecordRow(ctx, RecordRowOpts{}) },
 		"ReviewQueue":      func() h.Node { return ReviewQueue(ctx, ReviewQueueOpts{}) },
 		"RuleBuilder":      func() h.Node { return RuleBuilder(ctx, RuleBuilderOpts{}) },

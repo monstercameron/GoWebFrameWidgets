@@ -56,22 +56,27 @@ func ShowMore[T any](ctx context.Context, o ShowMoreOpts[T]) h.Node {
 		}
 		return all
 	}, o.Key, sameItem[T], func(_ context.Context, item rx.Read[T], _ rx.Read[int]) h.Node {
-		// The inner list holds one row and gives it a new key when the item
-		// changes, so Render runs again for that row and for no other.
-		drawn := 0
-		return h.ForSlice(func(t *rx.Track) []showMoreRow[T] {
-			drawn++
-			return []showMoreRow[T]{{drawn, item.Get(t)}}
-		}, func(r showMoreRow[T]) int { return r.drawn }, func(a, b showMoreRow[T]) bool { return a.drawn == b.drawn },
-			func(rowCtx context.Context, r rx.Read[showMoreRow[T]], _ rx.Read[int]) h.Node {
-				return o.Render(rowCtx, r.Peek().item)
-			})
+		return redrawn(item, o.Render)
 	}))
 	more.watch(ctx, nil)
 	button := h.If(func(t *rx.Track) bool { return hidden(t) > 0 }, func(context.Context) h.Node {
 		return more.control(ctx, o.Common, id, rows, hidden, o.MoreLabel, o.LessLabel)
 	})
 	return o.Themed(h.Div(append(box(ctx, o.Common, id, colTight.Sheet()), h.Div(items...), button)...), true)
+}
+
+// redrawn draws a keyed row, and draws it again when its item changes. The list
+// holds one row and gives it a new key each time, so render runs again for that
+// row and for no other.
+func redrawn[T any](item rx.Read[T], render func(context.Context, T) h.Node) h.Node {
+	drawn := 0
+	return h.ForSlice(func(t *rx.Track) []showMoreRow[T] {
+		drawn++
+		return []showMoreRow[T]{{drawn, item.Get(t)}}
+	}, func(r showMoreRow[T]) int { return r.drawn }, func(a, b showMoreRow[T]) bool { return a.drawn == b.drawn },
+		func(ctx context.Context, r rx.Read[showMoreRow[T]], _ rx.Read[int]) h.Node {
+			return render(ctx, r.Peek().item)
+		})
 }
 
 // showMoreRow is one drawing of an item.

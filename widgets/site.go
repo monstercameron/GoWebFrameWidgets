@@ -473,20 +473,23 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 // AppShellOpts parameterises AppShell.
 type AppShellOpts struct {
 	kit.Common
-	Header       func(context.Context) h.Node // usually a NavBar
-	Side         func(context.Context) h.Node // usually a NavRail
-	Main         func(context.Context) h.Node
-	Footer       func(context.Context) h.Node
-	BottomBar    func(context.Context) h.Node // usually a BottomBar; the page keeps clear of it while it shows
-	SkipLabel    kit.Text                     // the skip link; "Skip to content" when unset
-	Fit          Fit                          // how wide the main column grows
-	Embedded     bool                         // fit the parent and omit the page-level main landmark
-	NarrowSide   NarrowSide
-	SideOpen     *rx.Signal[bool]
-	SideLabel    kit.Text
-	SidePosition SidePosition
-	MainPadding  *Padding
-	MainGutter   Gutter
+	Header     func(context.Context) h.Node // usually a NavBar
+	Side       func(context.Context) h.Node // usually a NavRail
+	Main       func(context.Context) h.Node
+	Footer     func(context.Context) h.Node
+	BottomBar  func(context.Context) h.Node // usually a BottomBar; the page keeps clear of it while it shows
+	SkipLabel  kit.Text                     // the skip link; "Skip to content" when unset
+	Fit        Fit                          // how wide the main column grows
+	Embedded   bool                         // fit the parent and omit the page-level main landmark
+	NarrowSide NarrowSide
+	SideOpen   *rx.Signal[bool]
+	// HideSideTrigger leaves the drawer button under the header out, for an app
+	// that opens the drawer itself through SideOpen.
+	HideSideTrigger bool
+	SideLabel       kit.Text
+	SidePosition    SidePosition
+	MainPadding     *Padding
+	MainGutter      Gutter
 }
 
 // NarrowSide controls how AppShell presents side content on narrow screens.
@@ -545,6 +548,11 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 		p = append(p, unknownValue("SidePosition", o.SidePosition, SideStart, SideEnd)...)
 		p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)
 		p = append(p, unknownValue("MainGutter", o.MainGutter, GutterSite, GutterNone, GutterCompact, GutterRoomy)...)
+		if o.HideSideTrigger && o.NarrowSide != NarrowSideDrawer {
+			p = append(p, "HideSideTrigger only applies to NarrowSideDrawer")
+		} else if o.HideSideTrigger && o.SideOpen == nil {
+			p = append(p, "HideSideTrigger is set and SideOpen is nil, so nothing can open the side drawer")
+		}
 		warn("AppShell", o.Common, p)
 	}
 	id := o.ElementID(ctx, "shell")
@@ -583,7 +591,8 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 								main.Focus()
 							}
 						})
-					} else {
+					} else if !o.HideSideTrigger {
+						// Without the trigger, the trap returns focus to what opened it.
 						sideTrigger.Focus()
 					}
 				}
@@ -595,13 +604,15 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 			}
 			panel, panelID := drawer(ctx, DrawerOpts{SurfaceOpts: SurfaceOpts{Common: kit.Common{ID: id + "-side-drawer", Mode: o.Common.Mode, AriaLabel: sideLabel}, Open: sideOpen, Title: sideLabel, Body: o.Side}, Edge: edge})
 			body = append(body, panel)
-			header = h.Div(header, kit.Button(ctx, kit.ButtonOpts{
-				Common: kit.Common{ID: id + "-side-trigger", AriaLabel: sideLabel, Attrs: []h.Item{
-					shellSideTrigger.Sheet(), h.Ref(&sideTrigger), h.Aria("controls", panelID), h.Aria("haspopup", "dialog"),
-					h.BindAttr("aria-expanded", flag(sideOpen.Get)),
-				}},
-				Label: sideLabel, OnClick: func() { sideOpen.Set(!sideOpen.Peek()) },
-			}))
+			if !o.HideSideTrigger {
+				header = h.Div(header, kit.Button(ctx, kit.ButtonOpts{
+					Common: kit.Common{ID: id + "-side-trigger", AriaLabel: sideLabel, Attrs: []h.Item{
+						shellSideTrigger.Sheet(), h.Ref(&sideTrigger), h.Aria("controls", panelID), h.Aria("haspopup", "dialog"),
+						h.BindAttr("aria-expanded", flag(sideOpen.Get)),
+					}},
+					Label: sideLabel, OnClick: func() { sideOpen.Set(!sideOpen.Peek()) },
+				}))
+			}
 		} else {
 			body = append(body, h.Div(shellSide.Sheet(), h.Attr("data-side-position", string(o.SidePosition)), o.Side(ctx)))
 		}

@@ -46,6 +46,14 @@ func bottomBarRules() []css.GlobalRule {
 	}
 }
 
+// recordListRules draw the rule between two rows of a widgets.RecordList. It
+// belongs to the later row, so the last one has none under it.
+func recordListRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, "[data-record-list] > li + li", css.Decls("border-block-start: var(--fw-line-subtle)")),
+	}
+}
+
 // spotlightRings draw the ring of a widgets.Spotlight. The outline sits outside
 // the control, so it moves nothing. The rule names the target attribute as well
 // as the ring, which makes it outrank a control's own outline.

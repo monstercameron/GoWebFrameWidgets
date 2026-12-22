@@ -66,7 +66,7 @@ func (l *Lightbox) Node(ctx context.Context) h.Node {
 		})
 	}
 	return h.Portal(DefaultPortal, func(ctx context.Context) h.Node {
-		return h.Div(mode,
+		return h.Div(mode, reachable(l.dlg.IsOpen),
 			anim.If(l.open.Get, backdropMotion(l.opts.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), l.dlg.Backdrop()) }),
 			anim.If(l.open.Get, l.opts.Transition(ds.FadeTrans), func(ctx context.Context) h.Node { return l.viewer(ctx) }))
 	})

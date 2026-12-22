@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -403,6 +403,49 @@ and `BarMenu.TriggerID` for each menubar command. The widget owns the
 trigger ID, `aria-controls`, `aria-expanded` and panel `aria-labelledby`
 relationship. Leave those attributes out of `Common.Attrs`.
 
+`AppShell` with `NarrowSideDrawer` puts a button under the header that opens
+the side drawer. To open it from the header or a `BottomBar` instead, share
+`SideOpen` with your own button and set `HideSideTrigger`. Focus returns to the
+button that opened the drawer.
+
+## Forms in a dialog or drawer
+
+`BeforeClose` is asked before Escape, the backdrop, the close button or an
+action closes the surface. Return false to keep it open with everything the
+person typed, ask, and set `Open` to false when they choose to leave. Setting
+`Open` never asks. A button marked `Keep` does not close, so it does not ask.
+
+`InitialFocus` names the control in `Body` that gets the focus on opening.
+Give the same `h.ElRef` to the field.
+
+`NarrowEdge` moves a drawer to another edge below the medium breakpoint. The
+drawer stays mounted when the screen turns, so its contents and the focus
+stay too. `Height` applies while it is a top or bottom sheet and `Width` while
+it is at a side.
+
+```go
+name := &h.ElRef{}
+widgets.Drawer(ctx, widgets.DrawerOpts{
+    SurfaceOpts: widgets.SurfaceOpts{
+        Open: open, Title: kit.Lit("Edit gauge"), Dismissible: true, CloseOnOutside: true,
+        InitialFocus: name,
+        BeforeClose: func(reason widgets.CloseReason) bool {
+            if !dirty.Peek() {
+                return true
+            }
+            confirm.Set(true) // opens a Dialog that sets open to false
+            return false
+        },
+        Body: func(ctx context.Context) h.Node {
+            return kit.TextField(ctx, kit.TextFieldOpts{
+                Common: kit.Common{Attrs: []h.Item{h.Ref(name)}}, Label: kit.Lit("Name"), Value: value,
+            })
+        },
+    },
+    NarrowEdge: widgets.EdgeBottom, Height: widgets.SheetHeightTall,
+})
+```
+
 ## Phone navigation
 
 A `BottomBar` holds up to five destinations at the bottom of a phone, where a
@@ -609,6 +652,24 @@ Opening keeps focus on the button. When the rows close under focus, focus
 moves to the button. Arrow keys, Home and End skip the hidden rows of a `List`.
 When an item with the same `Key` changes, `ShowMore` draws that row again and
 leaves the others alone.
+
+## Records in a list
+
+`RecordList` puts `RecordRow`s in a list with a rule between two rows. There is
+none above the first or under the last, so the list can fill a `Panel` without
+padding. When a record with the same `Key` changes, only its row is drawn
+again; keep a row's `Open` signal in the application so that an open editor
+stays open.
+
+```go
+widgets.RecordList(ctx, widgets.RecordListOpts[Account]{
+    Label: kit.Lit("Accounts"), Items: accounts.Get,
+    Key:   func(a Account) string { return a.ID },
+    Row: func(_ context.Context, a Account) widgets.RecordRowOpts {
+        return widgets.RecordRowOpts{Title: kit.Lit(a.Name), Value: kit.Lit(a.Balance)}
+    },
+})
+```
 
 ## Markdown toolbar
 

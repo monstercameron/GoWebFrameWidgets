@@ -75,7 +75,7 @@ func widgetSignature(ctor string, l *lab) string {
 		opts = "widgets.CommandOpts"
 	case "repeater":
 		opts += "[K, T]"
-	case "table", "datatable", "board", "sortablelist", "datagrid", "showmore":
+	case "table", "datatable", "board", "sortablelist", "datagrid", "showmore", "recordlist":
 		opts += "[T]"
 	case "toaster", "modetoggle", "lightbox", "spotlight", "backtotop", "sectionnav":
 		// Their constructors return a handle; its Node method renders it.
