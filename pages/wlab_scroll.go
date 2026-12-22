@@ -78,7 +78,7 @@ func sectionNavLab() *lab {
 				}
 				items = append(items, h.Section(append([]h.Item{nav.Mark(s.ID)}, body...)...))
 			}
-			return h.Div(sectionNavStage.Sheet(), nav.Node(ctx, l.text("label")), h.Div(items...))
+			return wide(h.Div(sectionNavStage.Sheet(), nav.Node(ctx, l.text("label")), h.Div(items...)))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
