@@ -73,6 +73,18 @@ func annotationProblems(list []Annotation, axes ...Axis) []string {
 	return p
 }
 
+// slotProblems reports a Slot pin outside 1 to 8. The series then takes its
+// automatic slot.
+func slotProblems[T any](list []T, field string, slot func(T) int) []string {
+	var p []string
+	for i, s := range list {
+		if v := slot(s); v < 0 || v > 8 {
+			p = append(p, field+"["+strconv.Itoa(i)+"].Slot "+strconv.Itoa(v)+" is outside 1 to 8, so the series takes its automatic colour")
+		}
+	}
+	return p
+}
+
 func seriesProblems(get rx.Getter[[]Series], stacked bool) []string {
 	if get == nil {
 		return []string{"Series is nil, so there is no data; pass rx.Const(series) or a getter"}
@@ -82,6 +94,7 @@ func seriesProblems(get rx.Getter[[]Series], stacked bool) []string {
 	if len(data) > 8 {
 		p = append(p, strconv.Itoa(len(data))+" series: the palette has 8 colours and marker shapes, so they repeat after the eighth")
 	}
+	p = append(p, slotProblems(data, "Series", func(s Series) int { return s.Slot })...)
 	for i, s := range data {
 		for _, q := range s.Points {
 			if !finite(q.X) || !finite(q.Y) {
@@ -159,6 +172,7 @@ func (o BarOpts) problems() []string {
 		if len(data) > 8 {
 			p = append(p, strconv.Itoa(len(data))+" series: the palette has 8 colours and marker shapes, so they repeat after the eighth")
 		}
+		p = append(p, slotProblems(data, "Series", func(s Values) int { return s.Slot })...)
 		longest := 0
 		for i, s := range data {
 			longest = max(longest, len(s.Values))

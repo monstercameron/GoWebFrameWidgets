@@ -93,9 +93,11 @@ func (x *xyChart) build(e *env) *model {
 	}
 	all := make([][]indexedPoint, len(data))
 	visible := make([]int, 0, len(data))
+	keys, pins := pointKeys(data, x.stylePalettes(len(data)))
+	slots := e.seriesSlots(keys, pins)
 	for i, s := range data {
 		all[i] = x.clean(s)
-		it := legendItem{name: e.name(s.Name, i), key: seriesIdentity(s.Key, e.name(s.Name, i), i), stable: s.Key != "", drawable: len(all[i]) > 0}
+		it := legendItem{name: e.name(s.Name, i), key: seriesIdentity(s.Key, e.name(s.Name, i), i), stable: s.Key != "", drawable: len(all[i]) > 0, slot: slots[i]}
 		if x.kind == xyLine && i < len(x.lineStyles) {
 			it.lineStyle, it.hasLineStyle = x.lineStyles[i], true
 		}
@@ -285,16 +287,14 @@ func (x *xyChart) build(e *env) *model {
 		for j, p := range pts {
 			px[j] = pt{c.fx(sx.at(p.X)), sy.at(yAt(i, j))}
 		}
-		g := []h.Item{chSeries.Sheet(), keyedSeriesAttr(i, data[i].Key)}
+		slot := m.legend[i].slot
+		g := []h.Item{chSeries.Sheet(), seriesAttr(slot)}
 		if x.kind == xyArea && (x.fill == FillSubtle || x.fill == FillStrong) {
 			g = append(g, at("data-fill", strconv.Itoa(int(x.fill))))
 		}
-		if x.kind == xyScatter && i < len(x.markerStyles) && x.markerStyles[i].Palette >= 1 && x.markerStyles[i].Palette <= 8 {
-			g = []h.Item{chSeries.Sheet(), seriesAttr(x.markerStyles[i].Palette - 1)}
-		}
 		if x.kind == xyLine && i < len(x.lineStyles) {
 			g = []h.Item{chSeries.Sheet()}
-			g = append(g, styleSeriesAttr(x.lineStyles[i], data[i].Key, i)...)
+			g = append(g, styleSeriesAttr(x.lineStyles[i], slot)...)
 		}
 		switch x.kind {
 		case xyArea:
@@ -310,7 +310,7 @@ func (x *xyChart) build(e *env) *model {
 			if x.fill == FillSubtle || x.fill == FillStrong {
 				areaAttrs = append(areaAttrs, at("data-fill", strconv.Itoa(int(x.fill))))
 			}
-			g = append(g, h.Path(append([]h.Item{chArea.Sheet()}, areaAttrs...)...), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(f0(e), i)+")")), h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
+			g = append(g, h.Path(append([]h.Item{chArea.Sheet()}, areaAttrs...)...), h.Path(chHatch.Sheet(), at("d", d), at("fill", "url(#"+hatchID(f0(e), slot)+")")), h.Path(chLine.Sheet(), at("d", linePath(px, x.curve))))
 		case xyLine:
 			if x.gapPolicy == GapBreak {
 				for _, segment := range lineSegments(data[i]) {
@@ -484,6 +484,21 @@ func (x *xyChart) addSharesToTable(e *env, table *tableData, data []Series, shar
 		}
 	}
 	table.seal()
+}
+
+// stylePalettes is the palette each series' line or marker style pins, 0 for
+// none. The style of the chart's kind is the one that counts.
+func (x *xyChart) stylePalettes(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		switch {
+		case x.kind == xyLine && i < len(x.lineStyles):
+			out[i] = x.lineStyles[i].Palette
+		case x.kind == xyScatter && i < len(x.markerStyles):
+			out[i] = x.markerStyles[i].Palette
+		}
+	}
+	return out
 }
 
 func (x *xyChart) markerStylesAt(i int) MarkerStyle {

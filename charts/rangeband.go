@@ -74,6 +74,11 @@ func (o RangeBandOpts) build(e *env) *model {
 	m := &model{w: e.w, h: e.height(), cross: true, flip: e.rtl, near: 'x', hatch: true}
 	cleaned := make([][]rangePoint, len(data))
 	visible := make([]int, 0, len(data))
+	keys := make([]string, len(data))
+	for i, s := range data {
+		keys[i] = s.Key
+	}
+	slots := e.seriesSlots(keys, nil)
 	xlo, xhi, ylo, yhi := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
 	for i, s := range data {
 		for j, p := range s.Points {
@@ -89,7 +94,7 @@ func (o RangeBandOpts) build(e *env) *model {
 			}
 		}
 		name := e.name(s.Name, i)
-		m.legend = append(m.legend, legendItem{name: name, key: seriesIdentity(s.Key, name, i), stable: s.Key != "", drawable: hasRangePoint(cleaned[i])})
+		m.legend = append(m.legend, legendItem{name: name, key: seriesIdentity(s.Key, name, i), stable: s.Key != "", drawable: hasRangePoint(cleaned[i]), slot: slots[i]})
 		if !e.hiddenAt(i) && hasRangePoint(cleaned[i]) {
 			visible = append(visible, i)
 		}
@@ -154,7 +159,7 @@ func (o RangeBandOpts) build(e *env) *model {
 	for _, i := range visible {
 		series := data[i]
 		points := cleaned[i]
-		group := []h.Item{chSeries.Sheet(), keyedSeriesAttr(i, series.Key)}
+		group := []h.Item{chSeries.Sheet(), seriesAttr(m.legend[i].slot)}
 		row := make([]cell, 0, len(points))
 		for start := 0; start < len(points); {
 			for start < len(points) && !validRangePoint(points[start].RangePoint) {
@@ -186,7 +191,7 @@ func (o RangeBandOpts) build(e *env) *model {
 			if len(middle) > 0 {
 				middleRuns = append(middleRuns, middle)
 			}
-			group = append(group, h.Path(chArea.Sheet(), at("d", rangeAreaPath(top, bottom))), h.Path(chHatch.Sheet(), at("d", rangeAreaPath(top, bottom)), at("fill", "url(#"+hatchID(e.id, i)+")")))
+			group = append(group, h.Path(chArea.Sheet(), at("d", rangeAreaPath(top, bottom))), h.Path(chHatch.Sheet(), at("d", rangeAreaPath(top, bottom)), at("fill", "url(#"+hatchID(e.id, m.legend[i].slot)+")")))
 			for _, run := range middleRuns {
 				if len(run) > 1 {
 					group = append(group, h.Path(chLine.Sheet(), at("d", linePath(run, CurveLinear))))

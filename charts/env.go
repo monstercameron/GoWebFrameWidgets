@@ -72,6 +72,16 @@ type env struct {
 	locale   string
 	id       string // the figure id, which the hatch patterns live under
 	rtl      bool
+	slots    *slotter // the chart's palette slots, shared by every build
+}
+
+// seriesSlots gives the series of this build their palette slots. Every view
+// of the build reads the result, so the marks, hatches and legend agree.
+func (e *env) seriesSlots(keys []string, pins []int) []int {
+	if e.slots == nil {
+		e.slots = new(slotter)
+	}
+	return e.slots.assign(keys, pins)
 }
 
 func (e *env) hiddenAt(i int) bool { return i < len(e.hidden) && e.hidden[i] }
@@ -188,25 +198,8 @@ func txt(style h.Item, x, y float64, anchor, s string) h.Node {
 	return h.Elem("text", style, atf("x", x), atf("y", y), at("text-anchor", anchor), at("dominant-baseline", "central"), h.T(s))
 }
 
-// seriesAttr is the data-s number of series i.
-func seriesAttr(i int) h.Item { return h.Attr("data-s", strconv.Itoa(i%8+1)) }
-
-// keyedSeriesAttr gives a stable key the same token palette slot in views
-// that share data. Empty keys keep the historical positional palette.
-func keyedSeriesAttr(i int, key string) h.Item {
-	return seriesAttr(paletteSlot(i, key))
-}
-
-func paletteSlot(i int, key string) int {
-	if key == "" {
-		return i
-	}
-	var hash uint32 = 2166136261
-	for j := 0; j < len(key); j++ {
-		hash = (hash ^ uint32(key[j])) * 16777619
-	}
-	return int(hash % 8)
-}
+// seriesAttr is the data-s number of a palette slot (0 to 7).
+func seriesAttr(slot int) h.Item { return h.Attr("data-s", strconv.Itoa(slot%8+1)) }
 
 func seriesIdentity(key, name string, i int) string {
 	if key != "" {

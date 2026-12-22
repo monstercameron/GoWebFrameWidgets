@@ -9,16 +9,28 @@ type Point struct{ X, Y float64 }
 
 // Series is a named run of points: the data of Line, Area and Scatter.
 type Series struct {
-	Key    string // stable series identity for palette and visibility retention
-	Name   kit.Text
+	// Key is the stable series identity. A keyed series keeps its palette slot
+	// as series come, go and reorder; it keeps its visibility too.
+	Key  string
+	Name kit.Text
+	// Slot pins the series to palette colour 1 to 8. Zero is automatic. Use it
+	// when two charts must agree on a colour whatever order their data arrives
+	// in; a value outside 1 to 8 is reported in development and ignored.
+	Slot   int
 	Points []Point
 }
 
 // Values is a named run of values, one for each category: the data of Bar and
 // Radar.
 type Values struct {
-	Key    string // stable series identity; empty keeps positional behavior
-	Name   kit.Text
+	// Key is the stable series identity. A keyed series keeps its palette slot
+	// as series come, go and reorder; empty keeps the position.
+	Key  string
+	Name kit.Text
+	// Slot pins the series to palette colour 1 to 8. Zero is automatic. Use it
+	// when two charts must agree on a colour whatever order their data arrives
+	// in; a value outside 1 to 8 is reported in development and ignored.
+	Slot   int
 	Values []float64
 }
 
