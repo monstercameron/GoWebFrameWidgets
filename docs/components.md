@@ -14,7 +14,7 @@
 | Kind | Widgets |
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
-| Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
+| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
@@ -402,6 +402,20 @@ Keep those IDs unique. Use `ContextMenuOpts.TriggerID` for a context target
 and `BarMenu.TriggerID` for each menubar command. The widget owns the
 trigger ID, `aria-controls`, `aria-expanded` and panel `aria-labelledby`
 relationship. Leave those attributes out of `Common.Attrs`.
+
+## Phone navigation
+
+A `BottomBar` holds up to five destinations at the bottom of a phone, where a
+thumb reaches. Give each a visible `Label` and an `Icon`, and an `Href` (a
+router link, marked `aria-current="page"` on its page and the pages below it) or an `OnClick`
+(a button; `Open` sets `aria-expanded`). Put it in `AppShellOpts.BottomBar`.
+
+The bar is hidden from the medium width up. While it shows, it publishes its
+height as `--w-bottom-bar-space` on the document root, from a global rule in
+`ds.Globals()`. `AppShell` leaves that much room at the end of the page, and a
+`Toaster` rises above it. A fixed control of your own can read the same
+property with a fallback of `0px`, as `var(--w-bottom-bar-space, 0px)`. `Embedded` puts
+the bar in the page instead of on the edge of the screen, for a preview.
 
 ## Pictures in an article
 

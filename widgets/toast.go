@@ -138,7 +138,7 @@ var (
 			css.AttrSel(`[data-pos="top"]`, css.Decls("left: 50%; transform: translateX(-50%)")),
 			css.AttrSel(`[data-pos="bottom"]`, css.Decls("left: 50%; transform: translateX(-50%)")),
 			css.AttrSel(`[data-pos^="top"]`, css.Decls("top: calc(max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-top)) + var(--fw-inset-toast))")),
-			css.AttrSel(`[data-pos^="bottom"]`, css.Decls("bottom: calc(max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-bottom)) + var(--fw-inset-toast))")))
+			css.AttrSel(`[data-pos^="bottom"]`, css.Decls("bottom: calc(max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-bottom)) + var(--fw-inset-toast) + var(--w-bottom-bar-space, var(--fw-inset-bar)))")))
 	}}
 	toastCard = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(append([]css.Rule{css.Decls("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)")}, toneRules()...)...)

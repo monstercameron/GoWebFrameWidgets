@@ -73,6 +73,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"ModeToggle":       func() h.Node { return NewModeToggle(ctx, ModeToggleOpts{}).Node(ctx) },
 		"NavBar":           func() h.Node { return NavBar(ctx, NavBarOpts{}) },
 		"NavRail":          func() h.Node { return NavRail(ctx, NavRailOpts{}) },
+		"BottomBar":        func() h.Node { return BottomBar(ctx, BottomBarOpts{}) },
 		"PageHeader":       func() h.Node { return PageHeader(ctx, PageHeaderOpts{}) },
 		"SpecSection":      func() h.Node { return SpecSection(ctx, SpecSectionOpts{}) },
 		"SkipLink":         func() h.Node { return SkipLink(ctx, SkipLinkOpts{}) },

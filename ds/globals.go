@@ -36,6 +36,16 @@ func stackRules() []css.GlobalRule {
 	}
 }
 
+// bottomBarRules publish the height of a BottomBar on the document root while
+// one is on the page. The rule sits in the phone width only, where the bar shows.
+// Fixed things and the end of the page read the property and fall back to 0
+// when it is unset.
+func bottomBarRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.GlobalMedia(css.LayerBase, BelowMD, ":root:has([data-bottom-bar])", css.Decls("--w-bottom-bar-space: calc(var(--fw-size-bottom-bar) + env(safe-area-inset-bottom))")),
+	}
+}
+
 // lamp is the flash of a StatGrid lamp: lit and enlarged, then settling dark.
 func lamp(name string) css.GlobalRule {
 	return css.Keyframes(name,

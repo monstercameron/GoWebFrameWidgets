@@ -2,7 +2,7 @@
   "name": "gowebframewidgets-browser-tests",
   "private": true,
   "scripts": {
-    "test": "node lifecycle.mjs && node issues.mjs && node selection.mjs && node reveal.mjs && node lightbox.mjs && node video.mjs && node theme.mjs && node currency.mjs && node meter.mjs && node relativetime.mjs && node smoke.mjs"
+    "test": "node lifecycle.mjs && node issues.mjs && node selection.mjs && node reveal.mjs && node lightbox.mjs && node video.mjs && node theme.mjs && node currency.mjs && node meter.mjs && node relativetime.mjs && node bottombar.mjs && node smoke.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

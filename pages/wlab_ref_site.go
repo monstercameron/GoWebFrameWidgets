@@ -50,6 +50,7 @@ var siteRef = map[string][]refRow{
 		{"Side", bodyFn, "nil", "Usually a NavRail.", "side"},
 		{"Main", bodyFn, "nil", "The page content, inside the main landmark.", ""},
 		{"Footer", bodyFn, "nil", "Usually a Footer.", "footer"},
+		{"BottomBar", bodyFn, "nil", "Usually a BottomBar, fixed to the bottom edge below the medium width. The page keeps room for it while it shows.", ""},
 		{"SkipLabel", "kit.Text", `"Skip to content"`, "The first control on the page; it moves focus to the content.", ""},
 		{"Fit", "widgets.Fit", "FitSite", "How wide the main column grows.", ""},
 		{"NarrowSide", "widgets.NarrowSide", "NarrowSideStacked", "NarrowSideStacked or NarrowSideDrawer.", ""},
@@ -307,6 +308,11 @@ var siteRef = map[string][]refRow{
 		{"StickyOffset", "widgets.RailOffset", "StickyOffsetBar", "StickyOffsetZero, StickyOffsetBar or StickyOffsetWrapped; also sets the available scroll height.", ""},
 		{"CollapsedLabelMode", "widgets.CollapsedLabelMode", "CollapsedLabelFallback", "Visible abbreviated label or compact token-sized badge for iconless items.", ""},
 		{"OnCollapseChange", "func(bool)", "nil", "Called once after a user toggles the rail.", ""},
+	},
+	"bottombar": {
+		{"Label", "kit.Text", `"Bottom navigation"`, "Names the landmark.", ""},
+		{"Items", "[]widgets.BottomBarItem", "none", "Up to five; each has ID, Label, Icon, Href (a router link, or a full URL), Badge, Open (aria-expanded for a button) and OnClick.", ""},
+		{"Embedded", "bool", "false", "Stays in the page at every width instead of on the screen edge, and keeps no room at the end of the page.", "embedded"},
 	},
 	"datatable": {
 		{"Title", "kit.Text", "none", "Names the table; drawn as its caption.", "title"},

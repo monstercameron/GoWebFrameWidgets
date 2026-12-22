@@ -216,6 +216,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-drawer|min(21.25rem, 88vw)
 --fw-size-toast|20rem
 --fw-inset-toast|0rem
+--fw-inset-bar|0rem
 --fw-size-panel|25rem
 --fw-size-panel-tall|70vh
 --fw-size-viewport|100dvh
@@ -231,6 +232,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-track|9.6rem
 --fw-size-bar|3.84rem
 --fw-size-bar-wrapped|6rem
+--fw-size-bottom-bar|3.5rem
 --fw-size-browse|8rem
 --fw-size-stage|12rem
 --fw-size-stage-compact|7.2rem

@@ -477,9 +477,10 @@ type AppShellOpts struct {
 	Side         func(context.Context) h.Node // usually a NavRail
 	Main         func(context.Context) h.Node
 	Footer       func(context.Context) h.Node
-	SkipLabel    kit.Text // the skip link; "Skip to content" when unset
-	Fit          Fit      // how wide the main column grows
-	Embedded     bool     // fit the parent and omit the page-level main landmark
+	BottomBar    func(context.Context) h.Node // usually a BottomBar; the page keeps clear of it while it shows
+	SkipLabel    kit.Text                     // the skip link; "Skip to content" when unset
+	Fit          Fit                          // how wide the main column grows
+	Embedded     bool                         // fit the parent and omit the page-level main landmark
 	NarrowSide   NarrowSide
 	SideOpen     *rx.Signal[bool]
 	SideLabel    kit.Text
@@ -513,7 +514,8 @@ const (
 var (
 	shellStyle = ds.Lazy{Build: func() css.Sheet {
 		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-height: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); font-family: var(--fw-font-body); font-size: var(--c-text); line-height: var(--fw-leading-body)"),
-			css.AttrSel(`[data-embedded="true"]`, css.Decls("position: relative; min-height: 0")))
+			css.AttrSel(`[data-embedded="true"]`, css.Decls("position: relative; min-height: 0")),
+			css.AttrSel(`[data-has-bottom-bar="true"]`, css.Decls("padding-block-end: var(--w-bottom-bar-space, var(--fw-inset-bar))")))
 	}}
 	shellBody = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex: 1; align-items: flex-start; min-width: 0"), css.Media(belowSplit(), css.Decls("flex-direction: column; align-items: stretch")))
@@ -555,6 +557,9 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	var sideTrigger h.ElRef
 	items := append(box(ctx, o.Common, id, shellStyle.Sheet()),
 		SkipLink(ctx, SkipLinkOpts{Common: kit.Common{ID: id + "-skip"}, Target: id + "-main", Label: o.SkipLabel}))
+	if o.BottomBar != nil {
+		items = append(items, h.Data("has-bottom-bar", "true"))
+	}
 	header := content(ctx, o.Header)
 	body := []h.Item{shellBody.Sheet(), h.Attr("data-narrow-side", string(o.NarrowSide)), h.Attr("data-side-position", string(o.SidePosition))}
 	if o.Side != nil {
@@ -613,6 +618,10 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	}
 	body = append(body, h.Elem(tag, append(mainAttrs,
 		Container(ctx, ContainerOpts{Fit: o.Fit, Gutter: o.MainGutter, Body: o.Main}))...))
-	items = append(items, h.Div(body...), content(ctx, o.Footer))
+	items = append(items, h.Div(body...))
+	if o.BottomBar != nil {
+		items = append(items, o.BottomBar(ctx))
+	}
+	items = append(items, content(ctx, o.Footer))
 	return o.Themed(h.Div(items...), true)
 }
