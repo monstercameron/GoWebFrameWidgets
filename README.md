@@ -24,7 +24,7 @@ density and motion through Go options without writing CSS.
 Requires **Go 1.25+** and **GoWebFrameWerks v1.16.0+**. Run this in your Go module.
 
 ```sh
-go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.20.0
+go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.20.1
 ```
 
 ### A balance that updates on click
