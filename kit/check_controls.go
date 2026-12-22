@@ -34,15 +34,18 @@ func (o ButtonOpts) problems() []string {
 			p = append(p, "ConfirmLabel cannot show on an IconOnly button, so the first click seems to do nothing; remove ConfirmLabel or IconOnly")
 		}
 	}
-	if o.Href != "" {
+	if o.Href != "" && o.HrefFn != nil {
+		p = append(p, "Href and HrefFn are both set, so HrefFn wins; clear Href")
+	}
+	if o.Href != "" || o.HrefFn != nil {
 		if o.Pressed != nil {
-			p = append(p, "a link cannot be a toggle; remove Href or Pressed")
+			p = append(p, "a link cannot be a toggle; remove Href, HrefFn or Pressed")
 		}
 		if o.Type == TypeSubmit || o.Type == TypeReset {
-			p = append(p, "Type is ignored because Href makes this a link")
+			p = append(p, "Type is ignored because Href or HrefFn makes this a link")
 		}
 	} else if o.Target != "" {
-		p = append(p, "Target does nothing without Href")
+		p = append(p, "Target does nothing without Href or HrefFn")
 	}
 	if o.LongPress > 0 && o.OnLongPress == nil {
 		p = append(p, "LongPress is set but OnLongPress is nil")
@@ -619,6 +622,9 @@ func (o ChipOpts) problems() []string {
 func (o LinkOpts) problems() []string {
 	p := append(o.Common.Problems(), unnamed("Label", o.Label, o.AriaLabel)...)
 	switch {
+	case o.Href != "" && o.HrefFn != nil:
+		p = append(p, "Href and HrefFn are both set, so HrefFn wins; clear Href")
+	case o.HrefFn != nil:
 	case o.Href == "":
 		p = append(p, "Href is empty, so this is plain text and not a link")
 	case !o.External && o.Target == "" && o.Download == "" && strings.Contains(o.Href, "://"):

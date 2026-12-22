@@ -745,6 +745,7 @@ func linkLab() *lab {
 	return newLab("link", "Link", []*param{
 		textParam("label", "Label", "Read the calibration guide", false).in("content"),
 		choiceParam("href", "Href", "/widgets", true, "/widgets", "https://github.com/monstercameron/GoWebFrameWerks", "none").in("content"),
+		flagParam("hrefFn", "HrefFn", false, true).in("content"),
 		flagParam("external", "External", false, true).in("behaviour"),
 		flagParam("quiet", "Quiet", false, true).in("appearance"),
 		flagParam("inherit", "Inherit", false, true).in("appearance"),
@@ -755,7 +756,12 @@ func linkLab() *lab {
 		callback("onClick", "OnClick"),
 		browser(onFocus, true), browser(onKey, false), browser(onPointer, false),
 	}, func(ctx context.Context, l *lab) h.Node {
-		o := kit.LinkOpts{Common: l.common(), Label: l.text("label"), Href: hrefOf(l.s("href")), External: l.b("external"), Quiet: l.b("quiet"), Inherit: l.b("inherit"), NoMark: l.b("noMark"), Download: l.s("download")}
+		o := kit.LinkOpts{Common: l.common(), Label: l.text("label"), External: l.b("external"), Quiet: l.b("quiet"), Inherit: l.b("inherit"), NoMark: l.b("noMark"), Download: l.s("download")}
+		if l.b("hrefFn") {
+			o.HrefFn = func(t *rx.Track) string { return hrefOf(l.sT(t, "href")) }
+		} else {
+			o.Href = hrefOf(l.s("href"))
+		}
 		o.Rel = kit.LinkRel(l.enum("rel", "default"))
 		switch l.s("target") {
 		case "self":
@@ -775,7 +781,9 @@ func linkLab() *lab {
 		g := &literal{}
 		g.add("Common", l.commonCode(t))
 		g.add("Label", quote(l.sT(t, "label")))
-		if h := hrefOf(l.sT(t, "href")); h != "" {
+		if l.bT(t, "hrefFn") {
+			g.add("HrefFn", "rx.Const("+strconv.Quote(hrefOf(l.sT(t, "href")))+")")
+		} else if h := hrefOf(l.sT(t, "href")); h != "" {
 			g.add("Href", strconv.Quote(h))
 		}
 		if l.bT(t, "external") {

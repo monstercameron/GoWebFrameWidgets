@@ -131,16 +131,17 @@ type ButtonOpts struct {
 	BusyLabel Text            // label shown while Busy
 
 	// Behaviour.
-	Type          ButtonType    // TypeButton (default), TypeSubmit or TypeReset
-	Name          string        // submitted name; applies to native buttons, not links
-	Value         string        // submitted value; applies to native buttons, not links
-	Form          string        // id of an associated form; applies to native buttons, not links
-	Href          string        // renders a link that looks like a button; a path in this app (starting with /) goes through the router
-	Target        string        // link target, for example _blank
-	ConfirmLabel  Text          // first click shows this; a second click within ConfirmWindow activates
-	ConfirmWindow time.Duration // default 2.5s
-	Debounce      time.Duration // ignore activations closer together than this
-	LongPress     time.Duration // hold this long to fire OnLongPress
+	Type          ButtonType        // TypeButton (default), TypeSubmit or TypeReset
+	Name          string            // submitted name; applies to native buttons, not links
+	Value         string            // submitted value; applies to native buttons, not links
+	Form          string            // id of an associated form; applies to native buttons, not links
+	Href          string            // renders a link that looks like a button; a path in this app (starting with /) goes through the router
+	HrefFn        rx.Getter[string] // a destination that follows state; overrides Href, and empty renders a disabled link
+	Target        string            // link target, for example _blank
+	ConfirmLabel  Text              // first click shows this; a second click within ConfirmWindow activates
+	ConfirmWindow time.Duration     // default 2.5s
+	Debounce      time.Duration     // ignore activations closer together than this
+	LongPress     time.Duration     // hold this long to fire OnLongPress
 
 	// Events.
 	OnClick       func()
@@ -217,7 +218,19 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	}
 	isDisabled := func(t *rx.Track) bool { return orFalse(dis, t) }
 
-	if o.Href != "" {
+	if o.HrefFn != nil {
+		// A link has no disabled attribute: a disabled link has no destination.
+		href, target := o.HrefFn, o.Target
+		items = append(items, boundHref(ctx, func(t *rx.Track) string {
+			if isDisabled(t) {
+				return ""
+			}
+			return href(t)
+		}, target != "")...)
+		if target != "" {
+			items = append(items, h.Target(target), h.Rel("noopener noreferrer"))
+		}
+	} else if o.Href != "" {
 		// A link has no disabled attribute: drop the href and say so with aria.
 		href, target := o.Href, o.Target
 		if !localPath(href) || target != "" {
@@ -451,7 +464,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				return router.Link(o.Href, items...)
 			})
 		}
-	case o.Href != "":
+	case o.Href != "" || o.HrefFn != nil:
 		node = h.A(items...)
 	default:
 		node = h.Button(items...)

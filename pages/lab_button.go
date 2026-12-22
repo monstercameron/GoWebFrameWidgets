@@ -67,6 +67,7 @@ func buttonLab() *lab {
 		textParam("value", "Value", "", true).in("behaviour"),
 		textParam("form", "Form id", "", true).in("behaviour"),
 		textParam("href", "Href", "", true).in("behaviour"),
+		flagParam("hrefFn", "HrefFn", false, true).in("behaviour"),
 		choiceParam("target", "Target", "self", true, "self", "_blank").in("behaviour"),
 		textParam("confirmLabel", "ConfirmLabel", "", true).in("behaviour"),
 		choiceParam("confirmWindow", "ConfirmWindow (ms)", confirmDefault, true, "1000", confirmDefault, "5000").in("behaviour"),
@@ -143,8 +144,12 @@ func buttonLab() *lab {
 		}
 		o.Type = kit.ButtonType(l.s("type"))
 		o.Name, o.Value, o.Form = l.s("name"), l.s("value"), l.s("form")
-		if href := l.s("href"); href != "" {
-			o.Href = href
+		if href := l.s("href"); href != "" || l.b("hrefFn") {
+			if l.b("hrefFn") {
+				o.HrefFn = l.sFn("href")
+			} else {
+				o.Href = href
+			}
 			if l.s("target") == "_blank" {
 				o.Target = "_blank"
 			}
@@ -280,8 +285,12 @@ func buttonLab() *lab {
 		if v := l.sT(t, "form"); v != "" {
 			g.add("Form", strconv.Quote(v))
 		}
-		if href := l.sT(t, "href"); href != "" {
-			g.add("Href", strconv.Quote(href))
+		if href := l.sT(t, "href"); href != "" || l.bT(t, "hrefFn") {
+			if l.bT(t, "hrefFn") {
+				g.add("HrefFn", "rx.Const("+strconv.Quote(href)+")")
+			} else {
+				g.add("Href", strconv.Quote(href))
+			}
 			if l.sT(t, "target") == "_blank" {
 				g.add("Target", `"_blank"`)
 			}

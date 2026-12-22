@@ -309,3 +309,14 @@ An existing transition may run to completion when reduced motion is turned
 on. The shared replay hook and menu entrance cancel their own handles on
 a live preference change. Applications that require no presence movement
 can configure `kit.MotionNone` before mounting.
+
+## FW-042 Reactive link destination
+
+`router.Link` fixes its href when it is built, and its click handler navigates
+to that captured value, so a destination that follows state cannot be bound to
+it. `kit.Button` and `kit.Link` with `HrefFn` build the anchor themselves in
+`boundHref` (`kit/link.go`): `h.BindAttr` sets the href, `router.Active` sets
+`aria-current`, and a plain click on an app path calls `router.From(ctx).Navigate`.
+Not verified in hash mode: the framework's hash-mode rewrite is not public, so
+the href of an app path stays `/path` there, and the click relies on `Navigate`
+taking app paths in both modes.

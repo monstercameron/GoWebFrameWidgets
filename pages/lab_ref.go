@@ -62,6 +62,7 @@ var controlRef = map[string][]refRow{
 		{"Value", "string", `""`, "Native button submission value; submitted with Name for a submit button. Ignored in link mode.", "value"},
 		{"Form", "string", `""`, "ID of the form this native button submits or resets, including when outside it. Ignored in link mode.", "form"},
 		{"Href", "string", `""`, "Renders a link that looks like a button. Dropped while disabled.", ""},
+		{"HrefFn", "rx.Getter[string]", "nil", "A destination that follows state, bound to the same link so it is not rebuilt; overrides Href. An empty string renders a disabled link. Dropped while disabled.", "hrefFn"},
 		{"Target", "string", `""`, "Link target, for example _blank (adds rel noopener).", ""},
 		{"ConfirmLabel", "kit.Text", "none", "Two-step confirm: the first click shows this label, a second click within ConfirmWindow activates.", ""},
 		{"ConfirmWindow", "time.Duration", ds.Value("--fw-delay-confirm"), "How long the confirm step stays armed.", ""},
@@ -466,6 +467,7 @@ var controlRef = map[string][]refRow{
 	"link": {
 		{"Label", "kit.Text", "none", "Link text.", ""},
 		{"Href", "string", `""`, "A path in this app (through the router, with aria-current) or a full URL. Empty renders plain text.", ""},
+		{"HrefFn", "rx.Getter[string]", "nil", "A destination that follows state, on the same anchor, so it is not rebuilt; overrides Href. An empty string renders a disabled link.", "hrefFn"},
 		{"External", "bool", "false", "Defaults to a new tab and draws an external arrow. An explicit Target takes precedence.", ""},
 		{"Quiet", "bool", "false", "Underlined only on hover and focus, for links inside a menu or a list.", ""},
 		{"Inherit", "bool", "false", "Takes the type size of the text around it, for a link inside a paragraph, a table or a row of links.", ""},
