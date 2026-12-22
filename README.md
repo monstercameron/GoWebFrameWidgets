@@ -15,7 +15,7 @@ density and motion through Go options without writing CSS.
 | Open a lab | Try it |
 | --- | --- |
 | [33 controls](https://monstercameron.github.io/GoWebFrameWidgets/#/controls) | Edit an exact currency amount, search a multiselect or capture a signature. |
-| [99 widgets](https://monstercameron.github.io/GoWebFrameWidgets/#/widgets) | Sort a table, open a command palette or review an import. |
+| [100 widgets](https://monstercameron.github.io/GoWebFrameWidgets/#/widgets) | Sort a table, open a command palette or review an import. |
 | [18 charts](https://monstercameron.github.io/GoWebFrameWidgets/#/charts) | Switch datasets, inspect a point with the keyboard or read the underlying values. |
 | [6 layouts](https://monstercameron.github.io/GoWebFrameWidgets/#/layouts) | Resize a dashboard, a landing page or a form and copy its Go code. |
 
@@ -132,6 +132,7 @@ The lab updates the preview and generates the corresponding Go.
 | I want to… | Start with | Example |
 | --- | --- | --- |
 | Save a typed record | `widgets.Form[T]` + `validate.TypedForm[T]` | [Invoice editor](docs/components.md#typed-forms) |
+| Edit a record with nothing to submit | `widgets.Fields[T]` | [Fields without a form](docs/components.md#fields-without-a-form) |
 | Browse thousands of rows | `DataTable` + `KeyedTableRows` | [Windowing and selection](docs/components.md#large-lists-and-controlled-fields) |
 | Review a CSV before saving | `FileDrop` + `ImportWizard` | [Validation and review](docs/components.md#reviewing-an-import) |
 | Move cards between columns | `Board[T]` | [Controlled moves and undo](docs/components.md#boards-and-editors) |

@@ -30,7 +30,7 @@ func widgetLabs() []*lab {
 		repeaterLab(), editablePanelLab(), sortableListLab(), splitButtonLab(),
 		tokenFieldLab(), popoverLab(), tooltipLab(), commandLab(),
 		menuLab(), contextMenuLab(), menubarLab(), toolbarLab(), tabsLab(), breadcrumbsLab(), paginationLab(), stepperLab(), treeLab(),
-		formLab(), calendarLab(), tagInputLab(),
+		formLab(), fieldsLab(), calendarLab(), tagInputLab(),
 		toasterLab(), spotlightLab(), alertLab(), spinnerLab(), skeletonLab(), emptyStateLab(), badgeLab(), avatarLab(),
 		tableLab(), statLab(), descriptionsLab(), timelineLab(),
 		panelLab(), splitPaneLab(), accordionLab(),

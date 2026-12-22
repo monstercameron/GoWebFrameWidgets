@@ -289,48 +289,17 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	if asyncEnabled {
 		rx.WatchSync(ctx, func(t *rx.Track) { o.Model.Value(t); revision.Add(1) })
 	}
-	for _, f := range o.Fields {
-		state.prepare(f.Field)
-		if f.named() && f.Binding.Value != nil {
-			draft := state.Value(f.Name)
-			rx.WatchSync(ctx, func(t *rx.Track) {
-				draft.Set(f.Binding.Value.Get(t))
-				revision.Add(1)
-			})
-		}
-	}
-	controls := make(map[string]*formControl, len(o.Fields))
-	// A fold holds the fields after its heading, up to the next heading.
-	folds := make(map[int]*rx.Signal[bool])
-	foldOf := make(map[string]int)
-	fold := -1
-	for i, f := range o.Fields {
-		switch {
-		case f.Kind == FieldHeading:
-			fold = -1
-			if f.Fold {
-				fold = i
-				folds[i] = f.FoldOpen
-				if folds[i] == nil {
-					folds[i] = rx.New(false)
-				}
-			}
-		case fold >= 0 && f.named():
-			foldOf[f.Name] = fold
-		}
-	}
+	set := o.fieldSet(ctx, state, func() { revision.Add(1) })
 	// Both wait for the commit: until then a control may still be in a closed fold,
 	// or disabled by the save, and take no focus.
 	openFolds := func(names []string) {
 		for _, name := range names {
-			if i, ok := foldOf[name]; ok {
-				folds[i].Set(true)
-			}
+			set.open(name)
 		}
 	}
 	reject := func(names []string) {
 		openFolds(names)
-		rx.AfterCommit(ctx, controls[names[0]].focus)
+		rx.AfterCommit(ctx, set.controls[names[0]].focus)
 	}
 	var submitRef, messageRef h.ElRef
 	// saveFailed shows what went wrong: the first refused field, or the message above
@@ -343,7 +312,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 				return
 			}
 			if len(names) > 0 {
-				controls[names[0]].focus()
+				set.controls[names[0]].focus()
 				if !focusGone() {
 					return
 				}
@@ -368,7 +337,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 				state.SetError(f.Name, kit.Text{})
 				continue
 			}
-			why := f.check(controls[f.Name], state)
+			why := f.check(set.controls[f.Name], state)
 			state.SetError(f.Name, why)
 			if !why.Zero() {
 				wrong = append(wrong, f.Name)
@@ -438,74 +407,6 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		}
 	}
 
-	grid := []h.Item{formGrid.Sheet(), h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3))), h.Attr("data-row-gap", string(o.RowGap)), h.Attr("data-column-gap", string(o.ColumnGap))}
-	// group collects the cells of the fold being drawn; endFold puts them in the grid.
-	var group []h.Item
-	endFold := func() {
-		if group != nil {
-			grid = append(grid, h.Div(group...))
-			group = nil
-		}
-	}
-	for i, f := range o.Fields {
-		if f.Kind != FieldHeading {
-			controls[f.Name] = &formControl{label: f.Label}
-		}
-		span := "1"
-		switch {
-		case f.Kind == FieldHeading || f.Span < 0:
-			span = "all"
-		case f.Span > 1 && o.Columns > 1:
-			span = "2"
-			if f.Span >= o.Columns {
-				span = "all"
-			}
-		}
-		cell := func(ctx context.Context) h.Node {
-			if f.Kind == FieldHeading {
-				if open := folds[i]; open != nil {
-					return h.H4(formHeading.Sheet(), h.Button(formFoldButton.Sheet(), h.Type("button"), h.Aria("controls", id+"-fold-"+strconv.Itoa(i)),
-						h.BindAttr("aria-expanded", func(t *rx.Track) string { return strconv.FormatBool(open.Get(t)) }),
-						h.Click(func() { open.Set(!open.Peek()) }), f.Label.Node(ctx), chevron(open.Get)))
-				}
-				return h.H4(formHeading.Sheet(), f.Label.Node(ctx))
-			}
-			if f.Render != nil {
-				value := state.Value(f.Name)
-				return f.Render(ctx, FieldBinding{ID: id + "-" + f.Name, HelpID: id + "-" + f.Name + "-desc", ErrorID: id + "-" + f.Name + "-err", Label: f.Label, Help: f.Help, Value: value, Disabled: o.disabledDuringSubmit(f.Field, state), Error: func(t *rx.Track) kit.Text { return state.Error(t, f.Name) }, Ref: &controls[f.Name].ref, Set: func(v string) { o.change(controls[f.Name], f, v, state) }})
-			}
-			return o.field(ctx, f, state, id+"-"+f.Name, controls[f.Name])
-		}
-		cellItems := []h.Item{formCell.Sheet(), h.Attr("data-span", span)}
-		if c := controls[f.Name]; c != nil && f.Kind != FieldHeading {
-			cellItems = append(cellItems, h.Ref(&c.cell))
-		}
-		cellItems = slices.Clip(cellItems)
-		var node h.Node
-		if f.Hidden == nil {
-			node = h.Div(append(cellItems, cell(ctx))...)
-		} else {
-			node = h.If(func(t *rx.Track) bool { return !state.hidden(t, f.Field) }, func(ctx context.Context) h.Node {
-				return h.Div(append(cellItems, cell(ctx))...)
-			})
-		}
-		if f.Kind == FieldHeading {
-			endFold()
-		}
-		if group != nil {
-			group = append(group, node)
-		} else {
-			grid = append(grid, node)
-		}
-		if open := folds[i]; open != nil {
-			group = []h.Item{formFold.Sheet(), h.ID(id + "-fold-" + strconv.Itoa(i)), h.BindBoolAttr("hidden", func(t *rx.Track) bool {
-				// Without its heading there is no button to open the fold.
-				return !open.Get(t) && !state.hidden(t, f.Field)
-			})}
-		}
-	}
-	endFold()
-
 	items := box(ctx, o.Common, id, formStyle.Sheet())
 	items = append(items, h.Attr("novalidate", ""), h.Submit(submit))
 	if !o.Title.Zero() {
@@ -533,7 +434,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			links := h.ForSlice(errors.Get, func(s string) string { return s }, func(a, b string) bool { return a == b },
 				func(ctx context.Context, row rx.Read[string], _ rx.Read[int]) h.Node {
 					name := row.Peek()
-					label := controls[name].label
+					label := set.controls[name].label
 					if label.Zero() {
 						label = kit.Lit(name)
 					}
@@ -542,7 +443,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			return h.Div(formSummary.Sheet(), h.Role("alert"), h.Strong(ds.Strong, count), links)
 		}))
 	}
-	items = append(items, h.Div(grid...))
+	items = append(items, o.grid(ctx, id, state, set))
 
 	submitLabel := o.SubmitLabel
 	if submitLabel.Zero() {

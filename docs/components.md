@@ -15,7 +15,7 @@
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
-| Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
+| Input | `Form`, `Fields`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `ChangeReview`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
@@ -428,6 +428,59 @@ where it was, or to the submit button, and the message above the fields scrolls
 into view. If the person has moved the focus elsewhere in the meantime, it stays
 there and nothing scrolls. A custom `Render` has to attach `FieldBinding.Ref` to
 a focusable element for this.
+
+### Fields without a form
+
+`widgets.Fields[T]` draws the same fields without a `<form>` and its buttons.
+Use it for a calculator whose result follows the record, and for the lines of
+a `Repeater` inside a `Form`, where a second `<form>` is not allowed. Read the
+record with `model.Value(t)`; a number that is not finished yet leaves the last
+one in place.
+
+```go
+type Part struct {
+	ID     int
+	Payee  string
+	Amount float64
+}
+
+// partLine draws one part of a split payment. Give it to RepeaterOpts.Render.
+func partLine(parts *rx.KeyedList[int, Part], tried rx.Getter[bool]) func(context.Context, widgets.RepeaterRow[int, Part]) h.Node {
+	return func(ctx context.Context, row widgets.RepeaterRow[int, Part]) h.Node {
+		model := validate.NewTypedForm(ctx, row.Value.Peek())
+		payee := validate.RegisterField(model, "payee", rx.NewLens(
+			func(p Part) string { return p.Payee }, func(p *Part, s string) { p.Payee = s }))
+		amount := validate.RegisterField(model, "amount", rx.NewLens(
+			func(p Part) float64 { return p.Amount }, func(p *Part, n float64) { p.Amount = n }))
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			next := model.Value(t)
+			parts.UpdateKey(row.Key, func(p *Part) { *p = next })
+		})
+		text := func(s string) string { return s }
+		return widgets.Fields(ctx, widgets.FieldsOpts[Part]{
+			Common: kit.Common{Disabled: row.ReadOnly}, Model: model, Columns: 2, Checked: tried,
+			Fields: []widgets.FormField[Part]{
+				{Field: widgets.Field{Name: "payee", Label: kit.Lit("Payee"), Required: true},
+					Binding: widgets.BindTypedField(payee.StringAdapter(func(s string) (string, error) { return s, nil }, text))},
+				{Field: widgets.Field{Name: "amount", Kind: widgets.FieldNumber, Label: kit.Lit("Amount"), Required: true},
+					Binding: widgets.BindTypedField(validate.FloatFieldAdapter(amount))},
+			},
+		})
+	}
+}
+```
+
+- **Errors.** Nothing is marked until `Checked` reports true. From then on the
+  messages follow each edit. In a form, set the signal behind it when the person
+  tries to save; for a calculator, pass `rx.Const(true)`. `Fields` marks and
+  does not report, so whoever saves the record decides whether it may be saved.
+- **Folds.** A field found wrong opens the fold it is in. The focus stays where
+  it is.
+- **Enter** does nothing by itself. Inside a `Form` it submits that form, as in
+  any other field of it.
+- **IDs.** Every `Fields` has an ID of its own, so leave `ID` out in a
+  `Repeater`, or make it from the row's key. A control's ID is that ID, a dash
+  and the field's `Name`.
 
 ## Search, dates and keyboard shortcuts
 

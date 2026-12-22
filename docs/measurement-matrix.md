@@ -98,6 +98,7 @@ when changing a contract.
 | Menubar navigation | `TestMenubarTracksAvailableTriggers`, `TestMenubarMenuDisableClosesOnceAndKeepsItsID` | Disable the open middle trigger, skip it with arrows in English and Arabic, open its sibling and restore focus with Escape. Disable and re-enable the whole bar. |
 | Menu and Popover ownership | `TestMenuTriggerIDKeepsARIAReferencesUnique`, `TestPopoverCustomTriggerForwardsStateAndEscape` | Resolve controls and labels to unique elements. Check focus after Escape. |
 | `Form[T]` validation | `TestTypedFormBindingPreservesModelDuringIncompleteEdit` | Submit an incomplete number, verify error focus, correct the record and reset. |
+| `Fields[T]` in other widgets | `TestFieldsIDsAreUniqueInRepeaterLines`, `TestFieldsShowsErrorsWhileChecked`, `TestFieldsFoldOpensForANewError` | Edit a line of a Repeater in a Form with the keyboard, press Enter and count the submissions. Check a calculator in Arabic and at 375 px. |
 | Button and checkbox events | `TestButtonDisabledNamedSubmitDoesNotActivate`, `TestButtonNamedFormActionAndSlots` | Disable a named action, submit by keyboard and inspect native form entries. Reset the enclosing form. |
 | EditablePanel remount | `TestEditablePanelPreservesFailedDraftAndReturnsFocus` | Discard an edit, check trigger focus, reopen the editor and save a second draft. |
 | Charts and activation | `TestBarStableKeysSelectionAndActivation`, `TestSankeyLiveFlowActivation` | Count tap and Enter activations separately from arrow inspection. Activate a flow in the table, then change its dataset. |

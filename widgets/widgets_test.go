@@ -99,6 +99,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"Drawer":           func() h.Node { return Drawer(ctx, DrawerOpts{}) },
 		"EmptyState":       func() h.Node { return EmptyState(ctx, EmptyOpts{}) },
 		"Form":             func() h.Node { return Form(ctx, FormOpts[struct{}]{}) },
+		"Fields":           func() h.Node { return Fields(ctx, FieldsOpts[struct{}]{}) },
 		"Menu":             func() h.Node { return Menu(ctx, MenuOpts{}) },
 		"Menubar":          func() h.Node { return Menubar(ctx, MenubarOpts{}) },
 		"Pagination":       func() h.Node { return Pagination(ctx, PaginationOpts{}) },

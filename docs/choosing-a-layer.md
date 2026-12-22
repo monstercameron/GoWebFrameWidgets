@@ -24,6 +24,9 @@ RPC. Hidden and disabled fields retain their values. For a dynamic filter,
 define a record containing the filter criteria. For a fully custom UI,
 connect the framework adapters directly to your controls.
 
+`widgets.Fields[T]` draws the same fields without a `<form>` and its buttons,
+for a record inside another form or a calculator with nothing to submit.
+
 ## Collections
 
 - **Sorting and paging records** works with `widgets.DataTable[T]`. Give `Rows` a slice signal and `Key` a unique record identifier. Use `Table` for the same tabular layout without the surrounding toolbar.

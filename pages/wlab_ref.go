@@ -68,6 +68,7 @@ var widgetRef = map[string][]refRow{
 	"importwizard":     importWizardRef(),
 	"repeater":         repeaterRef(),
 	"editablepanel":    editablePanelRef(),
+	"fields":           fieldsRef(),
 	"sortablelist":     sortableListRef(),
 	"splitbutton":      splitButtonRef(),
 	"tokenfield":       tokenFieldRef(),
