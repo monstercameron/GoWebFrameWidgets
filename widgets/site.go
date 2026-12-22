@@ -234,14 +234,6 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 			}
 			return "false"
 		})}}, Label: label, OnClick: func() { menuOpen.Set(!menuOpen.Peek()) }}))
-		links = append(links, h.OnKeyDown(func(e h.Event) {
-			if e.Key() == "Escape" && menuOpen.Peek() {
-				e.PreventDefault()
-				e.StopPropagation()
-				menuOpen.Set(false)
-				menuRef.Focus()
-			}
-		}))
 	}
 	innerItems = append(innerItems, h.Nav(links...))
 	inner := innerItems
@@ -250,6 +242,18 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	}
 	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs}, id, navBarStyle.Sheet()),
 		h.Attr("data-sticky", strconv.FormatBool(o.Sticky)), h.Div(inner...))
+	if mode == NarrowDisclosure {
+		// On the bar, not the links, so Escape works from the menu button too.
+		// Without an open menu it is left alone for whatever else handles it.
+		items = append(items, h.OnKeyDown(func(e h.Event) {
+			if e.Key() == "Escape" && menuOpen.Peek() {
+				e.PreventDefault()
+				e.StopPropagation()
+				menuOpen.Set(false)
+				menuRef.Focus()
+			}
+		}))
+	}
 	return o.Themed(h.Header(items...), true)
 }
 

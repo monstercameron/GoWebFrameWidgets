@@ -101,6 +101,32 @@ func TestNavLinkExternalShowsMarkAndSpokenHint(t *testing.T) {
 	}
 }
 
+func TestNavBarDisclosureEscapeFromMenuButton(t *testing.T) {
+	open := rx.New(false)
+	var parentSaw []string
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return h.Div(h.OnKeyDown(func(e h.Event) { parentSaw = append(parentSaw, e.Key()) }),
+			NavBar(ctx, NavBarOpts{Common: kit.Common{ID: "bar"}, Brand: kit.Lit("App"), NarrowMode: NarrowDisclosure, MenuOpen: open,
+				Links: []NavLink{{ID: "one", Label: kit.Lit("One"), Href: "/one"}}}))
+	})
+	menu := dom.QueryAll("#bar-menu")[0]
+	menu.KeyDown("Escape")
+	dom.Flush()
+	if len(parentSaw) != 1 {
+		t.Fatalf("Escape with the menu closed reached the parent %d times, want once", len(parentSaw))
+	}
+	menu.Click()
+	dom.Flush()
+	menu.KeyDown("Escape")
+	dom.Flush()
+	if open.Peek() || dom.FocusedID() != "bar-menu" {
+		t.Fatalf("after Escape on the button open=%t focus=%q, want closed and bar-menu", open.Peek(), dom.FocusedID())
+	}
+	if len(parentSaw) != 1 {
+		t.Fatalf("Escape that closed the menu reached the parent %d times, want it stopped", len(parentSaw)-1)
+	}
+}
+
 func TestNavRailCollapseFallbackAndCallback(t *testing.T) {
 	collapsed := rx.New(false)
 	changes := 0
