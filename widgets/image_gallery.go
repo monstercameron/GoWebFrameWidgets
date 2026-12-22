@@ -82,9 +82,8 @@ var (
 			css.Active(css.Decls("transform: scale(var(--fw-scale-press))")), motion(css.Transition("var(--fw-transition-control)")))
 	}}
 	imageGalleryMedia = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; width: 100%; aspect-ratio: var(--fw-ratio-well); object-fit: var(--w-gallery-fit); background: var(--fw-surface-elev)"),
-			css.AttrSel(`[data-fit="contain"]`, css.Decls("--w-gallery-fit: contain")),
-			css.AttrSel(`[data-fit="cover"]`, css.Decls("--w-gallery-fit: cover")))
+		return css.Style(css.Decls("display: block; width: 100%; aspect-ratio: var(--fw-ratio-well); object-fit: cover; background: var(--fw-surface-elev)"),
+			css.AttrSel(`[data-fit="contain"]`, css.Decls("object-fit: contain")))
 	}}
 	imageGalleryCaption = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("min-width: 0; padding: var(--fw-space-sm); overflow-wrap: anywhere; font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal)"))
@@ -135,9 +134,10 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 	if gap == "" {
 		gap = GapSM
 	}
-	fit := o.Fit
-	if fit == "" {
-		fit = GalleryFitCover
+	// GalleryFitCover is the empty string, so the attribute spells it out.
+	fit := "cover"
+	if o.Fit == GalleryFitContain {
+		fit = "contain"
 	}
 
 	items := box(ctx, o.Common, id, imageGalleryRoot.Sheet())
@@ -159,7 +159,7 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 		caption := galleryText(ctx, img.Caption)
 		broken := rx.New(false)
 		tile := &h.ElRef{}
-		thumbItems := []h.Item{imageGalleryTile.Sheet(), h.ID(id + "-thumb-" + strconv.Itoa(i)), h.Ref(tile), h.Type("button"), h.Attr("data-fit", string(fit)), h.Aria("haspopup", "dialog"), h.BindAttr("aria-label", func(t *rx.Track) string {
+		thumbItems := []h.Item{imageGalleryTile.Sheet(), h.ID(id + "-thumb-" + strconv.Itoa(i)), h.Ref(tile), h.Type("button"), h.Attr("data-fit", fit), h.Aria("haspopup", "dialog"), h.BindAttr("aria-label", func(t *rx.Track) string {
 			if caption != "" {
 				return caption
 			}
@@ -198,12 +198,12 @@ func galleryFailure(ctx context.Context, broken rx.Getter[bool]) h.Node {
 	return h.Div(imageGalleryPlaceholder.Sheet(), h.Role("img"), h.Attr("aria-label", message), h.HiddenIf(func(t *rx.Track) bool { return !broken(t) }), h.T(message))
 }
 
-func galleryImage(ctx context.Context, img GalleryImage, broken *rx.Signal[bool], fit GalleryFit) h.Node {
+func galleryImage(ctx context.Context, img GalleryImage, broken *rx.Signal[bool], fit string) h.Node {
 	src := img.Src
 	if img.Thumb != "" {
 		src = img.Thumb
 	}
-	return h.Div(h.Image(src, galleryText(ctx, img.Alt), h.ImageSize(img.Width, img.Height), h.ImageWidths(img.Widths...), h.ImageSizes(img.Sizes), h.ImageItems(imageGalleryMedia.Sheet(), h.Attr("data-fit", string(fit)), h.HiddenIf(broken.Get), h.On("error", func(h.Event) { broken.Set(true) }))), galleryFailure(ctx, broken.Get))
+	return h.Div(h.Image(src, galleryText(ctx, img.Alt), h.ImageSize(img.Width, img.Height), h.ImageWidths(img.Widths...), h.ImageSizes(img.Sizes), h.ImageItems(imageGalleryMedia.Sheet(), h.Attr("data-fit", fit), h.HiddenIf(broken.Get), h.On("error", func(h.Event) { broken.Set(true) }))), galleryFailure(ctx, broken.Get))
 }
 
 func (o ImageGalleryOpts) problems() []string {

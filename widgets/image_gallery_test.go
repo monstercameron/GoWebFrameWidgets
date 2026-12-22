@@ -193,3 +193,35 @@ func TestImageGallerySSRHydration(t *testing.T) {
 		}
 	}
 }
+
+// The default Fit is the empty string, which must still crop: a thumbnail whose
+// object-fit is not set is stretched to its box.
+func TestImageGalleryFitReachesTheThumbnail(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		fit  GalleryFit
+		want string
+	}{
+		{"default", "", "cover"},
+		{"cover", GalleryFitCover, "cover"},
+		{"contain", GalleryFitContain, "contain"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dom := mountImageGallery(t, func(ctx context.Context) h.Node {
+				return ImageGallery(ctx, ImageGalleryOpts{Fit: tc.fit, Images: []GalleryImage{{Src: "/a.jpg", Alt: kit.Lit("Survey")}}})
+			})
+			if got, _ := dom.QueryAll("img")[0].Attr("data-fit"); got != tc.want {
+				t.Errorf("data-fit: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+	var sheet strings.Builder
+	for _, entry := range imageGalleryMedia.Sheet().StyleEntries() {
+		sheet.WriteString(strings.ReplaceAll(entry.CSS, " ", ""))
+	}
+	for _, want := range []string{"object-fit:cover", `[data-fit="contain"]`, "object-fit:contain"} {
+		if !strings.Contains(sheet.String(), want) {
+			t.Errorf("thumbnail rules: got %s, want %s", sheet.String(), want)
+		}
+	}
+}
