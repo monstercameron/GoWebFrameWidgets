@@ -58,6 +58,20 @@ var table = []row{
 		[]string{"M4 7h16", "M9 7V4.5h6V7", "M6 7l1 13h10l1-13", "M10 11v5.5M14 11v5.5"}},
 	{"refresh", glyph.CatActions, false, false, "a full turn that overshoots and settles",
 		[]string{"M19.5 9A8 8 0 0 0 5 7.5", "M5 3.5v4h4", "M4.5 15A8 8 0 0 0 19 16.5", "M19 20.5v-4h-4"}},
+	{"check", glyph.CatStatus, false, false, "the tick draws itself",
+		[]string{"M5 12.5l4.5 4.5L19 7.5"}},
+	{"check-circle", glyph.CatStatus, false, false, "the ring closes, then the tick draws",
+		[]string{"M8 12.5l2.75 2.75L16 9.75"}},
+	{"info", glyph.CatStatus, false, false, "the dot drops onto the stem and bounces",
+		[]string{"M12 11v5.5"}},
+	{"warning", glyph.CatStatus, false, false, "the sign shivers and the mark blinks",
+		[]string{"M10.27 4.5a2 2 0 0 1 3.46 0l7.5 13a2 2 0 0 1-1.73 3H4.5a2 2 0 0 1-1.73-3z", "M12 9.5V14"}},
+	{"error", glyph.CatStatus, false, false, "the frame jolts and the cross pops",
+		[]string{"M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3z", "M9.5 9.5l5 5", "M14.5 9.5l-5 5"}},
+	{"spinner", glyph.CatStatus, false, false, "the arc chases round the track, stretching and shrinking",
+		nil},
+	{"live", glyph.CatStatus, false, false, "the waves ripple out from the dot in turn",
+		[]string{"M8.5 8.5a5 5 0 0 0 0 7", "M15.5 8.5a5 5 0 0 1 0 7", "M5.6 5.6a9 9 0 0 0 0 12.8", "M18.4 5.6a9 9 0 0 1 0 12.8"}},
 }
 
 var pathData = regexp.MustCompile(` d="([^"]*)"`)
