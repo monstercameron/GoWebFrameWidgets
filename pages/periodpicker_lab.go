@@ -17,6 +17,8 @@ func periodPickerLab() *lab {
 	params := []*param{
 		content("label", "Label", "Report period"),
 		choose("granularity", "Granularity", "month", "day", "week", "month", "quarter", "year"),
+		choose("layout", "Layout", "stacked", "stacked", "inline"),
+		toggle("formatPeriod", "Format period", false),
 		toggle("custom", "Custom range", true),
 	}
 	return widgetLab("input", "periodpicker", "PeriodPicker", events(params, "OnChange"),
@@ -42,6 +44,13 @@ func periodPickerLab() *lab {
 			o := widgets.PeriodPickerOpts{Common: demo(l), Label: l.text("label"), Value: value, Presets: presets,
 				ReferenceDay: a11y.CalendarDate{Year: 2024, Month: 2, Day: 29}, Granularity: granularity, Custom: l.b("custom")}
 			o.FormatDate = func(_ context.Context, d a11y.CalendarDate) kit.Text { return kit.Lit(d.ISO()) }
+			o.Layout = map[string]widgets.PeriodLayout{"stacked": widgets.PeriodStacked, "inline": widgets.PeriodInline}[l.s("layout")]
+			if l.b("formatPeriod") {
+				o.FormatPeriod = func(_ context.Context, p widgets.Period) kit.Text {
+					d, _ := a11y.ParseISO(p.Start)
+					return kit.Lit(d.Month.String() + " " + strconv.Itoa(d.Year))
+				}
+			}
 			if l.b("onChange") {
 				o.OnChange = func(p widgets.Period) {
 					l.logf("OnChange(" + strconv.Quote(p.Preset) + ", " + strconv.Quote(p.Start) + ", " + strconv.Quote(p.End) + ")")
@@ -66,6 +75,13 @@ func periodPickerLab() *lab {
 					return d.AddDays(-364), d
 				}},
             }`)
+			g.from("layout", "Layout", map[string]string{"inline": "widgets.PeriodInline"})
+			if l.b("formatPeriod") {
+				g.add("FormatPeriod", `func(_ context.Context, p widgets.Period) kit.Text {
+					d, _ := a11y.ParseISO(p.Start)
+					return kit.Lit(d.Month.String() + " " + strconv.Itoa(d.Year))
+				}`)
+			}
 			g.yes("custom", "Custom")
 			g.on("OnChange", "func(p widgets.Period) { /* reload once with the complete period */ }")
 			return g.call("PeriodPicker", "PeriodPickerOpts")
@@ -79,6 +95,8 @@ func periodPickerRef() []refRow {
 		{"FormatDate", "func(context.Context, a11y.CalendarDate) kit.Text", "ISO date", "Formats the spoken committed interval without changing date-only values.", ""},
 		{"Value", "*rx.Signal[widgets.Period]", "nil (kept inside)", "The committed preset ID and inclusive date-only range.", ""},
 		{"Presets", "[]widgets.PeriodPreset", "none", "Stable ID, localized label and caller supplied date resolver; each preset may set StepGranularity to override the selector's step size.", ""},
+		{"Layout", "widgets.PeriodLayout", "PeriodStacked", "PeriodStacked draws the presets, then previous and next, then the range. PeriodInline draws previous, the period and next on one line; the period opens the presets and custom range in a popover, or is plain text when there is nothing to choose.", "layout"},
+		{"FormatPeriod", "func(context.Context, widgets.Period) kit.Text", "range dates", "Formats the whole period in words, such as March 2026, in both layouts. Replaces the range text.", "formatPeriod"},
 		{"ReferenceDay", "a11y.CalendarDate", "today", "Date-only anchor used by preset resolvers.", ""},
 		{"Granularity", "widgets.PeriodGranularity", "PeriodDay", "PeriodDay, PeriodWeek, PeriodMonth, PeriodQuarter or PeriodYear.", ""},
 		{"Min", "string", `""`, "Inclusive earliest allowed date.", ""},

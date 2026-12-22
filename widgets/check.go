@@ -348,6 +348,7 @@ func (o PeriodPickerOpts) problems() []string {
 	if !o.ReferenceDay.IsZero() && !o.ReferenceDay.Valid() {
 		p = append(p, "ReferenceDay is not a valid date")
 	}
+	p = append(p, unknownValue("Layout", o.Layout, PeriodStacked, PeriodInline)...)
 	if o.Granularity > PeriodYear {
 		p = append(p, "Granularity is not a PeriodGranularity value")
 	}

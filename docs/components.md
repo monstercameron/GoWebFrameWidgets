@@ -383,7 +383,12 @@ edit stays in the input while `Value` retains the last accepted value.
 `DateRangePicker` counts both endpoints and keeps the first pick pending if
 the second would cross an excluded day. For reports, `PeriodPicker` steps
 the preset reference day and emits a complete period. Cancelling a custom
-edit restores the committed dates without reloading the report.
+edit restores the committed dates without reloading the report. With
+`Layout: widgets.PeriodInline` it fits one line in a page head: previous,
+the period and next. The period opens the presets and custom range in a
+popover, or is plain text when there is nothing to choose. `FormatPeriod`
+replaces the date range with the period in words, such as "March 2026", in
+both layouts.
 
 For a multi-step shortcut, use `Steps: []kit.KbdStep{kit.Chord("Ctrl++", zoomLabel), kit.Chord("P", printLabel)}`.
 Each label can follow the locale. `AriaLabel` or `Label` on the whole shortcut
