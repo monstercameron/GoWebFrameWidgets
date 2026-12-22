@@ -28,10 +28,11 @@ var openSurfaces = struct {
 type surfaceOrder struct {
 	runtime *rx.Runtime
 	place   *rx.Signal[int] // how many surfaces it is above
-	// openSurfaces guards the two below: a server can draw a part while a signal
+	// openSurfaces guards the three below: a server can draw a part while a signal
 	// opens or closes the surface on another goroutine.
 	open  bool
-	parts int // the parts on screen: the backdrop and the panel, also while they leave
+	gone  bool // its owner is disposed, so an opening that comes late must not list it again
+	parts int  // the parts on screen: the backdrop and the panel, also while they leave
 }
 
 // The holder is a stacking context of its own, so its popups stay with it. The highest
@@ -54,7 +55,12 @@ func newSurfaceOrder(ctx context.Context, isOpen rx.Getter[bool]) *surfaceOrder 
 			s.move(opens)
 		}
 	})
-	rx.OnCleanup(ctx, func() { s.move(false) })
+	rx.OnCleanup(ctx, func() {
+		openSurfaces.Lock()
+		s.gone = true
+		openSurfaces.Unlock()
+		s.move(false)
+	})
 	return s
 }
 
@@ -88,7 +94,7 @@ func (s *surfaceOrder) move(top bool) {
 	}
 	openSurfaces.Lock()
 	order := slices.DeleteFunc(slices.Clone(openSurfaces.in[s.runtime]), func(o *surfaceOrder) bool { return o == s })
-	if top {
+	if top && !s.gone {
 		order = append(order, s)
 	}
 	if len(order) == 0 {
