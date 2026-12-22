@@ -15,15 +15,16 @@ const dir = await mkdtemp(join(tmpdir(), "widget-video-"))
 const goRoot = execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim()
 const wasm = join(dir, "app.wasm")
 execFileSync("go", ["build", "-tags", "fwdev", "-o", wasm, "./video"], { env: { ...process.env, GOOS: "js", GOARCH: "wasm" }, stdio: "inherit" })
-const [app, exec, webm, captions] = await Promise.all([
+const [app, exec, webm, captions, poster] = await Promise.all([
   readFile(wasm),
   readFile(join(goRoot, "lib", "wasm", "wasm_exec.js")),
   readFile(new URL("../../public/video/sample.webm", import.meta.url)),
   readFile(new URL("../../public/video/sample.en.vtt", import.meta.url)),
+  readFile(new URL("../../public/video/sample.jpg", import.meta.url)),
 ])
 const page0 = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Video</title><div id="app"></div><script src="/exec.js"></script>' +
   '<script>const go = new Go(); WebAssembly.instantiateStreaming(fetch("/app.wasm"), go.importObject).then(r => go.run(r.instance))</script>'
-const files = { "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec], "/video/sample.webm": ["video/webm", webm], "/video/sample.en.vtt": ["text/vtt", captions] }
+const files = { "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec], "/video/sample.webm": ["video/webm", webm], "/video/sample.en.vtt": ["text/vtt", captions], "/video/sample.jpg": ["image/jpeg", poster] }
 // The policy is the framework's default with the one directive the embed needs. The page
 // without frame=off has it; ?frame=off leaves it out, to show that the player is refused.
 const policy = frames => "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; media-src 'self'; img-src 'self'" +
@@ -100,6 +101,14 @@ try {
     assert.equal(await page.locator("#tube-play").getAttribute("href"), "https://www.youtube.com/watch?v=jNQXAC9IVRw&t=42s")
     assert.equal(await page.getByRole("link", { name: "Play Me at the zoo, from YouTube", exact: true }).count(), 1)
   })
+  await check("the play mark shows above the poster", async () => {
+    await page.locator("#tube-play").scrollIntoViewIfNeeded()
+    await page.waitForFunction(() => document.querySelector("#tube-play img").naturalWidth > 0)
+    assert.equal(await page.locator("#tube-play").evaluate(el => {
+      const box = el.getBoundingClientRect()
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2).textContent
+    }), "\u25b6")
+  })
   await check("press swaps in the player and moves focus into it", async () => {
     await page.locator("#tube-play").click()
     const frame = page.locator("#tube iframe")
@@ -129,7 +138,7 @@ try {
     const bad = page.locator("#bad")
     assert.equal(await bad.locator("iframe, a").count(), 0)
     assert.equal(await bad.locator("[data-state]").getAttribute("data-state"), "unavailable")
-    assert.equal(await page.locator("#main img").count(), 0)
+    assert.equal(await page.locator('#main img[src="x"]').count(), 0)
     assert.match(await bad.innerText(), /This video cannot be shown/)
   })
   await check("Muted starts a client-rendered video without sound", async () => {

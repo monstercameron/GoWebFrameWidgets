@@ -30,7 +30,7 @@ func main() {
 		return h.Main(h.ID("main"), h.TabIndex(-1),
 			video("clip-16", widgets.Aspect16x9), video("clip-9", widgets.Aspect9x16), video("clip-1", widgets.Aspect1x1), video("clip-43", widgets.Aspect4x3),
 			widgets.Embed(ctx, widgets.EmbedOpts{Common: kit.Common{ID: "tube"}, Provider: widgets.YouTube, ID: "jNQXAC9IVRw", Start: 42,
-				Title: kit.Lit("Me at the zoo"), OnPlay: func() { played.Set("played") }}),
+				Title: kit.Lit("Me at the zoo"), Poster: "/video/sample.jpg", OnPlay: func() { played.Set("played") }}),
 			h.P(h.ID("played"), h.Text(played.Get)),
 			widgets.Embed(ctx, widgets.EmbedOpts{Common: kit.Common{ID: "vim"}, Provider: widgets.Vimeo, ID: "76979871", Title: kit.Lit("Talk"), Vertical: true}),
 			widgets.Embed(ctx, widgets.EmbedOpts{Common: kit.Common{ID: "bad"}, Provider: widgets.YouTube, ID: `x"><img src=x>`, Title: kit.Lit("Hostile")}))

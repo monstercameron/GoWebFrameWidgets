@@ -234,6 +234,7 @@ var (
 		return css.Style(css.Decls("position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"))
 	}}
 	embedMark = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: grid; place-items: center; box-sizing: border-box; width: var(--fw-size-play); height: var(--fw-size-play); padding-inline-start: var(--fw-space-2xs); border: var(--fw-line-default); border-radius: var(--fw-radius-full); background: var(--fw-surface); color: var(--fw-fg); font-size: var(--fw-text-lg)"))
+		// The mark is positioned so that it paints above the poster.
+		return css.Style(css.Decls("position: relative; display: grid; place-items: center; box-sizing: border-box; width: var(--fw-size-play); height: var(--fw-size-play); padding-inline-start: var(--fw-space-2xs); border: var(--fw-line-default); border-radius: var(--fw-radius-full); background: var(--fw-surface); color: var(--fw-fg); font-size: var(--fw-text-lg)"))
 	}}
 )
