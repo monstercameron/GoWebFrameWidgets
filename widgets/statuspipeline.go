@@ -75,7 +75,8 @@ var (
 			css.AttrSel(`[data-count="1"]`, css.Decls("grid-template-columns: minmax(0, 1fr)")),
 			css.AttrSel(`[data-count="2"]`, css.Decls("grid-template-columns: repeat(2, minmax(0, 1fr))")),
 			css.AttrSel(`[data-layout="stacked"]`, css.Decls("grid-template-columns: minmax(0, 1fr)")),
-			css.Media(ds.BelowMD, css.Decls("grid-template-columns: minmax(0, 1fr)")))
+			// The attribute is always set. A plain rule would lose to the counts above.
+			css.Media(ds.BelowMD, css.AttrSel(`[data-count]`, css.Decls("grid-template-columns: minmax(0, 1fr)"))))
 	}}
 	statusPipelineStage = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(append([]css.Rule{css.Decls("display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--fw-space-xs) var(--fw-space-sm); min-width: 0; padding: var(--fw-space-sm); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)")}, append([]css.Rule{
