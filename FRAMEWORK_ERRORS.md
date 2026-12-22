@@ -341,3 +341,16 @@ for `scroll` and `resize` with one passive window listener that runs once per
 animation frame. The listener is removed when the NavBar's context ends, and it
 is not attached while no fragment link is on the current path. Use a framework
 scroll observer and a section lookup by ID once they exist.
+
+## FW-045 Undoable insertion at the caret
+
+`h.ElRef.Selection` and `SetSelection` are public and cover the caret.
+`h.ElRef.ReplaceSelection` edits through `setRangeText`, which browsers do not
+record on the undo stack, so Ctrl+Z cannot undo a toolbar insert. The public
+API has no call that inserts text as a user edit would. `kit.TextSelection`
+does it in `kit/textselection_wasm.go`: it selects the range with
+`setSelectionRange` on `ElRef.JS()` and calls `document.execCommand("insertText")`.
+`execCommand` is deprecated but works in Chromium, Firefox and Safari. When it
+returns false the field's value is set directly instead, and the caret is
+restored after the commit. Use a framework call that inserts text on the undo
+stack once there is one.

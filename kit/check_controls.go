@@ -149,6 +149,9 @@ func (o TextFieldOpts) problems() []string {
 	if o.Clearable && o.Multiline {
 		p = append(p, "Clearable is ignored on a Multiline field")
 	}
+	if o.TabIndents && !o.Multiline {
+		p = append(p, "TabIndents works only on a Multiline field, so Tab moves focus as usual here; set Multiline or remove TabIndents")
+	}
 	if o.Clearable && o.Revealable && o.Kind == KindPassword {
 		p = append(p, "Clearable is ignored on a Revealable field")
 	}

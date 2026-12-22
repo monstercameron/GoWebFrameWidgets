@@ -192,6 +192,8 @@ var controlRef = map[string][]refRow{
 		{"Multiline", "bool", "false", "Renders a textarea.", ""},
 		{"Rows", "int", "0", "Multiline only: visible lines before it scrolls or grows. 0 is the default height.", ""},
 		{"AutoGrow", "bool", "false", "Multiline only: grows with its text instead of scrolling.", ""},
+		{"TabIndents", "bool", "false", "Multiline only: Tab inserts a tab and Shift+Tab removes one, or indents and outdents every selected line. Escape, then Tab, leaves the field so the keyboard is not trapped.", "tabIndents"},
+		{"Selection", "*kit.TextSelection", "nil", "Caret and selected text for toolbars: Range, Text, Insert, Wrap, SetRange and Focus. Create it with kit.NewTextSelection; one handle serves one field.", "selection"},
 		{"Placeholder", "kit.Text", "none", "Hint shown while empty.", ""},
 		{"Required", "bool", "false", "Adds required, aria-required and a visible marker.", ""},
 		{"ReadOnly", "rx.Getter[bool]", "nil", "Reactive read-only state.", ""},

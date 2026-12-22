@@ -428,6 +428,41 @@ the price cell without rebuilding an unrelated status filter. Changing the
 query, sort or facet can still scan the full source. See the
 [10,000-bill benchmarks](measurement-matrix.md#keyed-table-updates).
 
+## Markdown toolbar
+
+A `TextField` with `Multiline` and `Selection` lets toolbar buttons edit the
+text at the caret. Create the handle with `kit.NewTextSelection` and pass it to
+the field. `Insert` replaces the selection, `Wrap` places text around it and
+keeps the inner text selected, and `Range`, `Text` and `SetRange` read and set
+the selection. Offsets are rune offsets into the value.
+
+```go
+body := rx.New("")
+sel := kit.NewTextSelection()
+editor := kit.TextField(ctx, kit.TextFieldOpts{
+    Common:     kit.Common{ID: "post-body"},
+    Label:      kit.Msg("post.body"),
+    Value:      body,
+    Multiline:  true,
+    TabIndents: true, // Tab indents; Escape, then Tab, leaves the field
+    Selection:  sel,
+    MaxLength:  4000,
+})
+bold := kit.Button(ctx, kit.ButtonOpts{Label: kit.Msg("post.bold"), Variant: kit.Ghost,
+    OnClick: func() { sel.Wrap("**", "**") }})
+link := kit.Button(ctx, kit.ButtonOpts{Label: kit.Msg("post.link"), Variant: kit.Ghost,
+    OnClick: func() { sel.Wrap("[", "](https://example.com)") }})
+```
+
+A toolbar press reads the field's last selection from the page, so the
+caret stays where the user left it. `Insert` and `Wrap` focus the field and
+fire `OnInput`, as typing does, and they respect `MaxLength`, `ReadOnly` and
+`Disabled`. `Wrap` does nothing when the result would not fit `MaxLength`.
+On a page, edits go through the browser's editing command, so Ctrl+Z undoes
+them. `TabIndents` adds a description for screen readers that says how to
+leave the field. A handle serves one field: the last field that takes it owns
+it.
+
 ## Table totals
 
 Set `TotalsScope` to `widgets.TotalsAll` (the default), `widgets.TotalsMatched`

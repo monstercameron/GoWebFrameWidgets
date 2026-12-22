@@ -129,7 +129,7 @@ var exampleArgs = map[string]string{
 	"control_signaturepad":    ", name text, strokes *rx.Signal[[]kit.SignatureStroke]",
 	"control_slider":          ", force number",
 	"control_switch":          ", on toggle, pending, readOnly, invalid flag",
-	"control_textfield":       ", value text, readOnly, invalid flag",
+	"control_textfield":       ", value text, readOnly, invalid flag, selection *kit.TextSelection",
 	"control_timezoneselect":  ", zoneID text, invalid flag",
 	"control_toggle":          ", style selectedKeys",
 	"widget_accordion":        ", often, limits, storage body",
