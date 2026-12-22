@@ -54,8 +54,12 @@ func main() {
 			h.Main(h.ID("main"), ds.ColStack, h.H1(h.T("Choice groups")),
 				radio("radio-cards", kit.RadioCards, 0, opts, nil),
 				checks("check-cards", kit.RadioCards),
+				radio("radio-stack", kit.RadioStack, 0, opts, nil),
+				checks("check-stack", kit.RadioStack),
+				radio("radio-inline", kit.RadioInline, 0, []kit.Option{{Value: "a", Label: kit.Lit("One")}, {Value: "b", Label: kit.Lit("Two")}}, nil),
 				radio("radio-columns", kit.RadioCards, 3, opts, nil),
 				radio("radio-live-cards", kit.RadioCards, 0, nil, live.Get),
+				radio("radio-live-stack", kit.RadioStack, 0, nil, live.Get),
 				radio("radio-named", kit.RadioCards, 0, named, nil),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "describe"}, Label: kit.Lit("Describe"), OnClick: func() {
 					live.Set([]kit.Option{{Value: "x", Label: kit.Lit("Live option"), Description: kit.Lit("Described now.")}})

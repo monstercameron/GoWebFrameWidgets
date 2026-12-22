@@ -50,9 +50,13 @@ func groupRows(ctx context.Context, id string, options []Option, live rx.Getter[
 		})
 }
 
+// groupLabel draws one option: a card, or a row with the label beside the mark.
+// A described row in a stack is built like a card without its frame. An inline
+// row has no room for the description, which unseenDescriptions reports.
 func groupLabel(ctx context.Context, c Common, layout RadioLayout, oid string, opt Option, checked, disabled rx.Getter[bool], in []h.Item) h.Node {
 	var desc h.Node = h.Fragment()
-	if layout == RadioCards && !opt.Description.Zero() {
+	described := layout != RadioInline && !opt.Description.Zero()
+	if described {
 		var attrs []h.Item
 		desc, attrs = optionDescription(ctx, oid, opt)
 		in = append(in, attrs...)
@@ -60,10 +64,19 @@ func groupLabel(ctx context.Context, c Common, layout RadioLayout, oid string, o
 	in = append(in, opt.Attrs...)
 	in = append(in, h.DisabledIf(disabled))
 	if layout != RadioCards {
-		return h.Label(cRadioRow.Sheet(), c.SizeAttr(), h.Input(in...), h.Span(cText.Sheet(), opt.Label.Node(ctx)))
+		text := h.Span(cText.Sheet(), opt.Label.Node(ctx))
+		if !described {
+			return h.Label(cRadioRow.Sheet(), c.SizeAttr(), h.Input(in...), text)
+		}
+		return h.Label(cRadioRow.Sheet(), c.SizeAttr(), h.BindAttr("data-described", boolStr(hasText(opt.Description.Getter(ctx)))),
+			h.Input(in...), h.Span(ds.ColTight, cText.Sheet(), h.Span(opt.Label.Node(ctx)), desc))
 	}
 	return h.Label(cCardRadio.Sheet(), c.SizeAttr(), h.BindAttr("data-disabled", boolStr(disabled)), h.BindAttr("data-checked", boolStr(checked)),
 		h.Input(in...), h.Div(ds.ColTight, cText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc))
+}
+
+func hasText(text rx.Getter[string]) rx.Getter[bool] {
+	return func(t *rx.Track) bool { return text(t) != "" }
 }
 
 // optionDescription returns the visible description of an option and the
@@ -76,7 +89,7 @@ func groupLabel(ctx context.Context, c Common, layout RadioLayout, oid string, o
 // A computed description, which every live option has, may be empty.
 func optionDescription(ctx context.Context, oid string, opt Option) (h.Node, []h.Item) {
 	label, text := opt.Label.Getter(ctx), opt.Description.Getter(ctx)
-	described := func(t *rx.Track) bool { return text(t) != "" }
+	described := hasText(text)
 	whenDescribed := func(value rx.Getter[string]) rx.Getter[string] {
 		return func(t *rx.Track) string {
 			if !described(t) {

@@ -10,6 +10,8 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/testkit"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
 )
 
 // groupsOf builds both groups that draw their options with groupLabel.
@@ -28,7 +30,7 @@ var groupsOf = []struct {
 var describedLayouts = []struct {
 	name   string
 	layout RadioLayout
-}{{"cards", RadioCards}}
+}{{"stack", RadioStack}, {"cards", RadioCards}}
 
 func TestGroupNamesOptionAfterLabelOnly(t *testing.T) {
 	options := []Option{
@@ -64,7 +66,7 @@ func TestGroupLiveDescriptionComesAndGoes(t *testing.T) {
 			t.Run(g.name+" "+l.name, func(t *testing.T) {
 				options := rx.NewEqual([]Option{{Value: "a", Label: Lit("Alpha")}}, nil)
 				dom := testkit.Mount(t, func(ctx context.Context) h.Node { return g.build(ctx, l.layout, nil, options.Get) })
-				if got := dom.HTML(); strings.Contains(got, "-desc") {
+				if got := dom.HTML(); strings.Contains(got, "g-0-desc") {
 					t.Errorf("got %s, want no trace of a description", got)
 				}
 				options.Set([]Option{{Value: "a", Label: Lit("Renamed"), Description: Lit("Now described.")}})
@@ -77,10 +79,36 @@ func TestGroupLiveDescriptionComesAndGoes(t *testing.T) {
 				}
 				options.Set([]Option{{Value: "a", Label: Lit("Renamed")}})
 				dom.Flush()
-				if got := dom.HTML(); strings.Contains(got, "-desc") || strings.Contains(got, "aria-label") {
+				if got := dom.HTML(); strings.Contains(got, "g-0-desc") || strings.Contains(got, "aria-label") {
 					t.Errorf("got %s, want the description and its attributes gone", got)
 				}
 			})
 		}
+	}
+}
+
+func TestGroupInlineWarnsOfLiveDescription(t *testing.T) {
+	if !ds.Dev {
+		t.Skip("production builds do not warn")
+	}
+	for _, g := range groupsOf {
+		t.Run(g.name, func(t *testing.T) {
+			var warnings []string
+			restore := ds.SetWarnSink(func(s string) { warnings = append(warnings, s) })
+			t.Cleanup(restore)
+			options := rx.NewEqual([]Option{{Value: "a", Label: Lit("Alpha")}}, nil)
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node { return g.build(ctx, RadioInline, nil, options.Get) })
+			if len(warnings) != 0 {
+				t.Errorf("got %q without a description, want no warning", warnings)
+			}
+			options.Set([]Option{{Value: "a", Label: Lit("Alpha"), Description: Lit("About alpha.")}})
+			dom.Flush()
+			if len(warnings) != 1 || !strings.Contains(warnings[0], g.name+` "g": the Description of option "a" is not shown`) {
+				t.Errorf("got %q, want one warning that names the option", warnings)
+			}
+			if strings.Contains(dom.HTML(), "aria-describedby") {
+				t.Errorf("got %s, want no reference to a description that is not drawn", dom.HTML())
+			}
+		})
 	}
 }

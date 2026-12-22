@@ -31,7 +31,7 @@ const errors = []
 
 const long = "A first $1,000, then every debt but the house, then savings that cover three to six months of expenses."
 const described = [["All debts first", long], ["Both at once", "Half to debts and half to savings."], ["No plan", ""], ["Linked accounts", "Needs a linked account."]]
-const groups = [["radio-cards", "radio"], ["check-cards", "checkbox"], ["radio-columns", "radio"]]
+const groups = [["radio-cards", "radio"], ["check-cards", "checkbox"], ["radio-stack", "radio"], ["check-stack", "checkbox"], ["radio-columns", "radio"]]
 
 async function check(name, run) {
   try {
@@ -80,7 +80,7 @@ try {
   await check("an aria-label among the option's own attributes is kept", async () => {
     assert.deepEqual(await accessible(cdp, "radio-named", "radio"), [["Visible, renamed", "Told apart by its attributes."]])
   })
-  for (const group of ["radio-live-cards"]) {
+  for (const group of ["radio-live-cards", "radio-live-stack"]) {
     await check(`${group}: a live option gains and loses its description`, async () => {
       assert.deepEqual(await accessible(cdp, group, "radio"), [["Live option", ""]])
       await page.locator("#describe").click()
