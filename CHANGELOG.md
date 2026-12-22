@@ -9,6 +9,9 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `charts.SankeyOpts.FormatValue` formats the values in the tooltip, the announcement and the data table, as `BarOpts.FormatValue` does. Unset, they are numbers for the locale, as before. ([#230](https://github.com/monstercameron/GoWebFrameWidgets/issues/230))
+- `charts.SankeyNode.Slot` pins a node and the links that leave it to palette colour 1 to 8, as `Values.Slot` does. Zero picks one no other node holds, and a value outside the range is reported in development. ([#230](https://github.com/monstercameron/GoWebFrameWidgets/issues/230))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
