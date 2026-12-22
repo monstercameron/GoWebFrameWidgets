@@ -19,9 +19,9 @@ func matrixTableLab() *lab {
 		months := []string{"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"}
 		periods := make([]widgets.MatrixPeriod, len(months))
 		for i, month := range months {
-			periods[i] = widgets.MatrixPeriod{ID: month, Label: kit.Msg("wg.matrix." + month), Band: "2026"}
+			periods[i] = widgets.MatrixPeriod{ID: month, Label: kit.Msg("wg.matrix." + month), Band: "2026", Current: month == "june"}
 		}
-		rows := []widgets.MatrixRow{{ID: "group", Label: kit.Msg("wg.matrix.group"), Group: true}, {ID: "rent", ParentID: "group", Label: kit.Msg("wg.matrix.rent"), Values: []string{"$1,200", "$1,250", "$1,250", "$1,250", "$1,300", "$1,300", "$1,300", "$1,300", "$1,350", "$1,350", "$1,350", "$1,350"}}, {ID: "parts", ParentID: "group", Label: kit.Msg("wg.matrix.parts"), Values: []string{"$460", "$510", "$475", "$490", "$525", "$480", "$530", "$515", "$500", "$545", "$520", "$560"}}, {ID: "sales", Label: kit.Msg("wg.matrix.sales"), Values: []string{"$2,800", "$2,950", "$3,100", "$2,900", "$3,200", "$3,050", "$3,300", "$3,250", "$3,400", "$3,350", "$3,600", "$3,800"}}}
+		rows := []widgets.MatrixRow{{ID: "group", Label: kit.Msg("wg.matrix.group"), Group: true}, {ID: "rent", ParentID: "group", Label: kit.Msg("wg.matrix.rent"), Values: []string{"$1,200", "$1,250", "$1,250", "$1,250", "$1,300", "$1,300", "$1,300", "$1,300", "$1,350", "$1,350", "$1,350", "$1,350"}}, {ID: "parts", ParentID: "group", Label: kit.Msg("wg.matrix.parts"), Cells: []widgets.MatrixCell{{Text: "$460"}, {Text: "$510", Tone: widgets.ToneDanger, Detail: "+10", Label: "510 of 500"}, {Text: "$475"}, {Text: "$490"}, {Text: "$525", Tone: widgets.ToneDanger, Detail: "+25", Label: "525 of 500"}, {Text: "$480"}, {Text: "$530", Tone: widgets.ToneDanger, Detail: "+30", Label: "530 of 500"}, {Text: "$515", Tone: widgets.ToneDanger, Detail: "+15", Label: "515 of 500"}, {Text: "$500"}, {Text: "$545", Tone: widgets.ToneDanger, Detail: "+45", Label: "545 of 500"}, {Text: "$520", Tone: widgets.ToneDanger, Detail: "+20", Label: "520 of 500"}, {Text: "$560", Tone: widgets.ToneDanger, Detail: "+60", Label: "560 of 500"}}}, {ID: "sales", Label: kit.Msg("wg.matrix.sales"), Values: []string{"$2,800", "$2,950", "$3,100", "$2,900", "$3,200", "$3,050", "$3,300", "$3,250", "$3,400", "$3,350", "$3,600", "$3,800"}}}
 		o := widgets.MatrixTableOpts{Common: demo(l), Label: l.text("label"), Rows: rx.NewEqual(rows, nil), Periods: periods}
 		if l.b("onActivate") {
 			o.OnActivate = func(r, c string) { l.logf("OnActivate(" + strconv.Quote(r) + ", " + strconv.Quote(c) + ")") }
@@ -32,7 +32,7 @@ func matrixTableLab() *lab {
 		g.str("label", "Label")
 		g.add("Rows", `rx.NewEqual([]widgets.MatrixRow{{ID: "group", Label: kit.Msg("wg.matrix.group"), Group: true},
   {ID: "rent", ParentID: "group", Label: kit.Msg("wg.matrix.rent"), Values: []string{"$1,200", "$1,250", "$1,250", "$1,250", "$1,300", "$1,300", "$1,300", "$1,300", "$1,350", "$1,350", "$1,350", "$1,350"}},
-  {ID: "parts", ParentID: "group", Label: kit.Msg("wg.matrix.parts"), Values: []string{"$460", "$510", "$475", "$490", "$525", "$480", "$530", "$515", "$500", "$545", "$520", "$560"}},
+  {ID: "parts", ParentID: "group", Label: kit.Msg("wg.matrix.parts"), Cells: []widgets.MatrixCell{{Text: "$460"}, {Text: "$510", Tone: widgets.ToneDanger, Detail: "+10", Label: "510 of 500"}, {Text: "$475"}, {Text: "$490"}, {Text: "$525", Tone: widgets.ToneDanger, Detail: "+25", Label: "525 of 500"}, {Text: "$480"}, {Text: "$530", Tone: widgets.ToneDanger, Detail: "+30", Label: "530 of 500"}, {Text: "$515", Tone: widgets.ToneDanger, Detail: "+15", Label: "515 of 500"}, {Text: "$500"}, {Text: "$545", Tone: widgets.ToneDanger, Detail: "+45", Label: "545 of 500"}, {Text: "$520", Tone: widgets.ToneDanger, Detail: "+20", Label: "520 of 500"}, {Text: "$560", Tone: widgets.ToneDanger, Detail: "+60", Label: "560 of 500"}}},
   {ID: "sales", Label: kit.Msg("wg.matrix.sales"), Values: []string{"$2,800", "$2,950", "$3,100", "$2,900", "$3,200", "$3,050", "$3,300", "$3,250", "$3,400", "$3,350", "$3,600", "$3,800"}}}, nil)`)
 		g.add("Periods", `[]widgets.MatrixPeriod{
   {ID:"january", Label:kit.Msg("wg.matrix.january"), Band:"2026"},
@@ -40,7 +40,7 @@ func matrixTableLab() *lab {
   {ID:"march", Label:kit.Msg("wg.matrix.march"), Band:"2026"},
   {ID:"april", Label:kit.Msg("wg.matrix.april"), Band:"2026"},
   {ID:"may", Label:kit.Msg("wg.matrix.may"), Band:"2026"},
-  {ID:"june", Label:kit.Msg("wg.matrix.june"), Band:"2026"},
+  {ID:"june", Label:kit.Msg("wg.matrix.june"), Band:"2026", Current:true},
   {ID:"july", Label:kit.Msg("wg.matrix.july"), Band:"2026"},
   {ID:"august", Label:kit.Msg("wg.matrix.august"), Band:"2026"},
   {ID:"september", Label:kit.Msg("wg.matrix.september"), Band:"2026"},
