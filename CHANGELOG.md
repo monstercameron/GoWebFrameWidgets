@@ -15,6 +15,9 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- `RadioGroup` and `CheckboxGroup`: an option with a description is named after its label only, so a screen reader reads the description once, and tests find the option by its label. A live option without a description no longer points at an empty one. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
+- The mark of an option in `RadioGroup` and `CheckboxGroup` keeps its size beside a text that wraps; it was squeezed to a narrow oval. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
+
 ## [0.17.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.17.0.md). Most apps need no change.

@@ -51,16 +51,45 @@ func groupRows(ctx context.Context, id string, options []Option, live rx.Getter[
 }
 
 func groupLabel(ctx context.Context, c Common, layout RadioLayout, oid string, opt Option, checked, disabled rx.Getter[bool], in []h.Item) h.Node {
+	var desc h.Node = h.Fragment()
+	if layout == RadioCards && !opt.Description.Zero() {
+		var attrs []h.Item
+		desc, attrs = optionDescription(ctx, oid, opt)
+		in = append(in, attrs...)
+	}
 	in = append(in, opt.Attrs...)
 	in = append(in, h.DisabledIf(disabled))
 	if layout != RadioCards {
 		return h.Label(cRadioRow.Sheet(), c.SizeAttr(), h.Input(in...), h.Span(cText.Sheet(), opt.Label.Node(ctx)))
 	}
-	var desc h.Node = h.Fragment()
-	if !opt.Description.Zero() {
-		in = append(in, h.Aria("describedby", oid+"-desc"))
-		desc = h.Span(cHint.Sheet(), h.ID(oid+"-desc"), opt.Description.Node(ctx))
-	}
 	return h.Label(cCardRadio.Sheet(), c.SizeAttr(), h.BindAttr("data-disabled", boolStr(disabled)), h.BindAttr("data-checked", boolStr(checked)),
 		h.Input(in...), h.Div(ds.ColTight, cText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc))
+}
+
+// optionDescription returns the visible description of an option and the
+// attributes its input takes while there is one. The description sits inside
+// the option's label element so that a click on it chooses the option, which
+// also makes it part of the native name; aria-label keeps the name to the label,
+// so a screen reader reads the description once. It is aria-label rather than
+// aria-labelledby because testkit's queries by name do not follow the latter,
+// and so that an aria-label among the option's own Attrs still wins.
+// A computed description, which every live option has, may be empty.
+func optionDescription(ctx context.Context, oid string, opt Option) (h.Node, []h.Item) {
+	label, text := opt.Label.Getter(ctx), opt.Description.Getter(ctx)
+	described := func(t *rx.Track) bool { return text(t) != "" }
+	whenDescribed := func(value rx.Getter[string]) rx.Getter[string] {
+		return func(t *rx.Track) string {
+			if !described(t) {
+				return ""
+			}
+			return value(t)
+		}
+	}
+	node := h.If(described, func(context.Context) h.Node {
+		return h.Span(cHint.Sheet(), h.ID(descID(oid)), h.Text(text))
+	})
+	return node, []h.Item{
+		h.BindAttr("aria-label", whenDescribed(label)),
+		h.BindAttr("aria-describedby", whenDescribed(rx.Const(descID(oid)))),
+	}
 }

@@ -1,0 +1,72 @@
+//go:build js && wasm
+
+// Command radio renders the RadioGroup and CheckboxGroup layouts with described
+// options, so the browser suite can read the name and description that Chromium
+// computes for each option, and check where the description is drawn. The page's
+// hash picks the direction, the colour mode and the size: "#/rtl/dark/md".
+package main
+
+import (
+	"context"
+	"maps"
+
+	"github.com/monstercameron/GoWebFrameWerks/app"
+	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/router"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+	"github.com/monstercameron/GoWebFrameWidgets/kit"
+)
+
+func options(rtl bool) []kit.Option {
+	if rtl {
+		return []kit.Option{
+			{Value: "all", Label: kit.Lit("كل الديون أولاً"), Description: kit.Lit("أول 1000 دولار، ثم كل دين ما عدا المنزل، ثم مدخرات تكفي من ثلاثة إلى ستة أشهر من النفقات.")},
+			{Value: "both", Label: kit.Lit("الاثنان معاً"), Description: kit.Lit("النصف للديون والنصف للمدخرات.")},
+			{Value: "plain", Label: kit.Lit("بلا خطة")},
+			{Value: "off", Label: kit.Lit("غير متاح"), Description: kit.Lit("يحتاج إلى حساب مرتبط."), Disabled: true},
+		}
+	}
+	return []kit.Option{
+		{Value: "all", Label: kit.Lit("All debts first"), Description: kit.Lit("A first $1,000, then every debt but the house, then savings that cover three to six months of expenses.")},
+		{Value: "both", Label: kit.Lit("Both at once"), Description: kit.Lit("Half to debts and half to savings.")},
+		{Value: "plain", Label: kit.Lit("No plan")},
+		{Value: "off", Label: kit.Lit("Linked accounts"), Description: kit.Lit("Needs a linked account."), Disabled: true},
+	}
+}
+
+func main() {
+	mux := router.New(router.WithHashMode())
+	mux.Handle("/{dir}/{mode}/{size}", func(ctx context.Context, rc *router.Context) h.Node {
+		dir, mode, size := rc.PeekPathValue("dir"), rc.PeekPathValue("mode"), kit.Size(rc.PeekPathValue("size"))
+		opts := options(dir == "rtl")
+		live := rx.NewEqual([]kit.Option{{Value: "x", Label: kit.Lit("Live option")}}, nil)
+		named := []kit.Option{{Value: "n", Label: kit.Lit("Visible"), Description: kit.Lit("Told apart by its attributes."), Attrs: []h.Item{h.Aria("label", "Visible, renamed")}}}
+		radio := func(id string, layout kit.RadioLayout, columns int, options []kit.Option, live rx.Getter[[]kit.Option]) h.Node {
+			return kit.RadioGroup(ctx, kit.RadioGroupOpts{Common: kit.Common{ID: id, Size: size}, Legend: kit.Lit("Radio " + id), Value: rx.New(""), Layout: layout, CardColumns: columns, Options: options, OptionsFn: live})
+		}
+		checks := func(id string, layout kit.RadioLayout) h.Node {
+			return kit.CheckboxGroup(ctx, kit.CheckboxGroupOpts{Common: kit.Common{ID: id, Size: size}, Legend: kit.Lit("Checks " + id), Values: kit.NewList(), Layout: layout, SelectAll: true, Options: opts})
+		}
+		return h.Div(h.Attr("dir", dir), h.Data("theme", mode), h.Data("page", "radio"), ds.Page(),
+			h.Main(h.ID("main"), ds.ColStack, h.H1(h.T("Choice groups")),
+				radio("radio-cards", kit.RadioCards, 0, opts, nil),
+				checks("check-cards", kit.RadioCards),
+				radio("radio-columns", kit.RadioCards, 3, opts, nil),
+				radio("radio-live-cards", kit.RadioCards, 0, nil, live.Get),
+				radio("radio-named", kit.RadioCards, 0, named, nil),
+				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "describe"}, Label: kit.Lit("Describe"), OnClick: func() {
+					live.Set([]kit.Option{{Value: "x", Label: kit.Lit("Live option"), Description: kit.Lit("Described now.")}})
+				}}),
+				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "undescribe"}, Label: kit.Lit("Remove the description"), OnClick: func() {
+					live.Set([]kit.Option{{Value: "x", Label: kit.Lit("Live option")}})
+				}})))
+	})
+	b := i18n.NewBundle("en")
+	b.AddCatalog("en", i18n.Catalog{Messages: maps.Clone(kit.Catalog("en")), Plurals: kit.Plurals("en")})
+	if err := app.New(mux, app.WithGlobalCSS(ds.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en"}, Bundle: b})).Mount("#app"); err != nil {
+		println(err.Error())
+	}
+}
