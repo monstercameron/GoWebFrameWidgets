@@ -489,9 +489,6 @@ var (
 		return css.Style(css.Decls("display: none; align-items: center; gap: var(--fw-space-xs)"), ds.Touch(), ds.FocusRing,
 			css.Media(belowSplit, css.Decls("display: inline-flex")))
 	}}
-	shellSkip = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; inset-inline-start: var(--fw-space-md); top: calc(-1 * var(--fw-size-bar)); z-index: var(--fw-z-toast)"), css.Focus(css.Decls("top: var(--fw-space-sm)")))
-	}}
 )
 
 // AppShell is the frame of a page: a skip link, the header, an optional side
@@ -517,12 +514,8 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 	}
 	var main h.ElRef
 	var sideTrigger h.ElRef
-	skip := o.SkipLabel
-	if skip.Zero() {
-		skip = kit.Msg("wg.skip")
-	}
 	items := append(box(ctx, o.Common, id, shellStyle.Sheet()),
-		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id + "-skip", Attrs: []h.Item{shellSkip.Sheet()}}, Label: skip, OnClick: func() { main.Focus() }}))
+		SkipLink(ctx, SkipLinkOpts{Common: kit.Common{ID: id + "-skip"}, Target: id + "-main", Label: o.SkipLabel}))
 	header := content(ctx, o.Header)
 	body := []h.Item{shellBody.Sheet(), h.Attr("data-narrow-side", string(o.NarrowSide)), h.Attr("data-side-position", string(o.SidePosition))}
 	if o.Side != nil {

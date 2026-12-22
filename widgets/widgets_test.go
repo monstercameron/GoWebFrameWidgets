@@ -71,6 +71,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"NavRail":          func() h.Node { return NavRail(ctx, NavRailOpts{}) },
 		"PageHeader":       func() h.Node { return PageHeader(ctx, PageHeaderOpts{}) },
 		"SpecSection":      func() h.Node { return SpecSection(ctx, SpecSectionOpts{}) },
+		"SkipLink":         func() h.Node { return SkipLink(ctx, SkipLinkOpts{}) },
 		"Stack":            func() h.Node { return Stack(ctx, StackOpts{}) },
 		"StatGrid":         func() h.Node { return StatGrid(ctx, StatGridOpts{}) },
 		"Avatar":           func() h.Node { return Avatar(ctx, AvatarOpts{}) },

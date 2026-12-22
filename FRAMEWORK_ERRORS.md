@@ -320,3 +320,11 @@ it. `kit.Button` and `kit.Link` with `HrefFn` build the anchor themselves in
 Not verified in hash mode: the framework's hash-mode rewrite is not public, so
 the href of an app path stays `/path` there, and the click relies on `Navigate`
 taking app paths in both modes.
+
+## FW-043 Focus an element by ID
+
+`a11y.MoveFocusOnRoute` focuses a selector, but it also announces the document
+title, which a skip link must not do. The public API has no call that focuses an
+element by ID alone. `widgets.SkipLink` calls `document.getElementById(id).focus()`
+through `syscall/js` in `widgets/skiplink_wasm.go`. Use the framework's focus call
+once there is one without the announcement.

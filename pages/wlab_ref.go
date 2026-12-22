@@ -169,6 +169,10 @@ var widgetRef = map[string][]refRow{
 		{"NoLoop", "bool", "false", "Arrow keys stop at the ends.", ""},
 		{"OnAction", "func(string)", "nil", "A button was pressed, by ID.", ""},
 	},
+	"skiplink": {
+		{"Target", "string", `"main"`, "The ID of the element the link moves focus to, with or without the #. It needs tabindex=-1 to take focus.", "target"},
+		{"Label", "kit.Text", `"Skip to content"`, "The link text.", "label"},
+	},
 	"tabs": {
 		{"Label", "kit.Text", "none", "Accessible name of the tab list.", ""},
 		{"Tabs", "[]widgets.Tab", "required", "ID, Label, Icon, Badge, Disabled, Body.", "first"},

@@ -36,7 +36,7 @@ func widgetLabs() []*lab {
 		panelLab(), splitPaneLab(), accordionLab(),
 		dataTableLab(), listLab(), virtualListLab(), cardLab(), featureGridLab(), calloutLab(), bannerLab(), statGridLab(), indexListLab(), carouselLab(), hoverCardLab(),
 		fileDropLab(), dateRangeLab(), modeToggleLab(), copyFieldLab(), codeBlockLab(),
-		navBarLab(), navRailLab(), footerLab(), appShellLab(), heroLab(), pageHeaderLab(), specSectionLab(), containerLab(), stackLab(), gridLab(), dividerLab(),
+		navBarLab(), skipLinkLab(), navRailLab(), footerLab(), appShellLab(), heroLab(), pageHeaderLab(), specSectionLab(), containerLab(), stackLab(), gridLab(), dividerLab(),
 	}
 }
 
