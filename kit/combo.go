@@ -4,6 +4,7 @@ import (
 	"context"
 	"runtime"
 	"slices"
+	"sync"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
@@ -21,12 +22,15 @@ import (
 // field is in use, and the popup: placed against the field so no scrolling or
 // clipping parent cuts it off, with a message when nothing matches.
 
-// comboView is one snapshot of the options and the a11y model made of them.
+// comboView is one snapshot of the options and the a11y model made of them. Its
+// fields do not change once the snapshot is published in comboList.view, so any
+// goroutine that has it can read it.
 type comboView struct {
 	cb      *a11y.Combobox
 	options []Option
 	opts    []a11y.ComboboxOption // options in the language of the snapshot
 	byValue map[string]int        // the first option with a value
+	known   map[string]Text       // labels of chosen values that options no longer has
 	stop    func()
 }
 
@@ -38,10 +42,25 @@ func (v *comboView) index(value string) int {
 	return -1
 }
 
+// label is the name of a value: from the options, or for a chosen value from the
+// options it was in before.
+func (v *comboView) label(value string) (Text, bool) {
+	if i := v.index(value); i >= 0 {
+		return v.options[i].Label, true
+	}
+	label, ok := v.known[value]
+	return label, ok
+}
+
 // comboList is one type-ahead control. The model copies its options (FW-064),
 // so a new list means a new model. The control keeps the input element and the
 // open popup in the document and only moves them to the new model: replacing a
 // focused input would drop the focus, the caret and a composition.
+//
+// On a server and in tests a new list can arrive on another goroutine, also
+// while the control is still being built. The options before view are set before
+// start and never change, view holds immutable snapshots, and mu guards what the
+// field follows.
 type comboList struct {
 	common  Common
 	source  rx.Getter[[]Option]
@@ -62,10 +81,16 @@ type comboList struct {
 	optionContent func(context.Context, Option) h.Node
 	retry         func()
 
-	view   *rx.Signal[*comboView]
-	known  map[string]Text // labels of chosen values from earlier snapshots
-	typed  bool            // the query is the user's, not the text of the value
-	synced string          // the committed value the field last followed
+	view *rx.Signal[*comboView]
+
+	// Setting a signal can run a refresh on another goroutine, and callbacks can
+	// come back here, so mu is never held during either.
+	mu     sync.Mutex
+	typed  bool   // the query is the user's, not the text of the value
+	text   string // what the user typed, when typed
+	edits  int    // counts the changes of typed and text
+	synced string // the committed value the field last followed
+
 	listID string
 	field  h.ElRef  // the text input, and the box the popup hangs from unless box is set
 	box    *h.ElRef // the frame whose edges the popup takes, when the input is only a part of it
@@ -79,22 +104,23 @@ func (l *comboList) start(ctx context.Context) {
 	if l.labels == nil {
 		l.labels = newComboOptions
 	}
+	if l.shown != nil {
+		l.follow(l.value.Peek())
+	}
 	locale := i18n.Locale(ctx)
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		locale(t)
 		l.refresh(ctx, l.source(t))
 	})
 	if l.shown != nil {
-		l.synced = l.value.Peek()
-		l.revert()
+		l.settle()
 		// Only a change of the committed value replaces the query, never a new
 		// list of options.
 		rx.WatchSync(ctx, func(t *rx.Track) {
-			v := l.value.Get(t)
-			l.now().SelectedSignal().Set(v)
-			if v != l.synced {
-				l.synced = v
+			if l.follow(l.value.Get(t)) {
 				l.revert()
+			} else {
+				l.settle()
 			}
 		})
 	}
@@ -122,8 +148,9 @@ func (l *comboList) refresh(ctx context.Context, options []Option) {
 		ctx, next.stop = rx.WithOwner(ctx, child), child.Dispose
 	}
 	next.cb = a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: next.opts, Filter: l.filter, OnSelect: func(op a11y.ComboboxOption) {
-		l.typed = false
+		l.note(false, "")
 		l.choose(op)
+		l.settle()
 	}})
 	if l.view == nil {
 		l.listID = next.cb.ListboxID()
@@ -132,21 +159,18 @@ func (l *comboList) refresh(ctx context.Context, options []Option) {
 	}
 	prev := l.view.Peek()
 	if l.keep != nil {
-		known := map[string]Text{}
+		next.known = map[string]Text{}
 		for _, v := range l.keep() {
-			if label, ok := l.label(rx.Untracked(), v); ok {
-				known[v] = label
+			if label, ok := prev.label(v); ok {
+				next.known[v] = label
 			}
 		}
-		l.known = known
 	}
 	next.cb.SelectedSignal().Set(prev.cb.SelectedSignal().Peek())
 	next.cb.QuerySignal().Set(prev.cb.QuerySignal().Peek())
 	next.cb.OpenSignal().Set(prev.cb.OpenSignal().Peek())
 	l.view.Set(next)
-	if !l.typed {
-		l.revert() // the value may have a new label
-	}
+	l.settle() // the value may have a new label
 	if i := prev.cb.ActiveIndexSignal().Peek(); i >= 0 && i < len(prev.opts) {
 		if i = next.index(prev.opts[i].Value); i >= 0 && !next.opts[i].Disabled && slices.Contains(next.cb.Filtered(rx.Untracked()), i) {
 			next.cb.ActiveIndexSignal().Set(i)
@@ -166,26 +190,72 @@ func (l *comboList) isOpen(t *rx.Track) bool { return l.at(t).OpenSignal().Get(t
 // query is the text in the field.
 func (l *comboList) query() string { return l.now().QuerySignal().Peek() }
 
-// label is the name of a value: from the current options, or for a chosen value
-// from the options it was in before.
+// label is the name of a value in the current snapshot.
 func (l *comboList) label(t *rx.Track, value string) (Text, bool) {
-	view := l.view.Get(t)
-	if i := view.index(value); i >= 0 {
-		return view.options[i].Label, true
+	return l.view.Get(t).label(value)
+}
+
+// note records whether the query is the user's, and which text it is.
+func (l *comboList) note(typed bool, text string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.typed, l.text = typed, text
+	l.edits++
+}
+
+// noted is what note recorded last, with the number of that record.
+func (l *comboList) noted() (typed bool, text string, edits int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.typed, l.text, l.edits
+}
+
+// follow records the committed value that the field shows, and reports whether
+// it is another one than before.
+func (l *comboList) follow(value string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	changed := l.synced != value
+	l.synced = value
+	return changed
+}
+
+// settle puts the text that the field should have in the current model: what was
+// typed, else the text of the value, or nothing when the query is only a filter.
+// A new model, value or edit can come from another goroutine between the reads
+// and the writes. Then it starts again, so the last one to finish leaves the
+// field right.
+func (l *comboList) settle() {
+	for {
+		view := l.view.Peek()
+		typed, text, edits := l.noted()
+		value := ""
+		if l.shown != nil {
+			value = l.value.Peek()
+			view.cb.SelectedSignal().Set(value)
+			if !typed {
+				text = l.shown(value)
+			}
+		}
+		view.cb.QuerySignal().Set(text)
+		_, _, now := l.noted()
+		if now == edits && view == l.view.Peek() && (l.shown == nil || value == l.value.Peek()) {
+			return
+		}
 	}
-	label, ok := l.known[value]
-	return label, ok
+}
+
+// edit is text from the user.
+func (l *comboList) edit(text string) {
+	l.note(true, text)
+	l.settle()
 }
 
 // revert drops what was typed: the field shows its value again, or nothing when
 // the query is only a filter and the control was locked.
 func (l *comboList) revert() {
-	text := ""
-	if l.shown != nil {
-		text = l.shown(l.value.Peek())
-	}
-	l.typed = false
-	l.now().QuerySignal().Set(text)
+	l.note(false, "")
+	l.settle()
 }
 
 func (l *comboList) close() {
@@ -207,13 +277,13 @@ func (l *comboList) input() h.Item {
 		h.BindValueFn(func(t *rx.Track) string { return l.at(t).Query(t) }, func(v string) {
 			// Only the element writes here. Hydration does it without an input
 			// event, for text typed before the client started.
-			l.typed = l.typed || v != l.query()
-			l.now().QuerySignal().Set(v)
+			if v != l.query() {
+				l.edit(v)
+			}
 		}),
 		h.OnInput(func(e h.Event) {
-			l.typed = true
+			l.edit(e.Value())
 			cb := l.now()
-			cb.QuerySignal().Set(e.Value())
 			cb.Show()
 			cb.HandleKeyDown("Home") // highlight the first match
 		}),

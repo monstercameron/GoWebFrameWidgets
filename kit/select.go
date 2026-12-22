@@ -180,7 +180,7 @@ func (o SelectOpts) combobox(ctx context.Context, common []h.Item) h.Node {
 			rows := o.OptionsFn(t)
 			if o.ClearMissing && o.Value.Peek() != "" && !hasValue(rows, o.Value.Peek()) {
 				// Clearing the choice must not wipe what is being typed.
-				list.synced = ""
+				list.follow("")
 				o.Value.Set("")
 			}
 			return rows
