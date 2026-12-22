@@ -287,13 +287,16 @@ func Progress(ctx context.Context, o ProgressOpts) h.Node {
 // MeterOpts parameterises Meter.
 type MeterOpts struct {
 	Common
-	Label                         Text
-	Value                         rx.Getter[float64]
-	Min, Max                      float64 // Max defaults to 100
-	Low                           *float64
-	High                          *float64
-	Optimum                       *float64
-	Format                        func(float64) string
+	Label    Text
+	Value    rx.Getter[float64]
+	Min, Max float64 // Max defaults to 100
+	Low      *float64
+	High     *float64
+	Optimum  *float64
+	Format   func(float64) string
+	// LowLabel, MidLabel and HighLabel replace the words under the bar that
+	// name the range of the value. Low and High divide the bar into ranges;
+	// with neither, there is no such line unless MidLabel is set.
 	LowLabel, MidLabel, HighLabel Text
 	// Target draws a tick on the track at this value, clamped to Min..Max.
 	// The tick is decorative: TargetText carries its meaning.
@@ -344,7 +347,7 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 		}
 		return numberText(ctx, func(*rx.Track) float64 { return v })(t)
 	}
-	band := func(t *rx.Track) Text { return meterBand(ctx, o, reading(t), max) }
+	band := func(t *rx.Track) Text { return meterBand(o, reading(t)) }
 	in = append(in, h.BindAttr("aria-valuetext", format))
 	head := h.Div(ds.RowBetween, h.Label(cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)), h.Span(ds.TNum, cText.Sheet(), h.Text(format)))
 	bar := h.Meter(in...)
@@ -358,27 +361,35 @@ func Meter(ctx context.Context, o MeterOpts) h.Node {
 	if !o.TargetText.Zero() {
 		target = h.P(cHint.Sheet(), h.ID(targetID(id)), o.TargetText.Node(ctx))
 	}
-	state := h.Span(ds.Muted, cText.Sheet(), h.Text(func(t *rx.Track) string { return band(t).Getter(ctx)(t) }), feedback.Change(o.Common, func(t *rx.Track) string { return band(t).Getter(ctx)(t) }, "scale"))
+	var state h.Node = h.Fragment()
+	if o.namesRange() {
+		state = h.Span(ds.Muted, cText.Sheet(), h.Text(func(t *rx.Track) string { return band(t).Getter(ctx)(t) }), feedback.Change(o.Common, func(t *rx.Track) string { return band(t).Getter(ctx)(t) }, "scale"))
+	}
 	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), head, bar, target, state, descNode(ctx, id, o.Common)}, o.MotionItems()...)...), true)
 }
 
 // targetID is the DOM id of a meter's TargetText.
 func targetID(id string) string { return id + "-target" }
 
-func meterBand(ctx context.Context, o MeterOpts, value, max float64) Text {
-	low, high := o.Min, max
-	if o.Low != nil {
-		low = *o.Low
-	}
-	if o.High != nil {
-		high = *o.High
-	}
+// namesRange reports whether the line under the bar has something to say. Only
+// Low and High divide the bar: without them every value is in the same range,
+// also when Optimum is set, so naming it says nothing. MidLabel is the
+// application's own text and always shows. It depends on the options and not on
+// the value, so the line never comes or goes as the value changes.
+func (o MeterOpts) namesRange() bool {
+	return o.Low != nil || o.High != nil || !o.MidLabel.Zero()
+}
+
+// meterBand returns the words for the range value is in. Optimum counts as low
+// or high only past a threshold that is set: with Low alone, an Optimum at Max
+// makes everything above Low good, as the browser colours it.
+func meterBand(o MeterOpts, value float64) Text {
 	var label Text
 	var quality string
 	switch {
-	case o.Low != nil && value <= low:
+	case o.Low != nil && value <= *o.Low:
 		label, quality = o.LowLabel, "low"
-	case o.High != nil && value >= high:
+	case o.High != nil && value >= *o.High:
 		label, quality = o.HighLabel, "high"
 	default:
 		label, quality = o.MidLabel, "mid"
@@ -389,26 +400,18 @@ func meterBand(ctx context.Context, o MeterOpts, value, max float64) Text {
 	if o.Optimum == nil {
 		return Msg("kit.meter." + quality)
 	}
-	if *o.Optimum <= low {
-		if quality == "low" {
-			return Msg("kit.meter.good")
-		}
-		if quality == "high" {
-			return Msg("kit.meter.poor")
-		}
-		return Msg("kit.meter.caution")
+	best := "mid"
+	switch {
+	case o.Low != nil && *o.Optimum <= *o.Low:
+		best = "low"
+	case o.High != nil && *o.Optimum >= *o.High:
+		best = "high"
 	}
-	if *o.Optimum >= high {
-		if quality == "high" {
-			return Msg("kit.meter.good")
-		}
-		if quality == "low" {
-			return Msg("kit.meter.poor")
-		}
-		return Msg("kit.meter.caution")
-	}
-	if quality == "mid" {
+	switch {
+	case quality == best:
 		return Msg("kit.meter.good")
+	case quality == "mid":
+		return Msg("kit.meter.caution")
 	}
 	return Msg("kit.meter.poor")
 }

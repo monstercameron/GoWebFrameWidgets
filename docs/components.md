@@ -1246,6 +1246,25 @@ func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node 
   read. An unfinished sum is an error only after Enter or blur. `InputMode` defaults to `text` when `Evaluate` is set, because the
   decimal keypad has no `+` or `-`.
 
+## Meter ranges
+
+`MeterOpts.Low` and `MeterOpts.High` divide the bar into ranges, and a line
+under the bar names the range of the current value. `Optimum` says which range
+is the good one. A meter with neither `Low` nor `High` has one range, so it has
+no such line, also when `Optimum` is set. `MidLabel` always shows there while
+the value is in no low or high range, so on a meter without ranges it is a line
+of your own.
+
+| Set | Line under the bar |
+| --- | --- |
+| None, or only `Optimum` | None |
+| Only `MidLabel` | `MidLabel`, at every value |
+| `Low`, `High` or both | The low, middle or high range |
+| The same with `Optimum` | Whether the range is good, needs caution or is outside the preferred one |
+
+With only one of `Low` and `High`, everything on the other side of it is the
+middle range. An `Optimum` on that side makes it the good one.
+
 ## Meter targets
 
 `MeterOpts.Target` draws a tick on the track where a value should be by now,
