@@ -422,6 +422,10 @@ the side drawer. To open it from the header or a `BottomBar` instead, share
 `SideOpen` with your own button and set `HideSideTrigger`. Focus returns to the
 button that opened the drawer.
 
+`Side` is drawn again when the drawer opens, after the column has left the page,
+so an ID inside it is never there twice. Keep state that must outlive that, such
+as a search text, in a signal outside `Side`.
+
 ## Forms in a dialog or drawer
 
 `BeforeClose` is asked before Escape, the backdrop, the close button or an
@@ -463,7 +467,7 @@ widgets.Drawer(ctx, widgets.DrawerOpts{
 ## Phone navigation
 
 A `BottomBar` holds up to five destinations at the bottom of a phone, where a
-thumb reaches. Give each a visible `Label` and an `Icon`, and an `Href` (a
+thumb reaches. Give each a visible `Label` and an `Icon` (or `Leading`), and an `Href` (a
 router link, marked `aria-current="page"` on its page and the pages below it) or an `OnClick`
 (a button; `Open` sets `aria-expanded`). Put it in `AppShellOpts.BottomBar`.
 
@@ -1218,11 +1222,12 @@ edge and is announced as marked, so it does not rely on colour. Lines whose
 text is all `inserted` or all `deleted` take the change backgrounds, as a diff
 lexer writes them.
 
-## Drawn icons in a rail
+## Drawn icons in a rail or bottom bar
 
-`NavItem.Leading` draws a destination's own icon, such as an SVG, in place of
-the `Icon` glyph. It is hidden from assistive technology, so the item keeps its
-label as its name, and a collapsed `NavRail` narrows to it.
+`NavItem.Leading` and `BottomBarItem.Leading` draw a destination's own icon,
+such as an SVG, in place of the `Icon` glyph. It is hidden from assistive
+technology, so the item keeps its label as its name, and a collapsed `NavRail`
+narrows to it.
 
 ## Back to top
 

@@ -9,7 +9,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [0.17.0] - 2026-12-22
 
-See the [migration guide](docs/migrations/v0.17.0.md). Nothing in it needs a change to your code.
+See the [migration guide](docs/migrations/v0.17.0.md). Most apps need no change.
 
 ### Added
 
@@ -32,10 +32,16 @@ See the [migration guide](docs/migrations/v0.17.0.md). Nothing in it needs a cha
 - `BoardOpts.Lane` shows one lane at a time below the medium breakpoint, chosen by a switch that names each lane and its card count; all lanes stay in the move menu, and after a move the board stays on the lane and the focus goes to the next card. ([#207](https://github.com/monstercameron/GoWebFrameWidgets/issues/207))
 - `LegendInline` for `Line` and `Area` names each line at its end with its series name and the `FormatY` value of its last point that is not missing. The plot keeps room for the labels (mirrored in right-to-left locales), labels that would overlap are moved apart and kept inside the plot, and the chart falls back to `LegendTop` where they do not fit or with more than four series. Other charts treat it as `LegendAuto`, with a development warning. ([#208](https://github.com/monstercameron/GoWebFrameWidgets/issues/208))
 - `FormatXFull` on `Line`, `Area`, `Scatter`, `Combo` and `RangeBand` formats x in the tooltip, the announcement and the data table, while `FormatX` keeps the axis. With only `FormatX` set it serves both, as before. ([#209](https://github.com/monstercameron/GoWebFrameWidgets/issues/209))
+- `BottomBarItem.Leading` draws an icon of your own, such as an SVG, in place of `Icon`, as `NavItem.Leading` does in a `NavRail`. ([#210](https://github.com/monstercameron/GoWebFrameWidgets/issues/210))
 
 ### Changed
 
 - With `XScale: XTime`, the tooltip, announcement and data table of `Line`, `Area`, `Scatter`, `Combo`, `RangeBand` and `Candlestick` leave the time out when every point is at midnight UTC, so a month or day series reads "Jul 1, 2026" rather than "Jul 1, 2026, 12:00 AM". ([#209](https://github.com/monstercameron/GoWebFrameWidgets/issues/209))
+
+### Fixed
+
+- `AppShell` with `NarrowSideDrawer` no longer has `Side` in the page twice while the drawer is open: the hidden column leaves the page when the drawer opens and returns on a wide screen. ([#211](https://github.com/monstercameron/GoWebFrameWidgets/issues/211))
+- `NavBar` is `--fw-size-bar` high with its bottom border included. It was one border taller, so a page with a `NavRail` beside it always scrolled by a pixel. ([#212](https://github.com/monstercameron/GoWebFrameWidgets/issues/212))
 
 ## [0.16.0] - 2026-12-21
 
