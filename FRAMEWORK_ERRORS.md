@@ -421,8 +421,10 @@ would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`
 (`scrollToMark`) scrolls the mark with `scrollIntoView` and then focuses it with
 `focus({preventScroll: true})`. `widgets/sectionnav_wasm.go` (`followSection`)
 does the same for a section, after it sets the fragment with `location.hash`.
+`widgets/conversation_scroll_wasm.go` (`passFocus`) moves the focus of a button that
+leaves a `Conversation` without moving the page.
 `AccordionRef.Reveal` uses `scrollToMark` too.
-Both call the element through `ElRef.JS()` and `syscall/js`. The scroller that
+All call the element through `ElRef.JS()` and `syscall/js`. The scroller that
 an index or button names by ID is found with `document.getElementById` in
 `widgets/scroller_wasm.go` (`scrollerRoot`), because the framework has no lookup
 of an element by ID. `widgets/lostfocus_wasm.go` (`focusInPlace`) focuses without
@@ -544,3 +546,18 @@ application reads or decrypts in Go cannot become an `h.PreviewURL` without
 `tests/browser/images/main.go` stands in for such an application: it wraps Blobs
 of its own in an `h.PreviewSource`. Remove that when a memory file can be
 previewed.
+
+## FW-062 No visual viewport and no scroll observer for the page
+
+A `Conversation` in the page layout keeps its composer above the on-screen
+keyboard and follows new messages with the page's own scroller. The framework has
+no wrapper for `window.visualViewport`, which is the only thing that says what the
+keyboard covers, no scroll event for an ancestor that the widget did not render
+(`h.OnWindow` serves only the window), and no call that finds that ancestor or
+scrolls it without the app's smooth scrolling (see FW-044 and FW-055).
+`widgets/conversation_page_wasm.go` listens to the scroller and the visual viewport
+through `syscall/js`, and writes the lengths that CSS needs on the widget's own
+element through `ElRef.JS()` and `style.setProperty`. Off the browser
+`widgets/conversation_page_native.go` does nothing, and the styles alone place the
+composer. Replace it when the framework has a visual viewport getter and scroll
+getters for an element's scroller.
