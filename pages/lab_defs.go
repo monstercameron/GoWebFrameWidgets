@@ -221,7 +221,7 @@ func radioLab() *lab {
 		if l.bT(t, "live") {
 			g.add("OptionsFn", "available.Get")
 		} else {
-			g.add("Options", `[]kit.Option{{Value: "basic", Label: kit.Lit("Basic")}, /* and the rest */}`)
+			g.add("Options", `[]kit.Option{{Value: "basic", Label: kit.Lit("Basic"), Description: kit.Lit("Readings only.")}, /* and the rest */}`)
 		}
 		l.addCallback(t, g, "onChange", "OnChange", "func(value string) { /* the chosen option */ }")
 		return g.render("kit.RadioGroup(ctx, kit.RadioGroupOpts")

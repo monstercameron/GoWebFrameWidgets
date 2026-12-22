@@ -70,7 +70,7 @@ func (e *nodeEditor) drawn(ctx context.Context, view []h.Item, list h.Node) h.No
 			watchNodeSizes(ctx, el, func() { resized.Update(func(n uint64) uint64 { return n + 1 }) })
 		}),
 		h.Key(func(t *rx.Track) string { return edgeKey(e.edges.Get(t)) }, func(_ context.Context, _ string) h.Node {
-			// A row of a list does not become an SVG element (FW-058), so the drawing is
+			// A row of a list does not become an SVG element (FW-060), so the drawing is
 			// made again when a connection comes or goes. All else sets attributes.
 			items := []h.Item{nodeEditorLines.Sheet(), h.Aria("hidden", "true"), h.Attr("focusable", "false"), h.Attr("preserveAspectRatio", "none"),
 				h.BindAttr("viewBox", func(t *rx.Track) string { return drawing.Get(t).viewBox() })}

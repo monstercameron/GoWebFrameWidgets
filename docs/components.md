@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `ChangeReview`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -329,7 +329,8 @@ carries no meaning. The frame around the pictures takes `Motion` and `Attrs`.
 
 ## Typed forms
 
-Merge `widgets.Catalog` alongside `kit.Catalog` for widget text. Overlays
+Merge `widgets.Catalog` alongside `kit.Catalog` for widget text, and
+`widgets.Plurals` alongside `kit.Plurals` for its counts. Overlays
 render into an element with `id="modal-root"`, or at the end of the body.
 
 For an invoice editor, import `validate` and `rx` from GoWebFrameWerks. The save callback receives the record, and the numeric adapter keeps partial edits out of it.
@@ -704,7 +705,7 @@ query, sort or facet can still scan the full source. See the
 money in and out that week. The grid gets an eighth column, headed by
 `WeekLabel`, and on phones each summary moves to a full-width line under its
 week. `WeekContent` gets the first date shown in its row, which follows
-`Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
+`WeekStart` or `Monday`. The summary is not a day: it takes no focus, and the arrow, Home and
 End keys step over it. Without `WeekContent` the calendar is unchanged.
 `WeekContent` is built twice for each week, once for the column and once for
 the phone line, so its output must not use element IDs.
@@ -716,6 +717,44 @@ widgets.Calendar(ctx, widgets.CalendarOpts{
     WeekContent: func(ctx context.Context, first a11y.CalendarDate) h.Node { return weekNet(ctx, first) },
 })
 ```
+
+## The first day of the week
+
+`Calendar`, `DateRangePicker` and `PeriodPicker` start the week on Sunday.
+`Monday`, on the first two, starts it on Monday, and `WeekStart` on any day, for
+people whose week starts on Saturday or who choose the day themselves. It is a
+pointer because `time.Sunday` is zero.
+
+```go
+first := time.Saturday
+widgets.Calendar(ctx, widgets.CalendarOpts{Label: kit.Lit("Visit"), Popup: true, WeekStart: &first})
+```
+
+`kit.DateField` opens the browser's own calendar, whose first day follows the
+browser's language and cannot be set. Use `Calendar` with `Popup`, as above, where
+the application decides.
+
+## Day marks that follow the data
+
+`Calendar` reads `DayMeta` once, when it draws a month. When the numbers come
+from a query or change while the calendar is on screen, use `DayMetaFn`. It
+reads through a track, so the count and the accessible name of each day follow
+the data without drawing the calendar again, and the focus stays on the day or
+the month button. Give the calendar a `Month` signal and load the numbers for
+the month it holds.
+
+```go
+counts := rx.NewEqual(map[string]int{}, maps.Equal[map[string]int])
+widgets.Calendar(ctx, widgets.CalendarOpts{
+    Label: kit.Lit("To-dos"), Month: month,
+    DayMetaFn: func(t *rx.Track, day a11y.CalendarDate) widgets.CalendarDayMeta {
+        return widgets.CalendarDayMeta{Count: counts.Get(t)[day.ISO()]}
+    },
+})
+```
+
+`DayMetaFn` runs more than once for each day shown, so look the day up rather
+than compute it.
 
 ## Showing part of a list
 
@@ -765,6 +804,43 @@ the height of the row's text, at least `--fw-touch-target` under a coarse pointe
 and stops short of the row's actions and trailing controls. `MetadataTone` (or
 `MetadataToneFn`, for a keyed list) colours the metadata line and puts the tone's
 icon before it; the icon is drawn only, so the words must say what needs a look.
+
+## Linking to a section of an accordion
+
+Give each `Section` of an `Accordion` an ID. It is the element ID of the section's
+button, so it must be unique on the page, and a link to `#import` scrolls to the
+heading. A fragment link does not open the section. To open it too, pass an
+`AccordionRef` and call `Reveal`, for example with a query parameter:
+
+```go
+func Help(ctx context.Context, rc *router.Context) h.Node {
+    ref := &widgets.AccordionRef{}
+    ref.Reveal(rc.PeekQuery("open")) // /help?open=import
+    return h.Main(
+        widgets.Accordion(ctx, widgets.AccordionOpts{Sections: basics, Ref: ref}),
+        widgets.Accordion(ctx, widgets.AccordionOpts{Sections: files, Ref: ref}))
+}
+```
+
+`Reveal` opens the section, scrolls its heading to the top, clear of a bar as high as
+`NavBar`, and moves the focus to it. Before the page is rendered it waits for the
+accordion that has the ID, so the server's HTML has the section open already. The
+scroll is smooth, but not on a page that just appeared, with `MotionNone` or under
+reduced motion. An empty ID does nothing, and an ID that no section has is reported in
+development. Like any change by code, it does not call `OnChange`.
+
+`Expanded` and `OnChange` name the open sections by index. When the list of sections
+can change, use `ExpandedIDs` and `OnChangeIDs`, which name them by `Section.ID`. An ID
+in `ExpandedIDs` that no section has stays there, so a section that a filter takes out
+is open again when it comes back:
+
+```go
+open := kit.NewList("import")
+widgets.AccordionOpts{Sections: found, Multiple: true, ExpandedIDs: open}
+```
+
+A page whose sticky bar is higher than `NavBar` adds the difference with
+`scroll-padding-top` on its scroller.
 
 ## A folded filter bar
 
@@ -1099,6 +1175,34 @@ formatted values in the source buttons and announcing the staged count.
 Formatting leaves raw data available to the application. Remove sensitive
 data before passing records to the client if users must never see it.
 
+## Approving proposed changes
+
+Use `widgets.ChangeReview` when an assistant, an import or a rule proposes several
+changes and nothing competes per field. Each change shows its `Title`, an optional
+`Detail` and its `Fields`, with the value before and the value after. The arrow
+between them is drawn only: a screen reader hears "Before" and "After" when it
+reaches the checkbox, which the title names. Every change starts chosen, so
+leaving one out takes one press.
+
+```go
+excluded := rx.NewEqual([]string(nil), slices.Equal[[]string])
+widgets.ChangeReview(ctx, widgets.ChangeReviewOpts{
+    Common:   kit.Common{Disabled: saving.Get},
+    Changes:  proposed.Get,
+    Excluded: excluded,
+    OnApply:  func(ids []string) { /* make them, then take them out of proposed */ },
+    OnReject: func() { proposed.Set(nil) },
+})
+```
+
+`Excluded` holds the IDs left out. It may name changes that are no longer in the
+list: they do not count, and they stay excluded if they come back. Set `Problem`
+on a change that cannot be made any more, and say why in it; the change is shown
+without a checkbox and is never passed to `OnApply`. The apply button reads
+"Make 11 changes" in the plural forms of `widgets.Plurals`, or the words `Apply`
+returns, and is disabled when nothing is left. A pressed button that becomes
+disabled hands its focus to the group.
+
 ## Reviewing an import
 
 Use `widgets.ImportWizard` with a separate `ImportWizardState` for each
@@ -1154,6 +1258,11 @@ With `XScale: charts.XTime`, the tooltip, the announcement and the data table
 leave the time out when every point is at midnight UTC. `FormatXFull` sets how
 a time is written in those three places, while `FormatX` keeps the axis; with
 only `FormatX` set, it serves both.
+
+In a `Sankey`, `FormatValue` writes the amounts in the tooltip, the
+announcement and the data table, and `SankeyNode.Slot` (1 to 8) pins a node and
+the links that leave it to a palette colour. Give the node the slot its category
+has in the chart beside it, so the two agree.
 
 ## Code blocks
 
@@ -1227,6 +1336,31 @@ the tokens to the page.
 edge and is announced as marked, so it does not rely on colour. Lines whose
 text is all `inserted` or all `deleted` take the change backgrounds, as a diff
 lexer writes them.
+
+## A rail that follows data
+
+Pass `NavRailOpts.GroupsFn` instead of `Groups` when the destinations change
+while the app is open, such as pages that people make themselves:
+
+```go
+widgets.NavRail(ctx, widgets.NavRailOpts{
+	GroupsFn: func(t *rx.Track) []widgets.NavGroup {
+		own := widgets.NavGroup{ID: "own", Label: kit.Lit("Your pages")}
+		for _, p := range pages.Get(t) {
+			own.Items = append(own.Items, widgets.NavItem{ID: p.ID, Label: kit.Lit(p.Name), Icon: "◇", Href: "/pages/" + p.ID})
+		}
+		return []widgets.NavGroup{{ID: "main", Items: mainItems}, own}
+	},
+})
+```
+
+Items are kept by `ID`, which must be unique in the rail, and groups by
+`NavGroup.ID`. A change to some items leaves the focus and the rail's scroll
+position alone, also when the focused item itself moves, goes to another group
+or changes its `Href`. When the focused item is removed or disabled, the focus
+goes to the item after it, or else before it. A group without items is not
+drawn, so a list that has yet to load shows no empty heading. Return a new
+slice for each change; do not edit the last one in place.
 
 ## Drawn icons in a rail or bottom bar
 

@@ -3,6 +3,7 @@ package widgets
 import (
 	"context"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
@@ -29,7 +30,12 @@ type CalendarOpts struct {
 	Month      *rx.Signal[string] // displayed month, written as YYYY-MM-DD on its first day
 	Today      *a11y.CalendarDate
 	ReadOnly   bool
-	DayMeta    func(a11y.CalendarDate) CalendarDayMeta
+	DayMeta    func(a11y.CalendarDate) CalendarDayMeta // read once, when a month is drawn
+	// DayMetaFn is DayMeta for data that changes or arrives late. The mark and the
+	// accessible name of a day are read again whenever something it tracked changes,
+	// in place, so the focus stays where it is. It runs more than once for each day
+	// shown, so look the day up rather than compute it. It replaces DayMeta.
+	DayMetaFn  func(t *rx.Track, day a11y.CalendarDate) CalendarDayMeta
 	DayContent func(context.Context, a11y.CalendarDate) h.Node
 	WeekLabel  kit.Text // the header of the week column; zero reads "Week"
 	// WeekContent draws a summary for each week, such as its totals. It is built twice
@@ -39,10 +45,12 @@ type CalendarOpts struct {
 	Events      []CalendarEvent
 	View        *rx.Signal[CalendarView]
 	Min, Max    string
-	Monday      bool                              // weeks start on Monday instead of Sunday
-	Off         func(date a11y.CalendarDate) bool // days that cannot be picked
-	Popup       bool                              // a button that opens the calendar
-	OnChange    func(date string)
+	Monday      bool // weeks start on Monday instead of Sunday; WeekStart takes any day
+	// WeekStart is the first day of the week, such as time.Saturday. Nil follows Monday.
+	WeekStart *time.Weekday
+	Off       func(date a11y.CalendarDate) bool // days that cannot be picked
+	Popup     bool                              // a button that opens the calendar
+	OnChange  func(date string)
 }
 
 // CalendarDayMeta adds a short accessible label and a compact count to a day.
@@ -136,10 +144,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		}
 		return nil
 	}
-	first := time.Sunday
-	if o.Monday {
-		first = time.Monday
-	}
+	first := firstWeekday(o.WeekStart, o.Monday)
 	syncing := false
 	var picked func()
 	var picker *a11y.DatePicker
@@ -281,27 +286,35 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 					row := make([]h.Item, 0, 7)
 					for _, c := range cells[week : week+7] {
 						out := strconv.FormatBool(!c.InMonth)
-						meta := CalendarDayMeta{}
-						if o.DayMeta != nil {
-							meta = o.DayMeta(c.Date)
+						drawn := CalendarDayMeta{}
+						if o.DayMeta != nil && o.DayMetaFn == nil {
+							drawn = o.DayMeta(c.Date)
 						}
-						if meta.Count == 0 {
-							meta.Count = counts[c.Date.ISO()]
+						metaOf := func(t *rx.Track) CalendarDayMeta {
+							meta := drawn
+							if o.DayMetaFn != nil {
+								meta = o.DayMetaFn(t, c.Date)
+							}
+							if meta.Count == 0 {
+								meta.Count = counts[c.Date.ISO()]
+							}
+							return meta
 						}
 						label := func(t *rx.Track) string {
 							locale(t)
+							meta := metaOf(t)
 							text := c.Date.ISO()
 							if o.FormatDate != nil {
 								text = o.FormatDate(ctx, c.Date).Resolve(ctx)
 							}
 							if !meta.Label.Zero() {
-								text += ", " + meta.Label.Resolve(ctx)
+								text += ", " + meta.Label.Getter(ctx)(t)
 							}
 							if o.Today != nil && o.Today.Equal(c.Date) {
 								text += ", " + kit.Msg("wg.calendar.today").Resolve(ctx)
 							}
 							if meta.Count > 0 {
-								text += ", " + kit.Msg("wg.calendar.events", i18n.Int("count", meta.Count)).Resolve(ctx)
+								text += ", " + calendarEventCount(ctx, meta.Count)
 							}
 							return text
 						}
@@ -327,8 +340,17 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 						if o.DayContent != nil {
 							children = append(children, o.DayContent(ctx, c.Date))
 						}
-						if meta.Count > 0 {
-							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.T(strconv.Itoa(meta.Count))))
+						count := func(t *rx.Track) string {
+							if n := metaOf(t).Count; n > 0 {
+								return strconv.Itoa(n)
+							}
+							return ""
+						}
+						// A mark that can change keeps its element, empty while there is nothing to count.
+						if o.DayMetaFn != nil {
+							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.Text(count)))
+						} else if n := count(rx.Untracked()); n != "" {
+							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.T(n)))
 						}
 						cellItems := []h.Item{calDay.Sheet(), o.SizeAttr(), h.Attr("data-out", out), h.Attr("data-today", strconv.FormatBool(o.Today != nil && o.Today.Equal(c.Date))), h.BindAttr("aria-label", label)}
 						row = append(row, h.Td(append(cellItems, children...)...))
@@ -416,6 +438,39 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 	wrap := []h.Item{fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr()}
 	wrap = append(wrap, dismissal(open.Peek, func() { open.Set(false) }, anchor)...)
 	return o.Themed(h.Span(append(wrap, trigger, panel)...), false)
+}
+
+// firstWeekday is the first column of a month grid. A pointer tells Sunday,
+// which is zero, from a WeekStart that is not set. A value outside the week
+// wraps around, as it does in the framework's date picker.
+func firstWeekday(start *time.Weekday, monday bool) time.Weekday {
+	switch {
+	case start != nil:
+		return (*start%7 + 7) % 7
+	case monday:
+		return time.Monday
+	}
+	return time.Sunday
+}
+
+// widgetPlurals holds this package's own plural forms, for an application that
+// has not merged Plurals into its bundle.
+var widgetPlurals = sync.OnceValue(func() *i18n.Bundle {
+	b := i18n.NewBundle("en")
+	for _, locale := range []string{"en", "es", "ar"} {
+		b.AddPlurals(locale, Plurals(locale))
+	}
+	return b
+})
+
+// calendarEventCount is a day's count in words, such as "1 event". The digits
+// are the ones the day shows.
+func calendarEventCount(ctx context.Context, n int) string {
+	const key = "wg.calendar.events"
+	if s := i18n.Plural(ctx, key, float64(n), i18n.Int("count", n)); s != key {
+		return s
+	}
+	return i18n.Plural(i18n.WithBundle(ctx, widgetPlurals()), key, float64(n), i18n.Int("count", n))
 }
 
 // weekColumn widens the grid for a week column and marks it. It adds nothing

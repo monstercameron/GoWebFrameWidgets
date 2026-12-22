@@ -54,6 +54,7 @@ func mergeComponentMessages(out map[string]string, locale string) {
 	maps.Copy(out, DashboardGridCatalog(locale))
 	maps.Copy(out, BoardCatalog(locale))
 	maps.Copy(out, ReviewQueueCatalog(locale))
+	maps.Copy(out, ChangeReviewCatalog(locale))
 	maps.Copy(out, ConversationCatalog(locale))
 	maps.Copy(out, VideoCatalog(locale))
 	maps.Copy(out, EmbedCatalog(locale))
@@ -85,6 +86,8 @@ func base(locale string) map[string]string {
 			"wg.finish":        "Finalizar",
 			"wg.skip-step":     "Omitir paso",
 			"wg.completed":     "completado",
+			"wg.stepof":        "Paso {n} de {total}: {title}",
+			"wg.stepsdone":     "Completados: {n} de {total}",
 			"wg.optional":      "Opcional",
 			"wg.notifications": "Notificaciones",
 			"wg.search":        "Buscar",
@@ -153,6 +156,8 @@ func base(locale string) map[string]string {
 			"wg.finish":        "إنهاء",
 			"wg.skip-step":     "تخطي الخطوة",
 			"wg.completed":     "مكتملة",
+			"wg.stepof":        "الخطوة {n} من {total}: {title}",
+			"wg.stepsdone":     "المكتمل: {n} من {total}",
 			"wg.optional":      "اختياري",
 			"wg.notifications": "الإشعارات",
 			"wg.search":        "بحث",
@@ -227,6 +232,8 @@ func baseEN() map[string]string {
 		"wg.finish":        "Finish",
 		"wg.skip-step":     "Skip step",
 		"wg.completed":     "completed",
+		"wg.stepof":        "Step {n} of {total}: {title}",
+		"wg.stepsdone":     "{n} of {total} completed",
 		"wg.optional":      "Optional",
 		"wg.notifications": "Notifications",
 		"wg.search":        "Search",

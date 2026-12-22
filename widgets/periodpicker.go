@@ -74,9 +74,12 @@ type PeriodPickerOpts struct {
 	Granularity  PeriodGranularity
 	Min, Max     string // inclusive date-only limits
 	Custom       bool
-	CancelLabel  kit.Text
-	OnChange     func(Period)
-	OnCancel     func()
+	// WeekStart is the first day of the week in the custom range's calendar. Nil is
+	// Sunday. PeriodWeek steps move by seven days whatever it is.
+	WeekStart   *time.Weekday
+	CancelLabel kit.Text
+	OnChange    func(Period)
+	OnCancel    func()
 }
 
 var periodPickerStyle = ds.Lazy{Build: func() css.Sheet {
@@ -269,7 +272,7 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 	}
 	customParts := func(dismiss func()) []h.Item {
 		parts := []h.Item{dateRangePicker(ctx, DateRangePickerOpts{
-			Common: inner(o.Common), Label: kit.Msg("wg.period.custom"), Start: draftStart, End: draftEnd, Min: o.Min, Max: o.Max,
+			Common: inner(o.Common), Label: kit.Msg("wg.period.custom"), Start: draftStart, End: draftEnd, Min: o.Min, Max: o.Max, WeekStart: o.WeekStart,
 			OnChange: func(start, end string) {
 				if start != "" && end != "" && commit(Period{Preset: "custom", Start: start, End: end}) {
 					dismiss()

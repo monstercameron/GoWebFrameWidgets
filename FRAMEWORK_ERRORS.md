@@ -421,10 +421,13 @@ would be cut short by the focus that follows it. `widgets/backtotop_wasm.go`
 (`scrollToMark`) scrolls the mark with `scrollIntoView` and then focuses it with
 `focus({preventScroll: true})`. `widgets/sectionnav_wasm.go` (`followSection`)
 does the same for a section, after it sets the fragment with `location.hash`.
+`AccordionRef.Reveal` uses `scrollToMark` too.
 Both call the element through `ElRef.JS()` and `syscall/js`. The scroller that
 an index or button names by ID is found with `document.getElementById` in
 `widgets/scroller_wasm.go` (`scrollerRoot`), because the framework has no lookup
-of an element by ID.
+of an element by ID. `widgets/lostfocus_wasm.go` (`focusInPlace`) focuses without
+scrolling when a `NavRail` with `GroupsFn` gives the focus back to an item that
+the browser took it from, so the rail stays where the reader left it.
 
 `widgets/sectionnav_wasm.go` (`keepLinkInRow`) also needs to set the scroll
 position of the index row, which `h.ElRef` cannot do, so it writes `scrollLeft`
@@ -468,7 +471,7 @@ page is still inert for the dialog on top, so the focus goes nowhere. The
 framework has no element that holds the focus to read, so
 `widgets/lostfocus_wasm.go` keeps `document.activeElement` from the opening and
 focuses it after the commit, only when the focus was lost. Off the browser
-`widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
+`takeBack` in `widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
 traps above it.
 
 ## FW-055 Scroll container and focus during a drag
@@ -495,7 +498,27 @@ the framework has no call that reads `document.activeElement` (see FW-054). Off 
 browser `widgets/selectionbar_native.go` does nothing. Remove them when the
 framework can set a root property from a signal and hand back the focused element.
 
-## FW-057 One resize observer for many elements
+## FW-057 A stepper cannot be told which steps are completed
+
+`a11y.Stepper` marks a step completed only through `CompleteCurrent`, for the
+active step, and has no way to take it back. Its linear order check reads that
+private list, so a step the application's data says is done neither shows as
+completed nor opens the next one. `widgets/stepper_line.go` (`stepGate`) runs the
+model without `Linear`, checks the order against `Step.Done` itself, and builds the
+attributes of `Stepper.Step` again, because those carry the model's own check. Use
+a completion getter on `a11y.StepDef` or `a11y.StepperOptions` once there is one.
+
+## FW-058 An accordion's trigger takes no element ID
+
+`a11y.Accordion.Trigger` sets a generated element ID made of the accordion's ID and
+the section's index, and has no option for another one, as `a11y.MenuOptions.TriggerID`
+is for a menu. A second `h.ID` beside it is reported as a mistake in development. A
+section of `widgets.Accordion` has an ID of its own to link to, so `accordion.trigger`
+in `widgets/accordion_state.go` wires the button itself: the same attributes, with
+`Toggle`, `HandleKeyDown` and `FocusedIndex` of the model behind them. Go back to
+`Trigger` once `a11y.AccordionOptions` takes the IDs.
+
+## FW-059 One resize observer for many elements
 
 `observers.ObserveResize` watches one element. The lines of a `NodeEditor` depend on
 the size of every node, and one observer for each node would run the measurement
@@ -504,7 +527,7 @@ makes one `ResizeObserver` for all of them through `ElRef.JS()`, and disconnects
 the owner. Off the browser `widgets/nodeeditor_native.go` does nothing. Remove them when
 the framework can observe a list of elements with one callback.
 
-## FW-058 A list inside an SVG makes HTML elements
+## FW-060 A list inside an SVG makes HTML elements
 
 `h.Path` in a row of `h.ForSlice` inside `h.Svg` becomes an HTML element named
 "path", not an SVG one, so nothing is drawn. The rows of the list do not take the

@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"slices"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
@@ -119,13 +120,17 @@ func menuModel(ctx context.Context, entries []MenuEntry, report func(id string))
 	return items, commands, before
 }
 
+// menuHasLead reports whether the rows of one panel keep a column for an icon
+// or a check, so that their labels line up. Each nested panel is judged by its
+// own commands.
+func menuHasLead(commands []MenuEntry) bool {
+	return slices.ContainsFunc(commands, func(e MenuEntry) bool { return e.Icon != "" || e.Checked != nil })
+}
+
 // menuRows draws the items of an open menu. item gives the framework's
 // attributes for command i.
 func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, item func(int) h.Item) []h.Item {
-	lead := false
-	for _, e := range commands {
-		lead = lead || e.Icon != "" || e.Checked != nil
-	}
+	lead := menuHasLead(commands)
 	var rows []h.Item
 	for i, e := range commands {
 		e := e
@@ -216,6 +221,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 			}, h.Capture()), h.OnKeyDown(func(e h.Event) { e.StopPropagation() }), h.OnClick(func(e h.Event) { e.StopPropagation() }))
 		}
 		rows := menuRows(ctx, commands, before, menu.Item)
+		lead := menuHasLead(commands)
 		nestedRefs := make([]*h.ElRef, len(commands))
 		rowIndex := 0
 		for i, e := range commands {
@@ -231,6 +237,10 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 			shortcut := h.Fragment()
 			if e.Shortcut != "" {
 				shortcut = h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(e.Shortcut))
+			}
+			icon := h.Fragment()
+			if lead {
+				icon = glyph(e.Icon, menuLead.Sheet())
 			}
 			// Keep the popup outside its trigger's event path. Selecting a
 			// leaf can synchronously unmount the popup before bubbling ends.
@@ -281,7 +291,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 						ref.Focus()
 					}
 				}),
-				glyph(e.Icon, menuLead.Sheet()), h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report, common))
+				icon, h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report, common))
 			rowIndex++
 		}
 		attrs = append(attrs, h.OnKeyDown(func(e h.Event) {

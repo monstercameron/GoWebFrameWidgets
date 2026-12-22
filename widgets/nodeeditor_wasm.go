@@ -11,7 +11,7 @@ import (
 )
 
 // watchNodeSizes calls changed when the stage or any node on it changes its size,
-// once for all of them in a frame (FW-057). A node that only moves has another node,
+// once for all of them in a frame (FW-059). A node that only moves has another node,
 // the stage or the graph change with it.
 func watchNodeSizes(ctx context.Context, stage *h.ElRef, changed func()) {
 	ctor := js.Global().Get("ResizeObserver")
