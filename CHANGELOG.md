@@ -15,6 +15,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Menu, ContextMenu, Menubar, SplitButton and SelectionBar: an entry with a submenu is no longer indented in a menu where no entry has an icon or a check. Each nested panel is judged by its own entries. ([#228](https://github.com/monstercameron/GoWebFrameWidgets/issues/228))
+
 ## [0.17.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.17.0.md). Most apps need no change.

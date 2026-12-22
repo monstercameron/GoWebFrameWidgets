@@ -222,3 +222,77 @@ func TestMenubarTracksAvailableTriggers(t *testing.T) {
 	dom.QueryAll("#last-menu")[0].KeyDown("Home")
 	check(0)
 }
+
+// The rows of one panel either all have the leading column or none has, or
+// their labels do not line up.
+func TestMenuRowsShareTheLeadingColumn(t *testing.T) {
+	plain := func(id string) MenuEntry { return MenuEntry{ID: id, Label: kit.Lit(id)} }
+	icon := func(e MenuEntry) MenuEntry { e.Icon = "*"; return e }
+	check := func(e MenuEntry) MenuEntry { e.Checked = rx.Const(true); return e }
+	parent := func(id string, children ...MenuEntry) MenuEntry {
+		return MenuEntry{ID: id, Label: kit.Lit(id), Children: children}
+	}
+	// Leads per panel, outermost first; every submenu is the last entry.
+	cases := []struct {
+		name  string
+		items []MenuEntry
+		want  []int
+	}{
+		{"no icons", []MenuEntry{plain("a"), parent("b", plain("c"))}, []int{0, 0}},
+		{"only a submenu", []MenuEntry{parent("b", plain("c"))}, []int{0, 0}},
+		{"icon on a plain entry", []MenuEntry{icon(plain("a")), parent("b", plain("c"))}, []int{2, 0}},
+		{"icon on the submenu entry", []MenuEntry{plain("a"), icon(parent("b", plain("c")))}, []int{2, 0}},
+		{"check on a plain entry", []MenuEntry{check(plain("a")), parent("b", plain("c"))}, []int{2, 0}},
+		{"icon only in the nested panel", []MenuEntry{plain("a"), parent("b", icon(plain("c")), parent("d", plain("e")))}, []int{0, 2, 0}},
+		{"after a heading and a separator", []MenuEntry{{Heading: true, Label: kit.Lit("H")}, plain("a"), {Separator: true}, parent("b", plain("c"))}, []int{0, 0}},
+	}
+	surfaces := []struct {
+		name   string
+		render func(context.Context, []MenuEntry) h.Node
+	}{
+		{"Menu", func(ctx context.Context, items []MenuEntry) h.Node {
+			return Menu(ctx, MenuOpts{TriggerID: "open", Label: kit.Lit("Menu"), Items: items})
+		}},
+		{"ContextMenu", func(ctx context.Context, items []MenuEntry) h.Node {
+			return ContextMenu(ctx, ContextMenuOpts{TriggerID: "open", Label: kit.Lit("Area"), Target: func(context.Context) h.Node { return h.T("Target") }, Items: items})
+		}},
+		{"Menubar", func(ctx context.Context, items []MenuEntry) h.Node {
+			return Menubar(ctx, MenubarOpts{Label: kit.Lit("Bar"), Menus: []BarMenu{{ID: "m", TriggerID: "open", Label: kit.Lit("Menu"), Items: items}}})
+		}},
+		{"SplitButton", func(ctx context.Context, items []MenuEntry) h.Node {
+			return SplitButton(ctx, SplitButtonOpts{Common: kit.Common{ID: "split"}, Label: kit.Lit("Save"), MenuLabel: kit.Lit("More"), Items: items})
+		}},
+	}
+	lead := "." + strings.Join(strings.Fields(menuLead.Sheet().ClassName()), ".")
+	for _, s := range surfaces {
+		for _, tc := range cases {
+			t.Run(s.name+"/"+tc.name, func(t *testing.T) {
+				dom := testkit.Mount(t, func(ctx context.Context) h.Node { return s.render(ctx, tc.items) })
+				switch s.name {
+				case "ContextMenu":
+					dom.QueryAll("#open")[0].KeyDown("ContextMenu")
+				case "SplitButton":
+					dom.QueryAll("#split-menu")[0].Click()
+				default:
+					dom.QueryAll("#open")[0].Click()
+				}
+				dom.Flush()
+				total := 0
+				for depth, want := range tc.want {
+					if depth > 0 {
+						parents := dom.QueryAll(`ul [aria-haspopup="menu"]`)
+						if len(parents) != depth {
+							t.Fatalf("got %d submenu entries at depth %d, want %d", len(parents), depth, depth)
+						}
+						parents[depth-1].Click()
+						dom.Flush()
+					}
+					total += want
+					if got := len(dom.QueryAll("ul " + lead)); got != total {
+						t.Errorf("got %d leading boxes with %d panels open, want %d: %s", got, depth+1, total, dom.HTML())
+					}
+				}
+			})
+		}
+	}
+}
