@@ -15,6 +15,7 @@ func CatalogEN() map[string]string {
 	maps.Copy(out, siteEN())
 	maps.Copy(out, calendarMessages("en"))
 	maps.Copy(out, avatarGroupMessages("en"))
+	maps.Copy(out, languageMessages("en"))
 	mergeComponentMessages(out, "en")
 	return out
 }
@@ -27,6 +28,7 @@ func Catalog(locale string) map[string]string {
 	maps.Copy(out, site(locale))
 	maps.Copy(out, calendarMessages(locale))
 	maps.Copy(out, avatarGroupMessages(locale))
+	maps.Copy(out, languageMessages(locale))
 	mergeComponentMessages(out, locale)
 	return out
 }

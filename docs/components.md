@@ -14,7 +14,7 @@
 | Kind | Widgets |
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette` |
-| Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree` |
+| Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue` |
@@ -91,6 +91,12 @@ return h.Div(
   `--fw-yellow-ink` on it, which is at least 4.5:1 against it in all three
   modes, so a yellow badge reads as `background: var(--fw-yellow)` with
   `color: var(--fw-yellow-ink)`.
+- `widgets.LanguageSwitch` offers the locales of an app, each named in its own
+  language (Español, English, العربية), with `lang`, `hreflang` and the same
+  page's address in that locale. Its variants are a list of links, a menu and a
+  select. Without `Href` the choice switches the page's language in place; with
+  it the choice navigates. `Compact` shows the short code (ES) and keeps the full
+  name as the spoken name, so the visible text is part of it.
 - Catalogues exist for `en`, `es` and `ar`, in `kit`, `widgets` and `charts`.
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.

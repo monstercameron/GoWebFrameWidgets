@@ -35,6 +35,7 @@ func surfaceRows(own ...refRow) []refRow { return append(append([]refRow{}, surf
 
 // widgetRef documents each widget's own options, keyed by lab id.
 var widgetRef = map[string][]refRow{
+	"languageswitch":   languageSwitchRef,
 	"avatargroup":      avatarGroupRef,
 	"conversation":     conversationRows(),
 	"dashboardgrid":    dashboardGridRef(),

@@ -32,6 +32,7 @@ type MenuEntry struct {
 	Heading   bool            // Label titles the commands after it
 	OnSelect  func()
 	Children  []MenuEntry // opens a nested menu; this entry is never selected
+	Attrs     []h.Item    // extra attributes of the row, such as lang and dir for a name in another language
 }
 
 func (e MenuEntry) command() bool { return !e.Separator && !e.Heading }
@@ -136,6 +137,7 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 			}
 		}
 		row := []h.Item{menuRow.Sheet(), item(i), h.Attr("data-size", "md")}
+		row = append(row, e.Attrs...)
 		if e.Tone != ToneNeutral {
 			row = append(row, e.Tone.attr())
 		}

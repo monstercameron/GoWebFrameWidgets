@@ -536,3 +536,23 @@ func (o DataTableOpts[T]) problems() []string {
 	}
 	return p
 }
+
+// problems reports options that cannot work as written.
+func (o LanguageSwitchOpts) problems(current string) []string {
+	var p []string
+	if len(o.Locales) < 2 {
+		p = append(p, "Locales has "+strconv.Itoa(len(o.Locales))+" entries; a switch needs at least two to choose from")
+	}
+	seen, reported := map[string]bool{}, map[string]bool{}
+	for _, l := range o.Locales {
+		if seen[l] && !reported[l] {
+			p = append(p, "Locales lists "+strconv.Quote(l)+" more than once")
+			reported[l] = true
+		}
+		seen[l] = true
+	}
+	if !slices.Contains(o.Locales, current) {
+		p = append(p, "the current locale "+strconv.Quote(current)+" is not in Locales, so its choice cannot be marked")
+	}
+	return p
+}
