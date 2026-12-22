@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
+	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
@@ -566,4 +567,23 @@ func (o LanguageSwitchOpts) problems(current string) []string {
 		p = append(p, "the current locale "+strconv.Quote(current)+" is not in Locales, so its choice cannot be marked")
 	}
 	return p
+}
+
+func (o DashboardFlowOpts) problems() []string {
+	var p []string
+	if o.Tiles == nil {
+		p = append(p, "Tiles is nil, so nothing renders")
+	}
+	if o.Tile == nil {
+		p = append(p, "Tile is nil, so nothing renders; set it to describe each tile")
+	}
+	if o.Tiles == nil {
+		return p
+	}
+	var ids []string
+	for _, tile := range o.Tiles(rx.Untracked()) {
+		ids = append(ids, tile.ID)
+		p = append(p, unknownValue("Tiles[\""+tile.ID+"\"].Span", tile.Span, DashboardFull, DashboardHalf, DashboardQuarter)...)
+	}
+	return append(p, duplicated("tile", ids)...)
 }

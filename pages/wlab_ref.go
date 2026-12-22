@@ -42,6 +42,7 @@ var widgetRef = map[string][]refRow{
 	"avatargroup":      avatarGroupRef,
 	"glyph":            glyphRef(),
 	"conversation":     conversationRows(),
+	"dashboardflow":    dashboardFlowRef(),
 	"dashboardgrid":    dashboardGridRef(),
 	"expressioneditor": expressionEditorRef(),
 	"filterbar":        FilterBarReference(),

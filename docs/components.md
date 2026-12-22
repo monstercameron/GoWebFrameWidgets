@@ -7,7 +7,7 @@
 | Basics | [Catalogue](#catalogue) · [API rules](#api-rules) · [Themes and languages](#themes-and-languages) · [Motion](#motion) |
 | Input | [Typed forms](#typed-forms) · [Control options](#more-control-options) · [Files](#file-selection) · [Upload queues](#upload-queues) |
 | Data | [Large lists](#large-lists-and-controlled-fields) · [Totals](#table-totals) · [Record comparison](#comparing-records) · [Imports](#reviewing-an-import) · [Charts](#charts) · [Code blocks](#code-blocks) |
-| Composition | [Building a page](#building-a-page) · [Pictures in an article](#pictures-in-an-article) · [Boards and editors](#boards-and-editors) |
+| Composition | [Building a page](#building-a-page) · [Pictures in an article](#pictures-in-an-article) · [Boards and editors](#boards-and-editors) · [Dashboard tiles](#dashboard-tiles-in-reading-order) |
 
 ## Catalogue
 
@@ -18,7 +18,7 @@
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
-| Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
+| Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
 text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
@@ -579,6 +579,44 @@ with a line between steps. Each step names its kind (start, action,
 condition or end) in the text and has its own outline. `Link` is text on the
 line into a step, such as "yes" after a condition. Every step needs a
 `Label`; a step without one warns in development.
+
+## Dashboard tiles in reading order
+
+`DashboardGrid` places a tile by row and column. When people arrange their own
+dashboard, or the page is read on a phone, use `DashboardFlow` instead: a tile
+has an order and a width and nothing else, so the order in the document, the tab
+order, the phone layout and the wide layout are one and the same.
+
+```go
+widgets.DashboardFlow(ctx, widgets.DashboardFlowOpts{
+	Tiles: layout.Get, // rx.Getter[[]widgets.DashboardFlowTile], in reading order
+	Fill:  true,
+	Tile: func(ctx context.Context, id string) widgets.PanelOpts {
+		return widgets.PanelOpts{Title: titles[id], Body: bodies[id]}
+	},
+})
+```
+
+A `Span` is `DashboardFull` (the zero value), `DashboardHalf` or
+`DashboardQuarter`, in a grid of four columns. Below the large breakpoint a
+quarter is as wide as a half, and below the medium breakpoint every tile takes
+the whole row.
+
+Tiles are keyed by `ID`. `Tile` runs once for each ID: reordering, hiding or
+adding a tile, or changing its `Span`, sets the placement of the tile and draws
+nothing again, so the other tiles keep their elements, what was typed in them
+and their keyboard focus. Moving the tile that holds the focus gives the focus
+back to the element that had it. Each tile is a `Panel`, so its `Title` is a real
+heading inside a section labelled by it; set `PanelOpts.HeadingLevel` to fit the
+page, and give every tile a title, because one without it has neither heading
+nor name and warns in development. A tile with an empty or repeated ID is left
+out.
+
+`Fill` makes the last tile of each row take the room that is left in it, the
+last row included, so a lone quarter at the end becomes a full row. Rows are
+worked out for each width: where quarters become halves the rows pack
+differently, and `Fill` follows. Without `Fill`, a row that cannot take the
+next tile ends early and leaves a gap.
 
 ## Large lists and controlled fields
 

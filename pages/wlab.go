@@ -22,7 +22,7 @@ import (
 func widgetLabs() []*lab {
 	return []*lab{
 		dialogLab(), drawerLab(),
-		avatarGroupLab(), conversationLab(), dashboardGridLab(), expressionEditorLab(),
+		avatarGroupLab(), conversationLab(), dashboardFlowLab(), dashboardGridLab(), expressionEditorLab(),
 		FilterBarLab(), iconLab(), glyphLab(), imageGalleryLab(), lightboxLab(), matrixTableLab(),
 		dataGridLab(), nodeEditorLab(), flowStepsLab(), periodPickerLab(), RecordRowLab(), recordListLab(),
 		reviewQueueLab(), ruleBuilderLab(), statusPipelineLab(), TransferListLab(),
