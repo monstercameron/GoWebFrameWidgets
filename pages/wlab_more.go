@@ -323,6 +323,7 @@ func navRailLab() *lab {
 		toggle("header", "Header", true),
 		toggle("footer", "Footer", false),
 		toggle("badge", "Badge", true),
+		choose("groupsFn", "GroupsFn", "unset", "unset", "set"),
 		toggle("leading", "Items.Leading", false),
 		toggle("itemDisabled", "Items.Disabled", false),
 		choose("position", "Position", "sticky", "sticky", "static"),
@@ -332,7 +333,8 @@ func navRailLab() *lab {
 	return widgetLab("navigation", "navrail", "NavRail", events(params, "OnSelect", "OnCollapseChange"),
 		func(ctx context.Context, l *lab) h.Node {
 			collapsed := rx.New(l.b("collapsed"))
-			return railDemo(ctx, "demo-navrail", nil, func(o *widgets.NavRailOpts) {
+			own := newRailPages()
+			rail := railDemo(ctx, "demo-navrail", nil, func(o *widgets.NavRailOpts) {
 				o.Common = demo(l)
 				o.Label = l.text("label")
 				o.Collapsible = l.b("collapsible")
@@ -380,7 +382,16 @@ func navRailLab() *lab {
 				if l.b("onSelect") {
 					o.OnSelect = l.logValue("OnSelect")
 				}
+				if l.s("groupsFn") == "set" {
+					fixed := o.Groups
+					o.Groups = nil
+					o.GroupsFn = func(t *rx.Track) []widgets.NavGroup { return own.groups(t, fixed) }
+				}
 			})
+			if l.s("groupsFn") != "set" {
+				return rail
+			}
+			return h.Fragment(own.buttons(ctx), rail)
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
@@ -389,7 +400,11 @@ func navRailLab() *lab {
 			if g.has("leading") {
 				icon = "Leading: func(ctx context.Context) h.Node { return widgets.Icon(ctx, widgets.IconOpts{Common: kit.Common{Size: kit.SizeSm}, Name: widgets.IconCheck, Decorative: true}) }"
 			}
-			g.add("Groups", strings.Replace("[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}, {ID: \"docs\", Label: kit.Lit(\"Documentation\"), Badge: kit.Lit(\"12 pending\"), Href: \"/docs\"}, {ID: \"settings\", Label: kit.Lit(\"Settings\"), Disabled: true}},\n\t}}", `Icon: "▣"`, icon, 1))
+			if g.val("groupsFn") == "set" {
+				g.add("GroupsFn", "groups // rx.Getter[[]widgets.NavGroup]; give every group and item an ID")
+			} else {
+				g.add("Groups", strings.Replace("[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}, {ID: \"docs\", Label: kit.Lit(\"Documentation\"), Badge: kit.Lit(\"12 pending\"), Href: \"/docs\"}, {ID: \"settings\", Label: kit.Lit(\"Settings\"), Disabled: true}},\n\t}}", `Icon: "▣"`, icon, 1))
+			}
 			g.add("Value", "current // *rx.Signal[string], the item's ID")
 			g.yes("collapsible", "Collapsible")
 			if g.has("collapsible") {

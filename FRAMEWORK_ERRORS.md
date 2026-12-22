@@ -424,7 +424,9 @@ does the same for a section, after it sets the fragment with `location.hash`.
 Both call the element through `ElRef.JS()` and `syscall/js`. The scroller that
 an index or button names by ID is found with `document.getElementById` in
 `widgets/scroller_wasm.go` (`scrollerRoot`), because the framework has no lookup
-of an element by ID.
+of an element by ID. `widgets/lostfocus_wasm.go` (`focusInPlace`) focuses without
+scrolling when a `NavRail` with `GroupsFn` gives the focus back to an item that
+the browser took it from, so the rail stays where the reader left it.
 
 `widgets/sectionnav_wasm.go` (`keepLinkInRow`) also needs to set the scroll
 position of the index row, which `h.ElRef` cannot do, so it writes `scrollLeft`
@@ -468,7 +470,7 @@ page is still inert for the dialog on top, so the focus goes nowhere. The
 framework has no element that holds the focus to read, so
 `widgets/lostfocus_wasm.go` keeps `document.activeElement` from the opening and
 focuses it after the commit, only when the focus was lost. Off the browser
-`widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
+`takeBack` in `widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
 traps above it.
 
 ## FW-055 Scroll container and focus during a drag

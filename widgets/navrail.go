@@ -18,7 +18,7 @@ import (
 
 // NavItem is one destination in a NavRail.
 type NavItem struct {
-	ID       string
+	ID       string // unique in the rail; with NavRailOpts.GroupsFn, what an item is kept by
 	Label    kit.Text
 	Icon     string
 	Href     string // a path in this app, current while the router is exactly there, or a full URL
@@ -30,6 +30,9 @@ type NavItem struct {
 
 // NavGroup is a titled run of destinations.
 type NavGroup struct {
+	// ID is what the group is kept by with NavRailOpts.GroupsFn. Groups without
+	// one are kept by their place among the groups without one.
+	ID    string
 	Label kit.Text
 	Items []NavItem
 }
@@ -72,8 +75,14 @@ const (
 // NavRailOpts parameterises NavRail.
 type NavRailOpts struct {
 	kit.Common
-	Label              kit.Text // names the landmark; "Side navigation" when unset
-	Groups             []NavGroup
+	Label  kit.Text // names the landmark; "Side navigation" when unset
+	Groups []NavGroup
+	// GroupsFn overrides Groups when the destinations depend on data. Groups and
+	// items are kept by ID, so adding, changing, reordering or removing some of them
+	// leaves the focus and the rail's scroll position alone. When the item that has
+	// the focus goes away, or is disabled, the focus goes to the item after it, or
+	// else before it. A group without items is not drawn.
+	GroupsFn           rx.Getter[[]NavGroup]
 	Value              *rx.Signal[string] // the current item's ID
 	Collapsible        bool               // adds a button that narrows the rail to its icons
 	Collapsed          *rx.Signal[bool]   // narrow while true; nil keeps it inside
@@ -165,67 +174,122 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 				}
 			}}))
 	}
-	for gi, g := range o.Groups {
-		list := []h.Item{railGroup.Sheet()}
-		for _, it := range g.Items {
-			it := it
-			current := func(t *rx.Track) string {
-				if value.Get(t) == it.ID && it.ID != "" {
-					return "page"
-				}
-				return ""
-			}
-			row := []h.Item{railItem.Sheet(), o.SizeAttr()}
-			if !strings.HasPrefix(it.Href, "/") {
-				// A path in this app is a router link, which marks its own current page.
-				row = append(row, h.BindAttr("aria-current", current))
-			}
-			switch {
-			case it.Leading != nil:
-				row = append(row, h.BindAttr("data-slim", flag(collapsed.Get)), h.Span(railLeading.Sheet(), h.Aria("hidden", "true"), it.Leading(ctx)))
-			case it.Icon != "":
-				row = append(row, glyph(it.Icon))
-			default:
-				row = append(row, h.Span(railFallback.Sheet(), h.Attr("data-label-mode", string(o.CollapsedLabelMode)), h.BindAttr("data-collapsed", flag(collapsed.Get)), h.Aria("hidden", "true"), it.Label.Node(ctx)))
-			}
-			row = append(row, h.Span(railLabel.Sheet(), css.When(collapsed.Get, ds.SrOnly), it.Label.Node(ctx)))
-			if !it.Badge.Zero() {
-				row = append(row, h.Span(railBadge.Sheet(), h.BindAttr("data-collapsed", flag(collapsed.Get)), it.Badge.Node(ctx)))
-			}
-			click := h.Click(func() {
-				if it.Disabled || o.IsDisabled(rx.Untracked()) {
-					return
-				}
-				value.Set(it.ID)
-				if it.OnClick != nil {
-					it.OnClick()
-				}
-				if o.OnSelect != nil {
-					o.OnSelect(it.ID)
-				}
-			})
-			var node h.Node
-			switch {
-			case it.Disabled:
-				node = h.Span(append(row, h.Aria("disabled", "true"))...)
-			case it.Href != "":
-				node = router.Link(it.Href, append(row, click)...)
-			default:
-				node = h.Button(append(row, h.Type("button"), click)...)
-			}
-			list = append(list, h.Li(node))
+	r := &rail{o: o, id: id, value: value, collapsed: collapsed}
+	if o.GroupsFn != nil {
+		items = append(items, h.Ref(&r.root), r.liveGroups(ctx))
+	} else {
+		for gi, g := range o.Groups {
+			items = append(items, r.group(ctx, gi, g))
 		}
-		section := []h.Item{colTight.Sheet()}
-		if !g.Label.Zero() {
-			hid := id + "-g" + strconv.Itoa(gi)
-			section = append(section, h.P(railHead.Sheet(), h.ID(hid), css.When(collapsed.Get, ds.SrOnly), g.Label.Node(ctx)))
-			list = append(list, h.Aria("labelledby", hid))
-		}
-		section = append(section, h.Ul(list...))
-		items = append(items, h.Div(section...))
 	}
 	if o.Footer != nil {
 		items = append(items, o.Footer(ctx))
 	}
 	return o.Themed(h.Nav(items...), true)
+}
+
+// rail is what the parts of one NavRail share.
+type rail struct {
+	o         NavRailOpts
+	id        string
+	value     *rx.Signal[string]
+	collapsed *rx.Signal[bool]
+
+	// The rest is used only with GroupsFn.
+	root  h.ElRef
+	shown []string            // the IDs of the items, in the order they were drawn last
+	links map[string]*h.ElRef // the items that can have the focus, by ID
+}
+
+// group draws a group that does not change.
+func (r *rail) group(ctx context.Context, at int, g NavGroup) h.Node {
+	section, list := []h.Item{colTight.Sheet()}, []h.Item{railGroup.Sheet()}
+	for _, it := range g.Items {
+		list = append(list, h.Li(r.item(ctx, it, nil)))
+	}
+	if !g.Label.Zero() {
+		hid := r.id + "-g" + strconv.Itoa(at)
+		section = append(section, h.P(railHead.Sheet(), h.ID(hid), css.When(r.collapsed.Get, ds.SrOnly), g.Label.Node(ctx)))
+		list = append(list, h.Aria("labelledby", hid))
+	}
+	return h.Div(append(section, h.Ul(list...))...)
+}
+
+// item draws one destination. With GroupsFn, live is the item as it is now, and
+// everything but the kind of element and its address follows it in place.
+func (r *rail) item(ctx context.Context, it NavItem, live rx.Read[NavItem]) h.Node {
+	o := r.o
+	now := func(t *rx.Track) NavItem {
+		if live == nil {
+			return it
+		}
+		return live.Get(t)
+	}
+	row := []h.Item{railItem.Sheet(), o.SizeAttr()}
+	if !strings.HasPrefix(it.Href, "/") {
+		// A path in this app is a router link, which marks its own current page.
+		row = append(row, h.BindAttr("aria-current", func(t *rx.Track) string {
+			if r.value.Get(t) == it.ID && it.ID != "" {
+				return "page"
+			}
+			return ""
+		}))
+	}
+	if live != nil || it.Leading != nil {
+		row = append(row, h.BindAttr("data-slim", func(t *rx.Track) string {
+			if now(t).Leading == nil {
+				return ""
+			}
+			return strconv.FormatBool(r.collapsed.Get(t))
+		}))
+	}
+	label := h.Text(func(t *rx.Track) string { return now(t).Label.Getter(ctx)(t) })
+	badge := func(ctx context.Context) h.Node {
+		return h.Span(railBadge.Sheet(), h.BindAttr("data-collapsed", flag(r.collapsed.Get)), h.Text(func(t *rx.Track) string { return now(t).Badge.Getter(ctx)(t) }))
+	}
+	if live == nil {
+		row = append(row, r.icon(ctx, it), h.Span(railLabel.Sheet(), css.When(r.collapsed.Get, ds.SrOnly), label))
+		if !it.Badge.Zero() {
+			row = append(row, badge(ctx))
+		}
+	} else {
+		row = append(row, redrawn(live, r.icon), h.Span(railLabel.Sheet(), css.When(r.collapsed.Get, ds.SrOnly), label),
+			h.If(func(t *rx.Track) bool { return !now(t).Badge.Zero() }, badge))
+		if !it.Disabled {
+			ref := &h.ElRef{}
+			r.links[it.ID] = ref
+			row = append(row, h.Ref(ref), h.Data("nav-item", it.ID))
+		}
+	}
+	click := h.Click(func() {
+		if o.IsDisabled(rx.Untracked()) {
+			return
+		}
+		r.value.Set(it.ID)
+		if run := now(rx.Untracked()).OnClick; run != nil {
+			run()
+		}
+		if o.OnSelect != nil {
+			o.OnSelect(it.ID)
+		}
+	})
+	switch {
+	case it.Disabled:
+		return h.Span(append(row, h.Aria("disabled", "true"))...)
+	case it.Href != "":
+		return router.Link(it.Href, append(row, click)...)
+	}
+	return h.Button(append(row, h.Type("button"), click)...)
+}
+
+// icon draws what stands before an item's label: the caller's icon, a glyph, or
+// the label itself for a narrow rail.
+func (r *rail) icon(ctx context.Context, it NavItem) h.Node {
+	switch {
+	case it.Leading != nil:
+		return h.Span(railLeading.Sheet(), h.Aria("hidden", "true"), it.Leading(ctx))
+	case it.Icon != "":
+		return glyph(it.Icon)
+	}
+	return h.Span(railFallback.Sheet(), h.Attr("data-label-mode", string(r.o.CollapsedLabelMode)), h.BindAttr("data-collapsed", flag(r.collapsed.Get)), h.Aria("hidden", "true"), it.Label.Node(ctx))
 }
