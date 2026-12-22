@@ -56,7 +56,7 @@ func iconLab() *lab {
 func iconRef() []refRow {
 	return []refRow{
 		{"Name", "widgets.IconName", "IconInfo", "Typed built-in symbol: IconArrowLeft, IconArrowRight, IconCheck, IconClose, IconClock, IconCloud, IconCloudOff, IconDevice, IconInfo, IconMenu, IconRefresh, IconSearch or IconWarning. Use ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, ClockIcon, CloudIcon, CloudOffIcon, DeviceIcon, InfoIcon, MenuIcon, RefreshIcon, SearchIcon or WarningIcon for per-symbol Wasm tree shaking.", "name"},
-		{"Label", "kit.Text", "none", "Accessible name for a standalone symbol; leave unset when Decorative is true. For actions, pass a decorative Icon node through ButtonOpts.Leading or MenuOpts.Leading so the control keeps its own accessible name. NavItem.Leading takes one for a NavRail destination. TextField Prefix/Suffix keep their text APIs.", "label"},
+		{"Label", "kit.Text", "none", "Accessible name for a standalone symbol; leave unset when Decorative is true. For actions, pass a decorative Icon node through ButtonOpts.Leading or MenuOpts.Leading so the control keeps its own accessible name. NavItem.Leading and BottomBarItem.Leading take one for a destination. TextField Prefix/Suffix keep their text APIs.", "label"},
 		{"Decorative", "bool", "false", "Hide the SVG from assistive technology when a nearby control already has a name. The lab uses this for controls and optionally for the standalone sample.", "decorative"},
 		{"MirrorRTL", "bool", "false", "Mirror directional symbols when the active locale reads right to left.", "mirrorRTL"},
 	}
