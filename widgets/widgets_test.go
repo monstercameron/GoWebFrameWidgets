@@ -40,6 +40,7 @@ func every(ctx context.Context) map[string]func() h.Node {
 		"RecordRow":        func() h.Node { return RecordRow(ctx, RecordRowOpts{}) },
 		"SelectionBar":     func() h.Node { return SelectionBar(ctx, SelectionBarOpts{}) },
 		"ReviewQueue":      func() h.Node { return ReviewQueue(ctx, ReviewQueueOpts{}) },
+		"ChangeReview":     func() h.Node { return ChangeReview(ctx, ChangeReviewOpts{}) },
 		"RuleBuilder":      func() h.Node { return RuleBuilder(ctx, RuleBuilderOpts{}) },
 		"StatusPipeline":   func() h.Node { return StatusPipeline(ctx, StatusPipelineOpts{}) },
 		"TransferList":     func() h.Node { return TransferList(ctx, TransferListOpts{}) },

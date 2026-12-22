@@ -139,6 +139,7 @@ var exampleArgs = map[string]string{
 	"widget_accordion":        ", often, limits, storage body",
 	"widget_appshell":         ", page, bar, rail, foot body",
 	"widget_badge":            ", count rx.Getter[int]",
+	"widget_changereview":     ", excluded selectedKeys",
 	"widget_callout":          ", link body",
 	"widget_card":             ", picture, details body",
 	"widget_container":        ", page body",

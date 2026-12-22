@@ -54,6 +54,7 @@ func mergeComponentMessages(out map[string]string, locale string) {
 	maps.Copy(out, DashboardGridCatalog(locale))
 	maps.Copy(out, BoardCatalog(locale))
 	maps.Copy(out, ReviewQueueCatalog(locale))
+	maps.Copy(out, ChangeReviewCatalog(locale))
 	maps.Copy(out, ConversationCatalog(locale))
 	maps.Copy(out, VideoCatalog(locale))
 	maps.Copy(out, EmbedCatalog(locale))

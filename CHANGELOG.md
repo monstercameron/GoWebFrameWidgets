@@ -9,6 +9,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- ChangeReview: a list of proposed changes, each with its values before and after in words, a checkbox per change, and one button that counts and makes all that are left. A change with a `Problem` is shown and cannot be chosen. ([#225](https://github.com/monstercameron/GoWebFrameWidgets/issues/225))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))

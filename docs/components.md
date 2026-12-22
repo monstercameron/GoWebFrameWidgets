@@ -17,7 +17,7 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `ChangeReview`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
 | Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
@@ -1092,6 +1092,34 @@ invalidates a pending confirmation.
 formatted values in the source buttons and announcing the staged count.
 Formatting leaves raw data available to the application. Remove sensitive
 data before passing records to the client if users must never see it.
+
+## Approving proposed changes
+
+Use `widgets.ChangeReview` when an assistant, an import or a rule proposes several
+changes and nothing competes per field. Each change shows its `Title`, an optional
+`Detail` and its `Fields`, with the value before and the value after. The arrow
+between them is drawn only: a screen reader hears "Before" and "After" when it
+reaches the checkbox, which the title names. Every change starts chosen, so
+leaving one out takes one press.
+
+```go
+excluded := rx.NewEqual([]string(nil), slices.Equal[[]string])
+widgets.ChangeReview(ctx, widgets.ChangeReviewOpts{
+    Common:   kit.Common{Disabled: saving.Get},
+    Changes:  proposed.Get,
+    Excluded: excluded,
+    OnApply:  func(ids []string) { /* make them, then take them out of proposed */ },
+    OnReject: func() { proposed.Set(nil) },
+})
+```
+
+`Excluded` holds the IDs left out. It may name changes that are no longer in the
+list: they do not count, and they stay excluded if they come back. Set `Problem`
+on a change that cannot be made any more, and say why in it; the change is shown
+without a checkbox and is never passed to `OnApply`. The apply button reads
+"Make 11 changes" in the plural forms of `widgets.Plurals`, or the words `Apply`
+returns, and is disabled when nothing is left. A pressed button that becomes
+disabled hands its focus to the group.
 
 ## Reviewing an import
 
