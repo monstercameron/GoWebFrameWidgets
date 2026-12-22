@@ -105,12 +105,20 @@ func besideRem(rem string, by float64) string {
 // checkRem returns a breakpoint value that is a positive rem length, and panics
 // with the field's name otherwise.
 func checkRem(token, value string) string {
+	if problem := remProblem(token, value); problem != "" {
+		panic(problem)
+	}
+	return value
+}
+
+// remProblem says what is wrong with a breakpoint value, or "".
+func remProblem(token, value string) string {
 	if n, ok := strings.CutSuffix(value, "rem"); ok {
 		if f, err := strconv.ParseFloat(n, 64); err == nil && f > 0 && !math.IsInf(f, 0) {
-			return value
+			return ""
 		}
 	}
-	panic("ds: Config.Breakpoints sets " + token + " to " + strconv.Quote(value) + "; a breakpoint is a positive length in rem")
+	return "ds: Config.Breakpoints sets " + token + " to " + strconv.Quote(value) + "; a breakpoint is a positive length in rem"
 }
 
 // isBreakpoint reports whether a token is one of the breakpoints.

@@ -392,3 +392,13 @@ application has to wrap the handler and append
 `frame-src https://www.youtube-nocookie.com https://player.vimeo.com` to the
 `Content-Security-Policy` header in its `WriteHeader`. `docs/components.md`
 shows the wrapper. Remove the workaround when the framework can set a directive.
+
+## FW-049 A portal in the first client render misses its target
+
+`h.Portal` looks its target up in the document when it mounts. In an app that
+renders only in the browser, the first render is built outside the document, so
+a target in that same render is not found and the overlay goes to the end of the
+body. There it misses the tokens of an element with `ds.Bind`. A server-rendered
+page is not affected. `docs/components.md` shows the workaround: put the target
+in the wrapper and mount the page once the wrapper has mounted. Remove it when
+portals look the target up after the render is in the document.

@@ -149,6 +149,30 @@ return h.Div(
 
   An empty `Dark` takes `Light`, and an empty `Contrast` takes `Dark`, since the
   contrast mode is dark. A bad or repeated name panics at start-up.
+- To let people change the theme while the app runs, put `ds.Bind` on the
+  element that wraps the page. It follows the configuration and the colour mode:
+
+  ```go
+  cfg := rx.NewEqual(ds.Config{}, ds.Config.Equal)
+
+  h.Div(append(ds.Bind(cfg.Get, mode), page, h.Div(h.ID("modal-root")))...)
+
+  // Check what a person typed before you use it.
+  next := ds.Config{Accent: ds.Pair{Light: typed}}
+  if err := next.Validate(); err != nil {
+      problem.Set(err.Error())
+  } else {
+      cfg.Set(next)
+  }
+  ```
+
+  Keep `#modal-root` inside that element, or give it a `ds.Bind` of its own, or
+  dialogs and menus keep the old theme. In an app that renders only in the
+  browser, mount the page after the wrapper, so that overlays find
+  `#modal-root` in the document:
+  `h.OnMount(func(context.Context, *h.ElRef) { ready.Set(true) }), h.If(ready.Get, page)`.
+  A token named in `Tokens` or `Extra` has to
+  be in the first configuration. Breakpoints cannot change while the app runs.
 - The palette has a yellow beside red and cobalt: `--fw-yellow`. In light mode
   it is a fill, not text, because it is too faint on the light page. Put
   `--fw-yellow-ink` on it, which is at least 4.5:1 against it in all three

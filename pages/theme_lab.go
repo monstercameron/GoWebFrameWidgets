@@ -71,22 +71,6 @@ func (l *themeLab) config(t *rx.Track) ds.Config {
 	return c
 }
 
-// props binds every token a configuration can change, and every token built
-// from other tokens, to its configured value in the current colour mode. The
-// built ones are bound too because a var() resolves where it is declared: left
-// at the root, --fw-pad-control-md would keep the root's padding.
-func (l *themeLab) props(mode rx.Getter[string]) []h.Item {
-	names := ds.Configurable()
-	for _, t := range ds.Derived() {
-		names = append(names, t.Name)
-	}
-	items := make([]h.Item, 0, len(names))
-	for _, name := range names {
-		items = append(items, css.BindProp(name, func(t *rx.Track) string { return l.config(t).ValueIn(name, mode(t)) }))
-	}
-	return items
-}
-
 // form is the theme lab's controls and the Go code of the configuration.
 func (l *themeLab) form(ctx context.Context, copy copyCode) h.Node {
 	row := func(id, label string, sig *rx.Signal[string], ids []string) []h.Item {

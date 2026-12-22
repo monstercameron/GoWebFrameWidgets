@@ -171,11 +171,8 @@ func (c Config) Overrides() []Token {
 	}
 	out = append(out, c.Breakpoints.overrides()...)
 	for _, t := range c.Tokens {
-		if stock(t.Name) == nil {
-			panic("ds: Config.Tokens names " + t.Name + ", which is not a stock token; declare an application token in Config.Extra")
-		}
-		if isBreakpoint(t.Name) {
-			panic("ds: Config.Tokens names " + t.Name + ", a breakpoint; set it in Config.Breakpoints")
+		if problem := overrideProblem(t); problem != "" {
+			panic(problem)
 		}
 		if t.Dark == "" {
 			t.Dark = t.Light
@@ -223,15 +220,8 @@ func (c Config) extra() []Token {
 	seen := map[string]bool{}
 	out := make([]Token, 0, len(c.Extra))
 	for _, t := range c.Extra {
-		switch {
-		case !customName(t.Name):
-			panic("ds: Config.Extra names " + t.Name + ", which is not a custom property name: use \"--\" then ASCII letters, digits, hyphens or underscores")
-		case strings.HasPrefix(t.Name, "--fw-"):
-			panic("ds: Config.Extra names " + t.Name + ", which is in the --fw- namespace of the stock tokens; change a stock token through Config.Tokens")
-		case seen[t.Name]:
-			panic("ds: Config.Extra declares " + t.Name + " more than once")
-		case t.Light == "":
-			panic("ds: Config.Extra token " + t.Name + " has no Light value")
+		if problem := extraProblem(t, seen[t.Name]); problem != "" {
+			panic(problem)
 		}
 		seen[t.Name] = true
 		if t.Dark == "" {
@@ -243,6 +233,34 @@ func (c Config) extra() []Token {
 		out = append(out, t)
 	}
 	return out
+}
+
+// overrideProblem says what is wrong with the name of a Config.Tokens entry, or
+// "".
+func overrideProblem(t Token) string {
+	switch {
+	case stock(t.Name) == nil:
+		return "ds: Config.Tokens names " + t.Name + ", which is not a stock token; declare an application token in Config.Extra"
+	case isBreakpoint(t.Name):
+		return "ds: Config.Tokens names " + t.Name + ", a breakpoint; set it in Config.Breakpoints"
+	}
+	return ""
+}
+
+// extraProblem says what is wrong with a Config.Extra entry, or "". Repeated is
+// whether an earlier entry has its name.
+func extraProblem(t Token, repeated bool) string {
+	switch {
+	case !customName(t.Name):
+		return "ds: Config.Extra names " + t.Name + ", which is not a custom property name: use \"--\" then ASCII letters, digits, hyphens or underscores"
+	case strings.HasPrefix(t.Name, "--fw-"):
+		return "ds: Config.Extra names " + t.Name + ", which is in the --fw- namespace of the stock tokens; change a stock token through Config.Tokens"
+	case repeated:
+		return "ds: Config.Extra declares " + t.Name + " more than once"
+	case t.Light == "":
+		return "ds: Config.Extra token " + t.Name + " has no Light value"
+	}
+	return ""
 }
 
 // customName reports whether name is "--" followed by one or more ASCII
