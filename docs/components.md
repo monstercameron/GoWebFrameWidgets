@@ -49,6 +49,10 @@ Most components share these conventions.
 
 - `ds.Globals()` includes a CSS reset and puts the tokens on `:root`. Set
   `data-theme="dark"` or `"contrast"` on any element to re-colour what is in it.
+- A `widgets.ModeToggle` changes the colours only through its `Root`: wrap the
+  page in `mode.Root(items...)`, which sets `data-theme` from `Mode()` and paints
+  the background, text, colour scheme and body font. A switch outside `Root`
+  changes its own label and nothing else.
 - Use `ds.Config` to choose accent and signal colours,
   corners, density, fonts and any token by name.
   `app.WithGlobalCSS(ds.Config{Accent: ds.Accents[1].Colour, Corners: ds.CornersSoft}.Globals()...)`.

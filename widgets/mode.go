@@ -136,6 +136,12 @@ func modeIcon() h.Node {
 		h.Path(at("d", "M8 1.5a6.5 6.5 0 0 1 0 13z"), at("fill", "currentColor")))
 }
 
+// modeRoot paints the page: the surface and text of the mode in effect, the
+// colour scheme for native parts, and the body font, all from tokens.
+var modeRoot = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("min-block-size: var(--fw-size-viewport); background: var(--fw-bg); color: var(--fw-fg); color-scheme: var(--fw-color-scheme); font-family: var(--fw-font-body)"))
+}}
+
 var modeGroup = ds.Lazy{Build: func() css.Sheet {
 	return kit.SizedSheet(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-xs); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)"))
 }}
@@ -205,4 +211,11 @@ func (m *ModeToggle) Node(ctx context.Context) h.Node {
 	button := kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: kit.Fn(switchTo), Description: o.Description, Motion: o.Motion, Attrs: attrs},
 		Label: label, Icon: "◐", IconOnly: o.IconOnly, Variant: kit.Secondary, OnClick: m.Next})
 	return o.Themed(h.Span(modeGroup.Sheet(), button), false)
+}
+
+// Root is the page for this switch: a div whose data-theme follows Mode, so
+// the tokens of the mode in effect colour everything inside it. Put the whole
+// page in it; outside it the switch changes its own label and nothing else.
+func (m *ModeToggle) Root(items ...h.Item) h.Node {
+	return h.Div(append([]h.Item{modeRoot.Sheet(), h.BindAttr("data-theme", m.Mode())}, items...)...)
 }

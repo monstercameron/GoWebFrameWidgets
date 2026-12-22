@@ -16,10 +16,10 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
 
-// rootStyle paints the whole page. The shell carries the colour mode, so it
-// also sets the colour scheme of native parts such as scrollbars and pickers.
+// rootStyle adds the line height and the mode transition to the page that
+// widgets.ModeToggle.Root paints.
 var rootStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("min-height: 100vh; background: var(--fw-bg); color: var(--fw-fg); color-scheme: var(--fw-color-scheme); font-family: var(--fw-font-body); line-height: var(--fw-leading-normal); transition: var(--fw-transition-fill)"))
+	return css.Style(css.Decls("line-height: var(--fw-leading-normal); transition: var(--fw-transition-fill)"))
 }}
 
 // theme is the design the site runs on: the stock one. An application tunes
@@ -57,7 +57,7 @@ func newMode(ctx context.Context) *widgets.ModeToggle {
 // (FRAMEWORK_ERRORS.md, FW-015).
 func shell(ctx context.Context, rc *router.Context, page string, mode *widgets.ModeToggle, body h.Node) h.Node {
 	i18n.SyncDocumentLang(ctx)
-	return h.Div(rootStyle.Sheet(), h.Attr("data-shell", ""), h.BindAttr("data-theme", mode.Mode()),
+	return mode.Root(rootStyle.Sheet(), h.Attr("data-shell", ""),
 		head.BindTitle(kit.Msg("bar.title."+page).Getter(ctx)),
 		TopBar(ctx, rc, page, mode),
 		body,

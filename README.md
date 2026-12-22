@@ -83,7 +83,15 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
+	"github.com/monstercameron/GoWebFrameWidgets/widgets"
 )
+
+// Page is the screen: the balance and a mode switch. Root paints the page in
+// the mode the visitor chose, so the switch changes the colours.
+func Page(ctx context.Context) h.Node {
+	mode := widgets.NewModeToggle(ctx, widgets.ModeToggleOpts{})
+	return mode.Root(h.Main(Balance(ctx)), h.Div(mode.Node(ctx)))
+}
 
 func NewApp() *app.App {
 	bundle := i18n.NewBundle("en")
@@ -93,7 +101,7 @@ func NewApp() *app.App {
 	})
 	mux := router.New()
 	mux.HandleIndex(func(ctx context.Context, _ *router.Context) h.Node {
-		return h.Main(Balance(ctx))
+		return Page(ctx)
 	})
 	return app.New(mux,
 		app.WithGlobalCSS(ds.Globals()...),
@@ -104,8 +112,10 @@ func NewApp() *app.App {
 }
 ```
 
-`ds.Globals()` installs the reset and theme tokens. When adding widgets or charts,
-merge their catalogues too. See [themes and languages](docs/components.md#themes-and-languages).
+`ds.Globals()` installs the reset and theme tokens. `Root` sets `data-theme` and
+paints the page, so keep the whole page inside it; a `ModeToggle` outside it changes
+nothing. When adding widgets or charts, merge their catalogues too. See
+[themes and languages](docs/components.md#themes-and-languages).
 
 </details>
 
