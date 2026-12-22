@@ -39,7 +39,7 @@ func TestSearchStartsFromTheURL(t *testing.T) {
 		{"unknown kind is all", "/widgets?kind=nope", "widget-table", false, "85 of 85 widgets shown"},
 		{"escaped query", "/widgets?q=data%20table", "widget-datatable", false, ""},
 		{"accents are ignored", "/widgets?q=T%C3%A1ble", "widget-datatable", false, ""},
-		{"controls by option name", "/controls?q=Href", "control-link", false, "of 33 controls shown"},
+		{"controls by option name", "/controls?q=Href", "control-link", false, "of 34 controls shown"},
 		{"controls hide the rest", "/controls?q=Href", "control-kbd", true, ""},
 		{"charts by kind", "/charts?kind=trend", "chart-pie", true, "6 of 18 charts shown"},
 		{"nothing matches", "/charts?q=zzzz", "chart-line", true, "0 of 18 charts shown"},
@@ -93,14 +93,14 @@ func TestFilteredPreviewMountsOnlyMatches(t *testing.T) {
 
 func TestSearchCountIsInEveryLanguage(t *testing.T) {
 	for _, tc := range []struct{ locale, want string }{
-		{"en", "2 of 33 controls shown"},
-		{"es", "Se muestran 2 de 33 controles"},
+		{"en", "2 of 34 controls shown"},
+		{"es", "Se muestran 2 de 34 controles"},
 		{"ar", "تظهر ودجتان"},
 	} {
 		t.Run(tc.locale, func(t *testing.T) {
 			html := testkit.New(t, testkit.WithApp(NewApp()), testkit.WithLocale(tc.locale)).RenderSSR("/controls?q=Href").HTML
 			if tc.locale == "ar" {
-				tc.want = "يظهر عنصرا تحكم من 33"
+				tc.want = "يظهر عنصرا تحكم من 34"
 			}
 			if !strings.Contains(html, tc.want) {
 				t.Errorf("the page does not say %q", tc.want)

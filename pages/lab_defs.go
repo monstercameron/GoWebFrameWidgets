@@ -23,7 +23,7 @@ func title(s string) string {
 func controlLabs() []*lab {
 	return []*lab{buttonLab(), segmentedLab(), checkboxLab(), switchLab(), radioLab(), selectLab(), textFieldLab(),
 		dateLab(), durationLab(), numberLab(), currencyLab(), moneyLab(), sliderLab(), colorLab(), fileLab(), progressLab(), meterLab(), disclosureLab(),
-		searchLab(), ratingLab(), rangeLab(), comboboxLab(), multiselectLab(), pinLab(), maskedInputLab(), signaturePadLab(), timeZoneSelectLab(), toggleLab(), checkGroupLab(), chipLab(), linkLab(), fieldsetLab(), kbdLab()}
+		searchLab(), ratingLab(), rangeLab(), comboboxLab(), multiselectLab(), pinLab(), maskedInputLab(), signaturePadLab(), timeZoneSelectLab(), toggleLab(), checkGroupLab(), chipLab(), linkLab(), fieldsetLab(), kbdLab(), imageLab()}
 }
 
 // ---- Checkbox ----------------------------------------------------------------

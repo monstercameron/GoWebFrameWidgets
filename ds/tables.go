@@ -18,6 +18,9 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-border-strong|#5B666C|#8A979D
 --fw-fg|#1D2327|#E2E7E1
 --fw-fg-soft|#38434A|#C4CDC8
+--fw-image-light-display|block|none
+--fw-image-dark-display|none|block
+--fw-filter-dim|none|brightness(0.82)
 --fw-muted|#59656B|#98A5A9
 --fw-cyan|#1D2327|#E2E7E1
 --fw-cyan-hi|#2148A0|#8FA9F0
@@ -253,6 +256,11 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-split|16rem
 --fw-size-calendar|17.5rem
 --fw-ratio-well|1.5
+--fw-ratio-square|1/1
+--fw-ratio-4-3|4/3
+--fw-ratio-3-2|3/2
+--fw-ratio-16-9|16/9
+--fw-ratio-16-10|16/10
 --fw-z-raised|10
 --fw-z-sticky|50
 --fw-z-overlay|60
@@ -292,6 +300,9 @@ const contrastTable = `--fw-bg|#000000
 --fw-border-strong|#FFFFFF
 --fw-fg|#FFFFFF
 --fw-fg-soft|#F2F2F2
+--fw-image-light-display|none
+--fw-image-dark-display|block
+--fw-filter-dim|none
 --fw-muted|#D9D9D9
 --fw-cyan|#FFFFFF
 --fw-cyan-hi|#FFE14D

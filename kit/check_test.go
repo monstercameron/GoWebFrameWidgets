@@ -40,6 +40,13 @@ func TestProblems(t *testing.T) {
 		{"checkbox nil and unseen error", CheckboxOpts{Label: label, Error: label}.problems(), []string{"Checked is nil", "without Invalid"}},
 		{"switch nil", SwitchOpts{Label: label}.problems(), []string{"On is nil"}},
 
+		{"image ok", ImageOpts{Src: "/a.jpg", Alt: label, Width: 800, Height: 600, Aspect: ImageAspect16x10, Position: ImagePositionTop}.problems(), nil},
+		{"image no alt or size", ImageOpts{Src: "/a.jpg"}.problems(), []string{"Alt is empty", "Width and Height"}},
+		{"image decorative with alt", ImageOpts{Src: "/a.jpg", Alt: label, Decorative: true, Width: 1, Height: 1}.problems(), []string{"Alt is ignored with Decorative"}},
+		{"image without src", ImageOpts{Alt: label, Width: 1, Height: 1}.problems(), []string{"Src is empty"}},
+		{"image bad aspect", ImageOpts{Src: "/a.jpg", Alt: label, Width: 1, Height: 1, Aspect: "7-3"}.problems(), []string{`Aspect "7-3"`}},
+		{"image narrow without dark", ImageOpts{Src: "/a.jpg", DarkNarrowSrc: "/p.jpg", Alt: label, Width: 1, Height: 1}.problems(), []string{"DarkNarrowSrc is ignored"}},
+		{"image sizes without widths", ImageOpts{Src: "/a.jpg", Sizes: "100vw", Alt: label, Width: 1, Height: 1}.problems(), []string{"Sizes is ignored"}},
 		{"radio ok", RadioGroupOpts{Legend: label, Value: rx.New("a"), Options: options}.problems(), nil},
 		{"radio stray value", RadioGroupOpts{Legend: label, Value: rx.New("z"), Options: options}.problems(), []string{`"z" matches no option`}},
 		{"segmented bad options", SegmentedOpts{Label: label, Value: text(), Options: []Option{{Value: "a"}, {Value: "a", Label: label}}}.problems(),

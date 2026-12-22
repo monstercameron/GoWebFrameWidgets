@@ -25,8 +25,8 @@ text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
 `FileField`, `Select`, `Combobox`, `MultiSelect`, `Checkbox`,
 `CheckboxGroup`, `RadioGroup`, `Switch`, `Segmented`, `ToggleGroup`, `Chip`,
 `Slider`, `RangeSlider`, `Rating`, `PinInput`, `Fieldset`, `Disclosure`,
-`Progress`, `Meter`, `Kbd`, `MaskedInput`, `DurationField`, `CurrencyField`,
-`Money`, `SignaturePad` and `TimeZoneSelect`.
+`Progress`, `Meter`, `Kbd`, `Image`, `MaskedInput`, `DurationField`,
+`CurrencyField`, `Money`, `SignaturePad` and `TimeZoneSelect`.
 
 ## API rules
 
@@ -166,6 +166,34 @@ transitions and list reordering. CSS hover, focus and other state cues remain
 independent. Reduced motion suppresses new effects and cancels active feedback.
 An already running Werks presence transition may finish after the preference
 changes ([Werks #119](https://github.com/monstercameron/GoWebFrameWerks/issues/119)).
+
+## Images
+
+`kit.Image` is lazy by default and reserves its box from `Width` and `Height`,
+so a page does not shift as pictures arrive. `Priority` loads the one picture
+above the fold eagerly with high fetch priority; use it once per page, and the
+development build warns when a page has more.
+
+```go
+kit.Image(ctx, kit.ImageOpts{
+	Src:     "/shots/dashboard.png",
+	DarkSrc: "/shots/dashboard-dark.png",
+	Widths:  []int{720, 1200},
+	Sizes:   "(min-width: 48rem) 50vw, 100vw",
+	Alt:     kit.Lit("Dashboard with this week's totals"),
+	Width:   1200,
+	Height:  750,
+	Aspect:  kit.ImageAspect16x10,
+	Fit:     kit.ImageFitCover,
+})
+```
+
+`DarkSrc` shows in dark and contrast modes. It follows the nearest
+`data-theme`, so a `Mode` on the picture works. Both pictures are lazy, and the
+hidden one is never downloaded. `NarrowSrc` swaps in a crop below the md
+breakpoint, and `DimInDark` darkens a picture in dark mode through
+`--fw-filter-dim`. `Decorative` replaces an empty `Alt` for a picture that
+carries no meaning. The frame around the pictures takes `Motion` and `Attrs`.
 
 ## Typed forms
 

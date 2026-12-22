@@ -24,6 +24,25 @@ var commonRef = []refRow{
 
 // controlRef documents each control's own options, keyed by lab id.
 var controlRef = map[string][]refRow{
+	"image": {
+		{"Src", "string", `""`, "The picture. With DarkSrc it is the light one. Lazy unless Priority is set.", ""},
+		{"DarkSrc", "string", `""`, "Shown instead of Src in dark and contrast modes, following the nearest data-theme. Both pictures are lazy, so the hidden one is never fetched.", ""},
+		{"NarrowSrc", "string", `""`, "Shown below the md breakpoint (phones) instead of Src, through a picture element.", ""},
+		{"DarkNarrowSrc", "string", `""`, "Shown below the md breakpoint in dark modes instead of DarkSrc. Ignored without DarkSrc.", ""},
+		{"Widths", "[]int", "nil", "Widths the files behind Src and DarkSrc exist at, as name-720w.ext. Builds srcset; each width is a candidate.", ""},
+		{"Sizes", "string", `""`, "The sizes attribute for Widths: the CSS list of slot widths the picture takes at each viewport. Ignored without Widths.", ""},
+		{"Alt", "kit.Text", "none", "What the picture shows. Both light and dark pictures carry it; the hidden one is not exposed to assistive technology.", ""},
+		{"Decorative", "bool", "false", "The picture carries no meaning, so its alt text is empty and it is skipped. Set this instead of an empty Alt.", ""},
+		{"Width", "int", "0", "Intrinsic width in pixels. Set it with Height, so the box is reserved before the picture loads.", ""},
+		{"Height", "int", "0", "Intrinsic height in pixels.", ""},
+		{"Aspect", "kit.ImageAspect", "zero (the picture's own)", "Crop box: ImageAspectSquare, ImageAspect4x3, ImageAspect3x2, ImageAspect16x9 or ImageAspect16x10, from the --fw-ratio-* tokens.", ""},
+		{"Fit", "kit.ImageFit", "ImageFitCover", "How the picture fills its Aspect box: ImageFitCover or ImageFitContain.", ""},
+		{"Position", "kit.ImagePosition", "ImagePositionCenter", "Which part stays when cropping: ImagePositionCenter or ImagePositionTop.", ""},
+		{"Priority", "bool", "false", "Fetch now with high priority (eager). Use it once per page, for the picture above the fold. With DarkSrc only the light picture gets the hint.", ""},
+		{"DimInDark", "bool", "false", "Darken the picture in dark mode through --fw-filter-dim. Contrast mode does not dim.", ""},
+		{"OnLoad", "func()", "nil", "Called when the shown picture loads.", ""},
+		{"OnError", "func()", "nil", "Called when the picture fails to load.", ""},
+	},
 	"signaturepad": signaturePadReferenceRows()["signaturepad"], "timezoneselect": timeZoneSelectReferenceRows()["timezoneselect"],
 	"currency": currencyReferenceRows()["currency"], "money": currencyReferenceRows()["money"],
 	"maskedinput": {

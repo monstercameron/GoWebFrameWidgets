@@ -654,3 +654,29 @@ func (o KbdOpts) problems() []string {
 	}
 	return p
 }
+
+func (o ImageOpts) problems() []string {
+	p := o.Common.Problems()
+	if o.Src == "" {
+		p = append(p, "Src is empty, so there is no picture to show")
+	}
+	if o.Decorative && !o.Alt.Zero() {
+		p = append(p, "Alt is ignored with Decorative")
+	}
+	if !o.Decorative && o.Alt.Zero() {
+		p = append(p, "Alt is empty; set Alt, or Decorative when the picture carries no meaning")
+	}
+	if o.Width <= 0 || o.Height <= 0 {
+		p = append(p, "Width and Height must both be the picture's pixel size, or its box is not reserved and the page shifts as it loads")
+	}
+	if o.DarkSrc == "" && o.DarkNarrowSrc != "" {
+		p = append(p, "DarkNarrowSrc is ignored without DarkSrc")
+	}
+	if len(o.Widths) == 0 && o.Sizes != "" {
+		p = append(p, "Sizes is ignored without Widths")
+	}
+	p = append(p, unknown("Aspect", o.Aspect, "", ImageAspectSquare, ImageAspect4x3, ImageAspect3x2, ImageAspect16x9, ImageAspect16x10)...)
+	p = append(p, unknown("Fit", o.Fit, "", ImageFitCover, ImageFitContain)...)
+	p = append(p, unknown("Position", o.Position, "", ImagePositionCenter, ImagePositionTop)...)
+	return p
+}
