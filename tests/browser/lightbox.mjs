@@ -259,6 +259,8 @@ try {
       await page.waitForFunction(() => document.documentElement.dir === "rtl")
       await page.locator("#cover-link").click()
       await loaded(page, "/full/tall-a.svg")
+      // The browser mirrors both characters, so the code must not swap them.
+      assert.deepEqual(await viewer(page).locator("button").allInnerTexts(), ["\u00d7", "\u2039", "\u203a"])
       const cdp = await context.newCDPSession(page)
       await page.keyboard.press("ArrowLeft")
       await counter(page).filter({ hasText: /\b2\b.*\b4\b/ }).waitFor()

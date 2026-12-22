@@ -127,10 +127,8 @@ func Pagination(ctx context.Context, o PaginationOpts) h.Node {
 	}
 	atStart := func(t *rx.Track) bool { return current(t) <= 1 }
 	atEnd := func(t *rx.Track) bool { return current(t) >= total(t) }
+	// The browser mirrors these characters in right-to-left text.
 	prev, next, first, last := "\u2039", "\u203a", "\u00ab", "\u00bb"
-	if rtl(ctx) {
-		prev, next, first, last = next, prev, last, first
-	}
 
 	list := []h.Item{pageList.Sheet()}
 	if o.FirstLast {

@@ -209,10 +209,8 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 				}
 			}})
 	}
+	// The browser mirrors these characters in right-to-left text.
 	prev, next := "\u2039", "\u203a"
-	if rtl(ctx) {
-		prev, next = next, prev
-	}
 	nav := func(key, icon string, move func()) h.Node {
 		return kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, IconOnly: true, Icon: icon, Label: kit.Msg(key), OnClick: func() { monthChanged(move) }})
 	}

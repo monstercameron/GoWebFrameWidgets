@@ -157,10 +157,8 @@ func Carousel(ctx context.Context, o CarouselOpts) h.Node {
 		locale(t)
 		return kit.Msg("wg.slideof", i18n.Str("n", strconv.Itoa(i+1)), i18n.Str("total", strconv.Itoa(n))).Resolve(ctx)
 	}
+	// The browser mirrors these characters in right-to-left text.
 	prev, next := "‹", "›"
-	if rtl(ctx) {
-		prev, next = next, prev
-	}
 	atStart := func(t *rx.Track) bool { return o.NoLoop && cur.Get(t) == 0 }
 	atEnd := func(t *rx.Track) bool { return o.NoLoop && cur.Get(t) >= n-1 }
 	arrow := func(key, icon string, by int, off rx.Getter[bool]) h.Node {

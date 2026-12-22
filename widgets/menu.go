@@ -227,10 +227,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 			child := submenuModel(ctx, e.Children, report)
 			ref := &h.ElRef{}
 			nestedRefs[i] = ref
-			arrow := "›"
-			if rtl(ctx) {
-				arrow = "‹"
-			}
+			arrow := "›" // the browser mirrors it in right-to-left text
 			shortcut := h.Fragment()
 			if e.Shortcut != "" {
 				shortcut = h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(e.Shortcut))

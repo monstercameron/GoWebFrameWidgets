@@ -106,12 +106,10 @@ func (l *Lightbox) bar(ctx context.Context) h.Node {
 // the ends unless Loop is set, and it is always a button, so a swipe is never
 // the only way to move.
 func (l *Lightbox) arrow(ctx context.Context, delta int) h.Node {
+	// The browser mirrors these characters in right-to-left text.
 	label, icon := kit.Msg("wg.gallery.next"), "\u203a"
 	if delta < 0 {
 		label, icon = kit.Msg("wg.gallery.previous"), "\u2039"
-	}
-	if rtl(ctx) {
-		icon = map[string]string{"\u203a": "\u2039", "\u2039": "\u203a"}[icon]
 	}
 	common := kit.Common{Attrs: []h.Item{h.OnPointerDown(stopPress)}, Disabled: func(t *rx.Track) bool {
 		i, ok := l.at(t)
