@@ -191,6 +191,10 @@ var (
 	// of pushing out of the control.
 	cText = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("min-width: 0")) }}
 
+	// cAffix keeps a prefix, suffix or action at its own width. The input beside
+	// it gives up the room, so "/blog/" or "Show" never breaks mid-word.
+	cAffix = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: none; white-space: nowrap")) }}
+
 	cField = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0; max-width: 100%; overflow-wrap: break-word"))
 	}}
@@ -204,7 +208,7 @@ var (
 		return css.Style(css.Decls("margin: 0; overflow-wrap: anywhere; white-space: pre-line; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-rose-hi)"))
 	}}
 	cInput = ds.Lazy{Build: func() css.Sheet {
-		return touchSheet(css.Decls("width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none"),
+		return touchSheet(css.Decls("width: 100%; min-width: 0; min-height: var(--c-icon); padding: var(--c-pad); font-family: var(--fw-font-body); font-size: var(--c-text); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); outline: none"),
 			motion(css.Transition("var(--fw-transition-focus)")),
 			pointerHover(css.Decls("border-color: var(--fw-fg)")),
 			css.Focus(css.Decls("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")),
@@ -299,7 +303,7 @@ func stageModes() []css.Rule {
 }
 
 var cReveal = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("flex: 0 1 auto; overflow-wrap: anywhere; min-height: var(--fw-control-icon-sm); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
+	return css.Style(css.Decls("flex: none; white-space: nowrap; min-height: var(--fw-control-icon-sm); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-xs); color: var(--fw-fg-soft); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
 		pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, pressFeedback(),
 		css.AttrSel(`[aria-pressed="true"]`, css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), css.Disabled(css.Decls(ctlDisabled)))
 }}

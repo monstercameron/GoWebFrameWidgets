@@ -168,7 +168,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
 	if !o.Prefix.Zero() {
-		wrap = append(wrap, h.Span(cText.Sheet(), o.Prefix.Node(ctx)))
+		wrap = append(wrap, h.Span(cAffix.Sheet(), o.Prefix.Node(ctx)))
 	}
 	if clearable {
 		field = h.Div(cWrapRel.Sheet(), cSearchGrow.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == "" }, "fade"), field, clearButton(ctx, id, o.Common, o.ReadOnly, func(t *rx.Track) bool { return o.Value.Get(t) != "" }, func() {
@@ -179,7 +179,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	}
 	wrap = append(wrap, field)
 	if !o.Suffix.Zero() {
-		wrap = append(wrap, h.Span(cText.Sheet(), o.Suffix.Node(ctx)))
+		wrap = append(wrap, h.Span(cAffix.Sheet(), o.Suffix.Node(ctx)))
 	}
 	if len(o.Suggestions) > 0 {
 		var opts []h.Item
