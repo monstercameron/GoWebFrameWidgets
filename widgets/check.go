@@ -245,6 +245,30 @@ func (o TreeOpts) problems() []string {
 	return append(p, duplicated("TreeItem", ids)...)
 }
 
+func (o MatrixTableOpts) problems() []string {
+	p := append(named(o.Label, o.AriaLabel), unknownValue("Align", o.Align, AlignStart, AlignCenter, AlignEnd)...)
+	if n := len(o.Periods); n > matrixPeriodLimit {
+		p = append(p, "Periods has "+strconv.Itoa(n)+" entries and only the first "+strconv.Itoa(matrixPeriodLimit)+" are drawn; put a sum in Summary")
+	}
+	var ids []string
+	for _, c := range o.columns() {
+		ids = append(ids, c.ID)
+	}
+	p = append(p, duplicated("period, and Summary,", ids)...)
+	if o.Unsorted && o.SortBy != nil {
+		p = append(p, "SortBy has no effect with Unsorted; leave one of them out")
+	}
+	if o.Unsorted && o.SortByValue {
+		p = append(p, "SortByValue has no effect with Unsorted; leave one of them out")
+	}
+	if o.SortByValue && !o.Unsorted && o.Rows != nil && slices.ContainsFunc(o.Rows.Peek(), func(r MatrixRow) bool {
+		return !r.Group && !r.Total && len(r.Cells) == 0 && len(r.Values) > 0
+	}) {
+		p = append(p, "SortByValue compares MatrixCell.Sort, and a row has only Values; give it Cells")
+	}
+	return p
+}
+
 func (o TableOpts[T]) problems() []string {
 	p := unknownValue("Selection", o.Selection, SelectNone, SelectSingle, SelectMultiple)
 	p = append(p, unknownValue("StickyHeight", o.StickyHeight, StickyHeightDefault, StickyHeightCompact, StickyHeightTall)...)
