@@ -155,8 +155,8 @@ func TestImageGalleryCommonAriaLabelOverridesLabel(t *testing.T) {
 	dom := mountImageGallery(t, func(ctx context.Context) h.Node {
 		return ImageGallery(ctx, ImageGalleryOpts{Common: kit.Common{AriaLabel: kit.Lit("Survey photographs")}, Label: kit.Lit("Field notes")})
 	})
-	if dom.ByRole("region", "Survey photographs") == nil {
-		t.Fatal("Common.AriaLabel did not name the gallery region")
+	if dom.ByRole("group", "Survey photographs") == nil {
+		t.Fatal("Common.AriaLabel did not name the gallery group")
 	}
 }
 
@@ -181,8 +181,8 @@ func TestImageGallerySSRHydration(t *testing.T) {
 		t.Fatalf("SSR gallery missing its name or image alt text: %s", ssr.HTML)
 	}
 	dom := testkit.RoundTripHydrate(t, application, "/")
-	if dom.ByRole("region", "Field notes") == nil {
-		t.Fatal("hydrated gallery region was not found")
+	if dom.ByRole("group", "Field notes") == nil {
+		t.Fatal("hydrated gallery group was not found")
 	}
 	if dom.ByRole("dialog", "Image viewer") == nil {
 		t.Fatal("hydrated lightbox dialog was not found")
@@ -190,6 +190,38 @@ func TestImageGallerySSRHydration(t *testing.T) {
 	for _, id := range []string{"field-gallery-thumb-0", "field-gallery-thumb-1"} {
 		if got := dom.QueryAll("#" + id); len(got) != 1 {
 			t.Errorf("hydrated thumbnail %s count = %d, want 1", id, len(got))
+		}
+	}
+}
+
+// The default Fit is the empty string, which must still crop: a thumbnail whose
+// object-fit is not set is stretched to its box.
+func TestImageGalleryFitReachesTheThumbnail(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		fit  GalleryFit
+		want string
+	}{
+		{"default", "", "cover"},
+		{"cover", GalleryFitCover, "cover"},
+		{"contain", GalleryFitContain, "contain"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dom := mountImageGallery(t, func(ctx context.Context) h.Node {
+				return ImageGallery(ctx, ImageGalleryOpts{Fit: tc.fit, Images: []GalleryImage{{Src: "/a.jpg", Alt: kit.Lit("Survey")}}})
+			})
+			if got, _ := dom.QueryAll("img")[0].Attr("data-fit"); got != tc.want {
+				t.Errorf("data-fit: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+	var sheet strings.Builder
+	for _, entry := range imageGalleryMedia.Sheet().StyleEntries() {
+		sheet.WriteString(strings.ReplaceAll(entry.CSS, " ", ""))
+	}
+	for _, want := range []string{"object-fit:cover", `[data-fit="contain"]`, "object-fit:contain"} {
+		if !strings.Contains(sheet.String(), want) {
+			t.Errorf("thumbnail rules: got %s, want %s", sheet.String(), want)
 		}
 	}
 }

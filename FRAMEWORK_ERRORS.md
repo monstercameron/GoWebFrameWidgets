@@ -535,3 +535,12 @@ namespace of the element around them. `widgets/nodeeditor_lines.go` makes the wh
 `h.Svg` again with `h.Key` when a connection comes or goes, and binds the attributes
 of its paths for every other change. Use a list when its rows are SVG elements
 inside an SVG.
+## FW-061 No preview URL from bytes
+
+`h.NewPreviewURL` takes a source that already holds a browser Blob: a file from
+an event or a file input. `device.NewMemoryFile` has none, so a picture an
+application reads or decrypts in Go cannot become an `h.PreviewURL` without
+`syscall/js`. The widgets only take the finished URL. The fixture
+`tests/browser/images/main.go` stands in for such an application: it wraps Blobs
+of its own in an `h.PreviewSource`. Remove that when a memory file can be
+previewed.

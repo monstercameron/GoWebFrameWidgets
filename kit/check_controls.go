@@ -679,8 +679,14 @@ func (o KbdOpts) problems() []string {
 
 func (o ImageOpts) problems() []string {
 	p := o.Common.Problems()
-	if o.Src == "" {
+	if o.Src == "" && o.Preview == nil {
 		p = append(p, "Src is empty, so there is no picture to show")
+	}
+	if o.Preview != nil && (o.Src != "" || o.DarkSrc != "" || o.NarrowSrc != "" || o.DarkNarrowSrc != "" || len(o.Widths) > 0) {
+		p = append(p, "Src, DarkSrc, NarrowSrc, DarkNarrowSrc and Widths are ignored with Preview")
+	}
+	if o.Preview != nil && o.Priority {
+		p = append(p, "Priority has no effect with Preview: the picture is already on the device")
 	}
 	if o.Decorative && !o.Alt.Zero() {
 		p = append(p, "Alt is ignored with Decorative")

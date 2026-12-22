@@ -13,6 +13,10 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `NodeEditorOpts.Compact` shows the nodes in one column in the order of the connections, with ports and moves on the selected node only. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `EditorNode.Detail` is a quiet second line under a node's label. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `NodeEditorRef.Redo`, and the reactive `CanUndo` and `CanRedo` for a toolbar of your own. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `ExpressionEditorOpts.Token` gives the text a chosen variable inserts, such as its bare name; nil keeps `${id}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
+- `ExpressionEditorOpts.MaxSuggestions` caps the variables shown, keeping the best matches, and a note says how many more there are, in English, Spanish and Arabic. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
+- `ExpressionEditorOpts.SuggestEmpty` set to false opens the variables only while a word is typed or with Ctrl+Space; nil shows them from the start, as before. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
+- `ExpressionEditorOpts.IdentifiersFn` takes the variables as a getter, so they can change while the editor is open. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - widgets.CalendarOpts.DayMetaFn is DayMeta for data that changes or arrives after the month is drawn: the count and the accessible name of a day follow what it tracks, in place, so the focus stays on the day or the month button. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))
 - WeekStart on CalendarOpts, DateRangePickerOpts and PeriodPickerOpts starts the week on any day, such as time.Saturday. Nil keeps today's behaviour, which follows Monday where there is one. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - ChangeReview: a list of proposed changes, each with its values before and after in words, a checkbox per change, and one button that counts and makes all that are left. A change with a `Problem` is shown and cannot be chosen. ([#225](https://github.com/monstercameron/GoWebFrameWidgets/issues/225))
@@ -28,9 +32,12 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `MatrixTableOpts.Summary` adds one more column after the periods, for a sum. It sorts and takes the keyboard as a period does, and is the last step on phones. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `MatrixTableOpts.SortByValue` sorts by `MatrixCell.Sort`, an `int64` such as an amount in cents, instead of the texts, and `Unsorted` draws plain headings and keeps the rows in their order. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `NavRailOpts.GroupsFn` takes the groups as a getter, for destinations that depend on data. Groups and items are kept by ID (`NavGroup.ID` is new), so the focus and the rail's scroll position survive adding, renaming, reordering and removing other items, and a changed label, address, icon or badge shows at once. When the focused item goes away, the focus goes to the next one, or the one before. A group without items is not drawn. ([#226](https://github.com/monstercameron/GoWebFrameWidgets/issues/226))
+- `kit.ImageOpts.Preview` shows a picture from the person's own device (`h.PreviewURL`) in the usual frame, crop box and fit, and keeps its place while there is no URL yet. The application's handler needs `app.WithImagePreviews()`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `LightboxImage.Load` and `GalleryImage.Load` fetch a picture from the device when the viewer shows or preloads it, instead of `Src`. The viewer cancels the call and revokes the URL when the picture is no longer needed, and an error shows the usual failure text. `ThumbPreview` on both is the small copy, and a lightbox `Trigger` for such a picture is a button. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Changed
 
+- `ExpressionEditor` offers its variables as one listbox in place of a row of buttons, so tests and styles that look for buttons need a change. The field keeps the focus: while a word is typed the arrow keys highlight a match and Enter inserts it, with nothing highlighted Enter is a new line, and Ctrl+Space highlights the first match instead of focusing it. The list is one tab stop, and a variable's description is visible text rather than a tooltip. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - The message `wg.calendar.events` moved from widgets.Catalog to widgets.Plurals. An application that translates it itself gives its plural forms in `i18n.Catalog.Plurals`; one that has not merged widgets.Plurals reads the built-in English, Spanish and Arabic forms. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - `RadioGroup` and `CheckboxGroup` with `RadioStack`, the default, draw an option's `Description` below its label and read it with the option; only `RadioCards` did. Options that already carry a description, also in a `Form`'s radio field, now show it: remove it to keep the old look. `RadioInline` has no room for descriptions, and a development build says so. ([#227](https://github.com/monstercameron/GoWebFrameWidgets/issues/227))
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
@@ -42,6 +49,13 @@ breaking change is a minor bump and is listed under **Breaking**.
 - The nodes of a `NodeEditor` no longer overlap in a narrow window or beyond the fourth column: a column is at least `--fw-size-editor-node` wide and the graph scrolls inside its box. The lists of nodes and connections no longer keep the browser's indent. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `NodeEditor` can connect from a node that has an input and an output with the same ID. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
+- `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
+- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+
+### Fixed
+
+- `ExpressionEditor` replaces the whole word at the caret with the chosen variable, also a word without a `$`: `inc` became `inc${income}`. ([#220](https://github.com/monstercameron/GoWebFrameWidgets/issues/220))
 - Calendar names a day with one event "1 event" instead of "1 events", and uses the plural forms of Spanish and Arabic. ([#215](https://github.com/monstercameron/GoWebFrameWidgets/issues/215))
 - A computed label (`kit.Fn`) in CalendarDayMeta keeps the accessible name of its day up to date instead of being read once. ([#214](https://github.com/monstercameron/GoWebFrameWidgets/issues/214))
 - Accordion with `KeepOne` and `Multiple`: a write to `Expanded` that replaces the open section closes the old one. It stayed open. ([#216](https://github.com/monstercameron/GoWebFrameWidgets/issues/216))
@@ -53,6 +67,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `MatrixTable` row labels scroll under the heading instead of over it, the period headings scroll under the corner, cells no longer show through the heading of the current period, and `MatrixCell.Detail` meets AA contrast on that period's tint. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
 - `RadioGroup` and `CheckboxGroup`: an option with a description is named after its label only, so a screen reader reads the description once, and tests find the option by its label. A live option without a description no longer points at an empty one. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
 - The mark of an option in `RadioGroup` and `CheckboxGroup` keeps its size beside a text that wraps; it was squeezed to a narrow oval. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
+- `ImageGallery` crops its thumbnails with the default `Fit` instead of stretching them. ([#232](https://github.com/monstercameron/GoWebFrameWidgets/issues/232))
 
 ## [0.17.0] - 2026-12-22
 
