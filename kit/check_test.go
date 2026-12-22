@@ -116,7 +116,9 @@ func TestProblems(t *testing.T) {
 		{"link ok", LinkOpts{Label: label, Href: "/docs"}.problems(), nil},
 		{"link external ok", LinkOpts{Label: label, Href: "https://example.com", External: true}.problems(), nil},
 		{"link no href", LinkOpts{Label: label}.problems(), []string{"Href is empty"}},
-		{"link url not external", LinkOpts{Label: label, Href: "https://example.com"}.problems(), []string{"External is off"}},
+		{"link url not external", LinkOpts{Label: label, Href: "https://example.com"}.problems(), []string{"no hint; set External for a new tab, or Target: kit.LinkSelf"}},
+		{"link url kept in tab", LinkOpts{Label: label, Href: "https://example.com", Target: LinkSelf}.problems(), nil},
+		{"button badge icon only", ButtonOpts{Label: label, Icon: "x", IconOnly: true, Badge: Lit("3")}.problems(), []string{"remove Badge or IconOnly"}},
 		{"link path external", LinkOpts{Label: label, Href: "/docs", External: true}.problems(), []string{"External is set"}},
 
 		{"fieldset ok", FieldsetOpts{Legend: label, Body: func(context.Context) h.Node { return h.T("x") }}.problems(), nil},

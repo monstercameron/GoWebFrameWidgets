@@ -28,10 +28,10 @@ func (o ButtonOpts) problems() []string {
 			p = append(p, "IconOnly is set but Icon is empty and there is no Leading, so the button is blank")
 		}
 		if !o.Badge.Zero() {
-			p = append(p, "Badge is not drawn on an IconOnly button")
+			p = append(p, "Badge is not drawn on an IconOnly button; remove Badge or IconOnly")
 		}
 		if !o.ConfirmLabel.Zero() {
-			p = append(p, "ConfirmLabel cannot show on an IconOnly button, so the first click seems to do nothing")
+			p = append(p, "ConfirmLabel cannot show on an IconOnly button, so the first click seems to do nothing; remove ConfirmLabel or IconOnly")
 		}
 	}
 	if o.Href != "" {
@@ -94,7 +94,7 @@ func (o RadioGroupOpts) problems() []string {
 		p = append(p, "CardColumns is negative")
 	}
 	if o.OptionsFn != nil && len(o.Options) > 0 {
-		p = append(p, "OptionsFn replaces Options; set only one")
+		p = append(p, "OptionsFn replaces Options; remove Options or OptionsFn")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -105,7 +105,7 @@ func (o SegmentedOpts) problems() []string {
 		p = append(p, optionProblems(o.Options)...)
 		p = append(p, strayValue(o.Value, o.Options)...)
 	} else if len(o.Options) > 0 {
-		p = append(p, "OptionsFn replaces Options, so set only one of them")
+		p = append(p, "OptionsFn replaces Options; remove Options or OptionsFn")
 	}
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by Segmented; put the text beside it")
@@ -120,7 +120,7 @@ func (o SelectOpts) problems() []string {
 		p = append(p, strayValue(o.Value, o.Options)...)
 	}
 	if o.OptionsFn != nil && (len(o.Options) > 0 || o.Searchable) {
-		p = append(p, "OptionsFn replaces Options and does not work with Searchable, so set only one of them")
+		p = append(p, "OptionsFn replaces Options and does not work with Searchable; remove OptionsFn, or remove Options and Searchable")
 	}
 	if o.OptionsFn == nil && !o.Clearable && !o.Searchable && o.Placeholder.Zero() && o.Value != nil && o.Value.Peek() == "" && len(o.Options) > 0 && !hasValue(o.Options, "") {
 		p = append(p, "Value is empty and there is no Placeholder, so the browser shows the first option while Value stays empty")
@@ -138,10 +138,10 @@ func (o TextFieldOpts) problems() []string {
 		p = append(p, "Rows is negative, so the default height is used")
 	}
 	if o.MaxLength > 0 && o.MinLength > o.MaxLength {
-		p = append(p, "MinLength is greater than MaxLength, so no text is valid")
+		p = append(p, "MinLength is greater than MaxLength, so no text is valid; raise MaxLength or lower MinLength")
 	}
 	if o.Revealable && (o.Kind != KindPassword || o.Multiline) {
-		p = append(p, "Revealable works only on a single-line KindPassword field")
+		p = append(p, "Revealable works only on a single-line KindPassword field; set Kind to KindPassword and clear Multiline, or remove Revealable")
 	}
 	if o.Clearable && o.Multiline {
 		p = append(p, "Clearable is ignored on a Multiline field")
@@ -188,7 +188,7 @@ func (o DateFieldOpts) problems() []string {
 	// A time range may run past midnight. Local datetime bounds can
 	// have different precision even when they name the same instant.
 	if kind != DateClock && o.Min != "" && o.Max != "" && !dateInRange(kind, o.Min, "", o.Max) && dateFits(kind, o.Min) && dateFits(kind, o.Max) {
-		p = append(p, "Min is after Max, so no value is valid")
+		p = append(p, "Min is after Max, so no value is valid; set Min earlier or Max later")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -251,7 +251,7 @@ func (o NumberFieldOpts) problems() []string {
 	case o.Min != nil && !finiteNumber(*o.Min), o.Max != nil && !finiteNumber(*o.Max):
 		p = append(p, "Min and Max must be finite")
 	case o.Min != nil && o.Max != nil && *o.Min > *o.Max:
-		p = append(p, "Min is greater than Max, so no value is valid")
+		p = append(p, "Min is greater than Max, so no value is valid; lower Min or raise Max")
 	case o.RawValue == nil && o.Value != nil:
 		p = append(p, outside("Value", o.Value.Peek(), o.Min, o.Max)...)
 	}
@@ -436,7 +436,7 @@ func (o RangeSliderOpts) problems() []string {
 		p = append(p, outside("High", o.High.Peek(), &low, &high)...)
 	}
 	if o.Low != nil && o.High != nil && o.Low.Peek() > o.High.Peek() {
-		p = append(p, "Low is greater than High, so the thumbs start crossed")
+		p = append(p, "Low is greater than High, so the thumbs start crossed; lower Low or raise High")
 	}
 	if o.Step < 0 {
 		p = append(p, "Step is negative, so 1 is used")
@@ -584,13 +584,13 @@ func (o CheckboxGroupOpts) problems() []string {
 		p = append(p, "Min and Max cannot be negative")
 	}
 	if o.Max > 0 && o.Min > o.Max {
-		p = append(p, "Min is greater than Max")
+		p = append(p, "Min is greater than Max; lower Min or raise Max")
 	}
 	if o.Max > 0 && o.Values != nil && len(o.Values.Peek()) > o.Max {
-		p = append(p, "Values has more than Max selections")
+		p = append(p, "Values has more than Max selections; remove some values or raise Max")
 	}
 	if o.OptionsFn != nil && len(o.Options) > 0 {
-		p = append(p, "OptionsFn replaces Options; set only one")
+		p = append(p, "OptionsFn replaces Options; remove Options or OptionsFn")
 	}
 	return append(p, errorUnseen(o.Error, o.Invalid)...)
 }
@@ -622,7 +622,7 @@ func (o LinkOpts) problems() []string {
 	case o.Href == "":
 		p = append(p, "Href is empty, so this is plain text and not a link")
 	case !o.External && o.Target == "" && o.Download == "" && strings.Contains(o.Href, "://"):
-		p = append(p, "Href is a full URL but External is off, so it opens in this tab with no hint")
+		p = append(p, "Href is a full URL but External is off, so it opens in this tab with no hint; set External for a new tab, or Target: kit.LinkSelf to keep it in this tab")
 	case o.External && (o.Target == "" || o.Target == LinkBlank) && o.Download == "" && !strings.Contains(o.Href, "://"):
 		p = append(p, "External is set but Href is a path in this app, which opens in a new tab and loses its state")
 	}

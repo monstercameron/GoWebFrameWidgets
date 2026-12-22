@@ -15,7 +15,7 @@ import (
 type LinkOpts struct {
 	Common
 	Label    Text
-	Href     string // a path in this app, or a full URL
+	Href     string // a path in this app, or a full URL (set External, or Target: LinkSelf to keep it in this tab)
 	External bool   // opens in a new tab, with a spoken and a drawn hint
 	Inherit  bool   // takes the type size of the text around it
 	NoMark   bool   // External without the drawn arrow; the spoken hint stays
@@ -48,8 +48,10 @@ const (
 
 // Link renders text that navigates. A path in this app goes through the
 // router, so it changes the page without a reload and marks the current page
-// with aria-current; a full URL is an ordinary link. While disabled it has no
-// destination and says so with aria-disabled.
+// with aria-current; a full URL is an ordinary link. A full URL without
+// External opens in this tab and draws a warning in dev builds: set External
+// for a new tab, or Target: LinkSelf to keep it in this tab on purpose. While
+// disabled it has no destination and says so with aria-disabled.
 func Link(ctx context.Context, o LinkOpts) h.Node {
 	if ds.Dev {
 		warn("Link", o.Common, o.Label, o.problems())
