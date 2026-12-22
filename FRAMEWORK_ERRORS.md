@@ -329,3 +329,15 @@ title, which a skip link must not do. The public API has no call that focuses an
 element by ID alone. `widgets.SkipLink` calls `document.getElementById(id).focus()`
 through `syscall/js` in `widgets/skiplink_wasm.go`. Use the framework's focus call
 once there is one without the announcement.
+
+## FW-0XX Scroll position of in-page sections
+
+`web/observers` has an intersection observer, a resize observer and a media
+query, but no scroll observer, and `ElRef` cannot be bound to a section that the
+NavBar does not render. A NavBar with `ScrollSpy` needs each section's top edge
+in viewport pixels, so `widgets/scrollspy_wasm.go` reads them with
+`getElementById` and `getBoundingClientRect` through `syscall/js`, and listens
+for `scroll` and `resize` with one passive window listener that runs once per
+animation frame. The listener is removed when the NavBar's context ends, and it
+is not attached while no fragment link is on the current path. Use a framework
+scroll observer and a section lookup by ID once they exist.

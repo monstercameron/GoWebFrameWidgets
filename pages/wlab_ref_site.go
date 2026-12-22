@@ -18,6 +18,7 @@ var siteRef = map[string][]refRow{
 		{"Sticky", "bool", "false", "Stays at the top while the page scrolls.", ""},
 		{"NarrowMode", "widgets.NarrowMode", "NarrowScroll", "NarrowScroll, NarrowWrap or NarrowDisclosure below the split width.", ""},
 		{"CurrentMark", "widgets.NavMark", "NavMarkBar", "How the current link is marked: NavMarkBar, the inset bar that --fw-shadow-current restyles; NavMarkUnderline, under the label; NavMarkNone, bold and in the full text colour, with no drawn mark.", "currentMark"},
+		{"ScrollSpy", "bool", "false", "Marks the section of this page being read: a link whose #fragment names it gets aria-current=\"location\", drawn as the current page is. The section is the last whose top has passed a third of the viewport, or the last one at the end of the page. A NavLink.Current overrides it.", "scrollSpy"},
 		{"MenuLabel", "kit.Text", `"Menu"`, "Accessible name of the narrow disclosure button.", ""},
 		{"MenuOpen", "*rx.Signal[bool]", "nil", "Controlled disclosure state; Escape closes it and restores menu-button focus.", ""},
 		{"LinkGap", "*widgets.Gap", "nil (compact default)", "Spacing between links, from the design tokens.", ""},

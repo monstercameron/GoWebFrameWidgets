@@ -41,6 +41,7 @@ func navBarLab() *lab {
 		toggle("externalNoMark", "Links.NoMark", false),
 		choose("linkShow", "Links.Show", "always", "always", "narrow", "wide"),
 		toggle("linkAttrs", "Links.Attrs", false),
+		toggle("scrollSpy", "ScrollSpy", false),
 	}
 	return widgetLab("navigation", "navbar", "NavBar", events(params),
 		func(ctx context.Context, l *lab) h.Node {
@@ -70,7 +71,7 @@ func navBarLab() *lab {
 				v := gapFromLab(l.s("linkGap"))
 				linkGap = &v
 			}
-			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, CurrentMark: map[string]widgets.NavMark{"underline": widgets.NavMarkUnderline, "none": widgets.NavMarkNone}[l.s("currentMark")], LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
+			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, CurrentMark: map[string]widgets.NavMark{"underline": widgets.NavMarkUnderline, "none": widgets.NavMarkNone}[l.s("currentMark")], ScrollSpy: l.b("scrollSpy"), LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
 			if v := l.s("brandLabel"); v != "" {
 				o.BrandLabel = kit.Lit(v)
 			}
@@ -100,6 +101,7 @@ func navBarLab() *lab {
 			}
 			g.yes("noMark", "NoMark")
 			g.yes("sticky", "Sticky")
+			g.yes("scrollSpy", "ScrollSpy")
 			g.from("narrowMode", "NarrowMode", map[string]string{"wrap": "widgets.NarrowWrap", "disclosure": "widgets.NarrowDisclosure"})
 			if g.val("linkGap") != "default" {
 				if gap := map[string]string{"none": "widgets.GapNone", "xs": "widgets.GapXS", "sm": "widgets.GapSM", "lg": "widgets.GapLG", "xl": "widgets.GapXL", "links": "widgets.GapLinks"}[g.val("linkGap")]; gap != "" {

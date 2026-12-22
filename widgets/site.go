@@ -93,10 +93,16 @@ type NavBarOpts struct {
 	// CurrentMark is how the current link is marked. The bar is drawn with
 	// --fw-shadow-current, which stays the supported way to restyle it.
 	CurrentMark NavMark
-	MenuLabel   kit.Text
-	MenuOpen    *rx.Signal[bool]
-	LinkGap     *Gap
-	Fit         Fit
+	// ScrollSpy marks the section of this page being read: the link whose
+	// #fragment names it gets aria-current="location", drawn as the current page
+	// is. The sections are the fragments of the links on the current path, and
+	// the section read is the last whose top has passed a third of the viewport
+	// (the last one at the end of the page). An explicit NavLink.Current wins.
+	ScrollSpy bool
+	MenuLabel kit.Text
+	MenuOpen  *rx.Signal[bool]
+	LinkGap   *Gap
+	Fit       Fit
 }
 
 var (
@@ -135,9 +141,7 @@ var (
 			css.Media(below("--fw-bp-narrow"), css.Decls("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
-			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"),
-				css.AttrSel(`[data-mark="underline"]`, css.Decls("box-shadow: none; text-decoration: underline; text-decoration-color: var(--fw-bar-accent); text-decoration-thickness: var(--fw-border-width-strong); text-underline-offset: var(--fw-size-underline-offset)")),
-				css.AttrSel(`[data-mark="none"]`, css.Decls("box-shadow: none; font-weight: var(--fw-weight-bold)"))),
+			currentLink("page"), currentLink("location"),
 			css.Media(atLeast("--fw-bp-split"), css.AttrSel(`[data-show="narrow"]`, css.Decls("display: none"))),
 			css.Media(belowSplit, css.AttrSel(`[data-show="wide"]`, css.Decls("display: none"))),
 			ds.FocusRing, ds.Touch())
@@ -153,6 +157,14 @@ var (
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); padding-inline-start: var(--fw-space-actions)"))
 	}}
 )
+
+// currentLink draws the current link of a NavBar. A page and a section of the
+// page (aria-current="location") look the same.
+func currentLink(state string) css.Rule {
+	return css.AttrSel(`[aria-current="`+state+`"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"),
+		css.AttrSel(`[data-mark="underline"]`, css.Decls("box-shadow: none; text-decoration: underline; text-decoration-color: var(--fw-bar-accent); text-decoration-thickness: var(--fw-border-width-strong); text-underline-offset: var(--fw-size-underline-offset)")),
+		css.AttrSel(`[data-mark="none"]`, css.Decls("box-shadow: none; font-weight: var(--fw-weight-bold)")))
+}
 
 // dial is the gauge the library's own bar uses as its mark.
 func dial() h.Node {
@@ -208,6 +220,14 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	if name.Zero() {
 		name = kit.Msg("wg.nav.primary")
 	}
+	rc := router.From(ctx)
+	var section *rx.Signal[string]
+	if o.ScrollSpy {
+		section = rx.New("")
+		if rc != nil {
+			watchScrollSpy(ctx, rc, o.Links, section)
+		}
+	}
 	links := []h.Item{navBarLinks.Sheet(), feedback.Enter(o.Common, menuOpen.Get, "fade"), h.ID(id + "-links"), name.Attr(ctx, "aria-label"), h.Attr("data-narrow-mode", string(mode)), h.Attr("data-link-gap", siteGapValue(o.LinkGap)), h.BindAttr("data-menu-open", flag(menuOpen.Get))}
 	for _, l := range o.Links {
 		style := navBarLink.Sheet()
@@ -247,17 +267,29 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 		if l.External {
 			a = append(a, h.Target("_blank"), h.Rel("noopener noreferrer"))
 		}
+		// Reading the path re-runs these bindings after the router's own mark
+		// when the page changes, so they have the last word.
 		if l.Current != nil {
 			cur := l.Current
-			rc := router.From(ctx)
 			a = append(a, h.BindAttr("aria-current", func(t *rx.Track) string {
-				// Reading the path re-runs this after the router's own mark when
-				// the page changes, so Current has the last word.
 				if rc != nil {
 					rc.Path(t)
 				}
 				if cur(t) {
 					return "page"
+				}
+				return ""
+			}))
+		} else if linkPath, frag, ok := fragmentLink(l.Href); ok {
+			// The router marks a link by its path alone, which would mark every
+			// section link on the page. A section is current only as the spy says.
+			a = append(a, h.BindAttr("aria-current", func(t *rx.Track) string {
+				current := ""
+				if rc != nil {
+					current = rc.Path(t)
+				}
+				if section != nil && onLinkPath(linkPath, current) && section.Get(t) == frag {
+					return "location"
 				}
 				return ""
 			}))

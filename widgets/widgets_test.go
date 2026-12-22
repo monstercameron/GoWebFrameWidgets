@@ -317,18 +317,19 @@ func TestProblems(t *testing.T) {
 		got  []string
 		want string
 	}{
-		"surface without title":      {SurfaceOpts{TriggerLabel: ok}.problems(), "Title is empty"},
-		"surface never opens":        {SurfaceOpts{Title: ok}.problems(), "nothing can open it"},
-		"menu without commands":      {entryProblems([]MenuEntry{{Separator: true}}), "no commands"},
-		"tabs with repeated IDs":     {TabsOpts{Tabs: []Tab{{ID: "a", Label: ok}, {ID: "a", Label: ok}}}.problems(), "its own ID"},
-		"pagination unconnected":     {PaginationOpts{Pages: 3}.problems(), "Page is nil"},
-		"table without key":          {TableOpts[string]{Columns: []Column[string]{{ID: "a", Title: ok}}}.problems(), "Key is nil"},
-		"calendar bad date":          {CalendarOpts{Label: ok, Min: "19-12-2026"}.problems(), "not a date"},
-		"navbar label without brand": {NavBarOpts{Brand: ok, BrandLabel: kit.Lit("Home")}.problems(), "does not contain the visible Brand"},
-		"navbar brand from common":   {NavBarOpts{Common: kit.Common{AriaLabel: ok}}.problems(), "has no Brand"},
-		"navbar link show value":     {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/", Show: "both"}}}.problems(), "Show \"both\""},
-		"navbar current mark":        {NavBarOpts{Brand: ok, CurrentMark: "dots"}.problems(), "CurrentMark \"dots\""},
-		"navbar repeated link ID":    {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/"}, {ID: "a", Label: ok, Href: "/"}}}.problems(), "its own ID"},
+		"surface without title":         {SurfaceOpts{TriggerLabel: ok}.problems(), "Title is empty"},
+		"surface never opens":           {SurfaceOpts{Title: ok}.problems(), "nothing can open it"},
+		"menu without commands":         {entryProblems([]MenuEntry{{Separator: true}}), "no commands"},
+		"tabs with repeated IDs":        {TabsOpts{Tabs: []Tab{{ID: "a", Label: ok}, {ID: "a", Label: ok}}}.problems(), "its own ID"},
+		"pagination unconnected":        {PaginationOpts{Pages: 3}.problems(), "Page is nil"},
+		"table without key":             {TableOpts[string]{Columns: []Column[string]{{ID: "a", Title: ok}}}.problems(), "Key is nil"},
+		"calendar bad date":             {CalendarOpts{Label: ok, Min: "19-12-2026"}.problems(), "not a date"},
+		"navbar label without brand":    {NavBarOpts{Brand: ok, BrandLabel: kit.Lit("Home")}.problems(), "does not contain the visible Brand"},
+		"navbar brand from common":      {NavBarOpts{Common: kit.Common{AriaLabel: ok}}.problems(), "has no Brand"},
+		"navbar link show value":        {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/", Show: "both"}}}.problems(), "Show \"both\""},
+		"navbar current mark":           {NavBarOpts{Brand: ok, CurrentMark: "dots"}.problems(), "CurrentMark \"dots\""},
+		"navbar scroll spy no fragment": {NavBarOpts{Brand: ok, ScrollSpy: true, Links: []NavLink{{Label: ok, Href: "/"}}}.problems(), "ScrollSpy has no link"},
+		"navbar repeated link ID":       {NavBarOpts{Brand: ok, Links: []NavLink{{ID: "a", Label: ok, Href: "/"}, {ID: "a", Label: ok, Href: "/"}}}.problems(), "its own ID"},
 	} {
 		if !strings.Contains(strings.Join(tt.got, "; "), tt.want) {
 			t.Errorf("%s: got %q, want it to mention %q", name, tt.got, tt.want)
