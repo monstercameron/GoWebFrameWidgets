@@ -60,7 +60,11 @@ Most components share these conventions.
 - Catalogues exist for `en`, `es` and `ar`, in `kit`, `widgets` and `charts`.
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.
-- Build with `-tags production` to leave the development warnings out.
+- Build with `-tags production` to leave the development warnings out. In a
+  development build, a misuse is logged once per message, to the console or
+  standard error. `ds.SetWarnSink` sends them elsewhere, `ds.Warnings` lists
+  them, and a test that renders widgets calls `dstest.FailOnWarnings(t)` from
+  `github.com/monstercameron/GoWebFrameWidgets/ds/dstest` to fail on any.
 
 ## Motion
 
