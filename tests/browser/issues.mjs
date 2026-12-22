@@ -1,0 +1,196 @@
+// Checks reported issues whose fixes depend on real layout, focus, links and storage.
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { once } from "node:events"
+import { createServer } from "node:http"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { chromium } from "playwright"
+
+const dir = await mkdtemp(join(tmpdir(), "widget-issues-"))
+const goRoot = execFileSync("go", ["env", "GOROOT"], { encoding: "utf8" }).trim()
+const wasm = join(dir, "app.wasm")
+execFileSync("go", ["build", "-tags", "fwdev", "-o", wasm, "./issues"], { env: { ...process.env, GOOS: "js", GOARCH: "wasm" }, stdio: "inherit" })
+const [app, exec] = await Promise.all([readFile(wasm), readFile(join(goRoot, "lib", "wasm", "wasm_exec.js"))])
+const page0 = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Issues</title><div id="app"></div><script src="/exec.js"></script>' +
+  '<script>const go = new Go(); WebAssembly.instantiateStreaming(fetch("/app.wasm"), go.importObject).then(r => go.run(r.instance))</script>'
+const files = { "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec] }
+const server = createServer((req, res) => {
+  const [type, body] = files[req.url] || ["text/html", page0]
+  res.writeHead(200, { "Content-Type": type })
+  res.end(body)
+})
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+const errors = []
+
+async function check(name, run) {
+  try {
+    await run()
+  } catch (e) {
+    throw new Error([name, ...errors].join("\n"), { cause: e })
+  }
+}
+
+try {
+  server.listen(0, "127.0.0.1")
+  await once(server, "listening")
+  const origin = "http://127.0.0.1:" + server.address().port
+  async function open(width, options = {}) {
+    const context = await browser.newContext({ viewport: { width, height: 800 }, ...options })
+    const page = await context.newPage()
+    page.setDefaultTimeout(8000)
+    page.on("pageerror", e => errors.push(e.message))
+    page.on("console", msg => {
+      if (msg.type() === "error" || /panic:|fatal error:|unhandled error|gowebframewidgets:/.test(msg.text())) errors.push(msg.text())
+    })
+    await page.goto(origin)
+    await page.waitForFunction(() => window.__FW_WASM_READY__)
+    return page
+  }
+  const css = (page, selector, property) => page.locator(selector).evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property)
+  const focused = page => page.evaluate(() => document.activeElement.id)
+
+  const wide = await open(1280)
+  const $ = selector => wide.locator(selector)
+  await check("#156 document reset", async () => {
+    assert.equal(await css(wide, "body", "margin-top"), "0px")
+    assert.equal(await $("#root").evaluate(el => el.getBoundingClientRect().left), 0)
+  })
+  await check("#140 and #170 mode switch", async () => {
+    assert.equal(await $("#loaded").innerText(), "loaded:")
+    const light = await css(wide, "#root", "background-color")
+    await $("#mode").click()
+    await wide.locator('#root[data-theme="dark"]').waitFor()
+    await wide.waitForFunction(before => getComputedStyle(document.querySelector("#root")).backgroundColor !== before, light)
+    assert.equal(await $("#chosen").innerText(), "chosen:dark")
+    await wide.reload()
+    await wide.waitForFunction(() => window.__FW_WASM_READY__)
+    assert.equal(await $("#loaded").innerText(), "loaded:dark")
+    assert.equal(await $("#chosen").innerText(), "none")
+    await $("#mode").click()
+  })
+  await check("#144 signal leaves the palette red", async () => {
+    const value = name => wide.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name)
+    assert.equal(await value("--fw-signal"), "#1D2327")
+    assert.equal(await value("--fw-red"), "#D2291C")
+  })
+  await check("#149 skip link", async () => {
+    await $("#skip").focus()
+    assert.ok(await $("#skip").evaluate(el => el.getBoundingClientRect().top >= 0))
+    assert.equal(await $("#skip").getAttribute("href"), "#main")
+    const before = wide.url()
+    await wide.keyboard.press("Enter")
+    assert.equal(await focused(wide), "main")
+    assert.equal(wide.url(), before)
+  })
+  await check("#148, #146, #151 and #143 NavBar", async () => {
+    const brand = wide.getByRole("link", { name: "Earl Cameron", exact: true })
+    assert.equal(await brand.count(), 1)
+    assert.equal(await brand.evaluate(el => getComputedStyle(el).fontWeight), "400")
+    assert.equal(await wide.getByRole("link", { name: /^Source.*\(opens in a new tab\)$/ }).getAttribute("hreflang"), "es")
+    assert.ok(await $("#nav-ext").getByText("\u2197").isVisible())
+    assert.ok(await $("#nav-wide").isVisible())
+    assert.ok(!await $("#nav-narrow").isVisible())
+  })
+  await check("#145 underline mark", async () => {
+    assert.equal(await $("#nav-home").getAttribute("aria-current"), "page")
+    assert.equal(await css(wide, "#nav-home", "box-shadow"), "none")
+    assert.match(await css(wide, "#nav-home", "text-decoration-line"), /underline/)
+  })
+  await check("#178 reactive link", async () => {
+    for (const id of ["#follow", "#follow-link"]) {
+      await $(id).evaluate(el => { el.dataset.kept = "yes" })
+      await $(id).focus()
+      await wide.evaluate(() => document.querySelector("#to-mail").click())
+      assert.equal(await $(id).getAttribute("href"), "mailto:a@example.com?subject=hi")
+      assert.equal(await focused(wide), id.slice(1))
+      for (const empty of ["#to-none", "#to-script"]) {
+        await wide.evaluate(s => document.querySelector(s).click(), empty)
+        assert.ok(!await $(id).getAttribute("href"), id + " after " + empty + " has href " + await $(id).getAttribute("href"))
+        assert.equal(await $(id).getAttribute("aria-disabled"), "true")
+      }
+      await $("#to-away").click()
+      assert.equal(await $(id).getAttribute("aria-disabled") || "", "")
+      assert.equal(await $(id).getAttribute("data-kept"), "yes")
+      await $(id).click()
+      await $("#away").waitFor()
+      assert.equal(new URL(wide.url()).hash, "#/away")
+      await wide.goBack()
+      await $("#follow").waitFor()
+    }
+  })
+  await check("#174 empty badge", async () => {
+    const width = () => $("#badged").evaluate(el => el.getBoundingClientRect().width)
+    const bare = await width()
+    await $("#badge-on").click()
+    assert.ok(await $("#badged").getByText("3").isVisible())
+    assert.ok(await width() > bare)
+    await $("#badge-off").click()
+    assert.equal(await width(), bare)
+  })
+  await check("#171 affixes", async () => {
+    for (const [field, text] of [["#secret", "Show"], ["#slug", "/blog/"]]) {
+      const label = wide.getByText(text, { exact: true })
+      const lines = await label.evaluate(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size
+      })
+      assert.equal(lines, 1, field)
+    }
+  })
+  await check("#169 description", async () => {
+    const id = await $("#project").getAttribute("aria-describedby")
+    assert.equal(await wide.locator("#" + id).innerText(), "4,149 commits")
+    assert.equal(await wide.getByRole("link", { name: "CashFlux", exact: true }).count(), 1)
+  })
+  await check("#150 quiet disclosure", async () => {
+    assert.equal(await css(wide, "#quiet", "border-left-width"), "0px")
+    assert.notEqual(await css(wide, "#quiet", "border-top-width"), "0px")
+    await $("#quiet summary").press("Enter")
+    await $("#quiet").getByText("Body").waitFor()
+  })
+  await check("#155 row at desktop width", async () => {
+    const tops = await $("#actions button").evaluateAll(els => els.map(el => el.getBoundingClientRect().top))
+    assert.equal(tops[0], tops[1])
+  })
+
+  const phone = await open(390)
+  const p = selector => phone.locator(selector)
+  await check("#155 full-width actions on a phone", async () => {
+    const [box, ...rows] = [await p("#actions").boundingBox(), ...await p("#actions button").evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()))]
+    assert.ok(rows[1].top >= rows[0].bottom)
+    for (const row of rows) assert.ok(Math.abs(row.width - box.width) < 1, "button is " + row.width + " of " + box.width)
+    const offset = await p("#actions button").first().evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const text = range.getBoundingClientRect(), own = el.getBoundingClientRect()
+      return Math.abs((text.left + text.right) / 2 - (own.left + own.right) / 2)
+    })
+    assert.ok(offset < 1.5, "label is off centre by " + offset)
+  })
+  await check("#143 narrow brand size", async () => {
+    assert.equal(await phone.getByRole("link", { name: "Earl Cameron" }).evaluate(el => getComputedStyle(el).fontSize), "16px")
+  })
+  await check("#166 Escape closes the menu", async () => {
+    const menu = p("#bar-menu")
+    for (const inside of [false, true]) {
+      await menu.focus()
+      await phone.keyboard.press("Enter")
+      assert.equal(await menu.getAttribute("aria-expanded"), "true")
+      assert.ok(await p("#nav-narrow").isVisible())
+      assert.ok(!await p("#nav-wide").isVisible())
+      if (inside) await p("#nav-home").focus()
+      await phone.keyboard.press("Escape")
+      assert.equal(await menu.getAttribute("aria-expanded"), "false")
+      assert.equal(await focused(phone), "bar-menu")
+    }
+  })
+  assert.deepEqual(errors, [], "browser errors")
+  console.log("Reported issues passed")
+} finally {
+  server.close()
+  await browser.close()
+  await rm(dir, { recursive: true, force: true })
+}
