@@ -122,8 +122,8 @@ func TestChartViewsAgreeOnSlots(t *testing.T) {
 func TestSlotPinProblems(t *testing.T) {
 	got := (BarOpts{Series: rx.Const([]Values{{Slot: 0}, {Slot: 9}, {Slot: -1}, {Slot: 8}})}).problems()
 	want := []string{
-		"Series[1].Slot 9 is outside 1 to 8, so the series takes its automatic colour",
-		"Series[2].Slot -1 is outside 1 to 8, so the series takes its automatic colour",
+		"Series[1].Slot 9 is outside 1 to 8, so its colour is automatic",
+		"Series[2].Slot -1 is outside 1 to 8, so its colour is automatic",
 	}
 	for _, w := range want {
 		if !slices.Contains(got, w) {

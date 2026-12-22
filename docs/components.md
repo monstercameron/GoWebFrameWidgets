@@ -1186,6 +1186,11 @@ leave the time out when every point is at midnight UTC. `FormatXFull` sets how
 a time is written in those three places, while `FormatX` keeps the axis; with
 only `FormatX` set, it serves both.
 
+In a `Sankey`, `FormatValue` writes the amounts in the tooltip, the
+announcement and the data table, and `SankeyNode.Slot` (1 to 8) pins a node and
+the links that leave it to a palette colour. Give the node the slot its category
+has in the chart beside it, so the two agree.
+
 ## Code blocks
 
 `CodeBlock` does not highlight code itself. It colours what it is given:

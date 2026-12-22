@@ -11,12 +11,13 @@ import (
 
 func TestProblems(t *testing.T) {
 	var (
-		label   = Lit("Gap")
-		named   = Common{ID: "x"}
-		options = []Option{{Value: "a", Label: Lit("A")}, {Value: "b", Label: Lit("B")}}
-		text    = func() *rx.Signal[string] { return rx.New("") }
-		number  = func(v float64) *rx.Signal[float64] { return rx.New(v) }
-		busy    = func(*rx.Track) bool { return false }
+		label     = Lit("Gap")
+		named     = Common{ID: "x"}
+		options   = []Option{{Value: "a", Label: Lit("A")}, {Value: "b", Label: Lit("B")}}
+		described = []Option{{Value: "a", Label: Lit("A")}, {Value: "b", Label: Lit("B"), Description: Lit("About B.")}}
+		text      = func() *rx.Signal[string] { return rx.New("") }
+		number    = func(v float64) *rx.Signal[float64] { return rx.New(v) }
+		busy      = func(*rx.Track) bool { return false }
 	)
 	// want lists a fragment of each expected problem, in order. None means the
 	// options are fine and nothing may be reported.
@@ -49,6 +50,9 @@ func TestProblems(t *testing.T) {
 		{"image sizes without widths", ImageOpts{Src: "/a.jpg", Sizes: "100vw", Alt: label, Width: 1, Height: 1}.problems(), []string{"Sizes is ignored"}},
 		{"radio ok", RadioGroupOpts{Legend: label, Value: rx.New("a"), Options: options}.problems(), nil},
 		{"radio stray value", RadioGroupOpts{Legend: label, Value: rx.New("z"), Options: options}.problems(), []string{`"z" matches no option`}},
+		{"radio inline description", RadioGroupOpts{Legend: label, Value: rx.New("a"), Options: described, Layout: RadioInline}.problems(), []string{`option "b" is not shown`}},
+		{"radio stack description ok", RadioGroupOpts{Legend: label, Value: rx.New("a"), Options: described}.problems(), nil},
+		{"radio inline empty description ok", RadioGroupOpts{Legend: label, Value: rx.New("a"), Options: []Option{{Value: "a", Label: label, Description: Fn(rx.Const(""))}}, Layout: RadioInline}.problems(), nil},
 		{"segmented bad options", SegmentedOpts{Label: label, Value: text(), Options: []Option{{Value: "a"}, {Value: "a", Label: label}}}.problems(),
 			[]string{"Options[0] has no Label", "repeats the Value"}},
 		{"segmented empty", SegmentedOpts{Label: label, Value: text()}.problems(), []string{"Options is empty"}},
@@ -119,6 +123,7 @@ func TestProblems(t *testing.T) {
 		{"toggle description", ToggleGroupOpts{Common: Common{Description: label}, Label: label, Values: NewList(), Options: options}.problems(), []string{"Description is not shown"}},
 
 		{"checkboxes ok", CheckboxGroupOpts{Legend: label, Values: NewList("b"), Options: options, SelectAll: true}.problems(), nil},
+		{"checkboxes inline description", CheckboxGroupOpts{Legend: label, Values: NewList(), Options: described, Layout: RadioInline}.problems(), []string{`option "b" is not shown`}},
 		{"checkboxes bad", CheckboxGroupOpts{Legend: label, Values: NewList("z"), Options: options[:1], SelectAll: true, Layout: 7}.problems(), []string{"Layout 7", "matches no option", "SelectAll needs"}},
 
 		{"chip ok", ChipOpts{Label: label, Removable: true, OnRemove: func() {}}.problems(), nil},

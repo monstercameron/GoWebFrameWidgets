@@ -209,15 +209,16 @@ func (o PaginationOpts) problems() []string {
 }
 
 func (o StepperOpts) problems() []string {
+	p := unknownValue("Compact", o.Compact, StepperCompactNever, StepperCompactNarrow, StepperCompactAlways)
 	if len(o.Steps) == 0 {
-		return []string{"Steps is empty"}
+		return append(p, "Steps is empty")
 	}
 	for i, s := range o.Steps {
 		if s.Title.Zero() {
-			return []string{"Steps[" + strconv.Itoa(i) + "] has no Title"}
+			return append(p, "Steps["+strconv.Itoa(i)+"] has no Title")
 		}
 	}
-	return nil
+	return p
 }
 
 func (o ToolbarOpts) problems() []string {
@@ -263,6 +264,30 @@ func (o TreeOpts) problems() []string {
 	}
 	walk(o.Nodes)
 	return append(p, duplicated("TreeItem", ids)...)
+}
+
+func (o MatrixTableOpts) problems() []string {
+	p := append(named(o.Label, o.AriaLabel), unknownValue("Align", o.Align, AlignStart, AlignCenter, AlignEnd)...)
+	if n := len(o.Periods); n > matrixPeriodLimit {
+		p = append(p, "Periods has "+strconv.Itoa(n)+" entries and only the first "+strconv.Itoa(matrixPeriodLimit)+" are drawn; put a sum in Summary")
+	}
+	var ids []string
+	for _, c := range o.columns() {
+		ids = append(ids, c.ID)
+	}
+	p = append(p, duplicated("period, and Summary,", ids)...)
+	if o.Unsorted && o.SortBy != nil {
+		p = append(p, "SortBy has no effect with Unsorted; leave one of them out")
+	}
+	if o.Unsorted && o.SortByValue {
+		p = append(p, "SortByValue has no effect with Unsorted; leave one of them out")
+	}
+	if o.SortByValue && !o.Unsorted && o.Rows != nil && slices.ContainsFunc(o.Rows.Peek(), func(r MatrixRow) bool {
+		return !r.Group && !r.Total && len(r.Cells) == 0 && len(r.Values) > 0
+	}) {
+		p = append(p, "SortByValue compares MatrixCell.Sort, and a row has only Values; give it Cells")
+	}
+	return p
 }
 
 func (o TableOpts[T]) problems() []string {

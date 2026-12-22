@@ -220,7 +220,7 @@ func (a *accordion) panelID(i int) string {
 }
 
 // trigger makes a button open and close section i. It is a11y.Accordion.Trigger
-// with an element ID of our own, which that one cannot take (FW-057).
+// with an element ID of our own, which that one cannot take (FW-058).
 func (a *accordion) trigger(i int) h.Item {
 	enabled := func() bool { return !a.disabled(i, rx.Untracked()) }
 	return h.Group(

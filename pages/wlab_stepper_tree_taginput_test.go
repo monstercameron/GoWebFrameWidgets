@@ -17,7 +17,7 @@ func TestStepperTreeAndTagInputLabSnippetsAndReferences(t *testing.T) {
 		want []string
 		refs []string
 	}{
-		{"stepper", stepperLab(), map[string]string{"backLabel": "Previous", "nextLabel": "Advance", "skipLabel": "Skip optional", "allowSkip": "true", "actionLayout": "split", "onSkip": "true"}, []string{"BackLabel:", "NextLabel:", "SkipLabel:", "AllowSkip:", "ActionLayout: widgets.StepActionsSplit", "OnSkip:"}, []string{"AllowSkip", "SkipLabel", "ActionLayout", "OnSkip"}},
+		{"stepper", stepperLab(), map[string]string{"backLabel": "Previous", "nextLabel": "Advance", "skipLabel": "Skip optional", "allowSkip": "true", "actionLayout": "split", "onSkip": "true", "compact": "narrow", "done": "true"}, []string{"BackLabel:", "NextLabel:", "SkipLabel:", "AllowSkip:", "ActionLayout: widgets.StepActionsSplit", "OnSkip:", "Done: zeroSaved", "Compact: widgets.StepperCompactNarrow"}, []string{"AllowSkip", "Compact", "SkipLabel", "ActionLayout", "OnSkip"}},
 		{"tree", treeLab(), map[string]string{"indent": "large", "expanded": "true"}, []string{"Gauge blocks", "g10", "g25", "ExpandedIDs:", "SelectedIDs:", "TreeIndentLarge", "Restore a saved path"}, []string{"ExpandedIDs", "SelectedIDs", "Indent"}},
 		{"taginput", tagInputLab(), map[string]string{"max": "3", "allowDuplicates": "true", "suggestions": "true", "readOnly": "true", "chipGap": "medium", "validate": "true", "onRemove": "true"}, []string{"AllowDuplicates:", "reference", "retired", "ChipGap: widgets.TagChipGapMedium", "ReadOnly:", "len([]rune(tag)) < 2", "OnRemove:"}, []string{"AllowDuplicates", "ChipGap", "OnRemove"}},
 	}

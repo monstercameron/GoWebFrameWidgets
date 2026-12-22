@@ -438,9 +438,12 @@ func stepperLab() *lab {
 		toggle("advanceDisabled", "AdvanceDisabled", false),
 		choose("actionLayout", "Action layout", "grouped", "grouped", "split"),
 		toggle("vertical", "Vertical", false),
+		choiceParam("compact", "Compact", "never", true, "never", "narrow", "always").in("appearance"),
 		flagParam("nonLinear", "NonLinear", false, true).in("behaviour"),
 		flagParam("noActions", "NoActions", false, true).in("behaviour"),
 		flagParam("require", "Steps[1].Valid", true, true).in("behaviour"),
+		flagParam("done", "Steps[0].Done", false, true).in("behaviour"),
+		flagParam("firstDone", "Steps[0].Done reports", true, false).in("behaviour"),
 	}
 	return widgetLab("navigation", "stepper", "Stepper", events(params, "OnChange", "OnInvalid", "OnSkip", "OnFinish"),
 		func(ctx context.Context, l *lab) h.Node {
@@ -460,6 +463,15 @@ func stepperLab() *lab {
 				if value := l.s(key); value != "" {
 					*target = kit.Lit(value)
 				}
+			}
+			switch l.s("compact") {
+			case "narrow":
+				o.Compact = widgets.StepperCompactNarrow
+			case "always":
+				o.Compact = widgets.StepperCompactAlways
+			}
+			if l.b("done") {
+				o.Steps[0].Done = l.bFn("firstDone")
 			}
 			if l.b("advanceDisabled") {
 				o.AdvanceDisabled = rx.Const(true)
@@ -484,11 +496,14 @@ func stepperLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			valid := ""
+			valid, done := "", ""
+			if g.has("done") {
+				done = ", Done: zeroSaved"
+			}
 			if g.has("require") {
 				valid = ", Valid: taken"
 			}
-			g.add("Steps", "[]widgets.Step{\n\t\t{Title: "+quote(g.val("first"))+", Body: zero},\n\t\t{Title: "+quote(g.val("second"))+", Optional: true, Body: measure"+valid+
+			g.add("Steps", "[]widgets.Step{\n\t\t{Title: "+quote(g.val("first"))+", Body: zero"+done+"},\n\t\t{Title: "+quote(g.val("second"))+", Optional: true, Body: measure"+valid+
 				"},\n\t\t{Title: "+quote(g.val("third"))+", Body: sign, Optional: true},\n\t}")
 			g.str("finishLabel", "FinishLabel")
 			g.str("backLabel", "BackLabel")
@@ -502,6 +517,7 @@ func stepperLab() *lab {
 				g.add("ActionLayout", "widgets.StepActionsSplit")
 			}
 			g.yes("vertical", "Vertical")
+			g.from("compact", "Compact", map[string]string{"narrow": "widgets.StepperCompactNarrow", "always": "widgets.StepperCompactAlways"})
 			g.yes("nonLinear", "NonLinear")
 			g.yes("noActions", "NoActions")
 			g.on("OnChange", "func(step int) { /* the step now open */ }")
