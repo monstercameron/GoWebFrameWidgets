@@ -142,6 +142,11 @@ func (c *candlestickChart) build(e *env) *model {
 	if ylo == yhi {
 		ylo, yhi = ylo-1, yhi+1
 	}
+	times := make([]float64, len(valid))
+	for i, item := range valid {
+		times[i] = float64(item.Time.Unix())
+	}
+	timeFull := e.fullX(nil, nil, true, times)
 	m := &model{w: e.w, h: e.height(), cross: true, flip: e.rtl, near: 'x'}
 	cart := newCart(e, m.h)
 	format := c.format
@@ -207,7 +212,7 @@ func (c *candlestickChart) build(e *env) *model {
 			barY := volumeScale.at(item.Volume)
 			m.body = append(m.body, h.SVGRect(atf("x", left), atf("y", barY), atf("width", bodyW), atf("height", math.Max(cart.b-barY, mt.point)), at("fill", fill), at("stroke", stroke), at("stroke-width", num(ds.Pixels("--fw-border-width")))))
 		}
-		date := e.timeFull(float64(item.Time.Unix()))
+		date := timeFull(float64(item.Time.Unix()))
 		volume := e.msg("ch.candle.noVolume")
 		if c.showVolume {
 			volume = format(item.Volume)
@@ -229,7 +234,7 @@ func (c *candlestickChart) build(e *env) *model {
 		m.body = append(m.body, txt(chAxisTx.Sheet(), labelX, volumeTop+mt.label/2, anchor, e.msg("ch.candle.volume")))
 	}
 	m.table.seal()
-	m.desc = e.msg("ch.candle.summary", "count", strconv.Itoa(len(valid)), "first", e.timeFull(float64(valid[0].Time.Unix())), "last", e.timeFull(float64(valid[len(valid)-1].Time.Unix())))
+	m.desc = e.msg("ch.candle.summary", "count", strconv.Itoa(len(valid)), "first", timeFull(times[0]), "last", timeFull(times[len(times)-1]))
 	return m
 }
 

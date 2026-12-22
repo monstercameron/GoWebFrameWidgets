@@ -47,7 +47,7 @@ var siteRef = map[string][]refRow{
 	"appshell": {
 		{"Embedded", "bool", "false", "Fit inside another page without creating a second main landmark.", ""},
 		{"Header", bodyFn, "nil", "Usually a NavBar.", "header"},
-		{"Side", bodyFn, "nil", "Usually a NavRail.", "side"},
+		{"Side", bodyFn, "nil", "Usually a NavRail. With NarrowSide set to drawer it is drawn again when the drawer opens, after the column has left the page.", "side"},
 		{"Main", bodyFn, "nil", "The page content, inside the main landmark.", ""},
 		{"Footer", bodyFn, "nil", "Usually a Footer.", "footer"},
 		{"BottomBar", bodyFn, "nil", "Usually a BottomBar, fixed to the bottom edge below the medium width. The page keeps room for it while it shows.", ""},
@@ -312,7 +312,7 @@ var siteRef = map[string][]refRow{
 	},
 	"bottombar": {
 		{"Label", "kit.Text", `"Bottom navigation"`, "Names the landmark.", ""},
-		{"Items", "[]widgets.BottomBarItem", "none", "Up to five; each has ID, Label, Icon, Href (a router link, or a full URL), Badge, Open (aria-expanded for a button) and OnClick.", ""},
+		{"Items", "[]widgets.BottomBarItem", "none", "Up to five; each has ID, Label, Icon or Leading (an icon of your own, such as an SVG), Href (a router link, or a full URL), Badge, Open (aria-expanded for a button) and OnClick.", ""},
 		{"Embedded", "bool", "false", "Stays in the page at every width instead of on the screen edge, and keeps no room at the end of the page.", "embedded"},
 	},
 	"datatable": {

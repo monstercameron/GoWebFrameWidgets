@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
@@ -14,21 +15,31 @@ import (
 // FilterBarLab is the standalone lab entry; add it to widgetLabs.
 func FilterBarLab() *lab {
 	params := []*param{
-		choose("preset", "Preset", "inline", "inline", "compact"),
+		choose("preset", "Preset", "inline", "inline", "compact", "folded"),
+		choose("facets", "Facets", "buttons", "buttons", "single buttons", "select", "single select", "combobox", "single combobox"),
+		flagParam("live", "Live", false, true).in("behaviour"),
+		flagParam("activeView", "ActiveView", false, true).in("behaviour"),
 	}
-	return widgetLab("data", "filterbar", "FilterBar", events(params, "OnChange", "OnApply", "OnCancel", "OnSavedView"),
+	return widgetLab("data", "filterbar", "FilterBar", events(params, "OnChange", "OnApply", "OnCancel", "OnSavedView", "OnSaveView", "OnForgetView"),
 		func(ctx context.Context, l *lab) h.Node {
-			preset := widgets.FilterBarInline
-			if l.s("preset") == "compact" {
-				preset = widgets.FilterBarCompact
-			}
+			preset := widgets.FilterBarPreset(l.enum("preset", "inline"))
 			state := widgets.NewFilterBarState(widgets.FilterBarState{Scope: "household-north", Choices: []widgets.FilterChoice{{Facet: "period", Value: "month"}}})
-			o := widgets.FilterBarOpts{Common: demo(l), Label: kit.Lit("Transaction filters"), ScopeLabel: kit.Lit("Household: North"), State: state, Preset: preset,
+			single, control := facetKind(l.s("facets"))
+			o := widgets.FilterBarOpts{Common: demo(l), Label: kit.Lit("Transaction filters"), ScopeLabel: kit.Lit("Household: North"), State: state, Preset: preset, Live: l.b("live"),
 				Facets: []widgets.FilterFacet{
-					{ID: "period", Label: kit.Lit("Date range"), Options: []widgets.FilterOption{{ID: "month", Label: kit.Lit("This month")}, {ID: "quarter", Label: kit.Lit("This quarter")}}},
-					{ID: "owner", Label: kit.Lit("Owner"), Options: []widgets.FilterOption{{ID: "maya", Label: kit.Lit("Maya")}, {ID: "alex", Label: kit.Lit("Alex")}}},
+					{ID: "period", Label: kit.Lit("Date range"), Single: single, Options: []widgets.FilterOption{{ID: "month", Label: kit.Lit("This month")}, {ID: "quarter", Label: kit.Lit("This quarter")}}},
+					{ID: "owner", Label: kit.Lit("Owner"), Control: control, Options: []widgets.FilterOption{{ID: "maya", Label: kit.Lit("Maya")}, {ID: "alex", Label: kit.Lit("Alex")}}},
 				},
 				SavedViews: []widgets.FilterSavedView{{ID: "review", Label: kit.Lit("Needs review"), State: widgets.FilterBarState{Scope: "household-north", Query: "review", Choices: []widgets.FilterChoice{{Facet: "owner", Value: "maya"}}}}},
+			}
+			if l.b("activeView") {
+				o.ActiveView = func(*rx.Track) string { return "review" }
+			}
+			if l.b("onSaveView") {
+				o.OnSaveView = func(name string) { l.logf("OnSaveView(" + strconv.Quote(name) + ")") }
+			}
+			if l.b("onForgetView") {
+				o.OnForgetView = func(id string) { l.logf("OnForgetView(" + strconv.Quote(id) + ")") }
 			}
 			if l.b("onChange") {
 				o.OnChange = func(s widgets.FilterBarState) { l.logf("OnChange(" + strconv.Itoa(len(s.Choices)) + " choices)") }
@@ -49,11 +60,37 @@ func FilterBarLab() *lab {
 			g.add("Label", `kit.Lit("Transaction filters")`)
 			g.add("ScopeLabel", `kit.Lit("Household: North")`)
 			g.add("State", `widgets.NewFilterBarState(widgets.FilterBarState{Scope: "household-north", Choices: []widgets.FilterChoice{{Facet: "period", Value: "month"}}})`)
-			if l.s("preset") == "compact" {
+			switch l.sT(t, "preset") {
+			case "compact":
 				g.add("Preset", "widgets.FilterBarCompact")
+			case "folded":
+				g.add("Preset", "widgets.FilterBarFolded")
 			}
-			g.add("Facets", `[]widgets.FilterFacet{{ID: "period", Label: kit.Lit("Date range"), Options: []widgets.FilterOption{{ID: "month", Label: kit.Lit("This month")}, {ID: "quarter", Label: kit.Lit("This quarter")}}}, {ID: "owner", Label: kit.Lit("Owner"), Options: []widgets.FilterOption{{ID: "maya", Label: kit.Lit("Maya")}, {ID: "alex", Label: kit.Lit("Alex")}}}}`)
+			if l.bT(t, "live") {
+				g.add("Live", "true")
+			}
+			single, control := "", ""
+			isSingle, kind := facetKind(l.sT(t, "facets"))
+			if isSingle {
+				single = "Single: true, "
+			}
+			switch kind {
+			case widgets.FacetSelect:
+				control = "Control: widgets.FacetSelect, "
+			case widgets.FacetCombobox:
+				control = "Control: widgets.FacetCombobox, "
+			}
+			g.add("Facets", `[]widgets.FilterFacet{{ID: "period", Label: kit.Lit("Date range"), `+single+`Options: []widgets.FilterOption{{ID: "month", Label: kit.Lit("This month")}, {ID: "quarter", Label: kit.Lit("This quarter")}}}, {ID: "owner", Label: kit.Lit("Owner"), `+control+`Options: []widgets.FilterOption{{ID: "maya", Label: kit.Lit("Maya")}, {ID: "alex", Label: kit.Lit("Alex")}}}}`)
 			g.add("SavedViews", `[]widgets.FilterSavedView{{ID: "review", Label: kit.Lit("Needs review"), State: widgets.FilterBarState{Scope: "household-north", Query: "review", Choices: []widgets.FilterChoice{{Facet: "owner", Value: "maya"}}}}}`)
+			if l.bT(t, "activeView") {
+				g.add("ActiveView", `func(*rx.Track) string { return "review" }`)
+			}
+			if l.bT(t, "onSaveView") {
+				g.add("OnSaveView", `func(name string) { /* store the current State under name */ }`)
+			}
+			if l.bT(t, "onForgetView") {
+				g.add("OnForgetView", `func(id string) { /* delete the saved view */ }`)
+			}
 			if l.bT(t, "onChange") {
 				g.add("OnChange", `func(s widgets.FilterBarState) { /* update the current result set */ }`)
 			}
@@ -75,9 +112,9 @@ func FilterBarReference() []refRow {
 	return []refRow{
 		{"Label", "kit.Text", "localized Filters", "Accessible name for the search landmark.", ""},
 		{"State", "*rx.Signal[widgets.FilterBarState]", "nil (kept inside)", "Initialize with widgets.NewFilterBarState; typed query, scope and facet IDs. Reset preserves Scope.", ""},
-		{"Facets", "[]widgets.FilterFacet", "none", "Groups with stable IDs, localized labels and option IDs; FilterOption.RemoveLabel overrides the localized chip removal name.", ""},
+		{"Facets", "[]widgets.FilterFacet", "none", "Groups with stable IDs, localized labels and option IDs; FilterOption.RemoveLabel overrides the localized chip removal name. FilterFacet.Single allows one value, and every control has a way back to no value; FilterFacet.Control picks FacetButtons, FacetSelect or FacetCombobox, and a facet that takes several values shows chips with type-ahead instead of a plain select.", ""},
 		{"SavedViews", "[]widgets.FilterSavedView", "none", "Caller-owned typed snapshots; selecting one restores its state.", ""},
-		{"Preset", "widgets.FilterBarPreset", "FilterBarInline", "Inline applies immediately; FilterBarCompact uses an accessible drawer with a cancellable draft.", "preset"},
+		{"Preset", "widgets.FilterBarPreset", "FilterBarInline", "Inline applies immediately; FilterBarCompact uses an accessible drawer with a cancellable draft; FilterBarFolded keeps the search in reach and folds the facets behind a button named with the count, such as Filters, 2 on.", "preset"},
 		{"ScopeLabel", "kit.Text", "none", "Visible surrounding account or household scope, kept outside resettable criteria.", ""},
 		{"ApplyLabel", "kit.Text", "localized default", "Names the compact draft commit action.", ""},
 		{"CancelLabel", "kit.Text", "localized default", "Names the compact draft discard action.", ""},
@@ -86,5 +123,21 @@ func FilterBarReference() []refRow {
 		{"OnApply", "func(widgets.FilterBarState)", "nil", "One complete compact draft was committed.", "onApply"},
 		{"OnCancel", "func()", "nil", "A compact draft was discarded.", "onCancel"},
 		{"OnSavedView", "func(string)", "nil", "A saved view ID was selected.", "onSavedView"},
+		{"Live", "bool", "false", "FilterBarFolded only: each facet change applies at once and the drawer has no Apply or Cancel.", "live"},
+		{"ActiveView", "rx.Getter[string]", "nil", "ID of the saved view in use; its button reads as pressed.", "activeView"},
+		{"OnSaveView", "func(string)", "nil", "Offers a named field and Save this view. Receives the trimmed, non-empty name; read State to store the applied criteria.", "onSaveView"},
+		{"OnForgetView", "func(string)", "nil", "Adds a button beside each saved view, named after it, that reports its ID.", "onForgetView"},
 	}
+}
+
+// facetKind reads the lab's choice for the facets: Single, and the control.
+func facetKind(choice string) (bool, widgets.FacetControl) {
+	single := strings.HasPrefix(choice, "single ")
+	switch strings.TrimPrefix(choice, "single ") {
+	case "select":
+		return single, widgets.FacetSelect
+	case "combobox":
+		return single, widgets.FacetCombobox
+	}
+	return single, widgets.FacetButtons
 }

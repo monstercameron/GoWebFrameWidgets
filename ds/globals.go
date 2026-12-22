@@ -46,11 +46,32 @@ func bottomBarRules() []css.GlobalRule {
 	}
 }
 
+// selectionBarRules serve a fixed widgets.SelectionBar in the phone width. It sits
+// on the space of a BottomBar, which already holds the safe area, so over one it
+// takes none of its own: the rule publishes that as --w-selection-safe. While the
+// bar is open the page ends above it, by the height the bar publishes as
+// --w-selection-bar-space.
+func selectionBarRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.GlobalMedia(css.LayerBase, BelowMD, ":root:has([data-bottom-bar])", css.Decls("--w-selection-safe: var(--fw-inset-bar)")),
+		css.GlobalMedia(css.LayerBase, BelowMD, `:root:has([data-selection-bar][data-fixed="true"][data-open="true"]) body`, css.Decls("padding-block-end: var(--w-selection-bar-space, var(--fw-inset-bar))")),
+	}
+}
+
 // recordListRules draw the rule between two rows of a widgets.RecordList. It
 // belongs to the later row, so the last one has none under it.
 func recordListRules() []css.GlobalRule {
 	return []css.GlobalRule{
 		css.Global(css.LayerBase, "[data-record-list] > li + li", css.Decls("border-block-start: var(--fw-line-subtle)")),
+	}
+}
+
+// recordRowLinkRules stretch the target of a RecordRow's title over the row's
+// text, which is its containing block, so it covers the text's height and stops
+// short of the row's other controls.
+func recordRowLinkRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, "[data-row-link]::after", css.Decls("content: ''; position: absolute; inset: 0")),
 	}
 }
 

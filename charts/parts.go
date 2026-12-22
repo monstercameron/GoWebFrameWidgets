@@ -40,11 +40,15 @@ func (f *frame) legendNode(ctx context.Context, key rx.Getter[string], where Leg
 	}
 	want := f.sp.legend
 	return h.ForSlice(func(t *rx.Track) []string {
-		n := len(f.mm.Get(t).legend)
-		show := want == LegendTop || want == LegendBottom || (want == LegendAuto && n > 1)
+		m := f.mm.Get(t)
+		n := len(m.legend)
+		show := want == LegendTop || want == LegendBottom || (want == LegendAuto && n > 1) || (want == LegendInline && !m.inline)
 		eff := want
-		if eff == LegendAuto {
+		switch eff {
+		case LegendAuto:
 			eff = LegendBottom
+		case LegendInline:
+			eff = LegendTop
 		}
 		if n == 0 || !show || eff != where {
 			return nil

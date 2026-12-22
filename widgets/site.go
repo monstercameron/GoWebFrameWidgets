@@ -111,8 +111,10 @@ var (
 		return kit.SizedSheet(css.Decls("display: flex; justify-content: center; position: relative; z-index: var(--fw-z-sticky); background: var(--fw-bg); border-bottom: var(--fw-line-subtle); color: var(--fw-fg); font-size: var(--c-text)"),
 			css.AttrSel(`[data-sticky="true"]`, css.Decls("position: sticky; top: 0")))
 	}}
+	// navBarInner leaves room for the bar's bottom border, so that the whole bar is
+	// --fw-size-bar high, which is what everything placed under it counts on.
 	navBarInner = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; column-gap: var(--fw-space-nav); min-height: var(--fw-size-bar); min-width: 0; max-width: var(--fw-size-page-site); box-sizing: border-box; padding-inline: var(--fw-gutter-site)"),
+		return css.Style(css.Decls("display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; column-gap: var(--fw-space-nav); min-height: calc(var(--fw-size-bar) - var(--fw-border-width)); min-width: 0; max-width: var(--fw-size-page-site); box-sizing: border-box; padding-inline: var(--fw-gutter-site)"),
 			css.AttrSel(`[data-fit="reading"]`, css.Decls("max-width: var(--fw-size-measure)")), css.AttrSel(`[data-fit="wide"]`, css.Decls("max-width: var(--fw-page-wide)")), css.AttrSel(`[data-fit="full"]`, css.Decls("max-width: none")),
 			css.Media(belowSplit(), css.Decls("padding-top: var(--fw-space-brand)")))
 	}}
@@ -473,8 +475,10 @@ func Footer(ctx context.Context, o FooterOpts) h.Node {
 // AppShellOpts parameterises AppShell.
 type AppShellOpts struct {
 	kit.Common
-	Header     func(context.Context) h.Node // usually a NavBar
-	Side       func(context.Context) h.Node // usually a NavRail
+	Header func(context.Context) h.Node // usually a NavBar
+	// Side is usually a NavRail. With NarrowSideDrawer it is drawn again when the
+	// drawer opens; the column is taken out first, so an ID inside it stays unique.
+	Side       func(context.Context) h.Node
 	Main       func(context.Context) h.Node
 	Footer     func(context.Context) h.Node
 	BottomBar  func(context.Context) h.Node // usually a BottomBar; the page keeps clear of it while it shows
@@ -578,7 +582,20 @@ func AppShell(ctx context.Context, o AppShellOpts) h.Node {
 					sideOpen.Set(false)
 				}
 			})
-			body = append(body, h.Div(shellSide.Sheet(), h.Attr("data-narrow-side", string(o.NarrowSide)), h.Attr("data-side-position", string(o.SidePosition)), o.Side(ctx)))
+			// CSS hides the column on a narrow screen, whose width the server does not
+			// know. It leaves the page when the drawer first opens, and comes back only
+			// on a wide screen: while a closing drawer slides out it is still there.
+			column := rx.New(true)
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				if wide(t) {
+					column.Set(true)
+				} else if sideOpen.Get(t) {
+					column.Set(false)
+				}
+			})
+			body = append(body, h.If(column.Get, func(ctx context.Context) h.Node {
+				return h.Div(shellSide.Sheet(), h.Attr("data-narrow-side", string(o.NarrowSide)), h.Attr("data-side-position", string(o.SidePosition)), o.Side(ctx))
+			}))
 			lastOpen := false
 			rx.WatchSync(ctx, func(t *rx.Track) {
 				isOpen := sideOpen.Get(t)

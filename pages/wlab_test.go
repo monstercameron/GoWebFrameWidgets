@@ -21,6 +21,7 @@ import (
 var optsTypes = map[string]any{
 	"avatargroup":      widgets.AvatarGroupOpts{},
 	"conversation":     widgets.ConversationOpts{},
+	"dashboardflow":    widgets.DashboardFlowOpts{},
 	"dashboardgrid":    widgets.DashboardGridOpts{},
 	"expressioneditor": widgets.ExpressionEditorOpts{},
 	"filterbar":        widgets.FilterBarOpts{},
@@ -34,6 +35,7 @@ var optsTypes = map[string]any{
 	"periodpicker":     widgets.PeriodPickerOpts{},
 	"recordrow":        widgets.RecordRowOpts{},
 	"recordlist":       widgets.RecordListOpts[string]{},
+	"selectionbar":     widgets.SelectionBarOpts{},
 	"reviewqueue":      widgets.ReviewQueueOpts{},
 	"rulebuilder":      widgets.RuleBuilderOpts{},
 	"statuspipeline":   widgets.StatusPipelineOpts{},
@@ -137,7 +139,7 @@ func TestWidgetCodeNamesRealThings(t *testing.T) {
 	for _, v := range []any{widgets.SurfaceOpts{}, widgets.Action{}, widgets.Command{}, widgets.MenuEntry{}, widgets.BarMenu{}, widgets.ToolItem{}, widgets.Tab{},
 		widgets.Crumb{}, widgets.Step{}, widgets.TreeItem{}, widgets.Field{}, widgets.Toast{}, widgets.Description{}, widgets.Moment{}, widgets.Section{},
 		widgets.Column[reading]{}, widgets.NavLink{}, widgets.FooterCell{}, widgets.FooterLink{}, widgets.StatItem{}, widgets.ListItem{}, widgets.Slide{},
-		widgets.GridItem{}, widgets.NavItem{}, widgets.NavGroup{}, kit.Common{}, kit.Option{}} {
+		widgets.GridItem{}, widgets.DashboardFlowTile{}, widgets.NavItem{}, widgets.NavGroup{}, kit.Common{}, kit.Option{}} {
 		types[reflect.TypeOf(v).Name()] = reflect.TypeOf(v)
 	}
 	for _, v := range optsTypes {

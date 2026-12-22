@@ -2,6 +2,7 @@ package pages
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -19,6 +20,9 @@ func RecordRowLab() *lab {
 		content("rowDescription", "Description", "Confirm the destination account before approving."),
 		choose("variant", "Variant", "default", "default", "compact", "divided", "stacked"),
 		toggle("edit", "Inline edit", true),
+		choose("opens", "Title opens", "none", "none", "link", "button").in("content"),
+		choose("metaTone", "MetadataTone", "neutral", "neutral", "info", "success", "warning", "danger"),
+		toggle("selecting", "Selecting (checkbox)", false),
 	}
 	return widgetLab("data", "recordrow", "RecordRow", events(params, "OnAction", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
@@ -33,6 +37,16 @@ func RecordRowLab() *lab {
 				o.Edit = func(context.Context) h.Node {
 					return h.Div(kit.TextField(ctx, kit.TextFieldOpts{Label: kit.Lit("Memo"), Value: rx.New("Quarterly rent")}), h.P(h.Role("alert"), h.T("Add a short memo before saving.")))
 				}
+			}
+			o.MetadataTone = tones[l.s("metaTone")]
+			switch l.s("opens") {
+			case "link":
+				o.Href = "/widgets"
+			case "button":
+				o.OnOpen = func() { l.logf("OnOpen()") }
+			}
+			if l.b("selecting") {
+				o.SelectKey, o.Selected, o.Selecting = "transfer", rx.NewEqual([]string{}, slices.Equal[[]string]), rx.New(true)
 			}
 			if l.b("onAction") {
 				o.OnAction = func(id string) { l.logf("OnAction(" + strconv.Quote(id) + ")") }
@@ -52,6 +66,18 @@ func RecordRowLab() *lab {
 			g.add("Metadata", `kit.Lit("Updated today · 10:42")`)
 			g.add("Value", `kit.Lit("$240.00")`)
 			g.add("Tone", "widgets.ToneWarning")
+			g.from("metaTone", "MetadataTone", toneCode)
+			if l.sT(t, "opens") == "link" {
+				g.add("Href", `"/widgets"`)
+			}
+			if l.sT(t, "opens") == "button" {
+				g.add("OnOpen", `func() { /* open the record in place */ }`)
+			}
+			if g.has("selecting") {
+				g.add("SelectKey", `"transfer"`)
+				g.add("Selected", `selected // the *rx.Signal[[]string] a SelectionBar takes`)
+				g.add("Selecting", `selecting // the SelectionBar's Open`)
+			}
 			g.add("Trailing", `func(ctx context.Context) h.Node { return kit.Switch(ctx, kit.SwitchOpts{Label: kit.Lit("Enabled"), On: rx.New(true)}) }`)
 			g.add("Actions", `[]widgets.Action{{ID: "review", Label: kit.Lit("Review")}, {ID: "dismiss", Label: kit.Lit("Dismiss"), Variant: kit.Ghost}}`)
 			if l.bT(t, "edit") {
@@ -75,6 +101,13 @@ func RecordRowReference() []refRow {
 		{"Title", "kit.Text", "none", "Primary row name.", "title"},
 		{"Description", "kit.Text", "none", "Wrapping supporting text.", "rowDescription"},
 		{"Metadata", "kit.Text", "none", "Secondary timestamp or classification.", ""},
+		{"MetadataTone", "widgets.Tone", "ToneNeutral", "Colours the metadata and puts the tone's icon before it; muted while unset. The icon is drawn only, so the text must say what needs a look.", "metaTone"},
+		{"MetadataToneFn", "rx.Getter[widgets.Tone]", "nil", "MetadataTone that follows state, for a keyed list where the tone changes while the row stays.", ""},
+		{"Href", "string", "none", "Makes the title a link to the record; a path in the app goes through the router. The row stays inert, and the target covers the height of the row's text (at least the touch target on a coarse pointer).", "opens"},
+		{"OnOpen", "func()", "nil", "Makes the title a button that looks like the link, for a record that opens in place; with Href it runs before the link is followed.", "opens"},
+		{"SelectKey", "string", "none", "The record's key in Selected. With Selecting and Selected, a checkbox named by the title leads the row while Selecting is true.", "selecting"},
+		{"Selected", "*rx.Signal[[]string]", "nil", "The keys chosen; the signal a SelectionBar takes.", "selecting"},
+		{"Selecting", "*rx.Signal[bool]", "nil", "Shows the checkbox while true; the SelectionBar's Open.", "selecting"},
 		{"Value", "kit.Text", "none", "Tabular value that reflows in stacked mode.", ""},
 		{"Tone", "widgets.Tone", "ToneNeutral", "Semantic tone; status also carries text.", ""},
 		{"Trailing", "func(context.Context) h.Node", "nil", "Independent control builder, such as a switch.", ""},

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -71,9 +72,19 @@ func legendParam() *param {
 	return cChoice("legend", "Legend", "auto", "auto", "none", "top", "bottom")
 }
 
-var legends = map[string]charts.LegendPos{"auto": charts.LegendAuto, "none": charts.LegendNone, "top": charts.LegendTop, "bottom": charts.LegendBottom}
+// inlineLegend lets a lab offer LegendInline, which only Line and Area draw.
+func inlineLegend(p []*param) []*param {
+	for i, q := range p {
+		if q.key == "legend" {
+			p[i] = cChoice("legend", "Legend", "auto", "auto", "none", "top", "bottom", "inline")
+		}
+	}
+	return p
+}
 
-var legendCode = map[string]string{"none": "charts.LegendNone", "top": "charts.LegendTop", "bottom": "charts.LegendBottom"}
+var legends = map[string]charts.LegendPos{"auto": charts.LegendAuto, "none": charts.LegendNone, "top": charts.LegendTop, "bottom": charts.LegendBottom, "inline": charts.LegendInline}
+
+var legendCode = map[string]string{"none": "charts.LegendNone", "top": "charts.LegendTop", "bottom": "charts.LegendBottom", "inline": "charts.LegendInline"}
 
 // txt is a kit.Text field that is unset while empty.
 func (l *lab) txt(key string) kit.Text {
@@ -200,6 +211,10 @@ var funnelGapCode = map[string]string{"comfortable": "charts.StageGapComfortable
 var formats = map[string]func(float64) string{"default": nil,
 	"percent": func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + "%" },
 	"ms":      func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + " ms" }}
+var formatsFull = map[string]func(float64) string{"default": nil,
+	"long": func(v float64) string { return time.Unix(int64(v), 0).UTC().Format("Monday 2 January 2006") }}
+var formatFullCode = map[string]string{
+	"long": `func(v float64) string { return time.Unix(int64(v), 0).UTC().Format("Monday 2 January 2006") }`}
 var formatCode = map[string]string{
 	"percent": `func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + "%" }`,
 	"ms":      `func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) + " ms" }`}
@@ -222,17 +237,18 @@ func xyParams(first ...*param) []*param {
 		legendParam(),
 		cBehaviour("dataToggle", "DataToggle", true),
 		cChoice("formatY", "FormatY", "default", "default", "percent", "ms"),
-		cChoice("formatX", "FormatX", "default", "default", "percent", "ms"))
+		cChoice("formatX", "FormatX", "default", "default", "percent", "ms"),
+		cChoice("formatXFull", "FormatXFull", "default", "default", "long"))
 	return p
 }
 
 func lineLab() *lab {
-	return newLab("line", "Line", chartEvents(xyParams(
+	return newLab("line", "Line", chartEvents(inlineLegend(xyParams(
 		cData("series", "Series", "weekly", seriesPresets),
 		cChoice("curve", "Curve", "linear", "linear", "smooth", "step"),
 		cChoice("gaps", "Gaps", "connect", "connect", "break"),
 		cChoice("styles", "Styles", "default", "default", "contrast"),
-		cFlag("markers", "Markers", false)), "OnActive", "OnToggle"),
+		cFlag("markers", "Markers", false))), "OnActive", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := charts.LineOpts{Common: cdemo(l), Title: l.txt("title"), Series: seriesGetter(l, seriesPreset), XTitle: l.txt("xTitle"), YTitle: l.txt("yTitle"),
 				XScale: map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")], Curve: curves[l.s("curve")], Markers: l.b("markers"),
@@ -244,7 +260,7 @@ func lineLab() *lab {
 					return nil
 				}(),
 				YDomain: yDomains[l.s("yDomain")], Annotations: xyAnnotations(l), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
-				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")]}
+				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")], FormatXFull: formatsFull[l.s("formatXFull")]}
 			if l.b("onActive") {
 				o.OnActive = l.activeLog()
 			}
@@ -291,6 +307,7 @@ func xyCode(g *csrc, scale bool) {
 	g.yes("dataToggle", "DataToggle")
 	g.from("formatY", "FormatY", formatCode)
 	g.from("formatX", "FormatX", formatCode)
+	g.from("formatXFull", "FormatXFull", formatFullCode)
 }
 
 func xyEvents(g *csrc) {
@@ -301,20 +318,20 @@ func xyEvents(g *csrc) {
 // ---- Area ------------------------------------------------------------------------
 
 func areaLab() *lab {
-	return newLab("area", "Area", chartEvents(xyParams(
+	return newLab("area", "Area", chartEvents(inlineLegend(xyParams(
 		cData("series", "Series", "weekly", seriesPresets),
 		cChoice("curve", "Curve", "smooth", "linear", "smooth", "step"),
 		cFlag("stacked", "Stacked", false),
 		cChoice("stackAlignment", "StackAlignment", "strict", "strict", "union"),
 		cFlag("normalize", "Normalize", false),
 		cChoice("fill", "Fill", "standard", "subtle", "standard", "strong"),
-		cFlag("markers", "Markers", false)), "OnActive", "OnToggle"),
+		cFlag("markers", "Markers", false))), "OnActive", "OnToggle"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := charts.AreaOpts{Common: cdemo(l), Title: l.txt("title"), Series: seriesGetter(l, seriesPreset), XTitle: l.txt("xTitle"), YTitle: l.txt("yTitle"),
 				XScale: map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")], Curve: curves[l.s("curve")], Stacked: l.b("stacked"), Markers: l.b("markers"),
 				StackAlignment: map[string]charts.StackAlignment{"union": charts.StackUnion}[l.s("stackAlignment")], Normalize: l.b("normalize"), Fill: map[string]charts.FillStrength{"subtle": charts.FillSubtle, "strong": charts.FillStrong}[l.s("fill")],
 				YDomain: yDomains[l.s("yDomain")], Annotations: xyAnnotations(l), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
-				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")]}
+				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")], FormatXFull: formatsFull[l.s("formatXFull")]}
 			if l.b("onActive") {
 				o.OnActive = l.activeLog()
 			}
@@ -357,7 +374,7 @@ func scatterLab() *lab {
 				},
 				XScale:  map[string]charts.XScale{"linear": charts.XLinear, "time": charts.XTime}[l.s("xScale")],
 				YDomain: yDomains[l.s("yDomain")], Annotations: xyAnnotations(l), Legend: legends[l.s("legend")], DataToggle: l.b("dataToggle"),
-				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")]}
+				FormatY: formats[l.s("formatY")], FormatX: formats[l.s("formatX")], FormatXFull: formatsFull[l.s("formatXFull")]}
 			if l.b("weights") {
 				o.Weights = func(t *rx.Track) [][]float64 {
 					return scatterWeights(scatterPreset(l.sT(t, "series"), l.s("xScale") == "time"))

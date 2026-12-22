@@ -88,6 +88,7 @@ type model struct {
 	seq    int    // which build this is; the plot is remounted when it changes
 	desc   string // the automatic description, read after the name
 	empty  bool
+	inline bool // the series are labelled at their line ends, so there is no legend
 
 	cross  bool // a vertical crosshair follows the active cell
 	flip   bool // the horizontal axis is mirrored (right to left)

@@ -67,6 +67,12 @@ const (
 	LegendNone                    // no legend
 	LegendTop                     // above the plot
 	LegendBottom                  // below the plot, even for one series
+	// LegendInline labels each line of Line and Area at its end with the
+	// series' name and its last value. It falls back to LegendTop where the
+	// labels do not fit and with more than four series. The legend buttons
+	// are not available while the labels show. Other charts treat it as
+	// LegendAuto.
+	LegendInline
 )
 
 // Axis names the axis an Annotation is measured on.

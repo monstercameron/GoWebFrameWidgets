@@ -8,7 +8,6 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
-	"github.com/monstercameron/GoWebFrameWerks/web/intl"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
@@ -46,6 +45,8 @@ type xyChart struct {
 	yDomain      Domain
 	annotations  []Annotation
 	fmtX, fmtY   func(float64) string
+	fmtXFull     func(float64) string
+	inline       bool // LegendInline: label each line at its end where it fits
 }
 
 // indexedPoint keeps OnActive tied to the source after filtering and sorting.
@@ -76,9 +77,15 @@ func (x *xyChart) clean(s Series) []indexedPoint {
 	return pts
 }
 
-// timeFull is a time to the minute, for tooltips and the table.
-func (e *env) timeFull(v float64) string {
-	return intl.FormatDateTime(e.locale, time0(v), intl.DateTimeOptions{DateStyle: "medium", TimeStyle: "short", TimeZone: "UTC"})
+// fullX is the format of an x value in tooltips, announcements and the table.
+func (x *xyChart) fullX(e *env, all [][]indexedPoint) func(float64) string {
+	var xs []float64
+	for _, pts := range all {
+		for _, p := range pts {
+			xs = append(xs, p.X)
+		}
+	}
+	return e.fullX(x.fmtXFull, x.fmtX, x.xscale == XTime, xs)
 }
 
 func (x *xyChart) build(e *env) *model {
@@ -250,6 +257,20 @@ func (x *xyChart) build(e *env) *model {
 	}
 	c.margins(labels, e.tx(x.yTitle), e.tx(x.xTitle), m.h)
 	sy := linear{nlo, nhi, c.b, c.t}
+	// Inline labels keep room at the end of the lines. They need every series
+	// shown, because without a legend nothing could bring one back.
+	var ends []endLabel
+	if x.inline && !slices.Contains(e.hidden, true) {
+		ends = endLabels(m.legend, all, visible, yAt, fy, sy)
+		if room, ok := inlineRoom(ends, e.w, c.b-c.t); ok {
+			m.inline = true
+			if e.rtl {
+				c.l += room
+			} else {
+				c.r -= room
+			}
+		}
+	}
 
 	xCount := max(2, int((c.r-c.l)/mt.tickX))
 	var xTicks []float64
@@ -264,16 +285,15 @@ func (x *xyChart) build(e *env) *model {
 		xTicks, xstep = ticksWithin(xlo, xhi, xCount)
 	}
 	sx := linear{xlo, xhi, c.l, c.r}
-	fx := x.fmtX
-	axisX := fx
-	if fx == nil {
+	axisX := x.fmtX
+	if axisX == nil {
 		if x.xscale == XTime {
-			fx = e.timeFull
 			axisX = func(v float64) string { return e.timeLabel(v, xstep) }
 		} else {
-			axisX, fx = e.tickFormatter(xstep), e.value
+			axisX = e.tickFormatter(xstep)
 		}
 	}
+	fx := x.fullX(e, all)
 
 	c.valueAxis(yTicks, sy, axisY, e.tx(x.yTitle), true)
 	c.numberAxis(xTicks, sx, axisX, e.tx(x.xTitle), x.kind == xyScatter)
@@ -379,6 +399,9 @@ func (x *xyChart) build(e *env) *model {
 			row = append(row, cell{x: px[j].x, y: sy.at(y), head: head, line: name + ": " + val, say: e.say(head, name, val), series: i, index: p.index, seriesKey: data[i].Key, valid: true, val: p.Y, xval: p.X, weight: weight, hasWeight: hasWeight})
 		}
 		m.grid = append(m.grid, row)
+	}
+	if m.inline {
+		c.add(inlineNodes(c, ends)...)
 	}
 	m.body = c.body
 	if x.kind == xyScatter && weights != nil {
@@ -531,13 +554,7 @@ func (x *xyChart) describe(e *env, all [][]indexedPoint) string {
 // table is the data table: one row for each x when every series shares its x
 // values, otherwise a row for each point.
 func (x *xyChart) table(e *env, data []Series, all [][]indexedPoint, weights [][]float64) tableData {
-	fx, fy := x.fmtX, x.fmtY
-	if fx == nil {
-		fx = e.value
-		if x.xscale == XTime {
-			fx = e.timeFull
-		}
-	}
+	fx, fy := x.fullX(e, all), x.fmtY
 	if fy == nil {
 		fy = e.value
 	}
@@ -624,6 +641,10 @@ type LineOpts struct {
 	Legend      LegendPos
 	DataToggle  bool // offer the "Show data" switch
 	FormatX     func(float64) string
+	// FormatXFull formats x in tooltips, announcements and the data table;
+	// FormatX keeps the axis. Without it FormatX serves both. With XTime and
+	// neither set, the time is left out when every point is at midnight UTC.
+	FormatXFull func(float64) string
 	FormatY     func(float64) string
 	OnActive    func(Active)
 	OnToggle    func(series int, visible bool)
@@ -633,7 +654,7 @@ type LineOpts struct {
 func Line(ctx context.Context, o LineOpts) h.Node {
 	return xyRender(ctx, o.Common, o.Title, o.Legend, o.DataToggle, o.OnActive, o.OnToggle, o.problems, &xyChart{
 		kind: xyLine, series: o.Series, xscale: o.XScale, curve: o.Curve, markers: o.Markers, gapPolicy: o.Gaps, lineStyles: o.Styles, xTitle: o.XTitle, yTitle: o.YTitle,
-		yDomain: o.YDomain, annotations: o.Annotations, fmtX: o.FormatX, fmtY: o.FormatY})
+		yDomain: o.YDomain, annotations: o.Annotations, fmtX: o.FormatX, fmtXFull: o.FormatXFull, fmtY: o.FormatY})
 }
 
 // AreaOpts parameterises Area.
@@ -655,6 +676,7 @@ type AreaOpts struct {
 	Legend         LegendPos
 	DataToggle     bool
 	FormatX        func(float64) string
+	FormatXFull    func(float64) string // tooltips, announcements and the table; see LineOpts.FormatXFull
 	FormatY        func(float64) string
 	OnActive       func(Active)
 	OnToggle       func(series int, visible bool)
@@ -664,7 +686,7 @@ type AreaOpts struct {
 func Area(ctx context.Context, o AreaOpts) h.Node {
 	return xyRender(ctx, o.Common, o.Title, o.Legend, o.DataToggle, o.OnActive, o.OnToggle, o.problems, &xyChart{
 		kind: xyArea, series: o.Series, xscale: o.XScale, curve: o.Curve, markers: o.Markers, stacked: o.Stacked || o.Normalize, stackAlign: o.StackAlignment, normalize: o.Normalize, fill: o.Fill, xTitle: o.XTitle, yTitle: o.YTitle,
-		yDomain: o.YDomain, annotations: o.Annotations, fmtX: o.FormatX, fmtY: o.FormatY})
+		yDomain: o.YDomain, annotations: o.Annotations, fmtX: o.FormatX, fmtXFull: o.FormatXFull, fmtY: o.FormatY})
 }
 
 // ScatterOpts parameterises Scatter.
@@ -683,6 +705,7 @@ type ScatterOpts struct {
 	Legend       LegendPos
 	DataToggle   bool
 	FormatX      func(float64) string
+	FormatXFull  func(float64) string // tooltips, announcements and the table; see LineOpts.FormatXFull
 	FormatY      func(float64) string
 	OnActive     func(Active)
 	OnToggle     func(series int, visible bool)
@@ -694,7 +717,7 @@ type ScatterOpts struct {
 func Scatter(ctx context.Context, o ScatterOpts) h.Node {
 	return xyRender(ctx, o.Common, o.Title, o.Legend, o.DataToggle, o.OnActive, o.OnToggle, o.problems, &xyChart{
 		kind: xyScatter, series: o.Series, xscale: o.XScale, weights: o.Weights, weightTitle: o.WeightTitle, markerStyles: o.MarkerStyles, onPoint: o.OnPoint, xTitle: o.XTitle, yTitle: o.YTitle,
-		yDomain: o.YDomain, annotations: o.Annotations, fmtX: o.FormatX, fmtY: o.FormatY})
+		yDomain: o.YDomain, annotations: o.Annotations, fmtX: o.FormatX, fmtXFull: o.FormatXFull, fmtY: o.FormatY})
 }
 
 func xyRender(ctx context.Context, c kit.Common, title kit.Text, legend LegendPos, toggle bool, onActive func(Active), onToggle func(int, bool), problems func() []string, x *xyChart) h.Node {
@@ -704,6 +727,7 @@ func xyRender(ctx context.Context, c kit.Common, title kit.Text, legend LegendPo
 	if x.series == nil {
 		x.series = rx.Const[[]Series](nil)
 	}
-	return render(ctx, frameSpec{kind: x.kind.name(), c: c, title: title, legend: legend, toggle: toggle, boxy: x.kind == xyArea,
+	x.inline = legend == LegendInline && x.kind != xyScatter
+	return render(ctx, frameSpec{kind: x.kind.name(), c: c, title: title, legend: legend, inline: x.inline, toggle: toggle, boxy: x.kind == xyArea,
 		build: x.build, onActive: onActive, onToggle: onToggle, onPoint: x.onPoint})
 }

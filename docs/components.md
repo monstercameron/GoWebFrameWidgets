@@ -7,7 +7,7 @@
 | Basics | [Catalogue](#catalogue) · [API rules](#api-rules) · [Themes and languages](#themes-and-languages) · [Motion](#motion) |
 | Input | [Typed forms](#typed-forms) · [Control options](#more-control-options) · [Files](#file-selection) · [Upload queues](#upload-queues) |
 | Data | [Large lists](#large-lists-and-controlled-fields) · [Totals](#table-totals) · [Record comparison](#comparing-records) · [Imports](#reviewing-an-import) · [Charts](#charts) · [Code blocks](#code-blocks) |
-| Composition | [Building a page](#building-a-page) · [Pictures in an article](#pictures-in-an-article) · [Boards and editors](#boards-and-editors) |
+| Composition | [Building a page](#building-a-page) · [Pictures in an article](#pictures-in-an-article) · [Boards and editors](#boards-and-editors) · [Dashboard tiles](#dashboard-tiles-in-reading-order) |
 
 ## Catalogue
 
@@ -17,8 +17,8 @@
 | Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
-| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
-| Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `Board`, `SortableList` |
+| Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `RecordList`, `SelectionBar`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |
+| Layout | `AppShell`, `Container`, `Stack`, `Grid`, `Hero`, `PageHeader`, `SpecSection`, `Card`, `FeatureGrid`, `Carousel`, `Panel`, `SplitPane`, `Accordion`, `Divider`, `Footer`, `DashboardGrid`, `DashboardFlow`, `Board`, `SortableList` |
 
 The controls in `kit` are `Button`, `Link`, `TextField` (single line or growing
 text area), `SearchField`, `NumberField`, `DateField`, `ColorField`,
@@ -364,6 +364,15 @@ handler. Reset or navigation cancels the save context. Hidden and disabled
 controls skip validation, but their values remain in the record. Choose a
 dedicated record type that contains only data the server should receive.
 
+Set `Fold` on a `FieldHeading` to fold the fields up to the next heading. The
+heading stays a heading and holds a button with `aria-expanded` and
+`aria-controls`. Unlike `Hidden`, folded fields stay registered and are still
+validated. They only leave the tab order and the accessibility tree. A field
+rejected by its control, by validation, by the error `OnSubmit` returns or by a
+link in the error summary opens its fold before it takes focus. A `Hidden`
+field in a fold stays hidden. `FoldOpen` controls and reports the state; nil
+starts closed.
+
 ## Search, dates and keyboard shortcuts
 
 For remote suggestions in `Combobox` and `MultiSelect`, publish current results
@@ -383,7 +392,12 @@ edit stays in the input while `Value` retains the last accepted value.
 `DateRangePicker` counts both endpoints and keeps the first pick pending if
 the second would cross an excluded day. For reports, `PeriodPicker` steps
 the preset reference day and emits a complete period. Cancelling a custom
-edit restores the committed dates without reloading the report.
+edit restores the committed dates without reloading the report. With
+`Layout: widgets.PeriodInline` it fits one line in a page head: previous,
+the period and next. The period opens the presets and custom range in a
+popover, or is plain text when there is nothing to choose. `FormatPeriod`
+replaces the date range with the period in words, such as "March 2026", in
+both layouts.
 
 For a multi-step shortcut, use `Steps: []kit.KbdStep{kit.Chord("Ctrl++", zoomLabel), kit.Chord("P", printLabel)}`.
 Each label can follow the locale. `AriaLabel` or `Label` on the whole shortcut
@@ -407,6 +421,10 @@ relationship. Leave those attributes out of `Common.Attrs`.
 the side drawer. To open it from the header or a `BottomBar` instead, share
 `SideOpen` with your own button and set `HideSideTrigger`. Focus returns to the
 button that opened the drawer.
+
+`Side` is drawn again when the drawer opens, after the column has left the page,
+so an ID inside it is never there twice. Keep state that must outlive that, such
+as a search text, in a signal outside `Side`.
 
 ## Forms in a dialog or drawer
 
@@ -449,7 +467,7 @@ widgets.Drawer(ctx, widgets.DrawerOpts{
 ## Phone navigation
 
 A `BottomBar` holds up to five destinations at the bottom of a phone, where a
-thumb reaches. Give each a visible `Label` and an `Icon`, and an `Href` (a
+thumb reaches. Give each a visible `Label` and an `Icon` (or `Leading`), and an `Href` (a
 router link, marked `aria-current="page"` on its page and the pages below it) or an `OnClick`
 (a button; `Open` sets `aria-expanded`). Put it in `AppShellOpts.BottomBar`.
 
@@ -539,6 +557,31 @@ On a move handle, press Space, use the arrows to pick a destination and
 press Enter to move or Escape to cancel. The **Move to** menu appends a card
 to another lane. `ToIndex` is the final zero-based position after removal.
 
+Pass `Lane` (a `*rx.Signal[string]` holding a lane ID) to show one lane at a
+time below the medium breakpoint. A switch above the board names each lane and
+its card count, such as "High, 3 cards", and wraps its chips at 320px. The
+other lanes are hidden with CSS, so they are out of the accessibility tree and
+no arrow key can drop a card on them, but they stay in every card's **Move to**
+menu. After a move from the shown lane the board stays on it, the live region
+says where the card went, and the focus goes to the next card (the previous one
+when it was last, the switch when the lane is empty). A `Lane` value that names
+no lane shows the first lane. With `Lane` nil the lanes stack as before, and
+above the breakpoint every lane shows.
+`SortableList` takes the same keys on its handle. Set `MoveButtons` to add a
+**Move up** and a **Move down** button beside each handle, so that a person who
+cannot drag can still reorder (WCAG 2.5.7); `UpLabel` and `DownLabel` replace
+their names, which otherwise name the item in English, Spanish and Arabic. A
+button at an end of the list is `aria-disabled`, and a move that reaches the end
+hands the focus to the row's other button. With `Items` the list is drawn
+again for each new order. Pass `ItemsFn: order.Get` and a unique `Key` to keep
+the rows instead: the focused handle or button and the live region survive a new
+order, also one that is saved in the background and comes back after `OnMove`.
+A grab that is under way follows its item when the order changes, and ends when
+the item is gone. A drag near the top or bottom edge of the nearest scrolling
+container, or of the window, scrolls it by up to a quarter of
+`--fw-size-sortable-edge` in each frame. The controls are at least
+`--fw-touch-target` tall and wide, and wrap below the handle on a 320px screen.
+
 In `ExpressionEditor`, Ctrl+Space focuses a matching identifier and Enter
 completes it. Supply diagnostic ranges as UTF-8 byte offsets. The editor
 converts them to browser selection offsets and restores selections on undo
@@ -563,6 +606,44 @@ with a line between steps. Each step names its kind (start, action,
 condition or end) in the text and has its own outline. `Link` is text on the
 line into a step, such as "yes" after a condition. Every step needs a
 `Label`; a step without one warns in development.
+
+## Dashboard tiles in reading order
+
+`DashboardGrid` places a tile by row and column. When people arrange their own
+dashboard, or the page is read on a phone, use `DashboardFlow` instead: a tile
+has an order and a width and nothing else, so the order in the document, the tab
+order, the phone layout and the wide layout are one and the same.
+
+```go
+widgets.DashboardFlow(ctx, widgets.DashboardFlowOpts{
+	Tiles: layout.Get, // rx.Getter[[]widgets.DashboardFlowTile], in reading order
+	Fill:  true,
+	Tile: func(ctx context.Context, id string) widgets.PanelOpts {
+		return widgets.PanelOpts{Title: titles[id], Body: bodies[id]}
+	},
+})
+```
+
+A `Span` is `DashboardFull` (the zero value), `DashboardHalf` or
+`DashboardQuarter`, in a grid of four columns. Below the large breakpoint a
+quarter is as wide as a half, and below the medium breakpoint every tile takes
+the whole row.
+
+Tiles are keyed by `ID`. `Tile` runs once for each ID: reordering, hiding or
+adding a tile, or changing its `Span`, sets the placement of the tile and draws
+nothing again, so the other tiles keep their elements, what was typed in them
+and their keyboard focus. Moving the tile that holds the focus gives the focus
+back to the element that had it. Each tile is a `Panel`, so its `Title` is a real
+heading inside a section labelled by it; set `PanelOpts.HeadingLevel` to fit the
+page, and give every tile a title, because one without it has neither heading
+nor name and warns in development. A tile with an empty or repeated ID is left
+out.
+
+`Fill` makes the last tile of each row take the room that is left in it, the
+last row included, so a lone quarter at the end becomes a full row. Rows are
+worked out for each width: where quarters become halves the rows pack
+differently, and `Fill` follows. Without `Fill`, a row that cannot take the
+next tile ends early and leaves a gap.
 
 ## Large lists and controlled fields
 
@@ -670,6 +751,80 @@ widgets.RecordList(ctx, widgets.RecordListOpts[Account]{
     },
 })
 ```
+
+A row stays inert. To let the person open the record, set `Href` (the title
+becomes a link; a path in the app goes through the router) or `OnOpen` (a button
+that looks like the link, for a record that opens in place). The target covers
+the height of the row's text, at least `--fw-touch-target` under a coarse pointer,
+and stops short of the row's actions and trailing controls. `MetadataTone` (or
+`MetadataToneFn`, for a keyed list) colours the metadata line and puts the tone's
+icon before it; the icon is drawn only, so the words must say what needs a look.
+
+## A folded filter bar
+
+`FilterBarFolded` keeps the search field next to one button and folds the
+facets into a drawer. The button is named with the count of facets that are
+on, as in "Filters, 2 on", in `en`, `es` and `ar`. The search applies on its
+own, as it does in the inline bar, and never applies or drops what is waiting
+in the drawer. The facets keep a draft until Apply; set `Live` to apply each
+change at once and drop the Apply and Cancel buttons.
+
+A facet takes several values unless `Single` is set. `Control` chooses how it
+is edited: buttons (the default), `FacetSelect` or `FacetCombobox`. A facet
+that takes several values shows chips with type-ahead, and a `Single` one shows
+a select with a button to go back to no value. The query-string encoding does
+not depend on the control.
+
+```go
+widgets.FilterBar(ctx, widgets.FilterBarOpts{
+    State: state, Preset: widgets.FilterBarFolded,
+    Facets: []widgets.FilterFacet{
+        {ID: "priority", Label: kit.Lit("Priority"), Single: true, Control: widgets.FacetSelect,
+            Options: []widgets.FilterOption{{ID: "high", Label: kit.Lit("High")}, {ID: "low", Label: kit.Lit("Low")}}},
+    },
+    SavedViews: views, ActiveView: current.Get,
+    OnSaveView:   func(name string) { save(name, state.Peek()) },
+    OnForgetView: func(id string) { forget(id) },
+})
+```
+
+`OnSaveView` offers a "View name" field and a "Save this view" button; the name
+is trimmed and an empty one is refused with a message. `OnForgetView` adds a
+button beside each saved view, named after it. `ActiveView` marks the view in
+use.
+## Choosing rows
+
+`SelectionBar` is the bar for the chosen rows of any list: a count that is a
+polite live region, "Select all" when `All` is set, the `Commands` (a button, or a
+menu when `Children` is set) and a close button. The actions are disabled while
+nothing is chosen. `Selected` is the signal a `DataTable` takes, and `Open` says
+that selecting is on, also with nothing chosen yet. Give each `RecordRow` a
+`SelectKey` with the same `Selected` and `Selecting: open`, and a checkbox named
+by the title leads the row while `Open` is true. A key that leaves `All` leaves
+the selection.
+
+Escape closes the bar and returns the focus to where selecting began, unless an
+open menu, popup or dialog used the key first. A phone has no Escape, so the bar
+has a close button too.
+
+```go
+selected, open := rx.NewEqual([]string(nil), slices.Equal[[]string]), rx.New(false)
+widgets.SelectionBar(ctx, widgets.SelectionBarOpts{
+    Selected: selected, Open: open, All: ids.Get, Fixed: true,
+    Commands: []widgets.SelectionAction{
+        {Action: widgets.Action{ID: "done", Label: kit.Lit("Mark done")}},
+        {Action: widgets.Action{Label: kit.Lit("Move")}, Children: []widgets.MenuEntry{{ID: "move-a", Label: kit.Lit("To savings")}}},
+    },
+    OnAction: func(id string, keys []string) { /* act on the keys */ },
+})
+```
+
+With `Fixed`, below the medium breakpoint the bar sits at the bottom edge above the
+safe area. Over a `BottomBar` it sits above that bar's `--w-bottom-bar-space`,
+and while it is open the page ends above it: the bar publishes its height as
+`--w-selection-bar-space` on the document root (FRAMEWORK_ERRORS.md, FW-056), and
+`ds.Globals()` pads the body by that much. From the medium width up it stays
+where you put it.
 
 ## Markdown toolbar
 
@@ -981,6 +1136,19 @@ charts.Line(ctx, charts.LineOpts{
 })
 ```
 
+`Line` and `Area` can name each line at its end instead of in a legend: set
+`Legend: charts.LegendInline` and each label shows the series' name and the
+`FormatY` value of its last point that is not missing. The plot keeps room for
+the labels (on the left in right-to-left locales), labels that would overlap are
+moved apart, and the legend above the plot returns where the labels do not fit
+or when there are more than four series. Series cannot be hidden while the
+labels show. Other charts treat `LegendInline` as `LegendAuto`.
+
+With `XScale: charts.XTime`, the tooltip, the announcement and the data table
+leave the time out when every point is at midnight UTC. `FormatXFull` sets how
+a time is written in those three places, while `FormatX` keeps the axis; with
+only `FormatX` set, it serves both.
+
 ## Code blocks
 
 `CodeBlock` does not highlight code itself. It colours what it is given:
@@ -1054,11 +1222,12 @@ edge and is announced as marked, so it does not rely on colour. Lines whose
 text is all `inserted` or all `deleted` take the change backgrounds, as a diff
 lexer writes them.
 
-## Drawn icons in a rail
+## Drawn icons in a rail or bottom bar
 
-`NavItem.Leading` draws a destination's own icon, such as an SVG, in place of
-the `Icon` glyph. It is hidden from assistive technology, so the item keeps its
-label as its name, and a collapsed `NavRail` narrows to it.
+`NavItem.Leading` and `BottomBarItem.Leading` draw a destination's own icon,
+such as an SVG, in place of the `Icon` glyph. It is hidden from assistive
+technology, so the item keeps its label as its name, and a collapsed `NavRail`
+narrows to it.
 
 ## Back to top
 

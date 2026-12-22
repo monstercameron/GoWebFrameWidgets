@@ -81,6 +81,7 @@ type ComboOpts struct {
 	Legend           LegendPos
 	DataToggle       bool
 	FormatX          func(float64) string
+	FormatXFull      func(float64) string // tooltips, announcements and the table; FormatX keeps the axis
 	FormatY          func(float64) string
 	FormatSecondaryY func(float64) string
 	OnActive         func(Active)
@@ -145,13 +146,13 @@ func (o ComboOpts) build(e *env) *model {
 	if fy == nil {
 		fy = e.value
 	}
-	fx := o.FormatX
-	if fx == nil {
-		fx = e.value
-		if o.XScale == XTime {
-			fx = e.timeFull
+	var xs []float64
+	for _, pts := range points {
+		for _, p := range pts {
+			xs = append(xs, p.X)
 		}
 	}
+	fx := e.fullX(o.FormatXFull, o.FormatX, o.XScale == XTime, xs)
 	fs := o.FormatSecondaryY
 	if fs == nil {
 		fs = fy
@@ -253,8 +254,8 @@ func (o ComboOpts) build(e *env) *model {
 		xTicks, xstep = timeTicks(xlo, xhi, max(2, int((c.r-c.l)/mt.tickX)))
 	}
 	sx := linear{xlo, xhi, c.l, c.r}
-	fxAxis := fx
-	if o.FormatX == nil {
+	fxAxis := o.FormatX
+	if fxAxis == nil {
 		if o.XScale == XTime {
 			fxAxis = func(v float64) string { return e.timeLabel(v, xstep) }
 		} else {

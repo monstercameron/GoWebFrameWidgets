@@ -40,9 +40,31 @@ func unnamed(title kit.Text, c kit.Common) []string {
 	return nil
 }
 
+// common is the check of a chart without inline labels, which treats
+// LegendInline as LegendAuto.
 func common(title kit.Text, c kit.Common, legend LegendPos) []string {
+	p := xyCommon(title, c, legend)
+	if legend == LegendInline {
+		p = append(p, "Legend LegendInline labels the lines of Line and Area; this chart treats it as LegendAuto")
+	}
+	return p
+}
+
+// xyCommon is the check of Line and Area, which have inline labels.
+func xyCommon(title kit.Text, c kit.Common, legend LegendPos) []string {
 	p := unnamed(title, c)
-	return append(p, unknownEnum("Legend", int(legend), int(LegendBottom))...)
+	return append(p, unknownEnum("Legend", int(legend), int(LegendInline))...)
+}
+
+// inlineProblems reports LegendInline with more series than it can label.
+func inlineProblems(legend LegendPos, get rx.Getter[[]Series]) []string {
+	if legend != LegendInline || get == nil {
+		return nil
+	}
+	if n := len(get(rx.Untracked())); n > inlineMax {
+		return []string{"Legend LegendInline labels at most " + strconv.Itoa(inlineMax) + " series; " + strconv.Itoa(n) + " series use LegendTop"}
+	}
+	return nil
 }
 
 func domainProblems(d Domain) []string {
@@ -108,7 +130,7 @@ func seriesProblems(get rx.Getter[[]Series], stacked bool) []string {
 }
 
 func (o LineOpts) problems() []string {
-	p := common(o.Title, o.Common, o.Legend)
+	p := append(xyCommon(o.Title, o.Common, o.Legend), inlineProblems(o.Legend, o.Series)...)
 	p = append(p, seriesProblems(o.Series, false)...)
 	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
 	p = append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)
@@ -122,7 +144,7 @@ func (o LineOpts) problems() []string {
 }
 
 func (o AreaOpts) problems() []string {
-	p := common(o.Title, o.Common, o.Legend)
+	p := append(xyCommon(o.Title, o.Common, o.Legend), inlineProblems(o.Legend, o.Series)...)
 	p = append(p, seriesProblems(o.Series, o.Stacked)...)
 	p = append(p, unknownEnum("XScale", int(o.XScale), int(XTime))...)
 	p = append(p, unknownEnum("Curve", int(o.Curve), int(CurveStep))...)

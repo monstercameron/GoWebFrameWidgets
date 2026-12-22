@@ -4,6 +4,7 @@ package pages
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,7 @@ func formLab() *lab {
 		toggle("cancelLabel", "CancelLabel", false),
 		flagParam("live", "Live", false, true).in("behaviour"),
 		flagParam("errorSummary", "ErrorSummary", true, true).in("behaviour"),
+		flagParam("fold", "Field.Fold", false, true).in("behaviour"),
 		flagParam("busy", "Busy", false, false).in("states"),
 	}
 	return widgetLab("input", "form", "Form", events(params, "OnSubmit", "OnInvalid", "OnReset", "OnCancel", "OnChange"),
@@ -50,6 +52,14 @@ func formLab() *lab {
 				return ""
 			})
 			saved := rx.New("")
+			fields := func(opts widgets.FormOpts[gaugeFormRecord]) widgets.FormOpts[gaugeFormRecord] {
+				if l.b("fold") {
+					at := slices.IndexFunc(opts.Fields, func(f widgets.FormField[gaugeFormRecord]) bool { return f.Name == "range" })
+					heading := widgets.FormField[gaugeFormRecord]{Field: widgets.Field{Kind: widgets.FieldHeading, Label: kit.Lit("More about the gauge"), Fold: true}}
+					opts.Fields = slices.Insert(opts.Fields, at, heading)
+				}
+				return opts
+			}
 			o := widgets.FormOpts[gaugeFormRecord]{Common: demo(l), Model: model, Title: l.text("title"), Text: l.text("text"), SubmitLabel: l.text("submitLabel"), Columns: l.num("columns"), RowGap: gapFromLab(l.s("rowGap")), ColumnGap: gapFromLab(l.s("columnGap")),
 				Live: l.b("live"), ErrorSummary: l.b("errorSummary"), Busy: l.bFn("busy"), Fields: []widgets.FormField[gaugeFormRecord]{
 					{Field: widgets.Field{Name: "name", Label: kit.Lit("Name"), Required: true, MinLength: 3}, Binding: widgets.BindTypedField(name)},
@@ -72,6 +82,7 @@ func formLab() *lab {
 					{Field: widgets.Field{Name: "notes", Kind: widgets.FieldTextarea, Label: kit.Lit("Notes"), MaxLength: 200, Span: -1}, Binding: widgets.BindTypedField(notes)},
 					{Field: widgets.Field{Name: "agree", Kind: widgets.FieldCheckbox, Label: kit.Lit("It has been zeroed"), Required: true, Span: -1}, Binding: widgets.BindTypedField(agree)},
 				}}
+			o = fields(o)
 			if l.b("resetLabel") {
 				o.ResetLabel = kit.Lit("Reset")
 			}
@@ -113,7 +124,12 @@ func formLab() *lab {
 			g.str("title", "Title")
 			g.str("text", "Text")
 			g.add("Model", "formModel")
-			g.add("Fields", gaugeFieldsCode)
+			if !g.has("fold") {
+				g.add("Fields", gaugeFieldsCode)
+			} else {
+				g.add("Fields", strings.Replace(gaugeFieldsCode, `		{Field: widgets.Field{Name: "range"`, `		{Field: widgets.Field{Kind: widgets.FieldHeading, Label: kit.Lit("More about the gauge"), Fold: true}},
+		{Field: widgets.Field{Name: "range"`, 1))
+			}
 			if v := g.val("rowGap"); v != "md" && v != "" {
 				g.add("RowGap", "widgets.Gap("+strconv.Quote(v)+")")
 			}

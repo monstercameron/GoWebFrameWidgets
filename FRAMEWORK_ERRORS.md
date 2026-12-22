@@ -470,3 +470,27 @@ framework has no element that holds the focus to read, so
 focuses it after the commit, only when the focus was lost. Off the browser
 `widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
 traps above it.
+
+## FW-055 Scroll container and focus during a drag
+
+A drag that is held near the edge of a scrolling container has to scroll it, and
+the framework has no scroll setter, no way to find the nearest scrolling ancestor
+of an element, and no read of `document.activeElement`. `widgets/sortable_wasm.go`
+walks the ancestors with `getComputedStyle`, sets `scrollTop` and repeats on
+`requestAnimationFrame` through `syscall/js`. It reads the focused element there
+too, because a keyed row that moves in the DOM can lose the focus (the page's
+focus falls back to the body), and `SortableList` puts it back on the same control
+only when that has happened. Use `ElRef` scroll and focus queries, and the
+framework's frame loop, once they exist.
+
+## FW-056 A widget cannot publish a length to the page
+
+A fixed `SelectionBar` covers the end of the page unless the page leaves room as
+tall as the bar, and the bar's height depends on how its buttons wrap. The
+framework has no call that sets a CSS custom property on the document root, so
+`widgets/selectionbar_wasm.go` watches the bar with `observers.ObserveResize` and
+writes `--w-selection-bar-space` through `ElRef.JS()` and `style.setProperty`. The
+same file focuses the element that had the focus when selecting began, because
+the framework has no call that reads `document.activeElement` (see FW-054). Off the
+browser `widgets/selectionbar_native.go` does nothing. Remove them when the
+framework can set a root property from a signal and hand back the focused element.

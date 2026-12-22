@@ -15,13 +15,26 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
+// MatrixCell is one value in a MatrixRow.
+type MatrixCell struct {
+	Text   string // the value shown, and the text that sorting reads
+	Detail string // a second, quieter line under Text
+	Tone   Tone   // a status such as over a limit; it also draws a glyph, so colour is not the only signal
+	Label  string // the accessible text when it differs from Text, such as "1,240 of 1,200"
+}
+
 // MatrixRow is a stable, optionally grouped row in a MatrixTable.
 type MatrixRow struct {
 	ID       string
 	ParentID string
 	Label    kit.Text
-	Values   []string
-	Group    bool
+	// Values are plain cell texts, one per period. They are used only when
+	// Cells is empty.
+	Values []string
+	// Cells takes precedence over Values. A cell that is missing for a period
+	// is drawn empty, and a cell beyond the last period is not drawn.
+	Cells []MatrixCell
+	Group bool
 }
 
 // MatrixPeriod names one column in a period comparison.
@@ -29,6 +42,24 @@ type MatrixPeriod struct {
 	ID    string
 	Label kit.Text
 	Band  string
+	// Current marks the period in progress: its header has aria-current="date"
+	// and its column is tinted.
+	Current bool
+}
+
+// cellAt is the cell for the period at index, taken from Cells when the row
+// has any and from Values otherwise.
+func (r MatrixRow) cellAt(index int) MatrixCell {
+	if len(r.Cells) > 0 {
+		if index < len(r.Cells) {
+			return r.Cells[index]
+		}
+		return MatrixCell{}
+	}
+	if index < len(r.Values) {
+		return MatrixCell{Text: r.Values[index]}
+	}
+	return MatrixCell{}
 }
 
 // MatrixTableOpts configures an accessible, expandable period comparison.
@@ -55,7 +86,16 @@ var matrixGridSheet = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(append([]css.Rule{css.Decls("display: grid; min-width: max-content")}, rules...)...)
 }}
 var matrixCellSheet = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("min-width: 0; overflow-wrap: anywhere; padding: var(--fw-space-xs) var(--fw-space-sm); border-bottom: var(--fw-line-subtle); background: var(--fw-surface); color: var(--fw-fg)"), ds.FocusRing, css.AttrSel(`[data-band="true"]`, css.Decls("background: var(--fw-surface-alt)")), css.AttrSel(`[data-group="true"]`, css.Decls("font-weight: var(--fw-weight-semibold)")), css.AttrSel(`[data-rowhead="true"]`, css.Decls("position: sticky; inset-inline-start: 0; z-index: var(--fw-z-raised); background: var(--fw-surface)")), css.AttrSel(`[data-head="true"]`, css.Decls("position: sticky; top: 0; z-index: var(--fw-z-raised); background: var(--fw-surface-alt)")), css.Media(ds.BelowMD, css.AttrSel(`[data-mobile-hidden="true"]`, css.Decls("display: none"))))
+	rules := []css.Rule{css.Decls("min-width: 0; overflow-wrap: anywhere; padding: var(--fw-space-xs) var(--fw-space-sm); border-bottom: var(--fw-line-subtle); background: var(--fw-surface); color: var(--fw-fg)"), ds.FocusRing, css.AttrSel(`[data-band="true"]`, css.Decls("background: var(--fw-surface-alt)")), css.AttrSel(`[data-group="true"]`, css.Decls("font-weight: var(--fw-weight-semibold)")), css.AttrSel(`[data-rowhead="true"]`, css.Decls("position: sticky; inset-inline-start: 0; z-index: var(--fw-z-raised); background: var(--fw-surface)")), css.AttrSel(`[data-head="true"]`, css.Decls("position: sticky; top: 0; z-index: var(--fw-z-raised); background: var(--fw-surface-alt)")),
+		css.AttrSel(`[data-current="true"]`, css.Decls("background: var(--fw-accent-tint)")),
+		css.Media(ds.BelowMD, css.AttrSel(`[data-mobile-hidden="true"]`, css.Decls("display: none")))}
+	return css.Style(append(rules, toneRules()...)...)
+}}
+var matrixLineSheet = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0"))
+}}
+var matrixValueSheet = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("position: relative; display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"))
 }}
 
 // MatrixTable compares period values across expandable, stable row keys.
@@ -121,7 +161,11 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 		if p.Band != "" {
 			band = "true"
 		}
-		head = append(head, h.Div(matrixCellSheet.Sheet(), h.ID(gridID+"-period-"+strconv.Itoa(index)), h.Attr("role", "columnheader"), h.Attr("data-head", "true"), h.Attr("data-band", band), h.BindAttr("aria-sort", func(t *rx.Track) string {
+		attrs := []h.Item{matrixCellSheet.Sheet(), h.ID(gridID + "-period-" + strconv.Itoa(index)), h.Attr("role", "columnheader"), h.Attr("data-head", "true"), h.Attr("data-band", band), h.Attr("data-current", strconv.FormatBool(p.Current))}
+		if p.Current {
+			attrs = append(attrs, h.Aria("current", "date"))
+		}
+		head = append(head, h.Div(append(attrs, h.BindAttr("aria-sort", func(t *rx.Track) string {
 			if o.SortBy.Get(t) == p.ID {
 				return "ascending"
 			}
@@ -162,7 +206,7 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 				o.ActivePeriod.Set(o.Periods[next].ID)
 				rx.AfterCommit(ctx, periodRefs[next].Focus)
 			}
-		}), p.Label.Node(ctx))))
+		}), p.Label.Node(ctx)))...))
 	}
 	groupRefs := map[string]*h.ElRef{}
 	body := h.Div(h.Attr("role", "rowgroup"), h.ForSlice(func(t *rx.Track) []MatrixRow { return visible(t) }, func(row MatrixRow) string { return row.ID }, func(a, b MatrixRow) bool { return matrixRowsEqual(ctx, a, b) }, func(ctx context.Context, item rx.Read[MatrixRow], rowIndex rx.Read[int]) h.Node {
@@ -195,7 +239,7 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 				}
 			}
 			valueID := rowLabelID + "-value-" + strconv.Itoa(index)
-			items = append(items, h.Div(matrixCellSheet.Sheet(), h.Attr("role", "gridcell"), h.Attr("aria-labelledby", rowLabelID+" "+gridID+"-period-"+strconv.Itoa(index)+" "+valueID), h.Attr("data-period-key", p.ID), h.BindAttr("data-mobile-hidden", func(t *rx.Track) string { return strconv.FormatBool(o.ActivePeriod.Get(t) != p.ID) }), h.Attr("tabindex", "0"), h.Click(activate), h.OnKeyDown(func(e h.Event) {
+			items = append(items, h.Div(matrixCellSheet.Sheet(), h.Attr("role", "gridcell"), h.Attr("aria-labelledby", rowLabelID+" "+gridID+"-period-"+strconv.Itoa(index)+" "+valueID), h.Attr("data-period-key", p.ID), h.Attr("data-current", strconv.FormatBool(p.Current)), h.BindAttr("data-tone", func(t *rx.Track) string { return toneName(item.Get(t).cellAt(index).Tone) }), h.BindAttr("data-mobile-hidden", func(t *rx.Track) string { return strconv.FormatBool(o.ActivePeriod.Get(t) != p.ID) }), h.Attr("tabindex", "0"), h.Click(activate), h.OnKeyDown(func(e h.Event) {
 				if o.IsDisabled(rx.Untracked()) {
 					return
 				}
@@ -232,13 +276,7 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 					o.ActivePeriod.Set(o.Periods[col].ID)
 					rx.AfterCommit(ctx, cells[target].Focus)
 				}
-			}), h.Div(h.ID(valueID), h.Text(func(t *rx.Track) string {
-				current := item.Get(t)
-				if index < len(current.Values) {
-					return current.Values[index]
-				}
-				return ""
-			}))))
+			}), matrixValue(item, index, valueID)))
 		}
 		return h.Div(items...)
 	}))
@@ -290,7 +328,34 @@ func moveMatrixPeriod(o MatrixTableOpts, delta int) {
 }
 
 func matrixRowsEqual(ctx context.Context, a, b MatrixRow) bool {
-	return a.ID == b.ID && a.ParentID == b.ParentID && a.Group == b.Group && slices.Equal(a.Values, b.Values) && a.Label.Getter(ctx)(rx.Untracked()) == b.Label.Getter(ctx)(rx.Untracked())
+	return a.ID == b.ID && a.ParentID == b.ParentID && a.Group == b.Group && slices.Equal(a.Values, b.Values) && slices.Equal(a.Cells, b.Cells) && a.Label.Getter(ctx)(rx.Untracked()) == b.Label.Getter(ctx)(rx.Untracked())
+}
+
+// toneName is the data-tone value of a cell; a neutral cell is named, as Tone.attr names it.
+func toneName(t Tone) string {
+	if t == ToneNeutral {
+		return "neutral"
+	}
+	return string(t)
+}
+
+// matrixValue draws the cell at index: a status glyph, the text, and a detail
+// line. When the cell has a Label, the text is hidden from assistive technology
+// and the Label is read in its place.
+func matrixValue(item rx.Read[MatrixRow], index int, id string) h.Node {
+	cell := func(t *rx.Track) MatrixCell { return item.Get(t).cellAt(index) }
+	return h.Div(matrixValueSheet.Sheet(), h.ID(id),
+		h.Div(matrixLineSheet.Sheet(),
+			h.If(func(t *rx.Track) bool { return cell(t).Tone != ToneNeutral }, func(context.Context) h.Node {
+				return h.Span(toneMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string { return cell(t).Tone.glyph() }))
+			}),
+			h.Span(h.BindAttr("aria-hidden", func(t *rx.Track) string { return strconv.FormatBool(cell(t).Label != "") }), h.Text(func(t *rx.Track) string { return cell(t).Text })),
+			h.If(func(t *rx.Track) bool { return cell(t).Label != "" }, func(context.Context) h.Node {
+				return h.Span(ds.SrOnly, h.Text(func(t *rx.Track) string { return cell(t).Label }))
+			})),
+		h.If(func(t *rx.Track) bool { return cell(t).Detail != "" }, func(context.Context) h.Node {
+			return h.Span(ds.Muted, h.Text(func(t *rx.Track) string { return cell(t).Detail }))
+		}))
 }
 
 func toggleMatrixGroup(collapsed *rx.Signal[[]string], id string, group *h.ElRef) {
@@ -328,14 +393,7 @@ func sortedMatrixRows(rows []MatrixRow, periods []MatrixPeriod, periodID string)
 			end++
 		}
 		slices.SortStableFunc(out[start:end], func(a, b MatrixRow) int {
-			av, bv := "", ""
-			if index < len(a.Values) {
-				av = a.Values[index]
-			}
-			if index < len(b.Values) {
-				bv = b.Values[index]
-			}
-			return compareText(av, bv)
+			return compareText(a.cellAt(index).Text, b.cellAt(index).Text)
 		})
 		start = end
 	}

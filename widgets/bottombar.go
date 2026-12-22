@@ -27,6 +27,7 @@ type BottomBarItem struct {
 	Open  rx.Getter[bool] // a button that opens something: aria-expanded while true
 	// OnClick runs when a button is pressed, or a link is followed.
 	OnClick func()
+	Leading func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
 }
 
 // BottomBarOpts parameterises BottomBar.
@@ -97,7 +98,11 @@ func BottomBar(ctx context.Context, o BottomBarOpts) h.Node {
 	}
 	list := []h.Item{bottomBarList.Sheet()}
 	for _, it := range o.Items {
-		mark := []h.Item{bottomBarMark.Sheet(), glyph(it.Icon)}
+		icon := glyph(it.Icon)
+		if it.Leading != nil {
+			icon = h.Span(railLeading.Sheet(), h.Aria("hidden", "true"), it.Leading(ctx))
+		}
+		mark := []h.Item{bottomBarMark.Sheet(), icon}
 		if !it.Badge.Zero() {
 			mark = append(mark, h.Span(bottomBarBadge.Sheet(), it.Badge.Node(ctx)))
 		}
@@ -135,8 +140,8 @@ func (o BottomBarOpts) problems() []string {
 		if it.Label.Zero() {
 			p = append(p, "item "+name+" has no Label")
 		}
-		if it.Icon == "" {
-			p = append(p, "item "+name+" has no Icon")
+		if it.Icon == "" && it.Leading == nil {
+			p = append(p, "item "+name+" has no Icon or Leading")
 		}
 		if it.Href == "" && it.OnClick == nil {
 			p = append(p, "item "+name+" has neither Href nor OnClick; set one")
