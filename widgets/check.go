@@ -440,6 +440,18 @@ func (o FormOpts[T]) problems() []string {
 		return []string{"Fields is empty"}
 	}
 	p := fieldProblems(o.Fields)
+	for i, act := range o.Actions {
+		at := "Actions[" + strconv.Itoa(i) + "]"
+		if act.Label.Zero() {
+			p = append(p, at+" has no Label")
+		}
+		if act.Form != "" {
+			p = append(p, at+" sets Form, which is ignored: the submit button submits the form")
+		}
+	}
+	if o.StickyActions && o.buttonless() {
+		p = append(p, "StickyActions has no buttons to keep in view")
+	}
 	if o.OnSubmit == nil {
 		p = append(p, "OnSubmit is nil, so the values go nowhere")
 	}

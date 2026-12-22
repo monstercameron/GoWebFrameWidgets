@@ -111,7 +111,24 @@ type FormOpts[T any] struct {
 	SubmitLabel       kit.Text // "Submit" when unset
 	ResetLabel        kit.Text // set it to show a reset button
 	CancelLabel       kit.Text // set it to show a cancel button
-	Busy              rx.Getter[bool]
+	// Actions are more buttons, before Cancel, Reset and Submit in the row. They
+	// never submit the form, and like the fields they are off while it is busy;
+	// Cancel stays on. Give each a Variant: kit.Primary, the zero value, competes
+	// with Submit.
+	Actions []Action
+	// HideSubmit leaves the submit button out, for a form that an Action with its
+	// Form set submits from the footer of a dialog or drawer. A form with no other
+	// buttons then has no row.
+	HideSubmit bool
+	// StickyActions keeps the row of buttons at the lower edge while the fields
+	// scroll: of the page, above the safe area and a BottomBar, or of the drawer or
+	// pane that scrolls. What takes the focus stays clear of it. On a landscape
+	// phone the row stays at the end of the form.
+	StickyActions bool
+	// BeforeActions draws content between the last field and the buttons, such as
+	// a live summary of the draft. It scrolls with the fields.
+	BeforeActions func(context.Context) h.Node
+	Busy          rx.Getter[bool]
 	// OnSubmit runs outside the event handler with the whole record as it
 	// stood at acceptance. Reset and unmount cancel the save context.
 	// Return an error with FieldErrors() map[string]string to mark fields.
@@ -443,13 +460,24 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			return h.Div(formSummary.Sheet(), h.Role("alert"), h.Strong(ds.Strong, count), links)
 		}))
 	}
-	items = append(items, o.grid(ctx, id, state, set))
+	items = append(items, o.grid(ctx, id, state, set), content(ctx, o.BeforeActions))
+	if o.buttonless() {
+		return o.Themed(h.Form(items...), true)
+	}
 
+	busy := o.Busy
+	if asyncEnabled {
+		busy = func(t *rx.Track) bool { return state.busy.Get(t) || (o.Busy != nil && o.Busy(t)) }
+	}
 	submitLabel := o.SubmitLabel
 	if submitLabel.Zero() {
 		submitLabel = kit.Msg("wg.submit")
 	}
-	buttons := []h.Item{rowEnd.Sheet()}
+	row := rowEnd.Sheet
+	if o.StickyActions {
+		row = formDock.Sheet
+	}
+	buttons := append([]h.Item{row()}, o.extraActions(ctx, busy)...)
 	if !o.CancelLabel.Zero() {
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.CancelLabel, Variant: kit.Ghost, OnClick: o.OnCancel}))
 	}
@@ -462,18 +490,21 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			}
 		}}))
 	}
-	busy := o.Busy
-	if asyncEnabled {
-		busy = func(t *rx.Track) bool { return state.busy.Get(t) || (o.Busy != nil && o.Busy(t)) }
+	if !o.HideSubmit {
+		submitCommon := inner(o.Common)
+		submitCommon.Attrs = []h.Item{h.Ref(&submitRef)}
+		submitOpts := kit.ButtonOpts{Common: submitCommon, Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
+		if busy != nil {
+			submitOpts.Spinner = kit.SpinnerRing
+		}
+		buttons = append(buttons, kit.Button(ctx, submitOpts))
 	}
-	submitCommon := inner(o.Common)
-	submitCommon.Attrs = []h.Item{h.Ref(&submitRef)}
-	submitOpts := kit.ButtonOpts{Common: submitCommon, Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
-	if busy != nil {
-		submitOpts.Spinner = kit.SpinnerRing
+	if o.StickyActions {
+		dock, sticky := stickForm(buttons)
+		items = append(append(items, sticky...), dock)
+	} else {
+		items = append(items, h.Div(buttons...))
 	}
-	buttons = append(buttons, kit.Button(ctx, submitOpts))
-	items = append(items, h.Div(buttons...))
 	return o.Themed(h.Form(items...), true)
 }
 

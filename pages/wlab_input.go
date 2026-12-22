@@ -29,6 +29,10 @@ func formLab() *lab {
 		choose("columnGap", "Column gap", "md", "none", "xs", "sm", "md", "lg", "xl"),
 		toggle("resetLabel", "ResetLabel", true),
 		toggle("cancelLabel", "CancelLabel", false),
+		toggle("actions", "Actions", false),
+		toggle("beforeActions", "BeforeActions", false),
+		toggle("stickyActions", "StickyActions", false),
+		toggle("hideSubmit", "HideSubmit", false),
 		flagParam("live", "Live", false, true).in("behaviour"),
 		flagParam("errorSummary", "ErrorSummary", true, true).in("behaviour"),
 		flagParam("fold", "Field.Fold", false, true).in("behaviour"),
@@ -89,6 +93,17 @@ func formLab() *lab {
 			if l.b("cancelLabel") {
 				o.CancelLabel = kit.Lit("Cancel")
 			}
+			if l.b("actions") {
+				o.Actions = []widgets.Action{{ID: "later", Label: kit.Lit("Not now"), Variant: kit.Ghost, OnClick: func() { l.logf("Actions[later].OnClick()") }}}
+			}
+			if l.b("beforeActions") {
+				o.BeforeActions = func(context.Context) h.Node {
+					return h.P(ds.Muted, flush.Sheet(), h.Text(func(t *rx.Track) string {
+						return "This gauge will read up to " + strconv.FormatFloat(model.Value(t).Range, 'f', -1, 64) + " mm."
+					}))
+				}
+			}
+			o.StickyActions, o.HideSubmit = l.b("stickyActions"), l.b("hideSubmit")
 			o.OnSubmit = func(_ context.Context, record gaugeFormRecord) error {
 				if strings.EqualFold(record.Name, "taken") {
 					return gaugeNameTakenError{}
@@ -145,6 +160,18 @@ func formLab() *lab {
 			}
 			if g.has("cancelLabel") {
 				g.add("CancelLabel", quote("Cancel"))
+			}
+			if g.has("actions") {
+				g.add("Actions", `[]widgets.Action{{ID: "later", Label: kit.Lit("Not now"), Variant: kit.Ghost, OnClick: func() { /* leave it for later */ }}}`)
+			}
+			g.yes("hideSubmit", "HideSubmit")
+			g.yes("stickyActions", "StickyActions")
+			if g.has("beforeActions") {
+				g.add("BeforeActions", `func(ctx context.Context) h.Node {
+		return h.P(h.Text(func(t *rx.Track) string {
+			return "This gauge will read up to " + strconv.FormatFloat(formModel.Value(t).Range, 'f', -1, 64) + " mm."
+		}))
+	}`)
 			}
 			if g.has("busy") {
 				g.add("Busy", "rx.Const(true)")

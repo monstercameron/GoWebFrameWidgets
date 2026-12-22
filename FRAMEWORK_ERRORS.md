@@ -564,8 +564,11 @@ scrolls it without the app's smooth scrolling (see FW-044 and FW-055).
 through `syscall/js`, and writes the lengths that CSS needs on the widget's own
 element through `ElRef.JS()` and `style.setProperty`. Off the browser
 `widgets/conversation_page_native.go` does nothing, and the styles alone place the
-composer. Replace it when the framework has a visual viewport getter and scroll
-getters for an element's scroller.
+composer. A `Form` with `StickyActions` finds its scroller the same way:
+`widgets/form_actions_wasm.go` writes the height of the row of buttons on it, and
+tells a drawer or a pane, which a `BottomBar` does not cover, from the page.
+Replace it when the framework has a visual viewport getter and scroll getters for
+an element's scroller.
 
 ## FW-063 Portals and focus traps follow the order of mounting
 

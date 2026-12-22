@@ -429,6 +429,34 @@ into view. If the person has moved the focus elsewhere in the meantime, it stays
 there and nothing scrolls. A custom `Render` has to attach `FieldBinding.Ref` to
 a focusable element for this.
 
+The buttons are Cancel, Reset and Submit at the end of the form. Cancel and
+Reset show once they have a label. `Actions` adds more before them, such as
+"Not now" or "Delete". They never submit the form, also not with Enter, and they
+are off while the form is busy; Cancel stays on. Give each a `Variant`, because
+the zero value looks like Submit. `BeforeActions` draws content between the last
+field and the buttons, such as a live count.
+
+`StickyActions` keeps the buttons at the lower edge while the fields scroll:
+above the safe area and a `BottomBar` on a page, and at the lower edge of a
+drawer or pane that scrolls. A field that takes the focus stays clear of them. On
+a landscape phone the buttons stay at the end of the form. An element around the
+form with `overflow: hidden` stops them from sticking.
+
+```go
+widgets.Form(ctx, widgets.FormOpts[Rule]{
+    Model: model, Fields: fields, OnSubmit: save,
+    CancelLabel: kit.Lit("Cancel"),
+    Actions: []widgets.Action{{ID: "later", Label: kit.Lit("Not now"), Variant: kit.Ghost, OnClick: later}},
+    StickyActions: true,
+    BeforeActions: func(ctx context.Context) h.Node { return h.P(h.Text(countText)) },
+})
+```
+
+In a dialog or drawer the buttons can also sit in the footer: give an `Action` of
+the surface the form's ID in `Form`, and set `HideSubmit` on the form so that
+there are not two. The form does not show there that it is saving, so give that
+`Action` a `Busy` of its own.
+
 ### Fields without a form
 
 `widgets.Fields[T]` draws the same fields without a `<form>` and its buttons.
