@@ -86,6 +86,11 @@ return h.Div(
 
   An empty `Dark` takes `Light`, and an empty `Contrast` takes `Dark`, since the
   contrast mode is dark. A bad or repeated name panics at start-up.
+- The palette has a yellow beside red and cobalt: `--fw-yellow`. In light mode
+  it is a fill, not text, because it is too faint on the light page. Put
+  `--fw-yellow-ink` on it, which is at least 4.5:1 against it in all three
+  modes, so a yellow badge reads as `background: var(--fw-yellow)` with
+  `color: var(--fw-yellow-ink)`.
 - Catalogues exist for `en`, `es` and `ar`, in `kit`, `widgets` and `charts`.
   Your bundle's other messages are merged, not replaced. Without the catalogue
   the components' own strings show in English.

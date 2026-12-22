@@ -268,6 +268,9 @@ icon-only button takes its label as its accessible name.
   `--fw-accent-tint`) and `Signal` sets `--fw-signal`, so a chart that uses the
   palette keeps its colours. Overriding `--fw-red` through `Tokens` changes the
   palette, not the danger colour; override `--fw-signal` for that.
+- **Yellow is a fill.** `--fw-yellow` is a palette colour. In light mode it is
+  too faint for text, so it is only a background, with `--fw-yellow-ink` on it.
+  That ink passes 4.5:1 against the yellow in every mode (`ds/contrast_test.go`).
 - Renaming or removing a token is a breaking change for anyone who copied the
   kit: note it in the changelog ([section 16](#16-versioning-commits-and-releases)).
 

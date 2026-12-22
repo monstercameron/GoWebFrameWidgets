@@ -30,6 +30,8 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-emerald-hi|#226239|#93D7AA
 --fw-amber|#A86A12|#E0A84A
 --fw-amber-hi|#84520B|#F0C27A
+--fw-yellow|#F5C400|#F2C94C
+--fw-yellow-ink|#1D2327|#1F2427
 --fw-rose|#D2291C|#FF5B45
 --fw-rose-hi|#A91F14|#FF8A78
 --fw-accent-tint|rgba(33, 72, 160, 0.10)|rgba(143, 169, 240, 0.14)
@@ -301,6 +303,8 @@ const contrastTable = `--fw-bg|#000000
 --fw-emerald-hi|#7DFFB5
 --fw-amber|#FFD60A
 --fw-amber-hi|#FFE680
+--fw-yellow|#FFE14D
+--fw-yellow-ink|#000000
 --fw-rose|#FF6B5E
 --fw-rose-hi|#FF9A90
 --fw-accent-tint|rgba(255, 225, 77, 0.22)
