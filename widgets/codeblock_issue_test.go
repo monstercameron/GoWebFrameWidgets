@@ -83,8 +83,8 @@ func TestCodeBlockEmptyLinesKeepTheirHeight(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("got %d lines, want 3", len(rows))
 	}
-	if got := rows[1].Text(); got != "" {
-		t.Errorf("got %q for the empty line, want no filler that a selection would copy", got)
+	if got := rows[1].Text(); got != "\n" {
+		t.Errorf("got %q for the empty line, want only its own newline", got)
 	}
 	var sheet strings.Builder
 	for _, rule := range blockLine.Sheet().StyleEntries() {

@@ -400,7 +400,7 @@ func codeTokens(line []CodeToken) []h.Item {
 
 // codeRows renders the lines, numbered from start.
 func codeRows(ctx context.Context, lines [][]CodeToken, start int, numbered bool, marked func(int) bool) []h.Item {
-	items := make([]h.Item, 0, len(lines)*2)
+	items := make([]h.Item, 0, len(lines))
 	for i, line := range lines {
 		n := start + i
 		on := marked(n)
@@ -414,11 +414,13 @@ func codeRows(ctx context.Context, lines [][]CodeToken, start int, numbered bool
 		if on {
 			row = append(row, h.Span(ds.SrOnly, kit.Msg("wg.code.marked").Node(ctx)))
 		}
-		row = append(row, h.Span(append([]h.Item{blockText.Sheet()}, codeTokens(line)...)...))
-		items = append(items, h.Span(row...))
+		text := append([]h.Item{blockText.Sheet()}, codeTokens(line)...)
 		if i < len(lines)-1 {
-			items = append(items, h.T("\n"))
+			// The newline ends the line's own text. Between two lines it would
+			// take a line of its own and double the spacing.
+			text = append(text, h.T("\n"))
 		}
+		items = append(items, h.Span(append(row, h.Span(text...))...))
 	}
 	return items
 }
