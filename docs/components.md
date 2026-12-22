@@ -1103,6 +1103,9 @@ func totalCents(ctx context.Context, footer widgets.TableFooter[Charge]) h.Node 
 - Set `SelectOpts.Clearable` to offer a reset button in native and searchable
   selects. With `Searchable` and `OptionsFn`, a refresh keeps the open search
   and restores the active choice if it is still enabled and matches.
+- `Slider`, `RangeSlider` and the opacity of a `ColorField` are filled with
+  `--fw-cyan`, the colour of the primary button. Override that token in
+  `ds.Config.Tokens` and both follow.
 - Use `RangeSliderOpts.Locked` for a fixed-width interval. During input,
   `MinGap` rounds up and `MaxGap` rounds down to whole steps. If the bounds
   conflict, the minimum wins up to the available width.

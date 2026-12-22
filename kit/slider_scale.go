@@ -114,7 +114,7 @@ var (
 	// cRangeTouch gives the track of a Slider its own touch target.
 	cRangeTouch    = ds.Lazy{Build: func() css.Sheet { return css.Style(ds.Touch()) }}
 	cRangeVertical = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("margin: 0; writing-mode: vertical-lr; direction: rtl; block-size: var(--fw-touch-target); inline-size: var(--fw-size-col-card)"))
+		return css.Style(css.Decls("margin: 0; writing-mode: vertical-lr; direction: rtl; block-size: var(--fw-touch-target); inline-size: var(--fw-size-col-card); " + rangeAccent))
 	}}
 	// The marks of a horizontal scale share one grid cell above the track, so the
 	// scale is as tall as its tallest mark, wrapped ones included.

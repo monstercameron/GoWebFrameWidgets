@@ -90,7 +90,7 @@ func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
 	parts := []h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, false), h.Div(row...)}
 	if o.Alpha != nil {
 		alphaID := id + "-alpha"
-		alphaItems := []h.Item{cInput.Sheet(), h.ID(alphaID), h.Type("range"), h.Attr("min", "0"), h.Attr("max", "1"), h.Attr("step", "0.01"), h.BindValueFn(func(t *rx.Track) string { return strconv.FormatFloat(o.Alpha.Get(t), 'f', 2, 64) }, func(s string) {
+		alphaItems := []h.Item{cInput.Sheet(), colorAlpha.Sheet(), h.ID(alphaID), h.Type("range"), h.Attr("min", "0"), h.Attr("max", "1"), h.Attr("step", "0.01"), h.BindValueFn(func(t *rx.Track) string { return strconv.FormatFloat(o.Alpha.Get(t), 'f', 2, 64) }, func(s string) {
 			if v, err := strconv.ParseFloat(s, 64); err == nil {
 				if v < 0 {
 					v = 0
@@ -459,7 +459,8 @@ var (
 		return SizedSheet(css.Decls("width: calc(var(--c-icon) * var(--fw-ratio-well)); height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); cursor: pointer"),
 			pressFeedback(), pointerHover(css.Decls("border-color: var(--fw-fg)")), ds.FocusRing, css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")))
 	}}
-	colorRow = ds.Lazy{Build: func() css.Sheet {
+	colorAlpha = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls(rangeAccent)) }}
+	colorRow   = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)"))
 	}}
 	colorPalette = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: grid; gap: var(--fw-space-xs)")) }}

@@ -115,10 +115,10 @@ rules, Barlow type, ruled sections and square shoulders.
 - **One accent.** Cobalt (`--fw-blue`, `--fw-cyan-hi`, `--fw-focus`) marks what
   is interactive, selected or focused. Do not introduce a second accent. An
   application may swap it for another through `ds.Config` (section 5).
-- **Signal red is rare.** `--fw-signal` is for destructive actions, errors, the
-  slider and the current-page mark in the top bar. It is red by default, and
-  `--fw-red` is the palette colour behind it. Never use it for decoration or
-  emphasis. Chart series take the palette (`--fw-red`), not the role.
+- **Signal red is rare.** `--fw-signal` is for destructive actions, errors and
+  the current-page mark in the top bar. It is red by default, and `--fw-red` is
+  the palette colour behind it. Never use it for decoration or emphasis. Range
+  inputs take the primary button's `--fw-cyan`, so a value never looks wrong. Chart series take the palette (`--fw-red`), not the role.
 - **Status colours mean status.** Emerald (success), amber (warning) and rose
   (error) appear only on status, always with a word or an icon too: colour is
   never the only signal. Use the `*-tint` tokens for status backgrounds.

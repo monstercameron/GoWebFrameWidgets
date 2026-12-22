@@ -67,6 +67,10 @@ const ctlBase = ownSize + "min-height: var(--c-icon); overflow-wrap: break-word;
 
 const ctlDisabled = "opacity: var(--fw-opacity-disabled); cursor: not-allowed; filter: none; transition: none; transform: none"
 
+// rangeAccent fills the native range inputs with the colour of the primary
+// button. The signal colour would make an ordinary value read as a warning.
+const rangeAccent = "accent-color: var(--fw-cyan)"
+
 const iconBtn = "flex: none; width: var(--c-icon); height: var(--c-icon); padding: 0; font-size: var(--fw-text-xl)"
 
 var (
@@ -226,7 +230,7 @@ var (
 	}}
 	cSelect = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("appearance: auto; cursor: pointer")) }}
 	cRange  = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("width: 100%; margin: 0; accent-color: var(--fw-signal); cursor: pointer"), ds.FocusRing,
+		return css.Style(css.Decls("width: 100%; margin: 0; cursor: pointer; "+rangeAccent), ds.FocusRing,
 			motion(css.Transition("var(--fw-transition-shadow)")),
 			css.Active(css.Decls("box-shadow: var(--fw-focus-halo)")),
 			css.FocusVisible(css.Decls("box-shadow: var(--fw-focus-halo)")),

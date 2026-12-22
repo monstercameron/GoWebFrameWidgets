@@ -2,7 +2,29 @@
 
 package kit
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/monstercameron/GoWebFrameWidgets/ds"
+)
+
+// TestRangesTakeThePrimaryColour keeps every range input, and the bar of a
+// RangeSlider, in the colour of the primary button. A sheet that sets none would
+// show the browser's own blue.
+func TestRangesTakeThePrimaryColour(t *testing.T) {
+	for name, sheet := range map[string]*ds.Lazy{
+		"horizontal": &cRange, "vertical": &cRangeVertical, "opacity": &colorAlpha, "bar": &cRangeFill,
+	} {
+		var out strings.Builder
+		for _, entry := range sheet.Sheet().StyleEntries() {
+			out.WriteString(entry.CSS)
+		}
+		if got := out.String(); !strings.Contains(got, "var(--fw-cyan)") || strings.Contains(got, "--fw-signal") {
+			t.Errorf("%s is drawn with %q, want var(--fw-cyan) and no --fw-signal", name, got)
+		}
+	}
+}
 
 func TestNormalizedRange(t *testing.T) {
 	tests := []struct {
