@@ -50,7 +50,7 @@ const (
 // ImageGalleryOpts parameterises ImageGallery.
 type ImageGalleryOpts struct {
 	kit.Common
-	Label    kit.Text         // Accessible name for the thumbnail region.
+	Label    kit.Text         // Accessible name for the group of thumbnails.
 	Images   []GalleryImage   // Images in display and navigation order.
 	Columns  GalleryColumns   // Minimum thumbnail width preset.
 	Gap      Gap              // Token-backed space between thumbnails.
@@ -149,7 +149,9 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 	if label.Zero() {
 		label = kit.Msg("wg.gallery.label")
 	}
-	items = append(items, h.Role("region"))
+	// A group names the thumbnails without adding a landmark: a feed or an
+	// article can hold many galleries, and landmarks need unique names.
+	items = append(items, h.Role("group"))
 	if o.AriaLabel.Zero() {
 		items = append(items, label.Attr(ctx, "aria-label"))
 	}

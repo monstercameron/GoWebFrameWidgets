@@ -155,8 +155,8 @@ func TestImageGalleryCommonAriaLabelOverridesLabel(t *testing.T) {
 	dom := mountImageGallery(t, func(ctx context.Context) h.Node {
 		return ImageGallery(ctx, ImageGalleryOpts{Common: kit.Common{AriaLabel: kit.Lit("Survey photographs")}, Label: kit.Lit("Field notes")})
 	})
-	if dom.ByRole("region", "Survey photographs") == nil {
-		t.Fatal("Common.AriaLabel did not name the gallery region")
+	if dom.ByRole("group", "Survey photographs") == nil {
+		t.Fatal("Common.AriaLabel did not name the gallery group")
 	}
 }
 
@@ -181,8 +181,8 @@ func TestImageGallerySSRHydration(t *testing.T) {
 		t.Fatalf("SSR gallery missing its name or image alt text: %s", ssr.HTML)
 	}
 	dom := testkit.RoundTripHydrate(t, application, "/")
-	if dom.ByRole("region", "Field notes") == nil {
-		t.Fatal("hydrated gallery region was not found")
+	if dom.ByRole("group", "Field notes") == nil {
+		t.Fatal("hydrated gallery group was not found")
 	}
 	if dom.ByRole("dialog", "Image viewer") == nil {
 		t.Fatal("hydrated lightbox dialog was not found")

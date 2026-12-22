@@ -88,7 +88,7 @@ func imageGallerySource(count int, long bool) string {
 // ImageGalleryRef lists every ImageGallery option for a standalone reference.
 func ImageGalleryRef() []refRow {
 	return []refRow{
-		{"Label", "kit.Text", "Image gallery", "Names the thumbnail region.", "label"},
+		{"Label", "kit.Text", "Image gallery", "Names the group of thumbnails. The gallery is a group, not a landmark, so two on a page may share a name.", "label"},
 		{"Images", "[]widgets.GalleryImage", "empty", "Src, Alt, Caption, intrinsic Width and Height, responsive Widths and Sizes.", "images"},
 		{"Columns", "widgets.GalleryColumns", "GalleryColumnsDefault", "Default, GalleryColumnsCompact or GalleryColumnsRoomy thumbnail density.", "columns"},
 		{"Gap", "widgets.Gap", "GapSM", "GapNone, GapXS, GapSM, GapMD, GapLG or GapXL token spacing between thumbnails.", "gap"},

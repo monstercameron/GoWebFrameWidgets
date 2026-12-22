@@ -12,6 +12,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
 
 ### Fixed
 
