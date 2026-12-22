@@ -421,6 +421,14 @@ link in the error summary opens its fold before it takes focus. A `Hidden`
 field in a fold stays hidden. `FoldOpen` controls and reports the state; nil
 starts closed.
 
+While `OnSubmit` runs the fields are disabled, so the browser drops the focus.
+When the save fails, the first field named by `FieldErrors` takes the focus and
+scrolls into view with its message. Without field errors the focus returns to
+where it was, or to the submit button, and the message above the fields scrolls
+into view. If the person has moved the focus elsewhere in the meantime, it stays
+there and nothing scrolls. A custom `Render` has to attach `FieldBinding.Ref` to
+a focusable element for this.
+
 ## Search, dates and keyboard shortcuts
 
 For remote suggestions in `Combobox` and `MultiSelect`, publish current results

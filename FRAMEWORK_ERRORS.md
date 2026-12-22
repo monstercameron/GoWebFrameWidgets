@@ -477,6 +477,10 @@ focuses it after the commit, only when the focus was lost. Off the browser
 `takeBack` in `widgets/lostfocus_native.go` does nothing. Remove it when the trap waits for the
 traps above it.
 
+`Form` uses the same file after a failed save: the save disabled the control that
+had the focus, and the form gives the focus back only if nobody has moved it. That
+use stays until the framework can read and compare the focused element.
+
 ## FW-055 Scroll container and focus during a drag
 
 A drag that is held near the edge of a scrolling container has to scroll it, and

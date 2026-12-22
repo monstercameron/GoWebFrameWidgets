@@ -15,18 +15,27 @@ func focusNow() focusHolder {
 	return focusHolder{js.Global().Get("document").Get("activeElement")}
 }
 
-// takeBack focuses the holder again if nothing useful has the focus: it went to
-// the page, or to an element that is inert.
+// focusGone reports that nothing useful has the focus: it went to the page, or it
+// is on an element that is inert or disabled.
+func focusGone() bool {
+	active := focusNow().el
+	return focusLost() || active.Call("closest", "[inert]").Truthy() || active.Call("matches", ":disabled").Bool()
+}
+
+// moved reports that the focus is now on something else than the holder. A focus
+// that was only lost has not moved.
+func (f focusHolder) moved() bool {
+	return !focusGone() && !focusNow().el.Equal(f.el)
+}
+
+// takeBack focuses the holder again if nothing useful has the focus.
 func (f focusHolder) takeBack() {
 	if !f.el.Truthy() || !f.el.Get("isConnected").Bool() || f.el.Call("closest", "[inert]").Truthy() || f.el.Get("focus").Type() != js.TypeFunction {
 		return
 	}
-	doc := js.Global().Get("document")
-	active := doc.Get("activeElement")
-	if active.Truthy() && !active.Equal(doc.Get("body")) && !active.Call("closest", "[inert]").Truthy() {
-		return
+	if focusGone() {
+		f.el.Call("focus")
 	}
-	f.el.Call("focus")
 }
 
 // focusInPlace focuses el and leaves every scroll position as it is, for a focus

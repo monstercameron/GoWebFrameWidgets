@@ -164,7 +164,25 @@ func check(f Field, value string, values func(string) string) kit.Text {
 // names such as "items[0].qty" need not be valid CSS identifiers.
 type formControl struct {
 	ref   h.ElRef
+	cell  h.ElRef // the control with its label and messages
 	label kit.Text
+}
+
+// focus moves the focus to the control and shows it with its label and its message.
+func (c *formControl) focus() {
+	if !c.ref.IsConnected() {
+		return
+	}
+	el := &c.ref
+	// A radio group's own element takes no focus: go to the choice, or the first option.
+	for _, sel := range []string{`input[type="radio"]:checked:enabled`, `input[type="radio"]:enabled`} {
+		if in := c.ref.Find(sel); in != nil {
+			el = in
+			break
+		}
+	}
+	el.Focus()
+	c.cell.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
 }
 
 func (o FormOpts[T]) change(c *formControl, f FormField[T], value string, state *formState) {
@@ -206,8 +224,13 @@ var (
 		return css.Style(append([]css.Rule{css.Decls("display: grid; grid-template-columns: repeat(var(--w-columns, 1), minmax(0, 1fr)); row-gap: var(--w-row-gap, var(--fw-space-md)); column-gap: var(--w-column-gap, var(--fw-space-md)); align-items: start")}, append([]css.Rule{css.AttrSel(`[data-columns="2"]`, css.Decls("--w-columns: 2")), css.AttrSel(`[data-columns="3"]`, css.Decls("--w-columns: 3")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-columns]`, css.Decls("--w-columns: 1")))}, rules...)...)...)
 	}}
+	// A scroll to a field or a message stops clear of a sticky bar.
+	formTarget = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("scroll-margin-block: calc(var(--fw-size-bar) + var(--fw-space-sm)) var(--fw-space-sm)"),
+			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-sm))")))
+	}}
 	formCell = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"),
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"), formTarget.Sheet(),
 			css.AttrSel(`[data-span="2"]`, css.Decls("grid-column: span 2")), css.AttrSel(`[data-span="all"]`, css.Decls("grid-column: 1 / -1")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-span]`, css.Decls("grid-column: 1 / -1"))))
 	}}
@@ -215,7 +238,8 @@ var (
 		return css.Style(css.Decls("margin: 0; padding-bottom: var(--fw-space-2xs); font-family: var(--fw-font-display); font-size: var(--fw-text-lg); font-weight: var(--fw-weight-semibold); border-bottom: var(--fw-line-subtle)"))
 	}}
 	formSummary = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(colTight.Sheet(), css.Decls("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)"))
+		return css.Style(colTight.Sheet(), formTarget.Sheet(),
+			css.Decls("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)"))
 	}}
 	formFold = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: contents"), css.AttrSel(`[hidden]`, css.Decls("display: none")))
@@ -295,29 +319,41 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			foldOf[f.Name] = fold
 		}
 	}
-	// reject opens the folds of the rejected fields, so that their messages show,
-	// then focuses the first one once the fold is out of display: none.
-	reject := func(names []string) {
-		opened := false
+	// Both wait for the commit: until then a control may still be in a closed fold,
+	// or disabled by the save, and take no focus.
+	openFolds := func(names []string) {
 		for _, name := range names {
-			if i, ok := foldOf[name]; ok && !folds[i].Peek() {
+			if i, ok := foldOf[name]; ok {
 				folds[i].Set(true)
-				opened = true
 			}
 		}
-		focus := func() {
-			el := &controls[names[0]].ref
-			if !el.IsConnected() {
+	}
+	reject := func(names []string) {
+		openFolds(names)
+		rx.AfterCommit(ctx, controls[names[0]].focus)
+	}
+	var submitRef, messageRef h.ElRef
+	// saveFailed shows what went wrong: the first refused field, or the message above
+	// the fields. The save disabled the control that had the focus, so give the focus
+	// back too, unless the person has moved it on.
+	saveFailed := func(from focusHolder, names []string) {
+		openFolds(names)
+		rx.AfterCommit(ctx, func() {
+			if from.moved() {
 				return
 			}
-			el.Focus()
-			el.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
-		}
-		if opened {
-			rx.AfterCommit(ctx, focus)
-			return
-		}
-		focus()
+			if len(names) > 0 {
+				controls[names[0]].focus()
+				if !focusGone() {
+					return
+				}
+			}
+			from.takeBack()
+			if focusGone() {
+				submitRef.Focus()
+			}
+			messageRef.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
+		})
 	}
 	submit := func() {
 		if state.busy.Peek() || o.IsDisabled(rx.Untracked()) || o.Busy != nil && o.Busy(rx.Untracked()) {
@@ -348,6 +384,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		if asyncEnabled {
 			accepted := revision.Load()
 			snapshot := o.Model.Peek()
+			from := focusNow()
 			taskID, taskCtx, started := state.startTask(ctx)
 			if !started {
 				return
@@ -374,15 +411,17 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 					}
 				}
 				if accepted != revision.Load() {
-					state.finishTask(ctx, taskID, kit.Text{}, nil)
+					if state.finishTask(ctx, taskID, kit.Text{}, nil) && err != nil {
+						saveFailed(from, nil)
+					}
 					return
 				}
 				if !state.finishTask(ctx, taskID, formError, fieldErrors) {
 					return
 				}
+				names := make([]string, 0, len(fieldErrors))
 				if len(fieldErrors) > 0 {
 					o.Model.ApplyRPCError(err)
-					names := make([]string, 0, len(fieldErrors))
 					for _, field := range o.Fields {
 						if _, ok := fieldErrors[field.Name]; ok {
 							names = append(names, field.Name)
@@ -391,9 +430,9 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 					if o.OnInvalid != nil {
 						o.OnInvalid(names)
 					}
-					if len(names) > 0 {
-						reject(names)
-					}
+				}
+				if err != nil {
+					saveFailed(from, names)
 				}
 			})
 		}
@@ -437,12 +476,17 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			}
 			return o.field(ctx, f, state, id+"-"+f.Name, controls[f.Name])
 		}
+		cellItems := []h.Item{formCell.Sheet(), h.Attr("data-span", span)}
+		if c := controls[f.Name]; c != nil && f.Kind != FieldHeading {
+			cellItems = append(cellItems, h.Ref(&c.cell))
+		}
+		cellItems = slices.Clip(cellItems)
 		var node h.Node
 		if f.Hidden == nil {
-			node = h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
+			node = h.Div(append(cellItems, cell(ctx))...)
 		} else {
 			node = h.If(func(t *rx.Track) bool { return !state.hidden(t, f.Field) }, func(ctx context.Context) h.Node {
-				return h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
+				return h.Div(append(cellItems, cell(ctx))...)
 			})
 		}
 		if f.Kind == FieldHeading {
@@ -469,7 +513,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	}
 	items = append(items, text(ctx, o.Text, "p", subStyle.Sheet()), hint(ctx, o.Common, id))
 	items = append(items, anim.IfInOut(func(t *rx.Track) bool { return !state.formError.Get(t).Zero() }, o.Transition(ds.FadeTrans), anim.Transition{}, func(ctx context.Context) h.Node {
-		return h.P(formSummary.Sheet(), h.Role("alert"), h.Text(state.formError.Get(rx.Untracked()).Getter(ctx)))
+		return h.P(formSummary.Sheet(), h.Ref(&messageRef), h.Role("alert"), h.Text(state.formError.Get(rx.Untracked()).Getter(ctx)))
 	}))
 	if o.ErrorSummary {
 		errors := rx.NewMemoEqual(ctx, slices.Equal[[]string], func(t *rx.Track) []string {
@@ -521,7 +565,9 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	if asyncEnabled {
 		busy = func(t *rx.Track) bool { return state.busy.Get(t) || (o.Busy != nil && o.Busy(t)) }
 	}
-	submitOpts := kit.ButtonOpts{Common: inner(o.Common), Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
+	submitCommon := inner(o.Common)
+	submitCommon.Attrs = []h.Item{h.Ref(&submitRef)}
+	submitOpts := kit.ButtonOpts{Common: submitCommon, Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
 	if busy != nil {
 		submitOpts.Spinner = kit.SpinnerRing
 	}
