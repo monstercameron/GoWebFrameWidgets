@@ -163,7 +163,7 @@ var exampleArgs = map[string]string{
 	"widget_splitbutton":      ", copyLink, saveTemplate func()",
 	"widget_stack":            ", item1, item2, item3, item4, item5, item6, item7, item8, item9 body",
 	"widget_stat":             ", delta rx.Getter[float64]",
-	"widget_stepper":          ", zero, measure, sign body, taken func() bool",
+	"widget_stepper":          ", zero, measure, sign body, taken func() bool, zeroSaved rx.Getter[bool]",
 	"widget_table":            tableArgs + ", busy flag, stateBadge func(context.Context, Reading) h.Node",
 	"widget_tabs":             ", readings, limits, calibration, history, notes body",
 	"widget_taginput":         ", tags selectedKeys, readOnly flag",

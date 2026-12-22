@@ -9,6 +9,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `Step.Done` says from outside whether a step of a `Stepper` is completed: the step is marked and read as completed on the server render and after a reload, and in a linear stepper it opens the steps after it. When it turns false again those steps close and the open step stays open. ([#218](https://github.com/monstercameron/GoWebFrameWidgets/issues/218))
+- `StepperOpts.Compact` shows "Step 2 of 5: Accounts" and the number completed on a button in place of the list of steps, on narrow containers (`StepperCompactNarrow`) or always (`StepperCompactAlways`). The button opens the same list, with the current step and the completed ones named to a screen reader. In en, es and ar. ([#218](https://github.com/monstercameron/GoWebFrameWidgets/issues/218))
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
@@ -17,6 +19,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 - Menu, ContextMenu, Menubar, SplitButton and SelectionBar: an entry with a submenu is no longer indented in a menu where no entry has an icon or a check. Each nested panel is judged by its own entries. ([#228](https://github.com/monstercameron/GoWebFrameWidgets/issues/228))
 
+- The open step of a linear `Stepper` is no longer marked `aria-disabled` when `Value` opened it before the steps ahead of it were completed, and Back works from there; it did nothing. ([#218](https://github.com/monstercameron/GoWebFrameWidgets/issues/218))
 ## [0.17.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.17.0.md). Most apps need no change.
