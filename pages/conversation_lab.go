@@ -14,7 +14,7 @@ import (
 
 var conversationRef = []refRow{
 	{"Label", "kit.Text", "Conversation", "Accessible name for the composer and transcript.", "label"},
-	{"Messages", "rx.Getter[[]widgets.ConversationMessage]", "nil", "Reactive keyed transcript. IDs must be unique and non-empty; Content is escaped plain text and Render accepts host-sanitized h.Node content.", "content"},
+	{"Messages", "rx.Getter[[]widgets.ConversationMessage]", "nil", "Reactive keyed transcript. IDs must be unique and non-empty; Content is escaped plain text and Render accepts host-sanitized h.Node content. Author names a message (You, Assistant or System by Role when unset), Note is a quiet line under it, Actions are quiet buttons and Menu holds the rest.", "content"},
 	{"Draft", "*rx.Signal[string]", "kept inside", "Reactive draft shared with the host.", ""},
 	{"Attachments", "rx.Getter[[]widgets.ConversationAttachment]", "nil", "Reactive attachment metadata. The host owns file bytes and upload behavior.", ""},
 	{"Following", "*rx.Signal[bool]", "follows latest", "Whether streamed output should move the transcript to its latest message.", "following"},
@@ -31,12 +31,17 @@ var conversationRef = []refRow{
 	{"OnCancel", "func()", "nil", "Stops the active host request. Stop is shown while Busy, or without Busy while a message streams.", "onCancel"},
 	{"OnRetry", "func(string)", "nil", "Retries a failed message by ID.", "onRetry"},
 	{"OnRemoveAttachment", "func(string)", "nil", "Requests removal of an attachment by ID.", ""},
+	{"OnAction", "func(messageID, actionID string)", "nil", "A button or a menu entry of a message ran.", "onAction"},
 }
 
 func conversationLab() *lab {
 	params := []*param{
 		textParam("label", "Label", "Conversation", true).in("content"),
 		textParam("content", "Streaming content", "The reader can keep their place while this answer streams.", true).in("content"),
+		textParam("author", "Author", "", true).in("content"),
+		textParam("note", "Note", "Worked out on this device", true).in("content"),
+		flagParam("actions", "Actions", true, true).in("content"),
+		flagParam("menu", "Menu", true, true).in("content"),
 		flagParam("streaming", "Streaming", true, true).in("states"),
 		flagParam("following", "Following", true, false).in("states"),
 		flagParam("busy", "Busy", false, true).in("states"),
@@ -46,6 +51,7 @@ func conversationLab() *lab {
 		flagParam("onSubmit", "OnSubmit", false, true).in("events"),
 		callback("onCancel", "OnCancel").in("events"),
 		callback("onRetry", "OnRetry").in("events"),
+		callback("onAction", "OnAction").in("events"),
 	}
 	return widgetLab("data", "conversation", "Conversation", params,
 		func(ctx context.Context, l *lab) h.Node {
@@ -53,7 +59,14 @@ func conversationLab() *lab {
 			if l.b("streaming") {
 				status = widgets.ConversationStreaming
 			}
-			msgs := rx.NewEqual([]widgets.ConversationMessage{{ID: "assistant-1", Role: widgets.ConversationAssistant, Content: l.s("content"), Status: status}}, nil)
+			answer := widgets.ConversationMessage{ID: "assistant-1", Role: widgets.ConversationAssistant, Content: l.s("content"), Status: status, Author: kit.Lit(l.s("author")), Note: kit.Lit(l.s("note"))}
+			if l.b("actions") {
+				answer.Actions = []widgets.Action{{ID: "copy", Label: kit.Lit("Copy")}, {ID: "again", Label: kit.Lit("Ask again")}}
+			}
+			if l.b("menu") {
+				answer.Menu = []widgets.MenuEntry{{ID: "report", Label: kit.Lit("Report a problem")}, {ID: "delete", Label: kit.Lit("Delete"), Tone: widgets.ToneDanger}}
+			}
+			msgs := rx.NewEqual([]widgets.ConversationMessage{{ID: "user-1", Role: widgets.ConversationUser, Content: "What happens while you write?"}, answer}, nil)
 			following := rx.New(l.b("following"))
 			o := widgets.ConversationOpts{Common: demo(l), Label: kit.Lit(l.s("label")), Messages: msgs.Get, Following: following, Error: kit.Lit(l.s("error"))}
 			if l.b("busy") {
@@ -78,6 +91,9 @@ func conversationLab() *lab {
 			if l.b("onRetry") {
 				o.OnRetry = func(id string) { l.logf("OnRetry: " + id) }
 			}
+			if l.b("onAction") {
+				o.OnAction = func(message, action string) { l.logf("OnAction: " + message + ", " + action) }
+			}
 			return wide(widgets.Conversation(ctx, o))
 		},
 		func(t *rx.Track, l *lab) string {
@@ -86,7 +102,22 @@ func conversationLab() *lab {
 			if g.has("streaming") {
 				status = "widgets.ConversationStreaming"
 			}
-			g.add("Messages", "rx.NewEqual([]widgets.ConversationMessage{{ID: \"assistant-1\", Role: widgets.ConversationAssistant, Content: "+strconv.Quote(g.val("content"))+", Status: "+status+"}}, nil).Get")
+			answer := "ID: \"assistant-1\", Role: widgets.ConversationAssistant, Content: " + strconv.Quote(g.val("content")) + ", Status: " + status
+			if v := g.val("author"); v != "" {
+				answer += ", Author: kit.Lit(" + strconv.Quote(v) + ")"
+			}
+			if v := g.val("note"); v != "" {
+				answer += ", Note: kit.Lit(" + strconv.Quote(v) + ")"
+			}
+			if g.has("actions") {
+				answer += `,
+		Actions: []widgets.Action{{ID: "copy", Label: kit.Lit("Copy")}, {ID: "again", Label: kit.Lit("Ask again")}}`
+			}
+			if g.has("menu") {
+				answer += `,
+		Menu: []widgets.MenuEntry{{ID: "report", Label: kit.Lit("Report a problem")}, {ID: "delete", Label: kit.Lit("Delete"), Tone: widgets.ToneDanger}}`
+			}
+			g.add("Messages", `rx.NewEqual([]widgets.ConversationMessage{{ID: "user-1", Role: widgets.ConversationUser, Content: "What happens while you write?"}, {`+answer+"}}, nil).Get")
 			g.add("Label", "kit.Lit("+strconv.Quote(g.val("label"))+")")
 			g.add("Following", "rx.New("+strconv.FormatBool(g.has("following"))+")")
 			g.str("error", "Error")
@@ -102,6 +133,7 @@ func conversationLab() *lab {
 			g.on("OnSend", "func(text string, attachments []widgets.ConversationAttachment) { /* submit to the host */ }")
 			g.on("OnCancel", "func() { /* cancel the host request */ }")
 			g.on("OnRetry", "func(id string) { /* retry this message */ }")
+			g.on("OnAction", "func(messageID, actionID string) { /* copy, ask again, report or delete */ }")
 			return g.call("Conversation", "ConversationOpts")
 		})
 }

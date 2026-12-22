@@ -4,6 +4,7 @@ package widgets
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func TestConversationEscapesPlainTextAndAnnouncesCompletedTurn(t *testing.T) {
 		t.Errorf("got message text %q, want escaped source text", got)
 	}
 	messages.Set([]ConversationMessage{{ID: "reply", Role: ConversationAssistant, Content: "Final answer", Status: ConversationComplete}})
-	if got := dom.QueryAll(`[data-message-id="reply"]`)[0].Text(); got != "Final answer" {
+	if got := dom.QueryAll(`[data-message-id="reply"]`)[0].Text(); !strings.HasSuffix(got, "Final answer") {
 		t.Errorf("got transcript text %q after a same-ID update, want updated content", got)
 	}
 	if got, _ := dom.QueryAll(`[role="log"]`)[0].Attr("aria-live"); got != "off" {
@@ -274,4 +275,104 @@ func TestConversationProblems(t *testing.T) {
 	if got := (ConversationOpts{OnSend: send}).problems(); len(got) != 0 {
 		t.Errorf("got problems %q, want none", got)
 	}
+}
+
+// articleName is the text of the element that names the message's article.
+func articleName(t *testing.T, dom *testkit.TestDOM, message string) string {
+	t.Helper()
+	id, _ := dom.QueryAll(`[data-message-id="` + message + `"]`)[0].Attr("aria-labelledby")
+	named := dom.QueryAll(`[id="` + id + `"]`)
+	if id == "" || len(named) != 1 {
+		t.Fatalf("got %d elements with the ID %q that names message %s, want 1", len(named), id, message)
+	}
+	return named[0].Text()
+}
+
+func TestConversationNamesEachMessageByItsAuthor(t *testing.T) {
+	messages := rx.NewEqual([]ConversationMessage{
+		{ID: "q", Role: ConversationUser, Content: "Q"},
+		{ID: "a", Role: ConversationAssistant, Content: "A"},
+		{ID: "s", Role: ConversationSystem, Content: "S"},
+		{ID: "m", Role: ConversationUser, Content: "M", Author: kit.Lit("Maya")},
+	}, nil)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node { return Conversation(ctx, ConversationOpts{Messages: messages.Get}) })
+	for id, want := range map[string]string{"q": "You", "a": "Assistant", "s": "System", "m": "Maya"} {
+		if got := articleName(t, dom, id); got != want {
+			t.Errorf("message %s: got the name %q, want %q", id, got, want)
+		}
+	}
+	messages.Set([]ConversationMessage{{ID: "a", Role: ConversationAssistant, Author: kit.Lit("Ledger helper")}})
+	if got := articleName(t, dom, "a"); got != "Ledger helper" {
+		t.Errorf("got the name %q after an update, want Ledger helper", got)
+	}
+}
+
+func TestConversationNoteFollowsTheMessage(t *testing.T) {
+	message := ConversationMessage{ID: "a", Role: ConversationAssistant, Content: "A"}
+	messages := rx.NewEqual([]ConversationMessage{message}, nil)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node { return Conversation(ctx, ConversationOpts{Messages: messages.Get}) })
+	for _, want := range []string{"", "10:42", "Worked out on this device", ""} {
+		message.Note = kit.Lit(want)
+		messages.Set([]ConversationMessage{message})
+		dom.Flush()
+		if got := dom.QueryAll("article")[0].Text(); got != "AssistantA"+want {
+			t.Errorf("got the message %q, want it to end in the note %q", got, want)
+		}
+	}
+}
+
+func TestConversationActionsReportAndUseTheLatestMessage(t *testing.T) {
+	var reported, clicked []string
+	message := func(content string, off bool) []ConversationMessage {
+		return []ConversationMessage{{ID: "a", Role: ConversationAssistant, Content: content,
+			Actions: []Action{{ID: "copy", Label: kit.Lit("Copy"), OnClick: func() { clicked = append(clicked, content) }}, {ID: "again", Label: kit.Lit("Ask again"), Disabled: rx.Const(off)}},
+			Menu:    []MenuEntry{{ID: "report", Label: kit.Lit("Report"), OnSelect: func() { clicked = append(clicked, "menu "+content) }}}}}
+	}
+	messages := rx.NewEqual(message("half", true), nil)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Conversation(ctx, ConversationOpts{Messages: messages.Get, OnAction: func(messageID, actionID string) { reported = append(reported, messageID+":"+actionID) }})
+	})
+	copyID, _ := dom.ByRole("button", "Copy").Attr("id")
+	messages.Set(message("the whole answer", false))
+	dom.Flush()
+	if got, _ := dom.ByRole("button", "Copy").Attr("id"); got != copyID {
+		t.Errorf("got the button %q after an update, want %q kept so it keeps the focus", got, copyID)
+	}
+	dom.ByRole("button", "Copy").Click()
+	dom.ByRole("button", "Ask again").Click()
+	dom.ByRole("button", "More actions").Click()
+	dom.Flush()
+	dom.ByRole("menuitem", "Report").Click()
+	if want := []string{"a:copy", "a:again", "a:report"}; !slices.Equal(reported, want) {
+		t.Errorf("got OnAction %q, want %q", reported, want)
+	}
+	if want := []string{"the whole answer", "menu the whole answer"}; !slices.Equal(clicked, want) {
+		t.Errorf("got callbacks for %q, want %q", clicked, want)
+	}
+}
+
+func TestConversationKeyedActionsAreUnique(t *testing.T) {
+	seen := map[string]bool{}
+	for _, a := range conversationKeyed([]Action{{}, {}, {ID: "a"}, {ID: "a"}, {ID: "a", Icon: "x"}}) {
+		if seen[a.key] {
+			t.Errorf("got the key %q twice, want every key once", a.key)
+		}
+		seen[a.key] = true
+	}
+}
+
+func TestLatestEntriesReadNestedCallbacks(t *testing.T) {
+	got := ""
+	entries := func(word string) []MenuEntry {
+		return []MenuEntry{{ID: "more", Children: []MenuEntry{{ID: "x", OnSelect: func() { got = word }}}}}
+	}
+	list := rx.NewEqual(entries("old"), nil)
+	live := latestEntries(list.Get)
+	list.Set(entries("new"))
+	live[0].Children[0].OnSelect()
+	if got != "new" {
+		t.Errorf("got the callback of the %q entries, want new", got)
+	}
+	list.Set(nil)
+	live[0].Children[0].OnSelect() // the entry is gone; nothing to call
 }
