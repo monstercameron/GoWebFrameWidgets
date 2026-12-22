@@ -671,6 +671,27 @@ func (o DashboardFlowOpts) problems() []string {
 	return append(p, duplicated("tile", ids)...)
 }
 
+func (o ExpressionEditorOpts) problems() []string {
+	p := named(o.Label, o.AriaLabel)
+	if o.MaxSuggestions < 0 {
+		p = append(p, "MaxSuggestions is negative; set 0 to show every match")
+	}
+	if o.IdentifiersFn != nil && len(o.Identifiers) > 0 {
+		p = append(p, "Identifiers and IdentifiersFn are both set; IdentifiersFn wins")
+	}
+	if len(o.Identifiers) == 0 && o.IdentifiersFn == nil && (o.Token != nil || o.MaxSuggestions > 0 || o.SuggestEmpty != nil) {
+		p = append(p, "Token, MaxSuggestions and SuggestEmpty do nothing without variables; set Identifiers or IdentifiersFn")
+	}
+	if o.IdentifiersFn == nil {
+		for _, item := range o.Identifiers {
+			if !o.validID(item.ID) {
+				p = append(p, "the variable "+strconv.Quote(item.ID)+" is not offered: its ID does not fit ${id}; use letters, digits, underscores and dots, or set Token")
+			}
+		}
+	}
+	return p
+}
+
 func (o ChangeReviewOpts) problems() []string {
 	var p []string
 	if o.Changes == nil {

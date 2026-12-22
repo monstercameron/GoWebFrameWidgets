@@ -68,12 +68,37 @@ type ExpressionEditorOpts struct {
 	Label, Placeholder, CompletionLabel, DiagnosticsLabel kit.Text
 	Draft                                                 *rx.Signal[string]
 	Identifiers                                           []ExpressionIdentifier
-	Diagnostics                                           rx.Getter[[]ExpressionDiagnostic]
-	Preview                                               func(context.Context, string) kit.Text // called after mount and after each settled draft
-	Debounce                                              time.Duration                          // wait before preview, zero starts immediately
-	OnDraft                                               func(string, uint64)
-	OnInsert                                              func(ExpressionIdentifier)
-	OnUndo                                                func()
+	// IdentifiersFn supplies variables that change and takes precedence over Identifiers.
+	IdentifiersFn rx.Getter[[]ExpressionIdentifier]
+	// Token is the text a chosen variable inserts, such as its bare ID. nil, or an
+	// empty result, inserts "${id}", and only for an ID that IsExpressionIdentifierID
+	// accepts; with Token every ID that is not empty is offered.
+	Token func(ExpressionIdentifier) string
+	// MaxSuggestions is the most matching variables shown at once. The best
+	// matches stay, and a note says how many more there are. 0 shows all.
+	MaxSuggestions int
+	// SuggestEmpty is whether variables show before anything is typed. nil shows
+	// them; false opens the list while a word is typed, or with Ctrl+Space.
+	SuggestEmpty *bool
+	Diagnostics  rx.Getter[[]ExpressionDiagnostic]
+	Preview      func(context.Context, string) kit.Text // called after mount and after each settled draft
+	Debounce     time.Duration                          // wait before preview, zero starts immediately
+	OnDraft      func(string, uint64)
+	OnInsert     func(ExpressionIdentifier)
+	OnUndo       func()
+}
+
+func (o ExpressionEditorOpts) validID(id string) bool {
+	return IsExpressionIdentifierID(id) || o.Token != nil && id != ""
+}
+
+func (o ExpressionEditorOpts) token(item ExpressionIdentifier) string {
+	if o.Token != nil {
+		if token := o.Token(item); token != "" {
+			return token
+		}
+	}
+	return "${" + item.ID + "}"
 }
 
 var expressionArea = ds.Lazy{Build: func() css.Sheet {
@@ -84,18 +109,6 @@ var expressionPanel = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; color: var(--fw-fg)"))
 }}
 
-var expressionChoices = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); min-width: 0"))
-}}
-
-var expressionGroup = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("flex-basis: 100%; min-width: 0; color: var(--fw-fg-soft); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold)"))
-}}
-
-var expressionChoice = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("max-width: 100%; padding: var(--fw-space-xs) var(--fw-space-sm); color: var(--fw-fg); background: var(--fw-surface-alt); border: var(--fw-line-default); border-radius: var(--fw-radius-sm); font: inherit; overflow-wrap: anywhere"), ds.FocusRing, ds.Touch(), css.Hover(css.Decls("background: var(--fw-surface-hover)")), css.Disabled())
-}}
-
 var expressionDiag = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: block; padding-inline-start: var(--fw-space-sm); border: 0; border-inline-start: var(--fw-border-width-strong) solid var(--fw-amber); color: var(--fw-fg); background: transparent; text-align: start; font: inherit"), ds.FocusRing, ds.Touch())
 }}
@@ -104,15 +117,28 @@ var expressionDiag = ds.Lazy{Build: func() css.Sheet {
 // and an application-supplied preview. A new edit or disposal cancels the
 // previous preview context. The callback runs outside browser dispatch and
 // should stop work when the context is cancelled.
+//
+// The variables are one listbox under the field. While a word is typed the
+// arrow keys highlight a match and Enter inserts it at the caret in place of
+// the word; with nothing highlighted Enter is a new line. Ctrl+Space highlights
+// the first match, Escape gives the keys back to the text.
 func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
+	if ds.Dev {
+		warn("ExpressionEditor", o.Common, o.problems())
+	}
 	if o.Draft == nil {
 		o.Draft = rx.New("")
 	}
 	id := o.ElementID(ctx, "expression")
-	query := rx.New("")
 	var revision uint64
 	var history expressionHistory
 	var fieldRef h.ElRef
+	snapshot := func() expressionSnapshot {
+		source := o.Draft.Peek()
+		start, end := expressionSelection(&fieldRef, expressionByteToUTF16(source, len(source)))
+		return expressionSnapshot{source, start, end}
+	}
+	completer := newExpressionCompleter(ctx, o, id, &fieldRef, snapshot)
 	lastDraft := o.Draft.Peek()
 	localDraft := lastDraft
 	rx.WatchSync(ctx, func(t *rx.Track) {
@@ -124,7 +150,7 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 			// A replacement from the host must not expose the previous record via undo.
 			history = expressionHistory{}
 			localDraft = source
-			query.Set("")
+			completer.reset(expressionSnapshot{})
 		}
 		lastDraft = source
 		revision++
@@ -132,15 +158,6 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 			o.OnDraft(source, revision)
 		}
 	})
-	snapshot := func() expressionSnapshot {
-		source := o.Draft.Peek()
-		start, end := expressionSelection(&fieldRef, expressionByteToUTF16(source, len(source)))
-		return expressionSnapshot{source, start, end}
-	}
-	updateQuery := func() {
-		cur := snapshot()
-		query.Set(expressionQuery(cur.source[:expressionUTF16ToByte(cur.source, cur.start)]))
-	}
 	restore := func(next expressionSnapshot) {
 		localDraft = next.source
 		o.Draft.Set(next.source)
@@ -150,10 +167,24 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 				fieldRef.SetSelection(h.TextSelection{Start: next.start, End: next.end})
 			}
 		})
-		query.Set("")
+		completer.reset(expressionSnapshot{})
 	}
-	// A keyboard user can jump directly to the first matching identifier.
-	choices := make([]h.ElRef, len(o.Identifiers))
+	completer.insert = func(item ExpressionIdentifier, query string) {
+		current := snapshot()
+		start, end := expressionUTF16ToByte(current.source, current.start), expressionUTF16ToByte(current.source, current.end)
+		next, caret := expressionComplete(current.source, start, end, query, o.token(item), item.ID)
+		if next != current.source {
+			history.apply(current)
+		}
+		offset := expressionByteToUTF16(next, caret)
+		done := expressionSnapshot{next, offset, offset}
+		restore(done)
+		// A bare name is a finished word: do not offer it again at once.
+		completer.reset(done)
+		if o.OnInsert != nil {
+			o.OnInsert(item)
+		}
+	}
 	var before expressionSnapshot
 	fieldItems := []h.Item{expressionArea.Sheet(), h.ID(id + "-draft"), h.Attr("rows", "5"), h.BindValueFn(o.Draft.Get, nil), o.Placeholder.Attr(ctx, "placeholder")}
 	if !o.AriaLabel.Zero() {
@@ -182,20 +213,18 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 			before = expressionSnapshot{}
 			localDraft = e.Value()
 			o.Draft.Set(localDraft)
-			updateQuery()
-		}), h.OnKeyUp(func(h.Event) { updateQuery() }), h.OnClick(func(h.Event) { updateQuery() }),
+			completer.follow(true)
+		}), h.OnKeyUp(func(h.Event) { completer.follow(false) }), h.OnClick(func(h.Event) { completer.follow(false) }),
 		h.OnKeyDown(func(e h.Event) {
-			if o.IsDisabled(rx.Untracked()) || e.IsComposing() || !(e.CtrlKey() || e.MetaKey()) {
+			if o.IsDisabled(rx.Untracked()) || e.IsComposing() {
 				return
 			}
-			if e.Key() == " " {
-				for i, item := range o.Identifiers {
-					if IsExpressionIdentifierID(item.ID) && expressionMatches(item, query.Peek()) {
-						e.PreventDefault()
-						choices[i].Focus()
-						break
-					}
-				}
+			if completer.key(e) {
+				e.PreventDefault()
+				e.StopPropagation()
+				return
+			}
+			if !e.CtrlKey() && !e.MetaKey() {
 				return
 			}
 			z := strings.EqualFold(e.Key(), "z")
@@ -211,60 +240,23 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 				}
 			}
 		}))
+	suggests := len(o.Identifiers) != 0 || o.IdentifiersFn != nil
+	if suggests {
+		fieldItems = append(fieldItems, completer.fieldItems()...)
+	}
 	field := h.Textarea(fieldItems...)
 	items := append(o.MotionItems(), expressionPanel.Sheet(), o.SizeAttr(), h.ID(id), o.Label.Attr(ctx, "data-label"))
 	if !o.Label.Zero() {
 		items = append(items, h.Label(h.HtmlFor(id+"-draft"), o.Label.Node(ctx)))
 	}
-	items = append(items, field)
-	if len(o.Identifiers) != 0 {
+	if suggests {
 		completionLabel := o.CompletionLabel
 		if completionLabel.Zero() {
 			completionLabel = kit.Msg("wg.expression.variables")
 		}
-		buttons := []h.Item{expressionChoices.Sheet(), h.Role("group"), completionLabel.Attr(ctx, "aria-label")}
-		seenGroups := make(map[string]bool)
-		for i, ident := range o.Identifiers {
-			if !IsExpressionIdentifierID(ident.ID) {
-				continue
-			}
-			if ident.Group != "" && !seenGroups[ident.Group] {
-				seenGroups[ident.Group] = true
-				buttons = append(buttons, h.Span(expressionGroup.Sheet(), h.T(ident.Group)))
-			}
-			item := ident
-			buttons = append(buttons, h.Button(expressionChoice.Sheet(), h.Ref(&choices[i]), h.Type("button"), h.BindBoolAttr("hidden", func(t *rx.Track) bool { return !expressionMatches(item, query.Get(t)) }), item.Description.Attr(ctx, "title"), h.DisabledIf(o.IsDisabled), h.T(item.Name), h.On("click", func(h.Event) {
-				if o.IsDisabled(rx.Untracked()) || !IsExpressionIdentifierID(item.ID) {
-					return
-				}
-				current := snapshot()
-				start, end := expressionUTF16ToByte(current.source, current.start), expressionUTF16ToByte(current.source, current.end)
-				// Complete a partially typed variable instead of appending a second token.
-				if start == end {
-					prefix := current.source[:start]
-					part := expressionQuery(prefix)
-					if strings.HasSuffix(prefix, "${"+part) {
-						start -= len(part) + 2
-						if strings.HasPrefix(current.source[end:], "}") {
-							end++
-						}
-					} else if strings.HasSuffix(prefix, "$"+part) {
-						start -= len(part) + 1
-					}
-				}
-				next, caret := InsertExpressionIdentifier(current.source, start, end, item)
-				if next != current.source {
-					history.apply(current)
-				}
-				offset := expressionByteToUTF16(next, caret)
-				restore(expressionSnapshot{next, offset, offset})
-				if o.OnInsert != nil {
-					o.OnInsert(item)
-				}
-			})))
-		}
-		items = append(items, h.Div(buttons...))
+		field = completer.around(field, completionLabel)
 	}
+	items = append(items, field)
 	if o.Diagnostics != nil {
 		diagnosticsLabel := o.DiagnosticsLabel
 		if diagnosticsLabel.Zero() {
@@ -305,16 +297,6 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 		items = append(items, h.Div(h.ID(id+"-description"), o.Description.Node(ctx)))
 	}
 	return o.Themed(h.Div(items...), true)
-}
-
-func expressionQuery(s string) string {
-	i := strings.LastIndexAny(s, " \t\n()+-*/,")
-	return strings.TrimPrefix(strings.TrimPrefix(s[i+1:], "$"), "{")
-}
-
-func expressionMatches(item ExpressionIdentifier, query string) bool {
-	query = strings.ToLower(strings.TrimSpace(query))
-	return query == "" || strings.Contains(strings.ToLower(item.ID), query) || strings.Contains(strings.ToLower(item.Name), query) || strings.Contains(strings.ToLower(item.Group), query)
 }
 
 // IsExpressionIdentifierID reports whether id is a safe dotted identifier made

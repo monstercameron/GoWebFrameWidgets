@@ -633,8 +633,19 @@ container, or of the window, scrolls it by up to a quarter of
 `--fw-size-sortable-edge` in each frame. The controls are at least
 `--fw-touch-target` tall and wide, and wrap below the handle on a 320px screen.
 
-In `ExpressionEditor`, Ctrl+Space focuses a matching identifier and Enter
-completes it. Supply diagnostic ranges as UTF-8 byte offsets. The editor
+`ExpressionEditor` offers its variables in one listbox under the field. While
+a word is typed, the arrow keys highlight a match and Enter inserts it at the
+caret in place of the word; the field keeps the focus. With nothing highlighted
+Enter is a new line, and Escape gives the arrow keys back to the text.
+Ctrl+Space highlights the first match, and Tab moves to the list itself. A
+variable is inserted as `${id}`; for a language with plain names set
+`Token: func(v widgets.ExpressionIdentifier) string { return v.ID }`. For a
+long list set `MaxSuggestions`, which keeps the best matches and says how many
+more there are, and `SuggestEmpty` to a false value, which opens the list only
+while a word is typed. `IdentifiersFn` follows variables that change. Merge
+`widgets.Plurals` into the bundle for the translated counts.
+
+Supply diagnostic ranges as UTF-8 byte offsets. The editor
 converts them to browser selection offsets and restores selections on undo
 and redo. Set `Debounce` to delay `Preview(ctx, draft)`. Honor `ctx.Done()`
 during expensive work. Editing or unmounting cancels the request and late
