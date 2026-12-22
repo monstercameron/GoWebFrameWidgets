@@ -135,6 +135,7 @@ type StackOpts struct {
 	Wrap           bool // a row flows onto more lines
 	Gap            Gap
 	Between        bool // a row spreads its items to both ends
+	FillNarrow     bool // below BelowMD a row becomes a column of full-width children; needs Row
 	Grid           bool // equal columns that fit the width instead of a flow
 	Columns        int  // a grid has this many columns, up to 4; it fits the width when 0
 	Direction      Direction
@@ -190,6 +191,8 @@ var stackStyle = ds.Lazy{Build: func() css.Sheet {
 		css.AttrSel(`[data-gap="none"]`, css.Decls("--w-gap: 0")), css.AttrSel(`[data-gap="xs"]`, css.Decls("--w-gap: var(--fw-space-xs)")), css.AttrSel(`[data-gap="sm"]`, css.Decls("--w-gap: var(--fw-space-sm)")),
 		css.AttrSel(`[data-gap="lg"]`, css.Decls("--w-gap: var(--fw-space-lg)")), css.AttrSel(`[data-gap="xl"]`, css.Decls("--w-gap: var(--fw-space-xl)")), css.AttrSel(`[data-gap="links"]`, css.Decls("--w-gap: var(--fw-space-links)")),
 		css.AttrSel(`[data-row="true"]`, css.Decls("flex-direction: row; align-items: center")),
+		// The children's full width is a global rule (ds.Globals), see stackRules.
+		css.Media(ds.BelowMD, css.AttrSel(`[data-row="true"]`, css.AttrSel(`[data-fill-narrow="true"]`, css.Decls("flex-direction: column; align-items: stretch")))),
 		css.AttrSel(`[data-direction="row"]`, css.Decls("flex-direction: row")), css.AttrSel(`[data-direction="column"]`, css.Decls("flex-direction: column")),
 		css.AttrSel(`[data-row-gap="none"]`, css.Decls("--w-row-gap: 0")), css.AttrSel(`[data-row-gap="xs"]`, css.Decls("--w-row-gap: var(--fw-space-xs)")), css.AttrSel(`[data-row-gap="sm"]`, css.Decls("--w-row-gap: var(--fw-space-sm)")), css.AttrSel(`[data-row-gap="md"]`, css.Decls("--w-row-gap: var(--fw-space-md)")), css.AttrSel(`[data-row-gap="lg"]`, css.Decls("--w-row-gap: var(--fw-space-lg)")), css.AttrSel(`[data-row-gap="xl"]`, css.Decls("--w-row-gap: var(--fw-space-xl)")), css.AttrSel(`[data-row-gap="links"]`, css.Decls("--w-row-gap: var(--fw-space-links)")),
 		css.AttrSel(`[data-column-gap="none"]`, css.Decls("--w-column-gap: 0")), css.AttrSel(`[data-column-gap="xs"]`, css.Decls("--w-column-gap: var(--fw-space-xs)")), css.AttrSel(`[data-column-gap="sm"]`, css.Decls("--w-column-gap: var(--fw-space-sm)")), css.AttrSel(`[data-column-gap="md"]`, css.Decls("--w-column-gap: var(--fw-space-md)")), css.AttrSel(`[data-column-gap="lg"]`, css.Decls("--w-column-gap: var(--fw-space-lg)")), css.AttrSel(`[data-column-gap="xl"]`, css.Decls("--w-column-gap: var(--fw-space-xl)")), css.AttrSel(`[data-column-gap="links"]`, css.Decls("--w-column-gap: var(--fw-space-links)")),
@@ -216,6 +219,9 @@ func Stack(ctx context.Context, o StackOpts) h.Node {
 		if o.Columns != 0 && !o.Grid {
 			p = append(p, "Columns needs Grid")
 		}
+		if o.FillNarrow && !o.Row {
+			p = append(p, "FillNarrow needs Row")
+		}
 		if o.Columns < 0 || o.Columns > 4 {
 			p = append(p, "Columns is 1 to 4")
 		}
@@ -228,6 +234,9 @@ func Stack(ctx context.Context, o StackOpts) h.Node {
 	items := append(box(ctx, o.Common, id, stackStyle.Sheet()), h.Attr("data-gap", string(o.Gap)),
 		h.Attr("data-row", strconv.FormatBool(o.Row)), h.Attr("data-wrap", strconv.FormatBool(o.Wrap)),
 		h.Attr("data-between", strconv.FormatBool(o.Between)), h.Attr("data-grid", strconv.FormatBool(o.Grid)))
+	if o.FillNarrow {
+		items = append(items, h.Attr("data-fill-narrow", "true"))
+	}
 	if o.Grid && o.Columns > 0 {
 		items = append(items, h.Attr("data-columns", strconv.Itoa(min(o.Columns, 4))))
 	}

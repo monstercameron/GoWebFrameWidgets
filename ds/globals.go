@@ -24,6 +24,16 @@ func disclosureRules() []css.GlobalRule {
 	}
 }
 
+// stackRules let a narrow Stack row fill the width. A kit control sets its own
+// width on its one class (ownSize), and css.AttrSel cannot express a child
+// combinator, so the rule is global. Two attribute tests make it outrank that
+// width whatever the order of the sheets.
+func stackRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.GlobalMedia(css.LayerBase, BelowMD, `[data-row="true"][data-fill-narrow="true"] > *`, css.Decls("inline-size: 100%")),
+	}
+}
+
 // lamp is the flash of a StatGrid lamp: lit and enlarged, then settling dark.
 func lamp(name string) css.GlobalRule {
 	return css.Keyframes(name,

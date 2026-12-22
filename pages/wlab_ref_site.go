@@ -139,6 +139,7 @@ var siteRef = map[string][]refRow{
 		{"Wrap", "bool", "false", "A row flows onto more lines.", ""},
 		{"Gap", "widgets.Gap", "GapMD", "GapNone, GapXS, GapSM, GapMD, GapLG, GapXL or GapLinks.", ""},
 		{"Between", "bool", "false", "A row spreads its items to both ends.", ""},
+		{"FillNarrow", "bool", "false", "Below the medium breakpoint a row becomes a column of full-width children. Needs Row.", "fillNarrow"},
 		{"Grid", "bool", "false", "Equal columns that fit the width.", ""},
 		{"Columns", "int", "0", "A grid has this many columns, up to 4; it fits the width when 0.", ""},
 		{"Direction", "widgets.Direction", "zero value", "Base, MD and LG responsive flow directions.", ""},

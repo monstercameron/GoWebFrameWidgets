@@ -301,5 +301,6 @@ func (c Config) Globals() []css.GlobalRule {
 		css.Theme(`[data-theme="contrast"]`, high...),
 	}
 	rules = append(rules, keyframes()...)
+	rules = append(rules, stackRules()...)
 	return append(rules, disclosureRules()...)
 }

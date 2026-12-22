@@ -138,13 +138,14 @@ func stackLab() *lab {
 		toggle("row", "Row", false),
 		toggle("wrap", "Wrap", false),
 		toggle("between", "Between", false),
+		toggle("fillNarrow", "FillNarrow", false),
 		toggle("grid", "Grid", true),
 	}
 
 	return widgetLab("layout", "stack", "Stack", events(params),
 		func(ctx context.Context, l *lab) h.Node {
 			d := widgets.Direction{Base: widgets.FlowDirection(l.s("direction")), MD: widgets.FlowDirection(l.s("directionMD")), LG: widgets.FlowDirection(l.s("directionLG"))}
-			o := widgets.StackOpts{Common: demo(l), Items: tiles(l.num("count")), Gap: layoutGaps[l.s("gap")], Columns: l.num("columns"), Row: l.b("row"), Wrap: l.b("wrap"), Between: l.b("between"), Grid: l.b("grid"), Direction: d,
+			o := widgets.StackOpts{Common: demo(l), Items: tiles(l.num("count")), Gap: layoutGaps[l.s("gap")], Columns: l.num("columns"), Row: l.b("row"), Wrap: l.b("wrap"), Between: l.b("between"), FillNarrow: l.b("fillNarrow"), Grid: l.b("grid"), Direction: d,
 				AlignItems: widgets.AlignItems(l.s("alignItems")), JustifyContent: widgets.JustifyContent(l.s("justifyContent"))}
 			o.Responsive = widgets.ResponsiveColumns{Base: l.num("columnsBase"), MD: l.num("columnsMD"), LG: l.num("columnsLG")}
 			if l.s("rowGap") != "default" {
@@ -170,6 +171,7 @@ func stackLab() *lab {
 			g.yes("row", "Row")
 			g.yes("wrap", "Wrap")
 			g.yes("between", "Between")
+			g.yes("fillNarrow", "FillNarrow")
 			g.yes("grid", "Grid")
 			if g.val("direction") != "default" || g.val("directionMD") != "default" || g.val("directionLG") != "default" {
 				fields := []string{}
