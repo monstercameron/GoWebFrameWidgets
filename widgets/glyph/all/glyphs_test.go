@@ -112,6 +112,16 @@ var table = []row{
 		[]string{"M9.5 6.5a2.5 2.5 0 0 1 5 0", "M8 10a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0z", "M12 10v8", "M8 12H4.5", "M8.3 9 5.5 7", "M8.3 15.5 5.5 18", "M16 12h3.5", "M15.7 9l2.8-2", "M15.7 15.5l2.8 2.5"}},
 	{"sparkle", glyph.CatCode, false, false, "the star flares and the sparks twinkle in turn",
 		[]string{"M11 4c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z", "M19 3v4M17 5h4", "M18.5 17.5v3M17 19h3"}},
+	{"file", glyph.CatFiles, false, false, "the corner folds down and the lines write themselves",
+		[]string{"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z", "M14 3v5h5", "M9 13h6", "M9 17h4"}},
+	{"folder", glyph.CatFiles, false, false, "the front of the folder opens and closes",
+		[]string{"M3.5 18.5v-12A1.5 1.5 0 0 1 5 5h4l2 2.5h7.5A1.5 1.5 0 0 1 20 9v2", "M3.5 18.5l2.4-6.5A1.5 1.5 0 0 1 7.3 11h13a1 1 0 0 1 .95 1.3l-2 6.3a1.5 1.5 0 0 1-1.4 1H5a1.5 1.5 0 0 1-1.5-1.1z"}},
+	{"chart", glyph.CatFiles, false, false, "the bars grow from the baseline in turn",
+		[]string{"M4 4v16h16", "M8.5 16v-4", "M12.5 16V8", "M16.5 16v-6"}},
+	{"calendar", glyph.CatFiles, false, false, "the rings hop and today's date pops",
+		[]string{"M8 3v4M16 3v4", "M3.5 10h17"}},
+	{"clock", glyph.CatFiles, false, false, "the minute hand sweeps an hour while the hour hand steps on",
+		[]string{"M12 12l3.5 2", "M12 12V6.5"}},
 }
 
 var pathData = regexp.MustCompile(` d="([^"]*)"`)
