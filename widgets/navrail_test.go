@@ -235,3 +235,30 @@ func TestNavRailFnHydrates(t *testing.T) {
 		t.Errorf("current link = %q, want Home", got)
 	}
 }
+
+func TestNavRailCommandIsNeverCurrent(t *testing.T) {
+	for _, live := range []bool{false, true} {
+		value, pressed := rx.New("a"), ""
+		groups := []NavGroup{{ID: "g", Items: []NavItem{
+			{ID: "a", Label: kit.Lit("A"), Icon: "*"},
+			{ID: "new", Label: kit.Lit("New"), Icon: "+", Command: true},
+		}}}
+		o := NavRailOpts{Value: value, OnSelect: func(id string) { pressed = id }}
+		if live {
+			o.GroupsFn = rx.Const(groups)
+		} else {
+			o.Groups = groups
+		}
+		dom := testkit.Mount(t, func(ctx context.Context) h.Node { return NavRail(ctx, o) })
+		testkit.NewUser(dom.Env()).Click(dom.QueryAll("li button")[1])
+		dom.Flush()
+		if pressed != "new" || value.Peek() != "a" {
+			t.Errorf("live %t: after a command OnSelect got %q and Value is %q, want new and a", live, pressed, value.Peek())
+		}
+		value.Set("new")
+		dom.Flush()
+		if n := len(dom.QueryAll(`[aria-current="page"]`)); n != 0 {
+			t.Errorf("live %t: got %d current entries with Value on a command, want none", live, n)
+		}
+	}
+}

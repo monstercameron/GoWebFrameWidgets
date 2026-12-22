@@ -593,3 +593,12 @@ model. Results that arrive while someone types need a new model, and a new
 state and the highlight over, and builds the attributes and handlers of `Input`
 again so that they follow the current model. Use `Input` once
 `a11y.ComboboxOptions` takes a getter for the options.
+
+## FW-065 A link that is not a place
+
+`router.Link` sets `aria-current="page"` by the path alone. No `LinkOptions` field
+turns that off for a link that starts something, such as `/transactions?open=new`,
+compares the query, or picks the nearest of several links with `MatchPrefix`.
+`widgets/bottombar.go` and `widgets/navrail.go` bind `aria-current` a second time.
+That binding also reads the router's path, so it runs after the router's own and has
+the last word, as in a `NavBar`. Remove it when a link can say how it is matched.

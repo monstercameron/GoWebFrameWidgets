@@ -25,7 +25,7 @@ import (
 
 type page struct {
 	id, name, href, icon, badge string
-	drawn, disabled             bool
+	drawn, disabled, command    bool
 }
 
 type group struct {
@@ -86,6 +86,8 @@ func change(groups []group, edit string) []group {
 			p.badge = args[3]
 		case "drawn":
 			p.drawn = true
+		case "command":
+			p.command = args[3] == "true"
 		case "disabled":
 			p.disabled = true
 		}
@@ -109,7 +111,7 @@ func main() {
 	never := func(a, b []group) bool { return false }
 	data := rx.NewEqual(start(), never)
 	mux := router.New(router.WithHashMode())
-	mux.HandleIndex(func(ctx context.Context, _ *router.Context) h.Node {
+	page := func(ctx context.Context, _ *router.Context) h.Node {
 		done, mode := rx.New(""), rx.New("light")
 		edit := h.OnInput(func(e h.Event) {
 			switch verb, arg, _ := strings.Cut(e.Value(), ":"); verb {
@@ -127,7 +129,7 @@ func main() {
 				for _, g := range data.Get(t) {
 					group := widgets.NavGroup{ID: g.id, Label: kit.Lit(g.name)}
 					for _, p := range g.pages {
-						item := widgets.NavItem{ID: p.id, Label: kit.Lit(p.name), Icon: p.icon, Href: p.href, Disabled: p.disabled, OnClick: func() { done.Set(p.id + " " + p.name) }}
+						item := widgets.NavItem{ID: p.id, Label: kit.Lit(p.name), Icon: p.icon, Href: p.href, Disabled: p.disabled, Command: p.command, OnClick: func() { done.Set(p.id + " " + p.name) }}
 						if p.badge != "" {
 							item.Badge = kit.Lit(p.badge)
 						}
@@ -147,7 +149,9 @@ func main() {
 				Main: func(context.Context) h.Node {
 					return h.Div(h.H1(h.T("A page")), h.Input(h.ID("edit"), h.Aria("label", "Edit"), edit), h.P(h.ID("done"), h.Text(done.Get)), h.Button(h.ID("outside"), h.Type("button"), h.T("Outside")))
 				}}))
-	})
+	}
+	mux.HandleIndex(page)
+	mux.Handle("/m1", page)
 	b := i18n.NewBundle("en")
 	for _, locale := range []string{"en", "ar"} {
 		catalog := maps.Clone(kit.Catalog(locale))

@@ -18,10 +18,14 @@ import (
 
 // NavItem is one destination in a NavRail.
 type NavItem struct {
-	ID       string // unique in the rail; with NavRailOpts.GroupsFn, what an item is kept by
-	Label    kit.Text
-	Icon     string
-	Href     string // a path in this app, current while the router is exactly there, or a full URL
+	ID    string // unique in the rail; with NavRailOpts.GroupsFn, what an item is kept by
+	Label kit.Text
+	Icon  string
+	Href  string // a path in this app, current while the router is exactly there, or a full URL
+	// Command marks an entry that starts something instead of naming a place, such
+	// as "New page" at "/pages?open=new". It is never the current one: pressing it
+	// runs OnClick and OnSelect, and leaves NavRailOpts.Value as it was.
+	Command  bool
 	Badge    kit.Text
 	Disabled bool
 	OnClick  func()
@@ -227,10 +231,19 @@ func (r *rail) item(ctx context.Context, it NavItem, live rx.Read[NavItem]) h.No
 		return live.Get(t)
 	}
 	row := []h.Item{railItem.Sheet(), o.SizeAttr()}
-	if !strings.HasPrefix(it.Href, "/") {
-		// A path in this app is a router link, which marks its own current page.
+	// A path in this app is a router link, which marks its own current page.
+	if path := strings.HasPrefix(it.Href, "/"); !path || it.Command || live != nil {
+		rc := router.From(ctx)
+		active := router.Active(ctx, it.Href, true)
 		row = append(row, h.BindAttr("aria-current", func(t *rx.Track) string {
-			if r.value.Get(t) == it.ID && it.ID != "" {
+			if rc != nil {
+				rc.Path(t) // runs this again after the router's own mark, to have the last word
+			}
+			on := r.value.Get(t) == it.ID && it.ID != ""
+			if path {
+				on = active(t) && !strings.HasPrefix(it.Href, "//")
+			}
+			if on && !now(t).Command {
 				return "page"
 			}
 			return ""
@@ -266,9 +279,12 @@ func (r *rail) item(ctx context.Context, it NavItem, live rx.Read[NavItem]) h.No
 		if o.IsDisabled(rx.Untracked()) {
 			return
 		}
-		r.value.Set(it.ID)
-		if run := now(rx.Untracked()).OnClick; run != nil {
-			run()
+		is := now(rx.Untracked())
+		if !is.Command {
+			r.value.Set(it.ID)
+		}
+		if is.OnClick != nil {
+			is.OnClick()
 		}
 		if o.OnSelect != nil {
 			o.OnSelect(it.ID)

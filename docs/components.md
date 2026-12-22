@@ -637,6 +637,25 @@ thumb reaches. Give each a visible `Label` and an `Icon` (or `Leading`), and an 
 router link, marked `aria-current="page"` on its page and the pages below it) or an `OnClick`
 (a button; `Open` sets `aria-expanded`). Put it in `AppShellOpts.BottomBar`.
 
+The columns follow the labels: each is as wide as its word plus an equal share of
+the space that is left, and at least a touch target wide. When the labels do not
+all fit, the longest is shortened with an ellipsis first. The columns stay where
+they are when another entry becomes the current one.
+
+At most one link is current: the one whose path is nearest to the page. Between
+links to the same path it is the one whose query fits the address, or else the
+first. Set `Command` on a link that starts something, so that it is never current
+and still has an address to copy or open in a new tab:
+
+```go
+items = append(items, widgets.BottomBarItem{
+	ID: "add", Label: kit.Lit("Add"), Icon: "+", Href: "/transactions?open=new", Command: true,
+})
+```
+
+`NavItem.Command` does the same in a `NavRail`, where a command also leaves
+`Value` as it is. In a `NavBar`, set `NavLink.Current` to `rx.Const(false)`.
+
 The bar is hidden from the medium width up. While it shows, it publishes its
 height as `--w-bottom-bar-space` on the document root, from a global rule in
 `ds.Globals()`. `AppShell` leaves that much room at the end of the page, and a

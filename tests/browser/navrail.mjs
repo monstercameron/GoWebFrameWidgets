@@ -2,7 +2,7 @@
 // rail survive adding, renaming, reordering and removing other items, that the focused item
 // keeps the focus when it moves, goes to another group, or gets a new label, badge, icon or
 // address, that the focus goes to a neighbour when the item goes away, that the rail never
-// takes a focus that is elsewhere, and that a group without items is not drawn. Set
+// takes a focus that is elsewhere, that a command is never the current entry, and that a group without items is not drawn. Set
 // SHOTS to a directory to save screenshots.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -128,6 +128,27 @@ try {
     assert.equal(await item(w, "p4").getAttribute("aria-current"), "page")
     await edit(w, "set:p4:href:/budget")
     assert.equal(await item(w, "p4").evaluate(el => el.tagName + " " + el.getAttribute("href")), "A #/budget")
+  })
+  await check("a command is never the current entry", async () => {
+    const marked = () => w.locator('#rail [aria-current="page"]').evaluateAll(all => all.map(el => el.getAttribute("data-nav-item")))
+    await edit(w, "set:p5:command:true")
+    await item(w, "p5").click()
+    assert.equal(await w.locator("#done").textContent(), "p5 Page 5")
+    assert.deepEqual(await marked(), [], "p4, pressed last, is a link to another page by now")
+    await item(w, "p3").click()
+    await item(w, "p5").click()
+    assert.deepEqual(await marked(), ["p3"], "a command took the mark")
+    await w.evaluate(() => { location.hash = "#/m1" })
+    await w.waitForFunction(() => document.querySelector('[data-nav-item="m1"]').getAttribute("aria-current") === "page")
+    await edit(w, "set:m2:href:/m1?open=new")
+    assert.ok((await marked()).includes("m2"), "without Command the router marks both")
+    await edit(w, "set:m2:command:true")
+    assert.ok((await marked()).includes("m1") && !(await marked()).includes("m2"), "the command is still marked")
+    await item(w, "m2").click()
+    await w.waitForFunction(() => location.hash === "#/m1?open=new")
+    assert.ok((await marked()).includes("m1") && !(await marked()).includes("m2"), "the command is marked after a press")
+    await w.evaluate(() => { location.hash = "#/" })
+    await w.waitForFunction(() => !document.querySelector('[data-nav-item="m1"]').getAttribute("aria-current"))
   })
   await check("the focus goes to the next item when its item goes away, and to the last one at the end", async () => {
     await item(w, "p7").focus()
