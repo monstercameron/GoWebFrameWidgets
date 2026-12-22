@@ -43,6 +43,11 @@ var (
 	lightboxCaption = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("max-width: 100%; min-width: 0; overflow-wrap: anywhere; text-align: center; font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal); color: var(--fw-fg)"))
 	}}
+	// lightboxTriggerButton takes the browser's button look off a trigger that
+	// has no address to link to, so both kinds look the same.
+	lightboxTriggerButton = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("padding: 0; border: 0; background: none; font: inherit; text-align: start"))
+	}}
 	lightboxTrigger = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: inline-block; max-width: 100%; border-radius: var(--fw-radius-sm); color: inherit; text-decoration: none; cursor: zoom-in"), ds.FocusRing)
 	}}
@@ -68,29 +73,29 @@ func (l *Lightbox) Node(ctx context.Context) h.Node {
 	return h.Portal(DefaultPortal, func(ctx context.Context) h.Node {
 		return h.Div(mode, reachable(l.dlg.IsOpen),
 			anim.If(l.open.Get, backdropMotion(l.opts.Common), func(context.Context) h.Node { return h.Div(scrim.Sheet(), l.dlg.Backdrop()) }),
-			anim.If(l.open.Get, l.opts.Transition(ds.FadeTrans), func(ctx context.Context) h.Node { return l.viewer(ctx) }))
+			anim.If(l.open.Get, l.opts.Transition(ds.FadeTrans), func(ctx context.Context) h.Node { return l.newView(ctx).viewer(ctx) }))
 	})
 }
 
 // viewer is the dialog itself: the bar, the picture and its controls.
-func (l *Lightbox) viewer(ctx context.Context) h.Node {
+func (v *lightboxView) viewer(ctx context.Context) h.Node {
 	label := kit.Msg("wg.gallery.title")
-	if !l.opts.AriaLabel.Zero() {
-		label = l.opts.AriaLabel
+	if !v.opts.AriaLabel.Zero() {
+		label = v.opts.AriaLabel
 	}
-	count := len(l.opts.Images)
-	return h.Div(lightboxViewer.Sheet(), l.dlg.Dialog(), label.Attr(ctx, "aria-label"),
-		h.OnKeyDown(func(e h.Event) { l.key(e, rtl(ctx)) }),
-		h.OnPointerDown(l.pointerDown),
-		h.OnPointerUp(func(e h.Event) { l.pointerUp(e, rtl(ctx)) }),
-		h.OnPointerCancel(l.pointerCancel),
-		l.bar(ctx),
+	count := len(v.opts.Images)
+	return h.Div(lightboxViewer.Sheet(), v.dlg.Dialog(), label.Attr(ctx, "aria-label"),
+		h.OnKeyDown(func(e h.Event) { v.key(e, rtl(ctx)) }),
+		h.OnPointerDown(v.pointerDown),
+		h.OnPointerUp(func(e h.Event) { v.pointerUp(e, rtl(ctx)) }),
+		h.OnPointerCancel(v.pointerCancel),
+		v.bar(ctx),
 		h.Div(lightboxStage.Sheet(), h.Attr("data-arrows", strconv.FormatBool(count > 1)),
-			when(count > 1, func() h.Node { return l.arrow(ctx, -1) }),
-			h.ForSlice(l.onScreen, func(i int) int { return i }, func(a, b int) bool { return a == b }, func(ctx context.Context, read rx.Read[int], _ rx.Read[int]) h.Node {
-				return l.picture(ctx, read.Get(rx.Untracked()))
+			when(count > 1, func() h.Node { return v.arrow(ctx, -1) }),
+			h.ForSlice(v.onScreen, func(i int) int { return i }, func(a, b int) bool { return a == b }, func(ctx context.Context, read rx.Read[int], _ rx.Read[int]) h.Node {
+				return v.picture(ctx, read.Get(rx.Untracked()))
 			}),
-			when(count > 1, func() h.Node { return l.arrow(ctx, 1) })))
+			when(count > 1, func() h.Node { return v.arrow(ctx, 1) })))
 }
 
 // bar holds the position, which is announced politely at each step, and Close.
@@ -125,27 +130,30 @@ func (l *Lightbox) arrow(ctx context.Context, delta int) h.Node {
 
 // picture is the figure for picture i. The loader fetches the full size once
 // the viewer shows the picture, and the neighbours follow when it has loaded.
-func (l *Lightbox) picture(ctx context.Context, i int) h.Node {
-	img := l.opts.Images[i]
+func (v *lightboxView) picture(ctx context.Context, i int) h.Node {
+	img := v.opts.Images[i]
 	alt := galleryText(ctx, img.Alt)
 	caption := galleryText(ctx, img.Caption)
 	if caption == "" {
 		caption = alt
 	}
-	state := l.state[i]
 	items := []h.Item{lightboxFigure.Sheet(),
-		h.ForSlice(func(t *rx.Track) []int { return []int{state.Get(t)} }, func(s int) int { return s }, func(a, b int) bool { return a == b }, func(ctx context.Context, read rx.Read[int], _ rx.Read[int]) h.Node {
-			return l.shown(ctx, img, alt, read.Get(rx.Untracked()))
+		h.ForSlice(func(t *rx.Track) []int { return []int{v.pictureState(t, i)} }, func(s int) int { return s }, func(a, b int) bool { return a == b }, func(ctx context.Context, read rx.Read[int], _ rx.Read[int]) h.Node {
+			return v.shown(ctx, i, alt, read.Get(rx.Untracked()))
 		}),
-		h.Image(img.Src, "", l.imageOpts(img, true, h.Attr("hidden", ""), h.On("load", func(h.Event) { state.Set(lightboxReady) }), h.On("error", func(h.Event) { state.Set(lightboxFailed) }))...),
+		v.loader(i),
 		h.ForSlice(func(t *rx.Track) []int {
-			if state.Get(t) != lightboxReady {
+			if v.pictureState(t, i) != lightboxReady {
 				return nil
 			}
-			return l.neighbours(i)
+			return v.neighbours(i)
 		}, func(j int) int { return j }, func(a, b int) bool { return a == b }, func(ctx context.Context, read rx.Read[int], _ rx.Read[int]) h.Node {
-			next := l.opts.Images[read.Get(rx.Untracked())]
-			return h.Image(next.Src, "", l.imageOpts(next, true, h.Attr("hidden", ""))...)
+			j := read.Get(rx.Untracked())
+			next := v.opts.Images[j]
+			if next.Load != nil {
+				return v.hiddenPreview(j)
+			}
+			return h.Image(next.Src, "", v.imageOpts(next, true, h.Attr("hidden", ""))...)
 		}),
 	}
 	if caption != "" {
@@ -154,20 +162,43 @@ func (l *Lightbox) picture(ctx context.Context, i int) h.Node {
 	return h.Figure(items...)
 }
 
+// loader is the hidden copy of picture i that reports when it has loaded.
+func (v *lightboxView) loader(i int) h.Node {
+	img, state := v.opts.Images[i], v.state[i]
+	if img.Load != nil {
+		return v.hiddenPreview(i)
+	}
+	return h.Image(img.Src, "", v.imageOpts(img, true, h.Attr("hidden", ""), h.On("load", func(h.Event) { state.Set(lightboxReady) }), h.On("error", func(h.Event) { state.Set(lightboxFailed) }))...)
+}
+
 // shown is the visible picture in its current state: the thumbnail while the
 // full size loads, the full size once it has loaded, or the failure text.
-func (l *Lightbox) shown(ctx context.Context, img LightboxImage, alt string, state int) h.Node {
-	ref := h.Ref(l.pic)
+func (v *lightboxView) shown(ctx context.Context, i int, alt string, state int) h.Node {
+	img, ref := v.opts.Images[i], h.Ref(v.pic)
 	switch state {
 	case lightboxReady:
-		return h.Image(img.Src, alt, l.imageOpts(img, true, ref)...)
+		if img.Load != nil {
+			return h.ImagePreview(v.preview(rx.Untracked(), i), alt, v.imageOpts(img, false, ref)...)
+		}
+		return h.Image(img.Src, alt, v.imageOpts(img, true, ref)...)
 	case lightboxFailed:
 		return h.P(imageGalleryPlaceholder.Sheet(), ref, h.T(kit.Msg("wg.gallery.failed").Resolve(ctx)))
 	}
-	if img.Thumb != "" {
-		return h.Image(img.Thumb, alt, l.imageOpts(img, false, ref)...)
+	loading := func() h.Node {
+		return h.P(imageGalleryPlaceholder.Sheet(), ref, h.T(kit.Msg("wg.lightbox.loading").Resolve(ctx)))
 	}
-	return h.P(imageGalleryPlaceholder.Sheet(), ref, h.T(kit.Msg("wg.lightbox.loading").Resolve(ctx)))
+	switch {
+	case img.ThumbPreview != nil:
+		return h.Key(img.ThumbPreview, func(_ context.Context, p h.PreviewURL) h.Node {
+			if p.IsZero() {
+				return loading()
+			}
+			return h.ImagePreview(p, alt, v.imageOpts(img, false, ref)...)
+		})
+	case img.Thumb != "":
+		return h.Image(img.Thumb, alt, v.imageOpts(img, false, ref)...)
+	}
+	return loading()
 }
 
 // imageOpts are the options for one picture: its intrinsic size, eager loading,

@@ -9,10 +9,14 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `kit.ImageOpts.Preview` shows a picture from the person's own device (`h.PreviewURL`) in the usual frame, crop box and fit, and keeps its place while there is no URL yet. The application's handler needs `app.WithImagePreviews()`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `LightboxImage.Load` and `GalleryImage.Load` fetch a picture from the device when the viewer shows or preloads it, instead of `Src`. The viewer cancels the call and revokes the URL when the picture is no longer needed, and an error shows the usual failure text. `ThumbPreview` on both is the small copy, and a lightbox `Trigger` for such a picture is a button. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 - `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
+- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Fixed
 

@@ -494,3 +494,13 @@ same file focuses the element that had the focus when selecting began, because
 the framework has no call that reads `document.activeElement` (see FW-054). Off the
 browser `widgets/selectionbar_native.go` does nothing. Remove them when the
 framework can set a root property from a signal and hand back the focused element.
+
+## FW-061 No preview URL from bytes
+
+`h.NewPreviewURL` takes a source that already holds a browser Blob: a file from
+an event or a file input. `device.NewMemoryFile` has none, so a picture an
+application reads or decrypts in Go cannot become an `h.PreviewURL` without
+`syscall/js`. The widgets only take the finished URL. The fixture
+`tests/browser/images/main.go` stands in for such an application: it wraps Blobs
+of its own in an `h.PreviewSource`. Remove that when a memory file can be
+previewed.

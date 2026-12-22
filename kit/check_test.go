@@ -44,6 +44,8 @@ func TestProblems(t *testing.T) {
 		{"image no alt or size", ImageOpts{Src: "/a.jpg"}.problems(), []string{"Alt is empty", "Width and Height"}},
 		{"image decorative with alt", ImageOpts{Src: "/a.jpg", Alt: label, Decorative: true, Width: 1, Height: 1}.problems(), []string{"Alt is ignored with Decorative"}},
 		{"image without src", ImageOpts{Alt: label, Width: 1, Height: 1}.problems(), []string{"Src is empty"}},
+		{"image preview", ImageOpts{Preview: rx.Const(h.PreviewURL{}), Alt: label, Width: 1, Height: 1}.problems(), nil},
+		{"image preview and src", ImageOpts{Preview: rx.Const(h.PreviewURL{}), Src: "/a.jpg", Priority: true, Alt: label, Width: 1, Height: 1}.problems(), []string{"are ignored with Preview", "Priority has no effect"}},
 		{"image bad aspect", ImageOpts{Src: "/a.jpg", Alt: label, Width: 1, Height: 1, Aspect: "7-3"}.problems(), []string{`Aspect "7-3"`}},
 		{"image narrow without dark", ImageOpts{Src: "/a.jpg", DarkNarrowSrc: "/p.jpg", Alt: label, Width: 1, Height: 1}.problems(), []string{"DarkNarrowSrc is ignored"}},
 		{"image sizes without widths", ImageOpts{Src: "/a.jpg", Sizes: "100vw", Alt: label, Width: 1, Height: 1}.problems(), []string{"Sizes is ignored"}},
