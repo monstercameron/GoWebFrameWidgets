@@ -91,7 +91,7 @@ try {
     })
     await page.addInitScript(tools)
     await page.goto(origin + "/?" + query)
-    await page.waitForFunction(() => window.__FW_WASM_READY__ && document.querySelector("#amount"))
+    await page.waitForFunction(() => window.__FW_WASM_READY__ && document.querySelector("#amount"), null, { timeout: 30000 })
     await page.waitForTimeout(400) // the entrance, and the first width
     return page
   }

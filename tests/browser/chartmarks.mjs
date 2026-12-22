@@ -70,7 +70,7 @@ try {
       if (msg.type() === "error" || /panic:|fatal error:|unhandled error|gowebframewidgets:|Content Security Policy/.test(msg.text())) errors.push(msg.text())
     })
     await page.goto(origin + "/")
-    await page.waitForFunction(() => window.__FW_WASM_READY__)
+    await page.waitForFunction(() => window.__FW_WASM_READY__, null, { timeout: 30000 })
     await page.locator("#stack-plot svg").first().waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), width + "px: the page scrolls sideways")
     // The chart draws again once its width is measured.
