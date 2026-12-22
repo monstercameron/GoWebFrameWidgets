@@ -633,6 +633,12 @@ func (o DataTableOpts[T]) problems() []string {
 			p = append(p, "Columns["+strconv.Itoa(i)+"] is a Facet but has no Value to filter by")
 		}
 	}
+	if o.SubRows == nil && (o.ExpandedIDs != nil || o.OnToggle != nil) {
+		p = append(p, "ExpandedIDs and OnToggle need SubRows, which is nil, so no row opens")
+	}
+	if o.SubRows != nil {
+		p = append(p, o.nestedProblems()...)
+	}
 	if len(o.Actions) > 0 && o.Selection == SelectNone {
 		p = append(p, "Actions act on the chosen rows; set Selection")
 	}
@@ -685,6 +691,40 @@ func (o DashboardFlowOpts) problems() []string {
 		p = append(p, unknownValue("Tiles[\""+tile.ID+"\"].Span", tile.Span, DashboardFull, DashboardHalf, DashboardQuarter)...)
 	}
 	return append(p, duplicated("tile", ids)...)
+}
+
+func (o DataTableOpts[T]) nestedProblems() []string {
+	var p []string
+	if !slices.ContainsFunc(o.Columns, func(c Column[T]) bool { return c.Value != nil }) {
+		p = append(p, "SubRows needs a column with a Value, which names the button of each parent")
+	}
+	if o.Key == nil {
+		if o.Source != nil {
+			p = append(p, "SubRows needs Key for the rows below each Source row")
+		}
+		return p
+	}
+	if o.Source != nil || o.Rows == nil {
+		return p
+	}
+	seen, twice := map[string]bool{}, ""
+	var walk func([]T)
+	walk = func(rows []T) {
+		for _, row := range rows {
+			k := o.Key(row)
+			if seen[k] {
+				twice = k
+				continue
+			}
+			seen[k] = true
+			walk(o.SubRows(row))
+		}
+	}
+	walk(o.Rows.Peek())
+	if twice != "" {
+		p = append(p, "Key gives "+strconv.Quote(twice)+" to more than one row, so only the first is shown; keys must differ over every level of SubRows")
+	}
+	return p
 }
 
 func (o ExpressionEditorOpts) problems() []string {

@@ -136,6 +136,28 @@ type tableCriteria[T any] struct {
 	compare func(T, T) int
 }
 
+// tableCompare orders rows by the column named sortBy, and is nil when there is
+// no such column.
+func tableCompare[T any](columns []Column[T], sortBy string, descending bool) func(a, b T) int {
+	at := slices.IndexFunc(columns, func(c Column[T]) bool { return sortBy != "" && c.ID == sortBy })
+	if at < 0 {
+		return nil
+	}
+	c := columns[at]
+	return func(a, b T) int {
+		if descending {
+			a, b = b, a
+		}
+		if c.Less != nil {
+			return c.Less(a, b)
+		}
+		if c.Value != nil {
+			return compareText(c.Value(a), c.Value(b))
+		}
+		return 0
+	}
+}
+
 // keyedMatches tracks only the columns that affect membership and ordering.
 // Cells always read their live row, even when the result order is unchanged.
 func keyedMatches[T any](ctx context.Context, records rx.Getter[[]tableRecord[T]], o TableOpts[T], facets []tableFacet[T], order *virtual.TableSort) rx.Getter[[]tableRecord[T]] {
@@ -170,24 +192,7 @@ func keyedMatches[T any](ctx context.Context, records rx.Getter[[]tableRecord[T]
 			}
 			return false
 		}}
-		for _, c := range o.Columns {
-			if sort.Column == "" || c.ID != sort.Column {
-				continue
-			}
-			result.compare = func(a, b T) int {
-				if sort.Dir == virtual.SortDesc {
-					a, b = b, a
-				}
-				if c.Less != nil {
-					return c.Less(a, b)
-				}
-				if c.Value != nil {
-					return compareText(c.Value(a), c.Value(b))
-				}
-				return 0
-			}
-			break
-		}
+		result.compare = tableCompare(o.Columns, sort.Column, sort.Dir == virtual.SortDesc)
 		return result
 	})
 	type projection struct {

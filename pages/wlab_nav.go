@@ -536,6 +536,9 @@ func treeLab() *lab {
 		toggle("expanded", "Expanded", true),
 		choose("indent", "Indent", "default", "default", "small", "medium", "large", "xl"),
 		flagParam("multi", "Multi", false, true).in("behaviour"),
+		toggle("href", "Nodes.Href", false),
+		toggle("detail", "Nodes.Detail", false),
+		toggle("trailing", "Nodes.Trailing", false),
 		flagParam("lastDisabled", "Nodes[1].Disabled", false, true).in("states"),
 	}
 	return widgetLab("navigation", "tree", "Tree", events(params, "OnSelect", "OnToggle"),
@@ -547,6 +550,16 @@ func treeLab() *lab {
 				}},
 				{ID: "bench2", Label: kit.Lit("Bench 2"), Disabled: l.b("lastDisabled")},
 			}}
+			if l.b("href") {
+				o.Nodes[0].Children[0].Href = "/controls"
+			}
+			if l.b("detail") {
+				o.Nodes[0].Detail = kit.Lit("Checked in March")
+				o.Nodes[0].Children[0].Detail = kit.Lit("0.01 mm")
+			}
+			if l.b("trailing") {
+				o.Nodes[0].Trailing = func(context.Context) h.Node { return h.T("4 items") }
+			}
 			if l.b("expanded") {
 				o.Expanded = []string{"bench1"}
 			}
@@ -587,7 +600,18 @@ func treeLab() *lab {
 			if g.has("lastDisabled") {
 				last = ", Disabled: true"
 			}
-			g.add("Nodes", "[]widgets.TreeItem{\n\t\t{ID: \"bench1\", Label: "+quote(g.val("root"))+", Children: []widgets.TreeItem{\n\t\t\t{ID: \"dial\", Label: kit.Lit(\"Dial indicator\")},\n\t\t\t{ID: \"gauges\", Label: kit.Lit(\"Gauge blocks\"), Children: []widgets.TreeItem{{ID: \"g10\", Label: kit.Lit(\"10 mm\")}, {ID: \"g25\", Label: kit.Lit(\"25 mm\")}}},\n\t\t}},\n\t\t{ID: \"bench2\", Label: kit.Lit(\"Bench 2\")"+last+"},\n\t}")
+			first, dial := "", ""
+			if g.has("href") {
+				dial += ", Href: \"/controls\""
+			}
+			if g.has("detail") {
+				first += ", Detail: kit.Lit(\"Checked in March\")"
+				dial += ", Detail: kit.Lit(\"0.01 mm\")"
+			}
+			if g.has("trailing") {
+				first += ", Trailing: func(context.Context) h.Node { return h.T(\"4 items\") }"
+			}
+			g.add("Nodes", "[]widgets.TreeItem{\n\t\t{ID: \"bench1\", Label: "+quote(g.val("root"))+first+", Children: []widgets.TreeItem{\n\t\t\t{ID: \"dial\", Label: kit.Lit(\"Dial indicator\")"+dial+"},\n\t\t\t{ID: \"gauges\", Label: kit.Lit(\"Gauge blocks\"), Children: []widgets.TreeItem{{ID: \"g10\", Label: kit.Lit(\"10 mm\")}, {ID: \"g25\", Label: kit.Lit(\"25 mm\")}}},\n\t\t}},\n\t\t{ID: \"bench2\", Label: kit.Lit(\"Bench 2\")"+last+"},\n\t}")
 			if g.has("expanded") {
 				g.add("Expanded", `[]string{"bench1"}`)
 			}

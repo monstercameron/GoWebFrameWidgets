@@ -30,6 +30,13 @@ var readings = []reading{
 	{"r09", "Micrometer", 3.09, "OK"}, {"r10", "Dial A", 12.31, "OK"}, {"r11", "Caliper", 7.11, "OK"}, {"r12", "Dial B", 19.20, "High"},
 }
 
+// readingParts are the passes behind some of the readings, for rows below rows.
+var readingParts = map[string][]reading{
+	"r01":  {{"r01a", "First pass", 12.33, "OK"}, {"r01b", "Second pass", 12.35, "High"}},
+	"r03":  {{"r03a", "Inside jaws", 7.04, "OK"}, {"r03b", "Outside jaws", 7.06, "OK"}},
+	"r01b": {{"r01c", "Repeat of the second pass", 12.34, "OK"}},
+}
+
 func millimetres(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
 
 func labColumnWidth(value string) widgets.ColumnWidth {

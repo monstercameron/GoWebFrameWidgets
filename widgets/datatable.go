@@ -20,32 +20,49 @@ import (
 // and buttons for the chosen rows.
 type DataTableOpts[T any] struct {
 	kit.Common
-	Title          kit.Text // the table's name, drawn as its caption
-	Columns        []Column[T]
-	Rows           *rx.Signal[[]T]
-	Source         TableRowSource[T]  // optional keyed rows; takes precedence over Rows
-	WindowRows     int                // mounted row count; pagination still limits the current page
-	RowHeight      float64            // fixed CSS pixel height; 0 uses the touch-target token
-	Overscan       int                // extra mounted rows on each side
-	Key            func(row T) string // unique for each slice row; Source supplies its own encoded keys
-	Selection      SelectMode
-	Selected       *rx.Signal[[]string] // keys of the chosen rows
-	Searchable     bool                 // shows a search field
-	Query          *rx.Signal[string]
-	OnSearch       func(string)
-	FacetValues    map[string]*rx.Signal[string]
-	ToolbarGap     *Gap
-	PageSize       int    // 0 shows every row
-	PageSizes      []int  // adds a choice of rows per page
-	SortBy         string // column ID sorted at first
-	Descending     bool
-	Dense          bool
-	Striped        bool
-	Sticky         bool // cap the height and keep the headings in view
-	StickyHeight   StickyHeight
-	NoStack        bool // keep the columns on phones instead of stacking each row
-	Actions        []Action
-	Empty          kit.Text
+	Title        kit.Text // the table's name, drawn as its caption
+	Columns      []Column[T]
+	Rows         *rx.Signal[[]T]
+	Source       TableRowSource[T]  // optional keyed rows; takes precedence over Rows
+	WindowRows   int                // mounted row count; pagination still limits the current page
+	RowHeight    float64            // fixed CSS pixel height; 0 uses the touch-target token
+	Overscan     int                // extra mounted rows on each side
+	Key          func(row T) string // unique for each slice row; Source supplies its own encoded keys
+	Selection    SelectMode
+	Selected     *rx.Signal[[]string] // keys of the chosen rows
+	Searchable   bool                 // shows a search field
+	Query        *rx.Signal[string]
+	OnSearch     func(string)
+	FacetValues  map[string]*rx.Signal[string]
+	ToolbarGap   *Gap
+	PageSize     int    // 0 shows every row
+	PageSizes    []int  // adds a choice of rows per page
+	SortBy       string // column ID sorted at first
+	Descending   bool
+	Dense        bool
+	Striped      bool
+	Sticky       bool // cap the height and keep the headings in view
+	StickyHeight StickyHeight
+	NoStack      bool // keep the columns on phones instead of stacking each row
+	Actions      []Action
+	Empty        kit.Text
+
+	// SubRows returns the rows below a row, to any depth. A parent gets a button
+	// that shows them, in the column marked RowHeader or else the first. It is
+	// read again when Rows or the row's Source entry changes. Key must be set and
+	// unique over every level; a second row with a key is left out.
+	//
+	// Sorting orders the rows of each parent among themselves. A search or filter
+	// keeps the rows above a match and shows them open while it lasts. A page
+	// holds PageSize top-level rows, and footers add up the top-level rows alone.
+	// Rows are chosen one by one: a parent does not stand for the rows below it,
+	// and "Select all" takes the rows that are drawn.
+	SubRows func(row T) []T
+	// ExpandedIDs holds the keys of the open rows; nil keeps them inside, closed
+	// at first. Keys without a row are left alone. A row that only a filter holds
+	// open is not in it.
+	ExpandedIDs *rx.Signal[[]string]
+
 	Loading        rx.Getter[bool]
 	Busy           rx.Getter[bool]
 	Widths         *rx.Signal[map[string]ColumnWidth]
@@ -56,8 +73,9 @@ type DataTableOpts[T any] struct {
 	OnSelect       func(keys []string)
 	OnRowClick     func(row T)
 	OnPage         func(page int)
-	OnFilter       func(column, value string)     // a column's filter changed; value is empty for all
-	OnAction       func(id string, keys []string) // a button for the chosen rows ran
+	OnFilter       func(column, value string)      // a column's filter changed; value is empty for all
+	OnAction       func(id string, keys []string)  // a button for the chosen rows ran
+	OnToggle       func(key string, expanded bool) // a row was opened or closed, and ExpandedIDs with it
 }
 
 var (
@@ -89,7 +107,14 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	var size *rx.Signal[string]
 	var facets []tableFacet[T]
 	records := tableRecords(ctx, o.Source)
+	var nest *tableNest[T]
+	if o.SubRows != nil {
+		nest = newTableNest(ctx, o, rows, records)
+	}
 	total := func(t *rx.Track) int {
+		if nest != nil {
+			return nest.all.Get(t).rows
+		}
 		if o.Source != nil {
 			return o.Source.Len(t)
 		}
@@ -126,7 +151,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		type facetChoices struct{ values []string }
 		same := func(a, b *facetChoices) bool { return slices.Equal(a.values, b.values) }
 		var blocks rx.Getter[[]*rx.Memo[[]string]]
-		if records != nil {
+		if records != nil && nest == nil {
 			blocks = tableBlocks(ctx, records, slices.Equal[[]string], func(t *rx.Track, rows []tableRecord[T]) []string {
 				names := make([]string, len(rows))
 				for i, row := range rows {
@@ -150,6 +175,8 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 						add(v)
 					}
 				}
+			} else if nest != nil {
+				nest.all.Get(t).each(func(r tableRecord[T]) { add(c.Value(r.value)) })
 			} else {
 				for _, row := range rows.Get(t) {
 					add(c.Value(row))
@@ -194,7 +221,10 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		Rows: rows, Source: o.Source, WindowRows: o.WindowRows, RowHeight: o.RowHeight, Overscan: o.Overscan, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: o.PageSize, SortBy: o.SortBy, Descending: o.Descending,
 		Dense: o.Dense, Striped: o.Striped, Sticky: o.Sticky, Stack: !o.NoStack, Empty: o.Empty, Loading: o.Loading,
 		StickyHeight: o.StickyHeight, Busy: o.Busy, Widths: o.Widths, OnWidthsChange: o.OnWidthsChange, Sort: o.Sort, TotalsScope: o.TotalsScope,
-		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, records, facets, size)
+		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, records, facets, size, nest)
+	if nest != nil {
+		matching = func(t *rx.Track) int { return nest.seen.Get(t).rows }
+	}
 	chosen := func(t *rx.Track) int { return len(selected.Get(t)) }
 	counts := func(t *rx.Track) string {
 		locale(t)

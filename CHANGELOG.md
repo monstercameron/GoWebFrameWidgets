@@ -9,6 +9,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- DataTable: `SubRows` nests rows below rows to any depth, behind a button on each parent, and `ExpandedIDs` and `OnToggle` control and report the open ones. Sorting stays within a parent, a search or filter keeps the rows above a match, pages count top-level rows, and nested rows are indented records on phones. Links, menus and buttons in the rows stay in the tab order. ([#229](https://github.com/monstercameron/GoWebFrameWidgets/issues/229))
+- TreeItem: `Href` makes a node a link that can be opened in a new tab, `Detail` adds a quiet second line, and `Trailing` draws read-only content such as an amount at the end of the row. ([#229](https://github.com/monstercameron/GoWebFrameWidgets/issues/229))
 - `NodeEditorOpts.Lines`: `EditorLinesDrawn` draws the connections with arrowheads behind the nodes, in the room between them. The lines follow moves, resizes, scrolling, zoom and right-to-left pages, those of the selected node stand out, and they are hidden from screen readers, which have the connection list. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `NodeEditorOpts.Compact` shows the nodes in one column in the order of the connections, with ports and moves on the selected node only. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `EditorNode.Detail` is a quiet second line under a node's label. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
@@ -46,6 +48,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- Table and DataTable with `OnRowClick`: Enter on a link, button or menu inside a row activates that control. The row took the key and the control did nothing. ([#229](https://github.com/monstercameron/GoWebFrameWidgets/issues/229))
 - The nodes of a `NodeEditor` no longer overlap in a narrow window or beyond the fourth column: a column is at least `--fw-size-editor-node` wide and the graph scrolls inside its box. The lists of nodes and connections no longer keep the browser's indent. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `NodeEditor` can connect from a node that has an input and an output with the same ID. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 - `MatrixTable` warns in development when `Periods` has more than twelve entries, which it cuts, when an ID is missing or used twice, and when it has no name. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))

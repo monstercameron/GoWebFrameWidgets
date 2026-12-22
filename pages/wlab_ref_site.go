@@ -342,6 +342,8 @@ var siteRef = map[string][]refRow{
 		{"Sticky", "bool", "false", "Caps the height and keeps the headings in view.", ""},
 		{"StickyHeight", "widgets.StickyHeight", "StickyHeightDefault", "StickyHeightCompact, StickyHeightDefault or StickyHeightTall token cap.", "stickyHeight"},
 		{"NoStack", "bool", "false", "Keeps the columns on phones instead of stacking each row.", ""},
+		{"SubRows", "func(T) []T", "nil", "The rows below a row, to any depth: a button on each parent shows them, sorting stays within a parent, a search keeps the rows above a match, and a page counts top-level rows. Needs Key.", "subRows"},
+		{"ExpandedIDs", "*rx.Signal[[]string]", "nil (kept inside)", "The keys of the open rows.", ""},
 		{"Actions", "[]widgets.Action", "none", "Buttons for the chosen rows; they are off until a row is chosen.", ""},
 		{"Empty", "kit.Text", "none", "What to say when no row matches.", ""},
 		{"Loading", "rx.Getter[bool]", "nil", "Shows a loading row.", ""},
@@ -356,5 +358,6 @@ var siteRef = map[string][]refRow{
 		{"OnPage", "func(int)", "nil", "Turned to a page.", ""},
 		{"OnFilter", "func(string, string)", "nil", "A column filter changed.", ""},
 		{"OnAction", "func(string, []string)", "nil", "A bulk button ran, with the chosen keys.", ""},
+		{"OnToggle", "func(string, bool)", "nil", "A row was opened or closed, unless only a filter holds it open.", ""},
 	},
 }

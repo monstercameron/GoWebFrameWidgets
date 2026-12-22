@@ -271,7 +271,7 @@ var widgetRef = map[string][]refRow{
 	},
 	"tree": {
 		{"Label", "kit.Text", "required", "Accessible name of the tree.", ""},
-		{"Nodes", "[]widgets.TreeItem", "required", "ID, Label, Icon, Disabled, Children.", "root"},
+		{"Nodes", "[]widgets.TreeItem", "required", "ID, Label, Icon, Disabled and Children; Href makes the row a link, Detail is a quiet second line, and Trailing draws read-only content at the end.", "root"},
 		{"Expanded", "[]string", "none", "Node IDs open at first.", ""},
 		{"Selected", "[]string", "none", "Node IDs selected at first.", ""},
 		{"ExpandedIDs", "*rx.Signal[[]string]", "nil", "Controlled expansion; takes precedence over Expanded, ignores unknown IDs and writes changes back in tree order.", ""},
