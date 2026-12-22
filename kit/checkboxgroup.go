@@ -122,11 +122,11 @@ func CheckboxGroup(ctx context.Context, o CheckboxGroupOpts) h.Node {
 		}
 		return groupLabel(ctx, o.Common, o.Layout, oid, opt, checked, limited, in)
 	}))
-	fs := []h.Item{cFieldset.Sheet(), h.ID(id), legendNode(ctx, o.Legend, o.Required)}
+	fs := []h.Item{cFieldset.Sheet(), h.ID(id), legendNode(ctx, id, o.Legend, o.Required)}
 	if !o.AriaLabel.Zero() {
 		fs = append(fs, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
-	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
+	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero(), requiredHint(id, o.Common, o.Required)...))
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
 	fs = append(fs, descNode(ctx, id, o.Common), h.Div(list...))

@@ -29,8 +29,8 @@ type FieldsetOpts struct {
 	Layout   FieldsetLayout
 	Columns  int
 	Gap      FieldsetGap
-	Required bool // marks the legend as required
-	Invalid  rx.Getter[bool]
+	Required bool            // marks the legend as required
+	Invalid  rx.Getter[bool] // shows Error; the controls inside carry their own invalid state
 	Error    Text
 }
 
@@ -79,14 +79,16 @@ func Fieldset(ctx context.Context, o FieldsetOpts) h.Node {
 		body = append(body, h.Attr("data-gap", "roomy"))
 	}
 	body = append(body, slot(ctx, o.Body))
-	fs := []h.Item{cFieldset.Sheet(), h.ID(id), o.SizeAttr(), legendNode(ctx, o.Legend, o.Required)}
+	fs := []h.Item{cFieldset.Sheet(), h.ID(id), o.SizeAttr(), legendNode(ctx, id, o.Legend, o.Required)}
 	if !o.AriaLabel.Zero() {
 		fs = append(fs, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	if o.Invalid != nil {
-		fs = append(fs, h.BindAttr("aria-invalid", boolStr(o.Invalid)))
+		// ARIA gives a group no invalid state: Error describes the group, and the
+		// controls inside carry their own state.
+		fs = append(fs, h.BindAttr("data-invalid", boolStr(o.Invalid)))
 	}
-	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero()))
+	fs = append(fs, describedBy(id, o.Common, o.Invalid != nil && !o.Error.Zero(), requiredHint(id, o.Common, o.Required)...))
 	fs = append(fs, o.disabledItems()...)
 	fs = append(fs, o.Attrs...)
 	fs = append(fs, descNode(ctx, id, o.Common), h.Div(body...), errorRegion(ctx, id, o.Invalid, o.Error, o.Common))

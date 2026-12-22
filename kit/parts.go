@@ -17,12 +17,26 @@ import (
 
 // legendNode is a group's legend, with the required marker for sighted users
 // and a spoken hint for screen readers.
-func legendNode(ctx context.Context, label Text, required bool) h.Node {
+// The hint for screen readers has the ID that requiredHint points at.
+func legendNode(ctx context.Context, id string, label Text, required bool) h.Node {
 	items := []h.Item{cLegend.Sheet(), label.Node(ctx)}
 	if required {
-		items = append(items, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
+		items = append(items, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, h.ID(reqID(id)), Msg("kit.required").Node(ctx)))
 	}
 	return h.Legend(items...)
+}
+
+func reqID(id string) string { return id + "-req" }
+
+// requiredHint is the extra aria-describedby id of a required group whose role
+// is group, which ARIA gives no required state. The legend says "required" as
+// part of the group's name; an AriaLabel replaces that name, so the group is
+// described by the legend's hint instead.
+func requiredHint(id string, c Common, required bool) []string {
+	if !required || c.AriaLabel.Zero() {
+		return nil
+	}
+	return []string{reqID(id)}
 }
 
 // rtl reports whether the page reads right to left, which decides what the

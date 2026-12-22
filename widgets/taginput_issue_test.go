@@ -67,3 +67,26 @@ func TestTagInputUnicodeLengthValidation(t *testing.T) {
 		t.Fatalf("one-rune Unicode tag accepted: %v", got)
 	}
 }
+
+// The box around the chips has no role, so only the text field may carry
+// aria-invalid; the box keeps a data attribute for its border.
+func TestTagInputInvalidStateSitsOnTheField(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		ctx = withWidgetMessages(ctx)
+		return TagInput(ctx, TagInputOpts{Common: kit.Common{ID: "tags"}, Label: kit.Lit("Tags"), Tags: rx.NewEqual([]string{}, slices.Equal[[]string]),
+			Validate: func(string) kit.Text { return kit.Lit("Not this one.") }})
+	})
+	field := dom.QueryAll("#tags-field")[0]
+	field.Input("x")
+	field.KeyDown("Enter")
+	box := dom.QueryAll("#tags")[0]
+	if got, _ := box.Attr("data-invalid"); got != "true" {
+		t.Errorf("got data-invalid %q on the box, want true", got)
+	}
+	if got, ok := box.Attr("aria-invalid"); ok {
+		t.Errorf("got aria-invalid %q on the box, want none", got)
+	}
+	if got, _ := dom.QueryAll("#tags-field")[0].Attr("aria-invalid"); got != "true" {
+		t.Errorf("got aria-invalid %q on the field, want true", got)
+	}
+}

@@ -57,6 +57,13 @@ func main() {
 		dir, mode, size := rc.PeekPathValue("dir"), rc.PeekPathValue("mode"), kit.Size(rc.PeekPathValue("size"))
 		opts := options(dir == "rtl")
 		live := rx.NewEqual([]kit.Option{{Value: "x", Label: kit.Lit("Live option")}}, nil)
+		plain := []kit.Option{{Value: "a", Label: kit.Lit("One")}, {Value: "b", Label: kit.Lit("Two")}}
+		word := func(ltr, rtl string) kit.Text {
+			if dir == "rtl" {
+				return kit.Lit(rtl)
+			}
+			return kit.Lit(ltr)
+		}
 		named := []kit.Option{{Value: "n", Label: kit.Lit("Visible"), Description: kit.Lit("Told apart by its attributes."), Attrs: []h.Item{h.Aria("label", "Visible, renamed")}}}
 		radio := func(id string, layout kit.RadioLayout, columns int, options []kit.Option, live rx.Getter[[]kit.Option]) h.Node {
 			return kit.RadioGroup(ctx, kit.RadioGroupOpts{Common: kit.Common{ID: id, Size: size}, Legend: kit.Lit("Radio " + id), Value: rx.New(""), Layout: layout, CardColumns: columns, Options: options, OptionsFn: live})
@@ -70,12 +77,24 @@ func main() {
 				checks("check-cards", kit.RadioCards),
 				radio("radio-stack", kit.RadioStack, 0, opts, nil),
 				checks("check-stack", kit.RadioStack),
-				radio("radio-inline", kit.RadioInline, 0, []kit.Option{{Value: "a", Label: kit.Lit("One")}, {Value: "b", Label: kit.Lit("Two")}}, nil),
+				radio("radio-inline", kit.RadioInline, 0, plain, nil),
 				radio("radio-columns", kit.RadioCards, 3, opts, nil),
 				radio("radio-live-cards", kit.RadioCards, 0, nil, live.Get),
 				radio("radio-live-stack", kit.RadioStack, 0, nil, live.Get),
 				radio("radio-named", kit.RadioCards, 0, named, nil),
 				form(ctx, size, opts),
+				kit.RadioGroup(ctx, kit.RadioGroupOpts{Common: kit.Common{ID: "radio-required", Size: size}, Legend: word("Account", "الحساب"), Value: rx.New(""), Options: opts, Required: true,
+					Invalid: rx.Const(true), Error: word("Choose an account.", "اختر حساباً.")}),
+				radio("radio-optional", kit.RadioInline, 0, plain, nil),
+				kit.CheckboxGroup(ctx, kit.CheckboxGroupOpts{Common: kit.Common{ID: "check-required", Size: size}, Legend: word("Days", "الأيام"), Values: kit.NewList(), Options: plain, Required: true,
+					Invalid: rx.Const(true), Error: word("Choose a day.", "اختر يوماً.")}),
+				kit.CheckboxGroup(ctx, kit.CheckboxGroupOpts{Common: kit.Common{ID: "check-renamed", Size: size, AriaLabel: word("Days to deliver", "أيام التسليم")}, Legend: word("Days", "الأيام"), Values: kit.NewList(), Options: plain, Required: true}),
+				kit.Fieldset(ctx, kit.FieldsetOpts{Common: kit.Common{ID: "fieldset-required", Size: size, AriaLabel: word("Delivery address", "عنوان التسليم")}, Legend: word("Address", "العنوان"), Required: true,
+					Invalid: rx.Const(true), Error: word("Enter the street.", "أدخل الشارع."), Body: func(ctx context.Context) h.Node {
+						return kit.TextField(ctx, kit.TextFieldOpts{Common: kit.Common{ID: "street", Size: size}, Label: word("Street", "الشارع"), Value: rx.New(""), Required: true, Invalid: rx.Const(true)})
+					}}),
+				widgets.TagInput(ctx, widgets.TagInputOpts{Common: kit.Common{ID: "tags", Size: size}, Label: word("Tags", "الوسوم"), Tags: kit.NewList(),
+					Validate: func(string) kit.Text { return word("Not this one.", "ليس هذا.") }}),
 				kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "describe"}, Label: kit.Lit("Describe"), OnClick: func() {
 					live.Set([]kit.Option{{Value: "x", Label: kit.Lit("Live option"), Description: kit.Lit("Described now.")}})
 				}}),

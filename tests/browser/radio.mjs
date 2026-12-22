@@ -2,6 +2,7 @@
 // option is named after its label only and its description is read once, as the description,
 // also when a live option gains and loses one. Also that the description is drawn without
 // overflow, that a click on it chooses the option, and axe in every colour mode.
+// Required and invalid groups: the role, name, description and states Chromium computes.
 // Set SCREENSHOTS to a folder to keep pictures of the page.
 import assert from "node:assert/strict"
 import { once } from "node:events"
@@ -66,7 +67,43 @@ try {
     return nodes.map(n => [n.name?.value ?? "", n.description?.value ?? ""])
   }
 
+  // state is what Chromium computes for one element: role, name, description, required and invalid.
+  async function state(cdp, id) {
+    const { root } = await cdp.send("DOM.getDocument")
+    const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#" + id })
+    const { nodes } = await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false })
+    const [node] = nodes
+    const property = name => node.properties?.find(p => p.name === name)?.value.value
+    return { role: node.role.value, name: node.name.value, description: node.description?.value ?? "", required: property("required") ?? false, invalid: property("invalid") ?? "false" }
+  }
+
   const { page, cdp, context } = await open(1280, "/ltr/light/md")
+  await check("a required radio group is a radiogroup with the required and invalid states", async () => {
+    assert.deepEqual(await state(cdp, "radio-required"), { role: "radiogroup", name: "Account required", description: "Choose an account.", required: true, invalid: "true" })
+    assert.deepEqual(await state(cdp, "radio-optional"), { role: "radiogroup", name: "Radio radio-optional", description: "", required: false, invalid: "false" })
+  })
+  await check("a radio is not marked invalid, which its role does not support", async () => {
+    assert.equal(await page.locator('input[type="radio"][aria-invalid]').count(), 0)
+  })
+  await check("a required group says so in its name, or in its description when AriaLabel names it", async () => {
+    assert.deepEqual(await state(cdp, "check-required"), { role: "group", name: "Days required", description: "Choose a day.", required: false, invalid: "false" })
+    assert.deepEqual(await state(cdp, "check-renamed"), { role: "group", name: "Days to deliver", description: "required", required: false, invalid: "false" })
+    assert.deepEqual(await state(cdp, "fieldset-required"), { role: "group", name: "Delivery address", description: "Enter the street. required", required: false, invalid: "false" })
+    assert.equal(await page.locator("fieldset:not([role])[aria-required], fieldset:not([role])[aria-invalid]").count(), 0)
+  })
+  await check("each box of an invalid checkbox group is marked invalid", async () => {
+    assert.equal((await state(cdp, "check-required-0")).invalid, "true")
+  })
+  await check("a refused tag marks the text field invalid and draws the border of its box, which has no role", async () => {
+    const border = () => page.locator("#tags").evaluate(el => getComputedStyle(el).borderTopColor)
+    const calm = await border()
+    await page.locator("#tags-field").fill("x")
+    await page.keyboard.press("Enter")
+    await page.locator('#tags[data-invalid="true"]').waitFor()
+    assert.notEqual(await border(), calm)
+    assert.equal(await page.locator("#tags").getAttribute("aria-invalid"), null)
+    assert.equal(await page.locator("#tags-field").getAttribute("aria-invalid"), "true")
+  })
   for (const [group, role] of groups) {
     await check(`${group}: options are named after the label and described once`, async () => {
       const got = await accessible(cdp, group, role)

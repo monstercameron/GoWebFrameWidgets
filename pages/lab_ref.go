@@ -161,7 +161,7 @@ var controlRef = map[string][]refRow{
 		{"OptionsFn", "rx.Getter[[]kit.Option]", "nil", "Choices that refresh while the group stays mounted.", ""},
 		{"Layout", "kit.RadioLayout", "RadioStack", "RadioStack, RadioInline or RadioCards. RadioInline has no room for an option's Description.", ""},
 		{"CardColumns", "int", "0", "One to six columns for cards on wide screens. Zero keeps a single stack.", ""},
-		{"Required", "bool", "false", "Marks the group required.", ""},
+		{"Required", "bool", "false", "Adds aria-required to the radiogroup, required to its radios and a visible marker.", ""},
 		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
 		{"Error", "kit.Text", "none", "Message announced while Invalid.", ""},
 		{"OnChange", "func(string)", "nil", "Called after the value changes.", ""},
@@ -511,7 +511,7 @@ var controlRef = map[string][]refRow{
 		{"Columns", "int", "0", "Two to four explicit grid columns; zero uses automatic responsive columns.", "columns"},
 		{"Gap", "kit.FieldsetGap", "FieldsetGapDefault", "Compact, default or roomy spacing between controls.", "gap"},
 		{"Required", "bool", "false", "Marks the legend as required.", ""},
-		{"Invalid", "rx.Getter[bool]", "nil", "Sets aria-invalid and shows Error.", ""},
+		{"Invalid", "rx.Getter[bool]", "nil", "Shows Error. Set Invalid on the controls inside as well: ARIA gives a group no invalid state.", ""},
 		{"Error", "kit.Text", "none", "Message for the whole group, announced while Invalid.", ""},
 	},
 	"kbd": {
