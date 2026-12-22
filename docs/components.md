@@ -327,6 +327,53 @@ breakpoint, and `DimInDark` darkens a picture in dark mode through
 `--fw-filter-dim`. `Decorative` replaces an empty `Alt` for a picture that
 carries no meaning. The frame around the pictures takes `Motion` and `Attrs`.
 
+### Pictures from the person's own device
+
+A chosen, dropped or stored file has no address, so it has no `Src`. Show it
+with an `h.PreviewURL` instead. Browsers block such a picture under the default
+Content-Security-Policy, so pass `app.WithImagePreviews()` to the application's
+`Handler`, or add `img-src 'self' blob:` to a policy of your own.
+
+`kit.ImageOpts.Preview` takes the URL as a getter. While it is zero, on the
+server and until you have the file, the picture keeps its place. You own the
+URL: it is revoked when the scope it was made in ends. An effect gives each
+file its own scope:
+
+```go
+picture := rx.New(h.PreviewURL{})
+rx.Effect(ctx, func(ctx context.Context, t *rx.Track) {
+	var url h.PreviewURL
+	if f := file.Get(t); f != nil {
+		url = f.PreviewURL(ctx) // revoked when file changes or the page is left
+	}
+	picture.Set(url)
+})
+kit.Image(ctx, kit.ImageOpts{Preview: picture.Get, Alt: kit.Lit("Receipt"), Width: 1200, Height: 1600})
+```
+
+`LightboxImage.Load` and `GalleryImage.Load` fetch the full size when the viewer
+shows the picture or preloads it as a neighbour, never on the server:
+
+```go
+widgets.GalleryImage{
+	ThumbPreview: thumb.Get, // for the grid; its place is kept while it is zero
+	Load: func(ctx context.Context) (h.PreviewURL, error) {
+		receipt, err := store.Open(ctx, id) // an h.PreviewSource; may take a while
+		if err != nil {
+			return h.PreviewURL{}, err // the viewer says the picture could not be loaded
+		}
+		return h.NewPreviewURL(ctx, receipt), nil // the viewer revokes it
+	},
+	Alt: kit.Lit("Receipt from the station cafe"),
+}
+```
+
+Make the URL in the context `Load` is given. The viewer cancels that context and
+revokes the URL when the picture is neither shown nor a neighbour, or when the
+viewer has closed, and calls `Load` again when it needs the picture again. A
+picture that failed is tried again when the viewer comes back to it. A lightbox
+`Trigger` for such a picture is a button, because there is no file to link to.
+
 ## Typed forms
 
 Merge `widgets.Catalog` alongside `kit.Catalog` for widget text, and
@@ -525,6 +572,9 @@ Set `Index` and `Open` to hold the state in your own signals, or call
 `Preload` changes how many neighbours load, and `OnChange` and `OnToggle`
 report the picture and the open state. `widgets.ImageGallery` uses the same
 viewer for its grid, with `GalleryImage.Thumb` as the grid's own source.
+
+A picture without an address takes a `Load` instead of `Src`: see
+[Pictures from the person's own device](#pictures-from-the-persons-own-device).
 
 ## Boards and editors
 

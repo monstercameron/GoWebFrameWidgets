@@ -517,3 +517,12 @@ section of `widgets.Accordion` has an ID of its own to link to, so `accordion.tr
 in `widgets/accordion_state.go` wires the button itself: the same attributes, with
 `Toggle`, `HandleKeyDown` and `FocusedIndex` of the model behind them. Go back to
 `Trigger` once `a11y.AccordionOptions` takes the IDs.
+## FW-061 No preview URL from bytes
+
+`h.NewPreviewURL` takes a source that already holds a browser Blob: a file from
+an event or a file input. `device.NewMemoryFile` has none, so a picture an
+application reads or decrypts in Go cannot become an `h.PreviewURL` without
+`syscall/js`. The widgets only take the finished URL. The fixture
+`tests/browser/images/main.go` stands in for such an application: it wraps Blobs
+of its own in an `h.PreviewSource`. Remove that when a memory file can be
+previewed.

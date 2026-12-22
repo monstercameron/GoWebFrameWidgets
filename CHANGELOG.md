@@ -24,6 +24,8 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `MatrixTableOpts.Summary` adds one more column after the periods, for a sum. It sorts and takes the keyboard as a period does, and is the last step on phones. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `MatrixTableOpts.SortByValue` sorts by `MatrixCell.Sort`, an `int64` such as an amount in cents, instead of the texts, and `Unsorted` draws plain headings and keeps the rows in their order. ([#219](https://github.com/monstercameron/GoWebFrameWidgets/issues/219))
 - `NavRailOpts.GroupsFn` takes the groups as a getter, for destinations that depend on data. Groups and items are kept by ID (`NavGroup.ID` is new), so the focus and the rail's scroll position survive adding, renaming, reordering and removing other items, and a changed label, address, icon or badge shows at once. When the focused item goes away, the focus goes to the next one, or the one before. A group without items is not drawn. ([#226](https://github.com/monstercameron/GoWebFrameWidgets/issues/226))
+- `kit.ImageOpts.Preview` shows a picture from the person's own device (`h.PreviewURL`) in the usual frame, crop box and fit, and keeps its place while there is no URL yet. The application's handler needs `app.WithImagePreviews()`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `LightboxImage.Load` and `GalleryImage.Load` fetch a picture from the device when the viewer shows or preloads it, instead of `Src`. The viewer cancels the call and revokes the URL when the picture is no longer needed, and an error shows the usual failure text. `ThumbPreview` on both is the small copy, and a lightbox `Trigger` for such a picture is a button. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
 
 ### Changed
 
@@ -45,6 +47,12 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `MatrixTable` row labels scroll under the heading instead of over it, the period headings scroll under the corner, cells no longer show through the heading of the current period, and `MatrixCell.Detail` meets AA contrast on that period's tint. ([#231](https://github.com/monstercameron/GoWebFrameWidgets/issues/231))
 - `RadioGroup` and `CheckboxGroup`: an option with a description is named after its label only, so a screen reader reads the description once, and tests find the option by its label. A live option without a description no longer points at an empty one. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
 - The mark of an option in `RadioGroup` and `CheckboxGroup` keeps its size beside a text that wraps; it was squeezed to a narrow oval. ([#234](https://github.com/monstercameron/GoWebFrameWidgets/issues/234))
+- `ImageGallery` is a `role="group"` instead of a `region` landmark, so several on a page no longer fill the landmark list or fail axe's `landmark-unique`. A test or script that finds a gallery by `role="region"` must look for `group`. ([#233](https://github.com/monstercameron/GoWebFrameWidgets/issues/233))
+- `widgets.LightboxImage` holds functions now, so two of them can no longer be compared with `==`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+
+### Fixed
+
+- `ImageGallery` crops its thumbnails with the default `Fit` instead of stretching them. ([#232](https://github.com/monstercameron/GoWebFrameWidgets/issues/232))
 
 ## [0.17.0] - 2026-12-22
 

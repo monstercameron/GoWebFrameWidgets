@@ -29,6 +29,7 @@ var commonRef = []refRow{
 var controlRef = map[string][]refRow{
 	"image": {
 		{"Src", "string", `""`, "The picture. With DarkSrc it is the light one. Lazy unless Priority is set.", ""},
+		{"Preview", "rx.Getter[h.PreviewURL]", "nil", "A picture from the person's device, instead of Src and the other sources. While it is zero the picture keeps its place. The application owns the URL, and its server needs app.WithImagePreviews().", ""},
 		{"DarkSrc", "string", `""`, "Shown instead of Src in dark and contrast modes, following the nearest data-theme. Both pictures are lazy, so the hidden one is never fetched.", ""},
 		{"NarrowSrc", "string", `""`, "Shown below the md breakpoint (phones) instead of Src, through a picture element.", ""},
 		{"DarkNarrowSrc", "string", `""`, "Shown below the md breakpoint in dark modes instead of DarkSrc. Ignored without DarkSrc.", ""},

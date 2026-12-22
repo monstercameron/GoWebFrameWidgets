@@ -73,6 +73,7 @@ func TestGeneratedExamplesCompile(t *testing.T) {
 const exampleImports = `package consumer
 import (
 "context"
+"errors"
 "math"
 "strings"
 "strconv"

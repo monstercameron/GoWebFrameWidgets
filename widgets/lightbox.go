@@ -12,15 +12,31 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-// LightboxImage is one picture shown by a Lightbox.
+// LightboxImage is one picture shown by a Lightbox. It has a Src, or a Load for
+// a picture that is on the person's own device and has no address.
+//
+// The viewer calls Load when it shows the picture, or preloads it as a
+// neighbour, and shows the failure text when Load returns an error or a zero
+// URL. Make the URL in the context Load is given, with file.PreviewURL(ctx) or
+// h.NewPreviewURL(ctx, src): the viewer revokes it once the picture is neither
+// shown nor a neighbour, or the viewer has closed, and calls Load again when the
+// picture is needed again. It cancels that context at the same moment, so a slow
+// Load can stop; a URL it still makes is revoked at once. Load runs in its own
+// goroutine, may block, and never runs on the server.
+//
+// The default Content-Security-Policy blocks preview URLs. Pass
+// app.WithImagePreviews() to the application's Handler, or add
+// "img-src 'self' blob:" to a policy of your own.
 type LightboxImage struct {
-	Src     string   // Full-size source. It loads only once the viewer opens.
-	Thumb   string   // Smaller copy shown until the full size has loaded; optional.
-	SrcSet  string   // Responsive candidates for the full-size source; optional.
-	Alt     kit.Text // Accessible description. Every picture in a viewer needs one.
-	Caption kit.Text // Visible caption under the picture; the Alt text stands in when empty.
-	Width   int      // Intrinsic width in pixels. The picture is never drawn larger than this.
-	Height  int      // Intrinsic height in pixels.
+	Src          string                                          // Full-size source. It loads only once the viewer opens.
+	Load         func(ctx context.Context) (h.PreviewURL, error) // Fetches the full size from the device, instead of Src and SrcSet.
+	Thumb        string                                          // Smaller copy shown until the full size has loaded; optional.
+	ThumbPreview rx.Getter[h.PreviewURL]                         // Smaller copy from the device, instead of Thumb; the application owns its URL.
+	SrcSet       string                                          // Responsive candidates for the full-size source; optional.
+	Alt          kit.Text                                        // Accessible description. Every picture in a viewer needs one.
+	Caption      kit.Text                                        // Visible caption under the picture; the Alt text stands in when empty.
+	Width        int                                             // Intrinsic width in pixels. The picture is never drawn larger than this.
+	Height       int                                             // Intrinsic height in pixels.
 }
 
 // LightboxOpts parameterises Lightbox. The viewer is dark whatever the page's
@@ -44,7 +60,7 @@ type Lightbox struct {
 	index  *rx.Signal[int]
 	open   *rx.Signal[bool]
 	dlg    *a11y.Dialog
-	state  []*rx.Signal[int] // per picture: lightboxLoading, lightboxReady or lightboxFailed
+	state  []*rx.Signal[int] // per picture with a Src: lightboxLoading, lightboxReady or lightboxFailed
 	pic    *h.ElRef          // the picture on screen, for telling a tap on it from a tap outside it
 	opener *h.ElRef          // the element that opened the viewer, focused again on close
 	touch  lightboxTouch
@@ -132,6 +148,7 @@ func (l *Lightbox) Close() { l.open.Set(false) }
 // Trigger renders an element that opens the viewer at picture i. It is a link
 // to the full-size picture, so it still opens the picture before the client has
 // loaded, and a ctrl, cmd, shift or middle click opens it in a new tab as usual.
+// A picture with a Load has no address, so its trigger is a button.
 func (l *Lightbox) Trigger(i int, items ...h.Item) h.Node {
 	if i < 0 || i >= len(l.opts.Images) {
 		if ds.Dev {
@@ -140,6 +157,11 @@ func (l *Lightbox) Trigger(i int, items ...h.Item) h.Node {
 		return h.Span(items...)
 	}
 	from := &h.ElRef{}
+	if l.opts.Images[i].Load != nil {
+		attrs := []h.Item{lightboxTriggerButton.Sheet(), lightboxTrigger.Sheet(), h.Ref(from), h.Type("button"), h.Aria("haspopup", "dialog"),
+			h.OnClick(func(h.Event) { l.openFrom(i, from) })}
+		return h.Button(append(attrs, items...)...)
+	}
 	attrs := []h.Item{lightboxTrigger.Sheet(), h.Ref(from), h.Href(l.opts.Images[i].Src), h.Aria("haspopup", "dialog"),
 		h.OnClick(func(e h.Event) {
 			if e.CtrlKey() || e.MetaKey() || e.ShiftKey() || e.AltKey() || !e.IsPrimaryButton() {
@@ -309,8 +331,14 @@ func (o LightboxOpts) problems() []string {
 	}
 	for i, img := range o.Images {
 		n := strconv.Itoa(i)
-		if img.Src == "" {
-			out = append(out, "Images["+n+"] has no Src")
+		if img.Src == "" && img.Load == nil {
+			out = append(out, "Images["+n+"] has no Src or Load")
+		}
+		if img.Load != nil && (img.Src != "" || img.SrcSet != "") {
+			out = append(out, "Images["+n+"].Src and SrcSet are ignored with Load")
+		}
+		if img.ThumbPreview != nil && img.Thumb != "" {
+			out = append(out, "Images["+n+"].Thumb is ignored with ThumbPreview")
 		}
 		if img.Alt.Zero() {
 			out = append(out, "Images["+n+"] has no Alt: a picture in the viewer needs a description")
