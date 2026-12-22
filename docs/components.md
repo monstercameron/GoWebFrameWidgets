@@ -364,6 +364,15 @@ handler. Reset or navigation cancels the save context. Hidden and disabled
 controls skip validation, but their values remain in the record. Choose a
 dedicated record type that contains only data the server should receive.
 
+Set `Fold` on a `FieldHeading` to fold the fields up to the next heading. The
+heading stays a heading and holds a button with `aria-expanded` and
+`aria-controls`. Unlike `Hidden`, folded fields stay registered and are still
+validated. They only leave the tab order and the accessibility tree. A field
+rejected by its control, by validation, by the error `OnSubmit` returns or by a
+link in the error summary opens its fold before it takes focus. A `Hidden`
+field in a fold stays hidden. `FoldOpen` controls and reports the state; nil
+starts closed.
+
 ## Search, dates and keyboard shortcuts
 
 For remote suggestions in `Combobox` and `MultiSelect`, publish current results

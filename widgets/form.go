@@ -75,6 +75,15 @@ type Field struct {
 	// Render replaces the built-in control while retaining form state,
 	// validation, accessibility IDs, reset and change reporting.
 	Render func(context.Context, FieldBinding) h.Node
+	// Fold, on a FieldHeading, folds the fields up to the next heading. The
+	// heading stays a heading and holds a button with aria-expanded and
+	// aria-controls. Folded fields keep their values, stay registered and are
+	// still validated, unlike Hidden ones, but leave the tab order and the
+	// accessibility tree. A rejected field opens its fold before it takes focus.
+	Fold bool
+	// FoldOpen controls and reports whether the fold is open. Nil keeps the
+	// state inside the form, closed at first.
+	FoldOpen *rx.Signal[bool]
 }
 
 // FieldBinding is the stable contract given to a custom form field renderer.
@@ -208,6 +217,12 @@ var (
 	formSummary = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(colTight.Sheet(), css.Decls("padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-rose-tint); border: var(--fw-border-width) solid var(--fw-rose); border-radius: var(--fw-radius-md)"))
 	}}
+	formFold = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: contents"), css.AttrSel(`[hidden]`, css.Decls("display: none")))
+	}}
+	formFoldButton = ds.Lazy{Build: func() css.Sheet {
+		return plainButton(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-sm); width: 100%; padding: 0; font-size: inherit; border-radius: var(--fw-radius-sm)"))
+	}}
 	summaryLink = ds.Lazy{Build: func() css.Sheet {
 		return plainButton(css.Decls("padding: 0; text-decoration: underline; border-radius: var(--fw-radius-sm)"))
 	}}
@@ -261,13 +276,48 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		}
 	}
 	controls := make(map[string]*formControl, len(o.Fields))
-	focusField := func(name string) {
-		el := &controls[name].ref
-		if !el.IsConnected() {
+	// A fold holds the fields after its heading, up to the next heading.
+	folds := make(map[int]*rx.Signal[bool])
+	foldOf := make(map[string]int)
+	fold := -1
+	for i, f := range o.Fields {
+		switch {
+		case f.Kind == FieldHeading:
+			fold = -1
+			if f.Fold {
+				fold = i
+				folds[i] = f.FoldOpen
+				if folds[i] == nil {
+					folds[i] = rx.New(false)
+				}
+			}
+		case fold >= 0 && f.named():
+			foldOf[f.Name] = fold
+		}
+	}
+	// reject opens the folds of the rejected fields, so that their messages show,
+	// then focuses the first one once the fold is out of display: none.
+	reject := func(names []string) {
+		opened := false
+		for _, name := range names {
+			if i, ok := foldOf[name]; ok && !folds[i].Peek() {
+				folds[i].Set(true)
+				opened = true
+			}
+		}
+		focus := func() {
+			el := &controls[names[0]].ref
+			if !el.IsConnected() {
+				return
+			}
+			el.Focus()
+			el.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
+		}
+		if opened {
+			rx.AfterCommit(ctx, focus)
 			return
 		}
-		el.Focus()
-		el.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
+		focus()
 	}
 	submit := func() {
 		if state.busy.Peek() || o.IsDisabled(rx.Untracked()) || o.Busy != nil && o.Busy(rx.Untracked()) {
@@ -289,11 +339,10 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			}
 		}
 		if len(wrong) > 0 {
-			first := wrong[0]
 			if o.OnInvalid != nil {
 				o.OnInvalid(wrong)
 			}
-			focusField(first)
+			reject(wrong)
 			return
 		}
 		if asyncEnabled {
@@ -343,7 +392,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 						o.OnInvalid(names)
 					}
 					if len(names) > 0 {
-						focusField(names[0])
+						reject(names)
 					}
 				}
 			})
@@ -351,7 +400,15 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	}
 
 	grid := []h.Item{formGrid.Sheet(), h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3))), h.Attr("data-row-gap", string(o.RowGap)), h.Attr("data-column-gap", string(o.ColumnGap))}
-	for _, f := range o.Fields {
+	// group collects the cells of the fold being drawn; endFold puts them in the grid.
+	var group []h.Item
+	endFold := func() {
+		if group != nil {
+			grid = append(grid, h.Div(group...))
+			group = nil
+		}
+	}
+	for i, f := range o.Fields {
 		if f.Kind != FieldHeading {
 			controls[f.Name] = &formControl{label: f.Label}
 		}
@@ -367,6 +424,11 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		}
 		cell := func(ctx context.Context) h.Node {
 			if f.Kind == FieldHeading {
+				if open := folds[i]; open != nil {
+					return h.H4(formHeading.Sheet(), h.Button(formFoldButton.Sheet(), h.Type("button"), h.Aria("controls", id+"-fold-"+strconv.Itoa(i)),
+						h.BindAttr("aria-expanded", func(t *rx.Track) string { return strconv.FormatBool(open.Get(t)) }),
+						h.Click(func() { open.Set(!open.Peek()) }), f.Label.Node(ctx), chevron(open.Get)))
+				}
 				return h.H4(formHeading.Sheet(), f.Label.Node(ctx))
 			}
 			if f.Render != nil {
@@ -375,14 +437,27 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 			}
 			return o.field(ctx, f, state, id+"-"+f.Name, controls[f.Name])
 		}
+		var node h.Node
 		if f.Hidden == nil {
-			grid = append(grid, h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx)))
-			continue
+			node = h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
+		} else {
+			node = h.If(func(t *rx.Track) bool { return !state.hidden(t, f.Field) }, func(ctx context.Context) h.Node {
+				return h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
+			})
 		}
-		grid = append(grid, h.If(func(t *rx.Track) bool { return !state.hidden(t, f.Field) }, func(ctx context.Context) h.Node {
-			return h.Div(formCell.Sheet(), h.Attr("data-span", span), cell(ctx))
-		}))
+		if f.Kind == FieldHeading {
+			endFold()
+		}
+		if group != nil {
+			group = append(group, node)
+		} else {
+			grid = append(grid, node)
+		}
+		if open := folds[i]; open != nil {
+			group = []h.Item{formFold.Sheet(), h.ID(id + "-fold-" + strconv.Itoa(i)), h.BindBoolAttr("hidden", func(t *rx.Track) bool { return !open.Get(t) })}
+		}
 	}
+	endFold()
 
 	items := box(ctx, o.Common, id, formStyle.Sheet())
 	items = append(items, h.Attr("novalidate", ""), h.Submit(submit))
@@ -415,7 +490,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 					if label.Zero() {
 						label = kit.Lit(name)
 					}
-					return h.Div(h.Button(summaryLink.Sheet(), h.Type("button"), h.Attr("data-size", "md"), h.Click(func() { focusField(name) }), label.Node(ctx)))
+					return h.Div(h.Button(summaryLink.Sheet(), h.Type("button"), h.Attr("data-size", "md"), h.Click(func() { reject([]string{name}) }), label.Node(ctx)))
 				})
 			return h.Div(formSummary.Sheet(), h.Role("alert"), h.Strong(ds.Strong, count), links)
 		}))

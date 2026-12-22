@@ -283,7 +283,7 @@ var widgetRef = map[string][]refRow{
 		{"Title", "kit.Text", "none", "Heading and accessible name.", ""},
 		{"Text", "kit.Text", "none", "Summary under the title.", ""},
 		{"Model", "*validate.TypedForm[T]", "required", "Single owner of the typed record, field validation, dirty state and reset.", ""},
-		{"Fields", "[]widgets.FormField[T]", "required", "Each entry pairs a widgets.Field with a typed Binding from widgets.BindTypedField; Render stays on Field.", ""},
+		{"Fields", "[]widgets.FormField[T]", "required", "Each entry pairs a widgets.Field with a typed Binding from widgets.BindTypedField; Render stays on Field. Fold on a FieldHeading folds the fields up to the next heading, and FoldOpen controls it.", "fold"},
 		{"Columns", "int", "1", "1 to 3; phones always use one.", ""},
 		{"RowGap", "widgets.Gap", "widgets.GapMD", "Vertical distance between field rows; GapNone, GapXS, GapSM, GapMD, GapLG or GapXL.", ""},
 		{"ColumnGap", "widgets.Gap", "widgets.GapMD", "Horizontal distance between columns; GapNone, GapXS, GapSM, GapMD, GapLG or GapXL.", ""},

@@ -386,6 +386,9 @@ func (o FormOpts[T]) problems() []string {
 		if f.Kind == FieldHeading {
 			continue
 		}
+		if f.Fold || f.FoldOpen != nil {
+			p = append(p, at+" sets Fold or FoldOpen, which only a FieldHeading uses")
+		}
 		names = append(names, f.Name)
 		if len(f.Options) == 0 && (f.Kind == FieldSelect || f.Kind == FieldCombobox || f.Kind == FieldRadio) {
 			p = append(p, at+" needs Options")
