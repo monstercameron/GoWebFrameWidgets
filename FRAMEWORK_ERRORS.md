@@ -494,3 +494,21 @@ same file focuses the element that had the focus when selecting began, because
 the framework has no call that reads `document.activeElement` (see FW-054). Off the
 browser `widgets/selectionbar_native.go` does nothing. Remove them when the
 framework can set a root property from a signal and hand back the focused element.
+
+## FW-057 One resize observer for many elements
+
+`observers.ObserveResize` watches one element. The lines of a `NodeEditor` depend on
+the size of every node, and one observer for each node would run the measurement
+of the whole graph once for each of them in a single frame. `widgets/nodeeditor_wasm.go`
+makes one `ResizeObserver` for all of them through `ElRef.JS()`, and disconnects it with
+the owner. Off the browser `widgets/nodeeditor_native.go` does nothing. Remove them when
+the framework can observe a list of elements with one callback.
+
+## FW-058 A list inside an SVG makes HTML elements
+
+`h.Path` in a row of `h.ForSlice` inside `h.Svg` becomes an HTML element named
+"path", not an SVG one, so nothing is drawn. The rows of the list do not take the
+namespace of the element around them. `widgets/nodeeditor_lines.go` makes the whole
+`h.Svg` again with `h.Key` when a connection comes or goes, and binds the attributes
+of its paths for every other change. Use a list when its rows are SVG elements
+inside an SVG.

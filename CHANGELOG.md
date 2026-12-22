@@ -9,11 +9,21 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `NodeEditorOpts.Lines`: `EditorLinesDrawn` draws the connections with arrowheads behind the nodes, in the room between them. The lines follow moves, resizes, scrolling, zoom and right-to-left pages, those of the selected node stand out, and they are hidden from screen readers, which have the connection list. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditorOpts.Compact` shows the nodes in one column in the order of the connections, with ports and moves on the selected node only. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `EditorNode.Detail` is a quiet second line under a node's label. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditorRef.Redo`, and the reactive `CanUndo` and `CanRedo` for a toolbar of your own. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+
 ### Changed
 
 - The minimum framework and CLI version is GoWebFrameWerks v1.16.0, for `h.PreviewURL`. ([#217](https://github.com/monstercameron/GoWebFrameWidgets/issues/217))
+- `NodeEditor` has a Redo button beside Undo. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditor` names a connection by its two nodes instead of its ID ("Remove connection from Monthly total to Preview"), and by the ports too when two connections join the same nodes; the visible text of the button is "Remove connection". The connection list shows the labels of the ports instead of their IDs. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 
 ### Fixed
+
+- The nodes of a `NodeEditor` no longer overlap in a narrow window or beyond the fourth column: a column is at least `--fw-size-editor-node` wide and the graph scrolls inside its box. The lists of nodes and connections no longer keep the browser's indent. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
+- `NodeEditor` can connect from a node that has an input and an output with the same ID. ([#221](https://github.com/monstercameron/GoWebFrameWidgets/issues/221))
 
 ## [0.17.0] - 2026-12-22
 

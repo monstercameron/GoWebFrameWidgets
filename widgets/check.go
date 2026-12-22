@@ -590,3 +590,19 @@ func (o DashboardFlowOpts) problems() []string {
 	}
 	return append(p, duplicated("tile", ids)...)
 }
+
+func (o NodeEditorOpts) problems() []string {
+	p := unknownValue("Lines", o.Lines, EditorLinesNone, EditorLinesDrawn)
+	nodes := normalizeEditorNodes(o.Nodes)
+	for _, edge := range o.Edges {
+		from, _ := editorNode(nodes, edge.FromNode)
+		to, _ := editorNode(nodes, edge.ToNode)
+		if _, ok := editorPort(from, edge.FromPort, PortOutput); !ok {
+			p = append(p, "edge "+strconv.Quote(edge.ID)+" starts at output "+strconv.Quote(edge.FromPort)+" of node "+strconv.Quote(edge.FromNode)+", which is not in Nodes")
+		}
+		if _, ok := editorPort(to, edge.ToPort, PortInput); !ok {
+			p = append(p, "edge "+strconv.Quote(edge.ID)+" ends at input "+strconv.Quote(edge.ToPort)+" of node "+strconv.Quote(edge.ToNode)+", which is not in Nodes")
+		}
+	}
+	return p
+}

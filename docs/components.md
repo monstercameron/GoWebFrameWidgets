@@ -591,7 +591,13 @@ results are discarded. The application owns evaluation.
 
 `NodeEditor` supports keyboard connections and an inspector for selecting
 nodes and removing edges. Save the graph with `NodeEditorRef.Snapshot()`
-and reopen it with `Restore`. For independent processing stages, give each
+and reopen it with `Restore`. `Lines: EditorLinesDrawn` draws the connections
+behind the nodes, for people who look; screen readers keep the inspector, which
+names each connection by its two nodes. `EditorNode.Detail` is a quiet second
+line under the label. `Compact`, an `rx.Getter[bool]`, shows one column in the
+order of the connections, with ports and moves on the selected node only: pass
+`observers.MatchMedia(ctx, ds.BelowMD)` for phones. A toolbar of your own binds
+its buttons to `NodeEditorRef.CanUndo` and `CanRedo`. For independent processing stages, give each
 `StatusPipeline` stage its own state and local retry action. If the
 group label becomes blank, the pipeline uses `Common.AriaLabel` and then
 the localized "Stage status". `Spinner` and `Skeleton` use the localized
@@ -599,7 +605,7 @@ the localized "Stage status". `Spinner` and `Skeleton` use the localized
 
 Show a graph that must not change with `NodeEditor` and `ReadOnly`, an
 `rx.Getter[bool]`. It keeps full contrast and still pans, zooms and selects
-nodes, but moving, connecting, removing and undo are refused, and the
+nodes, but moving, connecting, removing, undo and redo are refused, and the
 editing controls are not rendered. `Restore` still loads a graph. Use it when a flow branches. For a
 flow that does not branch, `FlowSteps` draws an ordered list top to bottom
 with a line between steps. Each step names its kind (start, action,
