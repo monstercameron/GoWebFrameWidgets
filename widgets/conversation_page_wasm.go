@@ -55,7 +55,7 @@ func pageRemaining(transcript, dock *h.ElRef) float64 {
 // CSS cannot know, the height left for the conversation, the height of the
 // composer and what the on-screen keyboard covers, and keeps following the
 // scroll position. The framework has neither a visual viewport nor a scroll
-// observer for the page (FW-057).
+// observer for the page (FW-062).
 func followPage(ctx context.Context, root, transcript, dock *h.ElRef, following *rx.Signal[bool]) {
 	node, ok := root.JS()
 	if !ok {

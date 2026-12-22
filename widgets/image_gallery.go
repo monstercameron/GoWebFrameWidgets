@@ -12,16 +12,21 @@ import (
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-// GalleryImage is a photograph or illustration in an ImageGallery.
+// GalleryImage is a photograph or illustration in an ImageGallery. A picture on
+// the person's own device has no address: give it a ThumbPreview for the grid and
+// a Load for the viewer. See LightboxImage for when Load runs, who revokes its
+// URL and what the Content-Security-Policy needs.
 type GalleryImage struct {
-	Src     string   // Source URL of the full image, shown in the viewer.
-	Thumb   string   // Smaller source for the grid; empty uses Src.
-	Alt     kit.Text // Accessible image description; an empty value marks a decorative image.
-	Caption kit.Text // Visible thumbnail caption and lightbox description.
-	Width   int      // Intrinsic width used to reserve image space.
-	Height  int      // Intrinsic height used to reserve image space.
-	Widths  []int    // Responsive source widths used by h.Image's srcset builder.
-	Sizes   string   // Browser sizes hint for the responsive source set.
+	Src          string                                          // Source URL of the full image, shown in the viewer.
+	Thumb        string                                          // Smaller source for the grid; empty uses Src.
+	ThumbPreview rx.Getter[h.PreviewURL]                         // Picture for the grid from the device, instead of Thumb and Src; its place is kept while it is zero. The application owns the URL.
+	Load         func(ctx context.Context) (h.PreviewURL, error) // Fetches the full image from the device when the viewer shows it, instead of Src.
+	Alt          kit.Text                                        // Accessible image description; an empty value marks a decorative image.
+	Caption      kit.Text                                        // Visible thumbnail caption and lightbox description.
+	Width        int                                             // Intrinsic width used to reserve image space.
+	Height       int                                             // Intrinsic height used to reserve image space.
+	Widths       []int                                           // Responsive source widths used by h.Image's srcset builder.
+	Sizes        string                                          // Browser sizes hint for the responsive source set.
 }
 
 // GalleryColumns selects the minimum thumbnail width used by an ImageGallery.
@@ -50,7 +55,7 @@ const (
 // ImageGalleryOpts parameterises ImageGallery.
 type ImageGalleryOpts struct {
 	kit.Common
-	Label    kit.Text         // Accessible name for the thumbnail region.
+	Label    kit.Text         // Accessible name for the group of thumbnails.
 	Images   []GalleryImage   // Images in display and navigation order.
 	Columns  GalleryColumns   // Minimum thumbnail width preset.
 	Gap      Gap              // Token-backed space between thumbnails.
@@ -82,9 +87,8 @@ var (
 			css.Active(css.Decls("transform: scale(var(--fw-scale-press))")), motion(css.Transition("var(--fw-transition-control)")))
 	}}
 	imageGalleryMedia = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; width: 100%; aspect-ratio: var(--fw-ratio-well); object-fit: var(--w-gallery-fit); background: var(--fw-surface-elev)"),
-			css.AttrSel(`[data-fit="contain"]`, css.Decls("--w-gallery-fit: contain")),
-			css.AttrSel(`[data-fit="cover"]`, css.Decls("--w-gallery-fit: cover")))
+		return css.Style(css.Decls("display: block; width: 100%; aspect-ratio: var(--fw-ratio-well); object-fit: cover; background: var(--fw-surface-elev)"),
+			css.AttrSel(`[data-fit="contain"]`, css.Decls("object-fit: contain")))
 	}}
 	imageGalleryCaption = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("min-width: 0; padding: var(--fw-space-sm); overflow-wrap: anywhere; font-size: var(--fw-text-sm); line-height: var(--fw-leading-normal)"))
@@ -119,7 +123,7 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 	count := len(o.Images)
 	images := make([]LightboxImage, count)
 	for i, img := range o.Images {
-		images[i] = LightboxImage{Src: img.Src, Thumb: img.Thumb, Alt: img.Alt, Caption: img.Caption, Width: img.Width, Height: img.Height}
+		images[i] = LightboxImage{Src: img.Src, Load: img.Load, Thumb: img.Thumb, ThumbPreview: img.ThumbPreview, Alt: img.Alt, Caption: img.Caption, Width: img.Width, Height: img.Height}
 	}
 	viewer := NewLightbox(ctx, LightboxOpts{Common: kit.Common{Mode: o.Mode, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Images: images,
 		Index: selected, Open: open, Loop: true, OnChange: o.OnChange, OnToggle: func(v bool) {
@@ -135,9 +139,10 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 	if gap == "" {
 		gap = GapSM
 	}
-	fit := o.Fit
-	if fit == "" {
-		fit = GalleryFitCover
+	// GalleryFitCover is the empty string, so the attribute spells it out.
+	fit := "cover"
+	if o.Fit == GalleryFitContain {
+		fit = "contain"
 	}
 
 	items := box(ctx, o.Common, id, imageGalleryRoot.Sheet())
@@ -149,7 +154,9 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 	if label.Zero() {
 		label = kit.Msg("wg.gallery.label")
 	}
-	items = append(items, h.Role("region"))
+	// A group names the thumbnails without adding a landmark: a feed or an
+	// article can hold many galleries, and landmarks need unique names.
+	items = append(items, h.Role("group"))
 	if o.AriaLabel.Zero() {
 		items = append(items, label.Attr(ctx, "aria-label"))
 	}
@@ -157,9 +164,8 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 		i, img := i, img
 		alt := galleryText(ctx, img.Alt)
 		caption := galleryText(ctx, img.Caption)
-		broken := rx.New(false)
 		tile := &h.ElRef{}
-		thumbItems := []h.Item{imageGalleryTile.Sheet(), h.ID(id + "-thumb-" + strconv.Itoa(i)), h.Ref(tile), h.Type("button"), h.Attr("data-fit", string(fit)), h.Aria("haspopup", "dialog"), h.BindAttr("aria-label", func(t *rx.Track) string {
+		thumbItems := []h.Item{imageGalleryTile.Sheet(), h.ID(id + "-thumb-" + strconv.Itoa(i)), h.Ref(tile), h.Type("button"), h.Attr("data-fit", fit), h.Aria("haspopup", "dialog"), h.BindAttr("aria-label", func(t *rx.Track) string {
 			if caption != "" {
 				return caption
 			}
@@ -173,7 +179,7 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 				o.OnOpen(i)
 			}
 		})}
-		thumbItems = append(thumbItems, galleryImage(ctx, img, broken, fit))
+		thumbItems = append(thumbItems, galleryImage(ctx, img, fit))
 		if !img.Caption.Zero() {
 			thumbItems = append(thumbItems, h.Span(imageGalleryCaption.Sheet(), h.T(caption)))
 		}
@@ -198,15 +204,44 @@ func galleryFailure(ctx context.Context, broken rx.Getter[bool]) h.Node {
 	return h.Div(imageGalleryPlaceholder.Sheet(), h.Role("img"), h.Attr("aria-label", message), h.HiddenIf(func(t *rx.Track) bool { return !broken(t) }), h.T(message))
 }
 
-func galleryImage(ctx context.Context, img GalleryImage, broken *rx.Signal[bool], fit GalleryFit) h.Node {
+// galleryImage is the picture of a tile. A picture from the device that is not
+// there yet, or has only a Load, leaves an empty box of the same size.
+func galleryImage(ctx context.Context, img GalleryImage, fit string) h.Node {
+	alt := galleryText(ctx, img.Alt)
 	src := img.Src
 	if img.Thumb != "" {
 		src = img.Thumb
 	}
-	return h.Div(h.Image(src, galleryText(ctx, img.Alt), h.ImageSize(img.Width, img.Height), h.ImageWidths(img.Widths...), h.ImageSizes(img.Sizes), h.ImageItems(imageGalleryMedia.Sheet(), h.Attr("data-fit", string(fit)), h.HiddenIf(broken.Get), h.On("error", func(h.Event) { broken.Set(true) }))), galleryFailure(ctx, broken.Get))
+	switch {
+	case img.ThumbPreview != nil:
+		return h.Key(img.ThumbPreview, func(ctx context.Context, p h.PreviewURL) h.Node {
+			if p.IsZero() {
+				return h.Div(imageGalleryMedia.Sheet(), h.Aria("busy", "true"))
+			}
+			return galleryMedia(ctx, fit, func(items ...h.Item) h.Node {
+				return h.ImagePreview(p, alt, h.ImageSize(img.Width, img.Height), h.ImageItems(items...))
+			})
+		})
+	case src == "" && img.Load != nil:
+		return h.Div(imageGalleryMedia.Sheet())
+	}
+	return galleryMedia(ctx, fit, func(items ...h.Item) h.Node {
+		return h.Image(src, alt, h.ImageSize(img.Width, img.Height), h.ImageWidths(img.Widths...), h.ImageSizes(img.Sizes), h.ImageItems(items...))
+	})
+}
+
+// galleryMedia pairs a thumbnail with the text that replaces it when it fails.
+func galleryMedia(ctx context.Context, fit string, picture func(items ...h.Item) h.Node) h.Node {
+	broken := rx.New(false)
+	return h.Div(picture(imageGalleryMedia.Sheet(), h.Attr("data-fit", fit), h.HiddenIf(broken.Get), h.On("error", func(h.Event) { broken.Set(true) })), galleryFailure(ctx, broken.Get))
 }
 
 func (o ImageGalleryOpts) problems() []string {
+	for i, img := range o.Images {
+		if img.Load != nil && img.ThumbPreview == nil && img.Thumb == "" && img.Src == "" {
+			return []string{"Images[" + strconv.Itoa(i) + "] has a Load and nothing to show in the grid: set ThumbPreview or Thumb"}
+		}
+	}
 	if o.Columns != GalleryColumnsDefault && o.Columns != GalleryColumnsCompact && o.Columns != GalleryColumnsRoomy {
 		return []string{"Columns must be GalleryColumnsDefault, GalleryColumnsCompact or GalleryColumnsRoomy"}
 	}

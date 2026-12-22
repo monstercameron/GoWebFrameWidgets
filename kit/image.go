@@ -2,6 +2,7 @@ package kit
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -68,34 +69,45 @@ var aspectRatios = []struct {
 // the dark one, and so does contrast mode, whose ground is black. The choice
 // follows the nearest data-theme, so a Mode on the picture or a theme around
 // it both work.
+//
+// Preview shows a picture from the person's own device, such as a file they
+// chose, which has no address and so no Src. While it is zero, as it is on the
+// server and until the application has read the file, the picture keeps its
+// place. The application owns the URL: make it with file.PreviewURL(ctx) or
+// h.NewPreviewURL(ctx, src) in a scope that lives as long as the picture, whose
+// end revokes it. The default Content-Security-Policy blocks such a picture:
+// pass app.WithImagePreviews() to the application's Handler, or add
+// "img-src 'self' blob:" to a policy of your own.
 type ImageOpts struct {
 	Common
-	Src           string        // the picture; the light one when DarkSrc is set
-	DarkSrc       string        // shown in dark and contrast modes instead of Src
-	NarrowSrc     string        // shown below the md breakpoint, phones, instead of Src
-	DarkNarrowSrc string        // shown below the md breakpoint in dark modes, instead of DarkSrc
-	Widths        []int         // widths the files behind Src and DarkSrc are built at, as name-720w.ext
-	Sizes         string        // the sizes attribute for Widths, for example "(min-width: 48rem) 50vw, 100vw"
-	Alt           Text          // what the picture shows; the light and dark pictures share it
-	Decorative    bool          // the picture carries no meaning, so its alt text is empty
-	Width         int           // intrinsic width in pixels; with Height it reserves the box
-	Height        int           // intrinsic height in pixels
-	Aspect        ImageAspect   // a crop box from the --fw-ratio-* tokens; zero keeps the picture's proportions
-	Fit           ImageFit      // how the picture fills an Aspect box; zero crops it to fill
-	Position      ImagePosition // which part stays when cropping; zero is the centre
-	Priority      bool          // fetch now with high priority: use once per page, for the picture above the fold
-	DimInDark     bool          // darken the picture in dark mode, through --fw-filter-dim
-	OnLoad        func()        // the picture loaded
-	OnError       func()        // the picture failed to load
+	Src           string                  // the picture; the light one when DarkSrc is set
+	Preview       rx.Getter[h.PreviewURL] // a picture from the device, instead of Src and the other sources
+	DarkSrc       string                  // shown in dark and contrast modes instead of Src
+	NarrowSrc     string                  // shown below the md breakpoint, phones, instead of Src
+	DarkNarrowSrc string                  // shown below the md breakpoint in dark modes, instead of DarkSrc
+	Widths        []int                   // widths the files behind Src and DarkSrc are built at, as name-720w.ext
+	Sizes         string                  // the sizes attribute for Widths, for example "(min-width: 48rem) 50vw, 100vw"
+	Alt           Text                    // what the picture shows; the light and dark pictures share it
+	Decorative    bool                    // the picture carries no meaning, so its alt text is empty
+	Width         int                     // intrinsic width in pixels; with Height it reserves the box
+	Height        int                     // intrinsic height in pixels
+	Aspect        ImageAspect             // a crop box from the --fw-ratio-* tokens; zero keeps the picture's proportions
+	Fit           ImageFit                // how the picture fills an Aspect box; zero crops it to fill
+	Position      ImagePosition           // which part stays when cropping; zero is the centre
+	Priority      bool                    // fetch now with high priority: use once per page, for the picture above the fold
+	DimInDark     bool                    // darken the picture in dark mode, through --fw-filter-dim
+	OnLoad        func()                  // the picture loaded
+	OnError       func()                  // the picture failed to load
 }
 
 // Image shows a picture with its size reserved, loaded lazily unless Priority
 // is set. A light and a dark picture switch with the colour mode, and phones
-// can get a different crop. The pictures sit in one block frame.
+// can get a different crop. A Preview shows a picture from the device instead.
+// The pictures sit in one block frame.
 func Image(ctx context.Context, o ImageOpts) h.Node {
 	if ds.Dev {
 		warn("Image", o.Common, o.Alt, o.problems())
-		if o.Priority {
+		if o.Priority && o.Preview == nil {
 			ds.CheckPriority()
 		}
 	}
@@ -126,9 +138,12 @@ func (o ImageOpts) frame(ctx context.Context, id string) h.Node {
 	if !o.Description.Zero() {
 		described, by = Description(ctx, descID(id), o.Description)
 	}
-	if o.DarkSrc == "" {
+	switch {
+	case o.Preview != nil:
+		items = append(items, h.Key(o.Preview, func(_ context.Context, p h.PreviewURL) h.Node { return o.preview(id, p, alt, by) }))
+	case o.DarkSrc == "":
 		items = append(items, o.variant(id, o.Src, o.NarrowSrc, "", alt, by))
-	} else {
+	default:
 		items = append(items,
 			o.variant(id, o.Src, o.NarrowSrc, "light", alt, by),
 			o.variant(id+"-dark", o.DarkSrc, o.DarkNarrowSrc, "dark", alt, by))
@@ -139,9 +154,29 @@ func (o ImageOpts) frame(ctx context.Context, id string) h.Node {
 	return h.Div(items...)
 }
 
-// variant builds one picture. theme is "light", "dark" or empty for a picture
-// that is always shown. A narrow source wraps it in a picture element.
-func (o ImageOpts) variant(id, src, narrow, theme, alt string, by h.Item) h.Node {
+// preview builds the picture from the device. Without a URL it is an empty
+// drawing of the picture's size, which keeps the box and the name. An img
+// without a source would keep them too, but browsers draw it as a broken one.
+func (o ImageOpts) preview(id string, p h.PreviewURL, alt string, by h.Item) h.Node {
+	items := o.pictureItems(id, "", by)
+	if p.IsZero() {
+		items = append(items, h.Attr("data-pending", "true"), h.Aria("busy", "true"))
+		if o.Width > 0 && o.Height > 0 {
+			w, ht := strconv.Itoa(o.Width), strconv.Itoa(o.Height)
+			items = append(items, h.Width(w), h.Height(ht), h.ViewBox("0 0 "+w+" "+ht))
+		}
+		if alt == "" {
+			items = append(items, h.Aria("hidden", "true"))
+		} else {
+			items = append(items, h.Role("img"), h.Aria("label", alt))
+		}
+		return h.Svg(items...)
+	}
+	return h.ImagePreview(p, alt, h.ImageSize(o.Width, o.Height), h.ImageItems(items...))
+}
+
+// pictureItems are the attributes and events of one img element.
+func (o ImageOpts) pictureItems(id, theme string, by h.Item) []h.Item {
 	items := []h.Item{h.ID(id), imageSheet.Sheet()}
 	if theme != "" {
 		items = append(items, h.Attr("data-image", theme))
@@ -167,6 +202,13 @@ func (o ImageOpts) variant(id, src, narrow, theme, alt string, by h.Item) h.Node
 	if o.OnError != nil {
 		items = append(items, h.On("error", func(h.Event) { o.OnError() }))
 	}
+	return items
+}
+
+// variant builds one picture. theme is "light", "dark" or empty for a picture
+// that is always shown. A narrow source wraps it in a picture element.
+func (o ImageOpts) variant(id, src, narrow, theme, alt string, by h.Item) h.Node {
+	items := o.pictureItems(id, theme, by)
 	var priority h.ImageOption
 	switch {
 	case o.Priority && theme == "":
@@ -210,6 +252,7 @@ var imageSheet = ds.Lazy{Build: func() css.Sheet {
 		css.AttrSel(`[data-image="light"]`, css.Decls("display: var(--fw-image-light-display)")),
 		css.AttrSel(`[data-image="dark"]`, css.Decls("display: var(--fw-image-dark-display)")),
 		css.AttrSel(`[data-dim="true"]`, css.Decls("filter: var(--fw-filter-dim)")),
+		css.AttrSel(`[data-pending="true"]`, css.Decls("max-inline-size: 100%; block-size: auto; background: var(--fw-surface-elev)")),
 		css.AttrSel(`[data-fit="contain"]`, css.Decls("object-fit: contain")),
 		css.AttrSel(`[data-position="top"]`, css.Decls("object-position: top")),
 	)...)

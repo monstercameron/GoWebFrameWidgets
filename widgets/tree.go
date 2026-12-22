@@ -11,20 +11,35 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
 	"github.com/monstercameron/GoWebFrameWerks/i18n"
+	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
-// TreeItem is a node of a Tree.
+// TreeItem is a node of a Tree. A TreeSelect shows the Label alone.
 type TreeItem struct {
 	ID       string
 	Label    kit.Text
 	Icon     string
 	Disabled bool
 	Children []TreeItem
+	// Href makes the whole row a link: Enter or a click follows it, and the
+	// browser can open it in a new tab. A link is followed and not selected, so
+	// it is left out of the selection; the row of the current page is marked.
+	Href string
+	// Detail is a quiet line below the label.
+	Detail kit.Text
+	// Trailing draws read-only content, such as an amount, at the end of the row.
+	// It is read as part of the node's name. Links, buttons and fields do not
+	// belong in it: a tree is one tab stop and its arrow keys never reach them.
+	// For rows with their own actions use DataTable with SubRows.
+	Trailing func(context.Context) h.Node
 }
+
+// linked reports whether the node is drawn as a link.
+func (n TreeItem) linked() bool { return n.Href != "" && !n.Disabled }
 
 // TreeOpts parameterises Tree.
 type TreeOpts struct {
@@ -76,8 +91,17 @@ var (
 		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); min-height: var(--c-icon); min-width: 0; padding: 0 var(--fw-space-xs); border-radius: var(--fw-radius-sm); cursor: pointer; overflow-wrap: break-word"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")),
-			css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg)")),
+			css.AttrSel(`[aria-selected="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg); --w-quiet: var(--fw-bg)")),
+			css.AttrSel(`[data-link="true"]`, css.Decls("color: inherit; text-decoration: none")),
+			css.AttrSel(`[aria-current="page"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg); --w-quiet: var(--fw-bg)")),
+			css.AttrSel(`[data-detail="true"]`, css.Decls("padding-block: var(--fw-space-2xs)")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.Touch())
+	}}
+	treeDetail = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: block; font-size: var(--fw-text-sm); color: var(--w-quiet, var(--fw-muted))"))
+	}}
+	treeTrailing = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("flex: 0 1 auto; min-width: 0; text-align: end; font-variant-numeric: tabular-nums"))
 	}}
 	treeMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-text-lg); text-align: center; direction: ltr"),
@@ -96,11 +120,15 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 	id := o.ElementID(ctx, "tree")
 	locale := i18n.Locale(ctx)
 	labels := make(map[string]kit.Text)
+	links := make(map[string]bool)
 	var model func(nodes []TreeItem) []a11y.TreeNode
 	model = func(nodes []TreeItem) []a11y.TreeNode {
 		out := make([]a11y.TreeNode, len(nodes))
 		for i, n := range nodes {
 			labels[n.ID] = n.Label
+			if n.linked() {
+				links[n.ID] = true
+			}
 			out[i] = a11y.TreeNode{ID: n.ID, Disabled: n.Disabled, Children: model(n.Children)}
 		}
 		return out
@@ -115,6 +143,10 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 	}
 	if o.SelectedIDs != nil {
 		initialSelected = o.SelectedIDs.Peek()
+	}
+	nodes := model(o.Nodes)
+	if len(links) > 0 {
+		initialSelected = slices.DeleteFunc(slices.Clone(initialSelected), func(id string) bool { return links[id] })
 	}
 	var syncing bool
 	var tree *a11y.TreeView
@@ -147,9 +179,9 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 				onToggle(id, expanded)
 			}
 		}
-		tree = a11y.NewTreeView(ctx, a11y.TreeOptions{Nodes: model(o.Nodes), MultiSelect: o.Multi, InitialExpanded: initialExpanded, InitialSelected: initialSelected, OnSelect: onSelect, OnToggle: wrappedToggle})
+		tree = a11y.NewTreeView(ctx, a11y.TreeOptions{Nodes: nodes, MultiSelect: o.Multi, InitialExpanded: initialExpanded, InitialSelected: initialSelected, OnSelect: onSelect, OnToggle: wrappedToggle})
 	} else {
-		tree = a11y.NewTreeView(ctx, a11y.TreeOptions{Nodes: model(o.Nodes), MultiSelect: o.Multi, InitialExpanded: initialExpanded, InitialSelected: initialSelected, OnSelect: onSelect, OnToggle: onToggle})
+		tree = a11y.NewTreeView(ctx, a11y.TreeOptions{Nodes: nodes, MultiSelect: o.Multi, InitialExpanded: initialExpanded, InitialSelected: initialSelected, OnSelect: onSelect, OnToggle: onToggle})
 	}
 	if o.ExpandedIDs != nil || o.SelectedIDs != nil {
 		rx.WatchSync(ctx, func(t *rx.Track) {
@@ -197,6 +229,18 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 		}
 		return false
 	}
+	var tops h.ElRef
+	if len(links) > 0 {
+		// The model moves the focus to the rows it draws itself, and a link row is
+		// drawn here because the model would select it on Enter instead of
+		// following it. So follow the model onto a link while the tree has focus.
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			id := tree.FocusedID(t)
+			if ref := rowRefs[id]; links[id] && ref != nil && tops.Find(":focus").IsConnected() {
+				ref.Focus()
+			}
+		})
+	}
 	guides := "false"
 	if o.Guides {
 		guides = "true"
@@ -224,12 +268,39 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 			if !disabled && !n.Disabled && len(n.Children) != 0 {
 				mark = append(mark, h.On("click", func(e h.Event) {
 					e.StopPropagation()
+					e.PreventDefault() // the row may be a link
 					tree.FocusedIDSignal().Set(n.ID)
 					tree.Toggle(n.ID)
 				}))
 			}
 			row := []h.Item{treeRow.Sheet(), o.SizeAttr(), h.Data("node", n.ID)}
-			if disabled {
+			link := n.linked() && !disabled
+			if link {
+				row = append(row, h.Attr("data-link", "true"), h.Role("treeitem"), h.ID(tree.NodeID(n.ID)), h.Aria("level", strconv.Itoa(level)),
+					h.BindAttr("tabindex", func(t *rx.Track) string {
+						if tree.FocusedID(t) == n.ID {
+							return "0"
+						}
+						return "-1"
+					}),
+					h.OnFocus(func(h.Event) { tree.FocusedIDSignal().Set(n.ID) }),
+					h.OnKeyDown(func(e h.Event) {
+						if e.Key() == "Enter" || e.AltKey() || e.CtrlKey() || e.MetaKey() || e.ShiftKey() {
+							return // the browser follows the link, or opens it elsewhere
+						}
+						if e.Key() == " " {
+							e.PreventDefault() // a link has no selection to change, and the page should stay put
+							return
+						}
+						if tree.HandleKeyDown(e.Key()) {
+							e.PreventDefault()
+							e.StopPropagation()
+						}
+					}))
+				if len(n.Children) != 0 {
+					row = append(row, h.BindAttr("aria-expanded", flag(open)))
+				}
+			} else if disabled {
 				row = append(row, h.Role("treeitem"), h.ID(tree.NodeID(n.ID)), h.Aria("disabled", "true"),
 					h.Aria("level", strconv.Itoa(level)), h.BindAttr("aria-selected", flag(func(t *rx.Track) bool { return selected(t, n.ID) })))
 				if len(n.Children) != 0 {
@@ -247,7 +318,21 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 				ref = &h.ElRef{}
 				rowRefs[n.ID] = ref
 			}
-			li := []h.Item{h.Role("none"), h.Div(append(row, h.Ref(ref), h.Span(grow.Sheet(), n.Label.Node(ctx)))...)}
+			text := []h.Item{grow.Sheet(), n.Label.Node(ctx)}
+			if !n.Detail.Zero() {
+				row = append(row, h.Attr("data-detail", "true"))
+				text = append(text, h.T(" "), h.Span(treeDetail.Sheet(), n.Detail.Node(ctx)))
+			}
+			row = append(row, h.Ref(ref), h.Span(text...))
+			if n.Trailing != nil {
+				row = append(row, h.T(" "), h.Span(treeTrailing.Sheet(), n.Trailing(ctx)))
+			}
+			li := []h.Item{h.Role("none")}
+			if link {
+				li = append(li, router.Link(n.Href, row...))
+			} else {
+				li = append(li, h.Div(row...))
+			}
 			if len(n.Children) > 0 {
 				li = append(li, reveal(open, o.Common, func(ctx context.Context) h.Node {
 					group := []h.Item{treeGroup.Sheet(), h.Role("group"), h.Attr("data-guides", guides)}
@@ -262,7 +347,7 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 		return out
 	}
 	list := func(ctx context.Context, disabled bool) h.Node {
-		attrs := []h.Item{treeList.Sheet(), tree.Tree(), name.Attr(ctx, "aria-label")}
+		attrs := []h.Item{treeList.Sheet(), h.Ref(&tops), tree.Tree(), name.Attr(ctx, "aria-label")}
 		if disabled {
 			attrs = append(attrs, h.Aria("disabled", "true"))
 		} else {
@@ -358,7 +443,7 @@ func treeIDsInOrder(nodes []TreeItem, ids []string, branchesOnly bool) []string 
 	walk = func(items []TreeItem) []string {
 		out := make([]string, 0, len(want))
 		for _, item := range items {
-			if want[item.ID] && (!branchesOnly || len(item.Children) > 0) && (branchesOnly || !item.Disabled) {
+			if want[item.ID] && (!branchesOnly || len(item.Children) > 0) && (branchesOnly || !item.Disabled && !item.linked()) {
 				out = append(out, item.ID)
 			}
 			out = append(out, walk(item.Children)...)

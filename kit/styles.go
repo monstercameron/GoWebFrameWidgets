@@ -143,10 +143,11 @@ var (
 	}}
 
 	cRadioRow = ds.Lazy{Build: func() css.Sheet {
-		return touchSheet(css.Decls(ownSize + "overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; cursor: pointer; font-size: var(--c-text)"))
+		return touchSheet(css.Decls(ownSize+"overflow-wrap: break-word; display: inline-flex; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-2xs) 0; cursor: pointer; font-size: var(--c-text)"),
+			css.AttrSel(`[data-described="true"]`, css.Decls("align-items: flex-start")))
 	}}
 	cRadioIn = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("width: var(--c-check); height: var(--c-check); margin: 0; accent-color: var(--fw-fg); cursor: pointer"), ds.FocusRing, pressFeedback(), css.Disabled(css.Decls("cursor: not-allowed")))
+		return css.Style(css.Decls("flex: none; width: var(--c-check); height: var(--c-check); margin: 0; accent-color: var(--fw-fg); cursor: pointer"), ds.FocusRing, pressFeedback(), css.Disabled(css.Decls("cursor: not-allowed")))
 	}}
 	cCardRadio = ds.Lazy{Build: func() css.Sheet {
 		return touchSheet(css.Decls("min-width: 0; overflow-wrap: break-word; display: flex; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text)"),

@@ -73,6 +73,7 @@ func TestGeneratedExamplesCompile(t *testing.T) {
 const exampleImports = `package consumer
 import (
 "context"
+"errors"
 "math"
 "strings"
 "strconv"
@@ -139,11 +140,12 @@ var exampleArgs = map[string]string{
 	"widget_accordion":        ", often, limits, storage body",
 	"widget_appshell":         ", page, bar, rail, foot body",
 	"widget_badge":            ", count rx.Getter[int]",
+	"widget_changereview":     ", excluded selectedKeys",
 	"widget_callout":          ", link body",
 	"widget_card":             ", picture, details body",
 	"widget_container":        ", page body",
 	"widget_contextmenu":      menuArgs,
-	"widget_datatable":        tableArgs + ", query, gaugeFilter, stateFilter text",
+	"widget_datatable":        tableArgs + ", query, gaugeFilter, stateFilter text, parts map[string][]Reading, expanded selectedKeys",
 	"widget_editablepanel":    ", summary, editor body, dirty, compact toggle, saveDraft func() error, restoreDraft func()",
 	"widget_expressioneditor": ", draft text, diagnostics rx.Getter[[]widgets.ExpressionDiagnostic]",
 	"widget_hero":             ", buttons, picture body",
@@ -153,7 +155,7 @@ var exampleArgs = map[string]string{
 	"widget_menu":             menuArgs,
 	"widget_menubar":          menuArgs + ", create, export, toggleFull func(), full toggle",
 	"widget_navbar":           ", modeToggle *widgets.ModeToggle",
-	"widget_navrail":          ", current text, title, help body",
+	"widget_navrail":          ", current text, title, help body, groups rx.Getter[[]widgets.NavGroup]",
 	"widget_pageheader":       ", buttons body",
 	"widget_pagination":       ", page *rx.Signal[int], pagesTotal rx.Getter[int]",
 	"widget_panel":            ", busy flag",
@@ -163,7 +165,7 @@ var exampleArgs = map[string]string{
 	"widget_splitbutton":      ", copyLink, saveTemplate func()",
 	"widget_stack":            ", item1, item2, item3, item4, item5, item6, item7, item8, item9 body",
 	"widget_stat":             ", delta rx.Getter[float64]",
-	"widget_stepper":          ", zero, measure, sign body, taken func() bool",
+	"widget_stepper":          ", zero, measure, sign body, taken func() bool, zeroSaved rx.Getter[bool]",
 	"widget_table":            tableArgs + ", busy flag, stateBadge func(context.Context, Reading) h.Node",
 	"widget_tabs":             ", readings, limits, calibration, history, notes body",
 	"widget_taginput":         ", tags selectedKeys, readOnly flag",

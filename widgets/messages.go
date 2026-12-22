@@ -54,6 +54,7 @@ func mergeComponentMessages(out map[string]string, locale string) {
 	maps.Copy(out, DashboardGridCatalog(locale))
 	maps.Copy(out, BoardCatalog(locale))
 	maps.Copy(out, ReviewQueueCatalog(locale))
+	maps.Copy(out, ChangeReviewCatalog(locale))
 	maps.Copy(out, ConversationCatalog(locale))
 	maps.Copy(out, VideoCatalog(locale))
 	maps.Copy(out, EmbedCatalog(locale))
@@ -85,6 +86,8 @@ func base(locale string) map[string]string {
 			"wg.finish":        "Finalizar",
 			"wg.skip-step":     "Omitir paso",
 			"wg.completed":     "completado",
+			"wg.stepof":        "Paso {n} de {total}: {title}",
+			"wg.stepsdone":     "Completados: {n} de {total}",
 			"wg.optional":      "Opcional",
 			"wg.notifications": "Notificaciones",
 			"wg.search":        "Buscar",
@@ -153,6 +156,8 @@ func base(locale string) map[string]string {
 			"wg.finish":        "إنهاء",
 			"wg.skip-step":     "تخطي الخطوة",
 			"wg.completed":     "مكتملة",
+			"wg.stepof":        "الخطوة {n} من {total}: {title}",
+			"wg.stepsdone":     "المكتمل: {n} من {total}",
 			"wg.optional":      "اختياري",
 			"wg.notifications": "الإشعارات",
 			"wg.search":        "بحث",
@@ -227,6 +232,8 @@ func baseEN() map[string]string {
 		"wg.finish":        "Finish",
 		"wg.skip-step":     "Skip step",
 		"wg.completed":     "completed",
+		"wg.stepof":        "Step {n} of {total}: {title}",
+		"wg.stepsdone":     "{n} of {total} completed",
 		"wg.optional":      "Optional",
 		"wg.notifications": "Notifications",
 		"wg.search":        "Search",
@@ -298,6 +305,8 @@ func site(locale string) map[string]string {
 			"wg.dt.perpage":    "Filas por página",
 			"wg.dt.shown":      "Mostrando {shown} de {total} filas.",
 			"wg.dt.chosen":     "{n} elegidas.",
+			"wg.dt.sub":        "Filas de {row} ({n})",
+			"wg.dt.in":         "en {row}",
 			"wg.home":          "Inicio",
 			"wg.mode.label":    "Modo de color",
 			"wg.mode.light":    "Claro",
@@ -356,6 +365,8 @@ func site(locale string) map[string]string {
 			"wg.dt.perpage":    "عدد الصفوف في الصفحة",
 			"wg.dt.shown":      "عرض {shown} من {total} صفًا.",
 			"wg.dt.chosen":     "تم اختيار {n}.",
+			"wg.dt.sub":        "الصفوف ضمن {row} ({n})",
+			"wg.dt.in":         "ضمن {row}",
 			"wg.home":          "الرئيسية",
 			"wg.mode.label":    "وضع الألوان",
 			"wg.mode.light":    "فاتح",
@@ -419,6 +430,8 @@ func siteEN() map[string]string {
 		"wg.dt.perpage":    "Rows per page",
 		"wg.dt.shown":      "Showing {shown} of {total} rows.",
 		"wg.dt.chosen":     "{n} chosen.",
+		"wg.dt.sub":        "Rows in {row} ({n})",
+		"wg.dt.in":         "in {row}",
 		"wg.home":          "Home",
 		"wg.mode.label":    "Colour mode",
 		"wg.mode.light":    "Light",

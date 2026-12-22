@@ -654,7 +654,7 @@ func checkGroupLab() *lab {
 		if l.bT(t, "live") {
 			g.add("OptionsFn", "available.Get")
 		} else {
-			g.add("Options", `[]kit.Option{{Value: "drift", Label: kit.Lit("Drift")}, /* and the rest */}`)
+			g.add("Options", `[]kit.Option{{Value: "drift", Label: kit.Lit("Drift"), Description: kit.Lit("A reading leaves its band.")}, /* and the rest */}`)
 		}
 		if lay := l.sT(t, "layout"); lay != "stack" {
 			g.add("Layout", "kit.Radio"+title(lay))

@@ -30,6 +30,13 @@ var readings = []reading{
 	{"r09", "Micrometer", 3.09, "OK"}, {"r10", "Dial A", 12.31, "OK"}, {"r11", "Caliper", 7.11, "OK"}, {"r12", "Dial B", 19.20, "High"},
 }
 
+// readingParts are the passes behind some of the readings, for rows below rows.
+var readingParts = map[string][]reading{
+	"r01":  {{"r01a", "First pass", 12.33, "OK"}, {"r01b", "Second pass", 12.35, "High"}},
+	"r03":  {{"r03a", "Inside jaws", 7.04, "OK"}, {"r03b", "Outside jaws", 7.06, "OK"}},
+	"r01b": {{"r01c", "Repeat of the second pass", 12.34, "OK"}},
+}
+
 func millimetres(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
 
 func labColumnWidth(value string) widgets.ColumnWidth {
@@ -552,15 +559,17 @@ func accordionLab() *lab {
 		toggle("secondOpen", "Second section open", false),
 		flagParam("multiple", "Multiple", false, true).in("behaviour"),
 		flagParam("keepOne", "KeepOne", false, true).in("behaviour"),
+		flagParam("expandedIDs", "ExpandedIDs", false, true).in("behaviour"),
+		choiceParam("reveal", "Ref.Reveal(id)", "none", true, "none", "zeroing", "limits", "log").in("behaviour"),
 		flagParam("lastDisabled", "Sections[2].Disabled", false, true).in("states"),
 	}
-	return widgetLab("layout", "accordion", "Accordion", events(params, "OnChange"),
+	return widgetLab("layout", "accordion", "Accordion", events(params, "OnChange", "OnChangeIDs"),
 		func(ctx context.Context, l *lab) h.Node {
 			o := widgets.AccordionOpts{Common: demo(l), Flush: l.b("flush"), Multiple: l.b("multiple"), KeepOne: l.b("keepOne"), HeadingLevel: l.num("headingLevel"),
 				Sections: []widgets.Section{
-					{Title: l.text("first"), Body: para(kit.Lit("At the start of every session, and after any knock."))},
-					{Title: l.text("second"), Body: para(kit.Lit("Warn asks for a second reading. Stop takes the part out of use."))},
-					{Title: kit.Lit("Where is the log kept?"), Disabled: l.b("lastDisabled"), Body: para(kit.Lit("In this browser, until you export it."))},
+					{ID: "zeroing", Title: l.text("first"), Body: para(kit.Lit("At the start of every session, and after any knock."))},
+					{ID: "limits", Title: l.text("second"), Body: para(kit.Lit("Warn asks for a second reading. Stop takes the part out of use."))},
+					{ID: "log", Title: kit.Lit("Where is the log kept?"), Disabled: l.b("lastDisabled"), Body: para(kit.Lit("In this browser, until you export it."))},
 				}}
 			if b := l.s("badge"); b != "" {
 				o.Sections[1].Badge = kit.Lit(b)
@@ -575,7 +584,13 @@ func accordionLab() *lab {
 			if l.b("secondOpen") {
 				opened = append(opened, 1)
 			}
-			if l.b("multiple") {
+			if l.b("expandedIDs") {
+				ids := make([]string, len(opened))
+				for i, at := range opened {
+					ids[i] = o.Sections[at].ID
+				}
+				o.ExpandedIDs = kit.NewList(ids...)
+			} else if l.b("multiple") {
 				o.Expanded = rx.NewEqual(opened, func(a, b []int) bool {
 					if len(a) != len(b) {
 						return false
@@ -606,7 +621,24 @@ func accordionLab() *lab {
 					l.logf("OnChange([" + strings.Join(s, " ") + "])")
 				}
 			}
-			return wide(widgets.Accordion(ctx, o))
+			if l.b("onChangeIDs") {
+				o.OnChangeIDs = func(open []string) { l.logf("OnChangeIDs([" + strings.Join(open, " ") + "])") }
+			}
+			id := l.s("reveal")
+			if id == "none" {
+				return wide(widgets.Accordion(ctx, o))
+			}
+			ref := &widgets.AccordionRef{}
+			o.Ref = ref
+			return wide(widgets.Stack(ctx, widgets.StackOpts{Items: []func(context.Context) h.Node{
+				func(ctx context.Context) h.Node {
+					return kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit("Reveal " + id), OnClick: func() {
+						ref.Reveal(id)
+						l.logf("Reveal(" + id + ")")
+					}})
+				},
+				func(ctx context.Context) h.Node { return widgets.Accordion(ctx, o) },
+			}}))
 		},
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
@@ -617,11 +649,20 @@ func accordionLab() *lab {
 			if g.has("lastDisabled") {
 				last = ", Disabled: true"
 			}
-			g.add("Sections", "[]widgets.Section{\n\t\t{Title: "+quote(g.val("first"))+", Body: often},\n\t\t{Title: "+quote(g.val("second"))+badge+", Body: limits},\n\t\t{Title: kit.Lit(\"Where is the log kept?\"), Body: storage"+last+"},\n\t}")
+			g.add("Sections", "[]widgets.Section{\n\t\t{ID: \"zeroing\", Title: "+quote(g.val("first"))+", Body: often},\n\t\t{ID: \"limits\", Title: "+quote(g.val("second"))+badge+", Body: limits},\n\t\t{ID: \"log\", Title: kit.Lit(\"Where is the log kept?\"), Body: storage"+last+"},\n\t}")
 			g.from("marker", "Marker", map[string]string{"chevron": "widgets.MarkerChevron", "none": "widgets.MarkerNone"})
 			g.number("headingLevel", "HeadingLevel", "3")
 			g.yes("flush", "Flush")
-			if g.has("multiple") {
+			if g.has("expandedIDs") {
+				var initial []string
+				if g.has("open") {
+					initial = append(initial, `"zeroing"`)
+				}
+				if g.has("secondOpen") {
+					initial = append(initial, `"limits"`)
+				}
+				g.add("ExpandedIDs", "kit.NewList("+strings.Join(initial, ", ")+")")
+			} else if g.has("multiple") {
 				var initial []string
 				if g.has("open") {
 					initial = append(initial, "0")
@@ -642,6 +683,13 @@ func accordionLab() *lab {
 			g.yes("multiple", "Multiple")
 			g.yes("keepOne", "KeepOne")
 			g.on("OnChange", "func(open []int) { /* the open sections */ }")
-			return g.call("Accordion", "AccordionOpts")
+			g.on("OnChangeIDs", "func(open []string) { /* the open sections, by ID */ }")
+			id := g.val("reveal")
+			if id == "none" {
+				return g.call("Accordion", "AccordionOpts")
+			}
+			g.add("Ref", "ref")
+			return "ref := &widgets.AccordionRef{}\n\nhelp := " + g.call("Accordion", "AccordionOpts") +
+				"\nh.Div(kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit(\"Reveal " + id + "\"), OnClick: func() { ref.Reveal(" + strconv.Quote(id) + ") }}), help)"
 		})
 }

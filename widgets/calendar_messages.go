@@ -6,7 +6,6 @@ func calendarMessages(locale string) map[string]string {
 	case "es":
 		return map[string]string{
 			"wg.calendar.clear":                "Borrar fecha",
-			"wg.calendar.events":               "{count} eventos",
 			"wg.calendar.grid":                 "Calendario",
 			"wg.calendar.week":                 "Semana",
 			"wg.calendar.agenda":               "Agenda",
@@ -30,7 +29,6 @@ func calendarMessages(locale string) map[string]string {
 	case "ar":
 		return map[string]string{
 			"wg.calendar.clear":                "مسح التاريخ",
-			"wg.calendar.events":               "{count} أحداث",
 			"wg.calendar.grid":                 "التقويم",
 			"wg.calendar.week":                 "الأسبوع",
 			"wg.calendar.agenda":               "جدول الأعمال",
@@ -54,7 +52,6 @@ func calendarMessages(locale string) map[string]string {
 	default:
 		return map[string]string{
 			"wg.calendar.clear":                "Clear date",
-			"wg.calendar.events":               "{count} events",
 			"wg.calendar.grid":                 "Calendar",
 			"wg.calendar.week":                 "Week",
 			"wg.calendar.agenda":               "Agenda",

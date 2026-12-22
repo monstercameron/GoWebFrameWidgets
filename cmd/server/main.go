@@ -57,7 +57,9 @@ func main() {
 	mux.Handle("GET /video/", public)
 	// The embed lab plays YouTube and Vimeo, and the framework's default policy
 	// blocks their frames without the frame-src directive that frameSrc adds.
-	mux.Handle("/", ui.ModeSeed(frameSrc{a.Handler(app.WithAssets(assets.Dist()), app.WithHealthChecks("/healthz", "/readyz"))}))
+	// The image, gallery and lightbox labs show a picture the visitor picks from
+	// their own device, which needs blob: in img-src.
+	mux.Handle("/", ui.ModeSeed(frameSrc{a.Handler(app.WithAssets(assets.Dist()), app.WithImagePreviews(), app.WithHealthChecks("/healthz", "/readyz"))}))
 
 	srv := &http.Server{
 		Addr:              addr,
