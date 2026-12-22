@@ -920,7 +920,7 @@ async function layouts(page) {
       const modes = new Set()
       for (let i = 0; i < 3; i++) {
         await page.locator("#mode-toggle").click()
-        const theme = await page.locator("[data-shell]").getAttribute("data-theme")
+        const theme = await page.locator("[data-page]").getAttribute("data-theme")
         modes.add(theme)
         for (const width of [320, 375, 768, 1280, 1920]) {
           await page.setViewportSize({ width, height: 900 })
@@ -949,10 +949,10 @@ async function touchExamples() {
     await open(page, path)
     await page.locator("header").getByText("AR", {exact: true}).tap()
     await page.waitForFunction(() => document.documentElement.dir === "rtl")
-    for (let i = 0; i < 3 && await $("[data-shell]").getAttribute("data-theme") !== "contrast"; i++) {
+    for (let i = 0; i < 3 && await $("[data-page]").getAttribute("data-theme") !== "contrast"; i++) {
       await $("#mode-toggle").tap()
     }
-    assert.equal(await $("[data-shell]").getAttribute("data-theme"), "contrast")
+    assert.equal(await $("[data-page]").getAttribute("data-theme"), "contrast")
     if (path === "/controls") {
       await inlineControls(page, true)
       const masked = $("#lab-maskedinput")
@@ -1181,7 +1181,7 @@ async function accessibility() {
       await wizard.locator('tbody input[aria-invalid="true"]').waitFor()
       const themes = new Set()
       for (let i = 0; i < 3; i++) {
-        const theme = await page.locator("[data-shell]").getAttribute("data-theme")
+        const theme = await page.locator("[data-page]").getAttribute("data-theme")
         themes.add(theme)
         await checkAccessibility(page, "Import review " + theme, "#demo-importwizard")
         await page.locator("#mode-toggle").click()
