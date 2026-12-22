@@ -27,6 +27,7 @@ var optsTypes = map[string]any{
 	"icon":             widgets.IconOpts{},
 	"glyph":            glyph.Opts{},
 	"imagegallery":     widgets.ImageGalleryOpts{},
+	"lightbox":         widgets.LightboxOpts{},
 	"matrixtable":      widgets.MatrixTableOpts{},
 	"datagrid":         widgets.DataGridOpts[gridLabRecord]{},
 	"nodeeditor":       widgets.NodeEditorOpts{},

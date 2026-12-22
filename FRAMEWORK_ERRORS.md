@@ -363,3 +363,12 @@ yet" from "unsupported". `kit/motion_wasm.go` reads `window.IntersectionObserver
 through `syscall/js`, so that `Motion.Trigger` never holds content back where the
 observer does not exist. Use a framework call that reports observer support once
 there is one.
+
+## FW-047 Eager image loading without priority hints
+
+`h.Image` loads every image lazily unless `h.ImagePriority()` is set, and that
+option also sets `fetchpriority="high"` and `decoding="sync"`. The lightbox
+preloads pictures that are hidden in the page, and a hidden lazy image never
+fetches, so it needs `loading="eager"` alone. `widgets/lightbox_view.go` uses
+`ImagePriority` for every picture the viewer draws, which asks for more than it
+needs on the neighbours. Use a `loading` option on `h.Image` once there is one.

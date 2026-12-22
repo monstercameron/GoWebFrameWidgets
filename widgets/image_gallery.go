@@ -6,17 +6,16 @@ import (
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
-	"github.com/monstercameron/GoWebFrameWerks/i18n"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
-	"github.com/monstercameron/GoWebFrameWidgets/internal/feedback"
 	"github.com/monstercameron/GoWebFrameWidgets/kit"
 )
 
 // GalleryImage is a photograph or illustration in an ImageGallery.
 type GalleryImage struct {
-	Src     string   // Source URL of the full image.
+	Src     string   // Source URL of the full image, shown in the viewer.
+	Thumb   string   // Smaller source for the grid; empty uses Src.
 	Alt     kit.Text // Accessible image description; an empty value marks a decorative image.
 	Caption kit.Text // Visible thumbnail caption and lightbox description.
 	Width   int      // Intrinsic width used to reserve image space.
@@ -37,7 +36,8 @@ const (
 	GalleryColumnsRoomy GalleryColumns = "roomy"
 )
 
-// GalleryFit controls how media fills its reserved thumbnail and lightbox area.
+// GalleryFit controls how thumbnails fill their reserved area. The viewer always
+// shows a whole picture.
 type GalleryFit string
 
 const (
@@ -54,7 +54,7 @@ type ImageGalleryOpts struct {
 	Images   []GalleryImage   // Images in display and navigation order.
 	Columns  GalleryColumns   // Minimum thumbnail width preset.
 	Gap      Gap              // Token-backed space between thumbnails.
-	Fit      GalleryFit       // How images fit their reserved area.
+	Fit      GalleryFit       // How thumbnails fit their reserved area.
 	Selected *rx.Signal[int]  // Optional controlled index; user navigation writes to it.
 	Open     *rx.Signal[bool] // Optional controlled lightbox visibility.
 	OnOpen   func(index int)  // Called when a thumbnail opens the lightbox.
@@ -92,16 +92,6 @@ var (
 	imageGalleryPlaceholder = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: grid; place-items: center; min-height: var(--fw-size-slide); padding: var(--fw-space-sm); box-sizing: border-box; color: var(--fw-muted); background: var(--fw-surface-elev); text-align: center; overflow-wrap: anywhere"))
 	}}
-	imageGalleryLightbox = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--fw-space-sm); min-width: 0"))
-	}}
-	imageGalleryFigure = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: grid; gap: var(--fw-space-sm); min-width: 0; max-height: var(--fw-size-dialog-lg); overflow: auto"))
-	}}
-	imageGalleryLargeMedia = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; width: 100%; max-height: var(--fw-size-dialog); aspect-ratio: var(--fw-ratio-well); object-fit: var(--w-gallery-fit); background: var(--fw-surface-elev)"),
-			css.AttrSel(`[data-fit="contain"]`, css.Decls("--w-gallery-fit: contain")), css.AttrSel(`[data-fit="cover"]`, css.Decls("--w-gallery-fit: cover")))
-	}}
 )
 
 // ImageGallery presents responsive thumbnails and opens them in a keyboard
@@ -127,24 +117,16 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 		open = rx.New(false)
 	}
 	count := len(o.Images)
-	thumbRefs := make([]*h.ElRef, count)
-	for i := range thumbRefs {
-		thumbRefs[i] = &h.ElRef{}
+	images := make([]LightboxImage, count)
+	for i, img := range o.Images {
+		images[i] = LightboxImage{Src: img.Src, Thumb: img.Thumb, Alt: img.Alt, Caption: img.Caption, Width: img.Width, Height: img.Height}
 	}
-	openedFrom := -1
-	set := func(index int) {
-		if count == 0 || o.IsDisabled(rx.Untracked()) {
-			return
-		}
-		index = (index%count + count) % count
-		if selected.Peek() != index {
-			selected.Set(index)
-			if o.OnChange != nil {
-				o.OnChange(index)
+	viewer := NewLightbox(ctx, LightboxOpts{Common: kit.Common{Mode: o.Mode, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled}, Images: images,
+		Index: selected, Open: open, Loop: true, OnChange: o.OnChange, OnToggle: func(v bool) {
+			if !v && o.OnClose != nil {
+				o.OnClose()
 			}
-		}
-	}
-	step := func(delta int) { set(selected.Peek() + delta) }
+		}})
 	cols := string(o.Columns)
 	if cols == "" {
 		cols = "default"
@@ -176,7 +158,8 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 		alt := galleryText(ctx, img.Alt)
 		caption := galleryText(ctx, img.Caption)
 		broken := rx.New(false)
-		thumbItems := []h.Item{imageGalleryTile.Sheet(), h.ID(id + "-thumb-" + strconv.Itoa(i)), h.Ref(thumbRefs[i]), h.Type("button"), h.Attr("data-fit", string(fit)), h.Aria("haspopup", "dialog"), h.BindAttr("aria-label", func(t *rx.Track) string {
+		tile := &h.ElRef{}
+		thumbItems := []h.Item{imageGalleryTile.Sheet(), h.ID(id + "-thumb-" + strconv.Itoa(i)), h.Ref(tile), h.Type("button"), h.Attr("data-fit", string(fit)), h.Aria("haspopup", "dialog"), h.BindAttr("aria-label", func(t *rx.Track) string {
 			if caption != "" {
 				return caption
 			}
@@ -185,86 +168,22 @@ func imageGallery(ctx context.Context, o ImageGalleryOpts) h.Node {
 			}
 			return kit.Msg("wg.gallery.open").Resolve(ctx)
 		}), h.DisabledIf(o.Disabled), h.Click(func() {
-			set(i)
-			openedFrom = i
-			open.Set(true)
+			viewer.openFrom(i, tile)
 			if o.OnOpen != nil {
 				o.OnOpen(i)
 			}
 		})}
-		thumbItems = append(thumbItems, galleryImage(ctx, img, broken, false, fit))
+		thumbItems = append(thumbItems, galleryImage(ctx, img, broken, fit))
 		if !img.Caption.Zero() {
 			thumbItems = append(thumbItems, h.Span(imageGalleryCaption.Sheet(), h.T(caption)))
 		}
 		items = append(items, h.Button(thumbItems...))
 	}
-	items = append(items, hint(ctx, o.Common, id))
-
-	keyDown := func(e h.Event) {
-		if o.IsDisabled(rx.Untracked()) || count < 2 {
-			return
-		}
-		switch e.Key() {
-		case "ArrowLeft":
-			step(map[bool]int{true: 1, false: -1}[rtl(ctx)])
-		case "ArrowRight":
-			step(map[bool]int{true: -1, false: 1}[rtl(ctx)])
-		default:
-			return
-		}
-		e.PreventDefault()
+	if count == 0 {
+		items = append(items, h.P(h.T(kit.Msg("wg.gallery.empty").Resolve(ctx))))
 	}
-
-	dialog := Dialog(ctx, DialogOpts{SurfaceOpts: SurfaceOpts{
-		Common: kit.Common{ID: id + "-lightbox", Mode: o.Mode, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled},
-		Open:   open, Title: kit.Msg("wg.gallery.title"), Dismissible: false,
-		OnOpenChange: func(v bool) {
-			open.Set(v)
-			if !v && o.OnClose != nil {
-				o.OnClose()
-			}
-			if !v {
-				i := openedFrom
-				if i < 0 || i >= len(thumbRefs) {
-					i = selected.Peek()
-				}
-				if i >= 0 && i < len(thumbRefs) && thumbRefs[i] != nil && thumbRefs[i].IsConnected() {
-					thumbRefs[i].Focus()
-				}
-				openedFrom = -1
-			}
-		},
-		Body: func(ctx context.Context) h.Node {
-			closeCommon := kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Attrs: []h.Item{h.OnKeyDown(keyDown)}}
-			return h.Div(feedback.Change(o.Common, selected.Get, "fade"), kit.Button(ctx, kit.ButtonOpts{Common: closeCommon, Label: kit.Msg("wg.gallery.close"), Variant: kit.Ghost, OnClick: func() { open.Set(false) }}),
-				h.ForSlice(func(t *rx.Track) []int { return []int{selected.Get(t)} }, func(i int) int { return i }, func(a, b int) bool { return a == b }, func(ctx context.Context, read rx.Read[int], _ rx.Read[int]) h.Node {
-					i := read.Get(rx.Untracked())
-					if i < 0 || i >= count {
-						return h.P(h.T(kit.Msg("wg.gallery.empty").Resolve(ctx)))
-					}
-					img := o.Images[i]
-					caption := galleryText(ctx, img.Caption)
-					alt := galleryText(ctx, img.Alt)
-					broken := rx.New(false)
-					prevIcon, nextIcon := "‹", "›"
-					if rtl(ctx) {
-						prevIcon, nextIcon = nextIcon, prevIcon
-					}
-					captionItems := []h.Item{imageGalleryFigure.Sheet(), galleryImage(ctx, img, broken, true, fit)}
-					if caption != "" {
-						captionItems = append(captionItems, h.Figcaption(h.T(caption)))
-					} else if alt != "" {
-						captionItems = append(captionItems, h.Figcaption(h.T(alt)))
-					}
-					return h.Div(imageGalleryLightbox.Sheet(),
-						kit.Button(ctx, kit.ButtonOpts{Common: galleryNavCommon(o.Common, count, keyDown), Label: kit.Msg("wg.gallery.previous"), Icon: prevIcon, IconOnly: true, Variant: kit.Secondary, OnClick: func() { step(-1) }}),
-						h.Figure(captionItems...),
-						kit.Button(ctx, kit.ButtonOpts{Common: galleryNavCommon(o.Common, count, keyDown), Label: kit.Msg("wg.gallery.next"), Icon: nextIcon, IconOnly: true, Variant: kit.Secondary, OnClick: func() { step(1) }}),
-						h.P(h.Role("status"), h.Aria("live", "polite"), h.T(kit.Msg("wg.gallery.position", i18n.Str("n", strconv.Itoa(i+1)), i18n.Str("total", strconv.Itoa(count))).Resolve(ctx))))
-				}))
-		},
-	}})
-	return o.Themed(h.Div(h.Div(items...), dialog), true)
+	items = append(items, hint(ctx, o.Common, id))
+	return o.Themed(h.Div(h.Div(items...), viewer.Node(ctx)), true)
 }
 
 func galleryText(ctx context.Context, value kit.Text) string {
@@ -279,16 +198,12 @@ func galleryFailure(ctx context.Context, broken rx.Getter[bool]) h.Node {
 	return h.Div(imageGalleryPlaceholder.Sheet(), h.Role("img"), h.Attr("aria-label", message), h.HiddenIf(func(t *rx.Track) bool { return !broken(t) }), h.T(message))
 }
 
-func galleryImage(ctx context.Context, img GalleryImage, broken *rx.Signal[bool], large bool, fit GalleryFit) h.Node {
-	style := imageGalleryMedia.Sheet()
-	if large {
-		style = imageGalleryLargeMedia.Sheet()
+func galleryImage(ctx context.Context, img GalleryImage, broken *rx.Signal[bool], fit GalleryFit) h.Node {
+	src := img.Src
+	if img.Thumb != "" {
+		src = img.Thumb
 	}
-	return h.Div(h.Image(img.Src, galleryText(ctx, img.Alt), h.ImageSize(img.Width, img.Height), h.ImageWidths(img.Widths...), h.ImageSizes(img.Sizes), h.ImageItems(style, h.Attr("data-fit", string(fit)), h.HiddenIf(broken.Get), h.On("error", func(h.Event) { broken.Set(true) }))), galleryFailure(ctx, broken.Get))
-}
-
-func galleryNavCommon(c kit.Common, count int, keyDown func(h.Event)) kit.Common {
-	return kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: func(t *rx.Track) bool { return c.IsDisabled(t) || count < 2 }, Attrs: []h.Item{h.OnKeyDown(keyDown)}}
+	return h.Div(h.Image(src, galleryText(ctx, img.Alt), h.ImageSize(img.Width, img.Height), h.ImageWidths(img.Widths...), h.ImageSizes(img.Sizes), h.ImageItems(imageGalleryMedia.Sheet(), h.Attr("data-fit", string(fit)), h.HiddenIf(broken.Get), h.On("error", func(h.Event) { broken.Set(true) }))), galleryFailure(ctx, broken.Get))
 }
 
 func (o ImageGalleryOpts) problems() []string {

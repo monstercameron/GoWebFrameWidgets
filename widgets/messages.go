@@ -43,6 +43,7 @@ func mergeComponentMessages(out map[string]string, locale string) {
 	maps.Copy(out, ImportWizardCatalog(locale))
 	maps.Copy(out, RepeaterCatalog(locale))
 	maps.Copy(out, ImageGalleryCatalog(locale))
+	maps.Copy(out, LightboxCatalog(locale))
 	maps.Copy(out, FilterBarCatalog(locale))
 	maps.Copy(out, RecordRowCatalog(locale))
 	maps.Copy(out, RuleBuilderCatalog(locale))

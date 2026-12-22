@@ -7,13 +7,13 @@
 | Basics | [Catalogue](#catalogue) · [API rules](#api-rules) · [Themes and languages](#themes-and-languages) · [Motion](#motion) |
 | Input | [Typed forms](#typed-forms) · [Control options](#more-control-options) · [Files](#file-selection) · [Upload queues](#upload-queues) |
 | Data | [Large lists](#large-lists-and-controlled-fields) · [Totals](#table-totals) · [Record comparison](#comparing-records) · [Imports](#reviewing-an-import) · [Charts](#charts) · [Code blocks](#code-blocks) |
-| Composition | [Building a page](#building-a-page) · [Boards and editors](#boards-and-editors) |
+| Composition | [Building a page](#building-a-page) · [Pictures in an article](#pictures-in-an-article) · [Boards and editors](#boards-and-editors) |
 
 ## Catalogue
 
 | Kind | Widgets |
 | --- | --- |
-| Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette` |
+| Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
 | Navigation | `NavBar`, `NavRail`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
@@ -378,6 +378,51 @@ Keep those IDs unique. Use `ContextMenuOpts.TriggerID` for a context target
 and `BarMenu.TriggerID` for each menubar command. The widget owns the
 trigger ID, `aria-controls`, `aria-expanded` and panel `aria-labelledby`
 relationship. Leave those attributes out of `Common.Attrs`.
+
+## Pictures in an article
+
+`widgets.NewLightbox` is a full-screen viewer that any number of elements on the
+page can open. Build it once, render `Node` once in the page body, and give each
+picture a `Trigger`. A trigger is a link to the full-size file, so the picture
+still opens before the client has loaded. A ctrl, cmd, shift or middle click
+opens it in a new tab as the browser does.
+
+```go
+viewer := widgets.NewLightbox(ctx, widgets.LightboxOpts{
+	Images: []widgets.LightboxImage{
+		{Src: "/photos/ridge.jpg", Thumb: "/photos/ridge-640.jpg", Alt: kit.Lit("Ridge line at dawn"), Caption: kit.Lit("The ridge from the north trail"), Width: 2400, Height: 1600},
+		{Src: "/photos/tower.jpg", Thumb: "/photos/tower-640.jpg", Alt: kit.Lit("Lookout tower"), Width: 1200, Height: 2000},
+		{Src: "/photos/valley.jpg", Alt: kit.Lit("Valley in fog"), Caption: kit.Lit("Valley in fog, late October"), Width: 3000, Height: 1800},
+	},
+	Loop: true,
+})
+
+// In the page body, once:
+viewer.Node(ctx)
+
+// The banner photo opens picture 0:
+viewer.Trigger(0, h.Image("/photos/ridge-640.jpg", "Ridge line at dawn", h.ImageSize(640, 427)))
+
+// A sentence in the text can open picture 2:
+h.P(h.T("The valley was still full of fog. "), viewer.Trigger(2, h.T("See the valley")))
+
+// A gallery at the end opens pictures 1 and 2 in the same viewer:
+h.Div(viewer.Trigger(1, h.T("Lookout tower")), viewer.Trigger(2, h.T("Valley")))
+```
+
+Each picture needs an `Alt`. The viewer shows `Thumb` while the full size
+loads, fetches the full size only when it opens, and then loads the
+neighbouring pictures. A picture fits the window whole at its own shape and
+is never drawn larger than its natural `Width` and `Height`. A swipe, the arrow keys,
+or the Previous and Next buttons move between pictures. Home and End jump to
+the ends, Escape closes the viewer, and focus returns to the element that
+opened it. A single picture has no Previous, Next or counter.
+
+Set `Index` and `Open` to hold the state in your own signals, or call
+`viewer.Open(i)` and `viewer.Close()` from code. `NoSwipe` turns the swipe off,
+`Preload` changes how many neighbours load, and `OnChange` and `OnToggle`
+report the picture and the open state. `widgets.ImageGallery` uses the same
+viewer for its grid, with `GalleryImage.Thumb` as the grid's own source.
 
 ## Boards and editors
 

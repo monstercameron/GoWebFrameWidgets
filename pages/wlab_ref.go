@@ -44,6 +44,7 @@ var widgetRef = map[string][]refRow{
 	"filterbar":        FilterBarReference(),
 	"icon":             iconRef(),
 	"imagegallery":     ImageGalleryRef(),
+	"lightbox":         LightboxRef(),
 	"matrixtable":      MatrixTableRef(),
 	"datagrid":         DataGridRef(),
 	"nodeeditor":       nodeEditorRef,
