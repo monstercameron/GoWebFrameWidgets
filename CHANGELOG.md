@@ -32,6 +32,8 @@ See the [migration guide](docs/migrations/v0.20.0.md). No exported name was remo
 ### Fixed
 
 - The bars of `Combo` are drawn. They were groups without a shape, so only the lines showed. ([#251](https://github.com/monstercameron/GoWebFrameWidgets/issues/251))
+- Charts no longer fade in under reduced motion. The rule that should have stopped the entrance lost to the one that starts it. ([#251](https://github.com/monstercameron/GoWebFrameWidgets/issues/251))
+- The end labels, annotation labels and tooltips of `Line`, `Area` and `Scatter` allow for fonts wider than the stock one, such as DejaVu Sans, and for East Asian text, so labels do not cover each other or leave the chart. A tooltip with several marks is cut after the value. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
 - An `Annotation` outside a fixed `YDomain` or the x range is no longer drawn over the axis or outside the plot, and the label of one at the top or the end edge stays inside the chart. ([#252](https://github.com/monstercameron/GoWebFrameWidgets/issues/252))
 - `BottomBar`: a link to a section and one to a page below it, or two links to one path with different queries, were both `aria-current="page"`. A link to `/` with a query or fragment was current on every page. ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
 - `BottomBar`: what hangs under the line of a label is no longer cut off, such as the hamza in "إضافة". ([#254](https://github.com/monstercameron/GoWebFrameWidgets/issues/254))
