@@ -505,7 +505,9 @@ func baseRules() []css.GlobalRule {
 		css.Global(css.LayerBaseState, `svg[data-glyph] [data-accent-part]`, css.Decls("stroke: var(--glyph-accent, currentColor)")),
 		css.Global(css.LayerBaseState, `svg[data-glyph] [data-accent-part][data-fill]`, css.Decls("fill: var(--glyph-accent, currentColor); stroke: none")),
 		css.Global(css.LayerBaseState, `svg[data-glyph] [data-p]`, css.Decls("transform-box: view-box; transform-origin: 50% 50%")),
-		css.Global(css.LayerBaseState, `svg[data-glyph][data-mirror="true"]`, css.Decls("transform: scaleX(-1)")),
+		// scale and not transform, which the generic animations set: a mirrored
+		// glyph stays mirrored while it plays.
+		css.Global(css.LayerBaseState, `svg[data-glyph][data-mirror="true"]`, css.Decls("scale: -1 1")),
 		// Keyframes that several glyphs share are always present, so Globals of
 		// any set of symbols defines each name once.
 		kf("glyph-draw-part", "from", "stroke-dashoffset: 1"),
