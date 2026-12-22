@@ -303,7 +303,7 @@ async function filterRemoval(page) {
   await search.press("Escape")
   const log=page.locator("#clear-filterbar").locator("xpath=../..").locator("pre")
   assert.equal(((await log.innerText()).match(/OnChange\(/g)||[]).length,1)
-  await filter.getByRole("button",{name:"Needs review"}).press("Enter")
+  await filter.getByRole("button",{name:"Needs review",exact:true}).press("Enter")
   await filter.getByRole("button",{name:"Clear filters"}).press("Enter")
   assert.ok(await search.evaluate(el=>el===document.activeElement))
   assert.equal(await search.inputValue(),"")
