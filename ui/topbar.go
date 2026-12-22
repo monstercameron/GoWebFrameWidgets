@@ -57,7 +57,7 @@ var (
 	}}
 	needle    = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("stroke: var(--fw-bar-accent)")) }}
 	newsBadge = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("min-width: var(--fw-space-md); padding: 0 var(--fw-space-xs); text-align: center; font-family: var(--fw-font-body); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); background: var(--fw-red); color: var(--fw-red-ink); border-radius: var(--fw-radius-full)"))
+		return css.Style(css.Decls("min-width: var(--fw-space-md); padding: 0 var(--fw-space-xs); text-align: center; font-family: var(--fw-font-body); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-bold); background: var(--fw-signal); color: var(--fw-red-ink); border-radius: var(--fw-radius-full)"))
 	}}
 )
 

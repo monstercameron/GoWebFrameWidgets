@@ -580,7 +580,7 @@ var (
 		return css.Style(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs); font-family: var(--fw-font-code); font-size: var(--fw-text-xs); color: var(--fw-muted)"))
 	}}
 	statsLamp = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: inline-block; flex: none; width: var(--fw-size-lamp); height: var(--fw-size-lamp); border-radius: 50%; background: var(--fw-red); opacity: var(--fw-opacity-lamp); animation: var(--w-flash, none) var(--fw-duration-lamp) var(--fw-ease-out)"),
+		return css.Style(css.Decls("display: inline-block; flex: none; width: var(--fw-size-lamp); height: var(--fw-size-lamp); border-radius: 50%; background: var(--fw-signal); opacity: var(--fw-opacity-lamp); animation: var(--w-flash, none) var(--fw-duration-lamp) var(--fw-ease-out)"),
 			css.AttrSel(`[data-flash="a"]`, css.Decls("--w-flash: fw-lamp-a")),
 			css.AttrSel(`[data-flash="b"]`, css.Decls("--w-flash: fw-lamp-b")),
 			css.AttrSel(`[data-lit="true"]`, css.Decls("opacity: 1")),

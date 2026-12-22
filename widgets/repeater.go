@@ -64,7 +64,7 @@ var (
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-xs)"))
 	}}
 	repeaterError = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("margin: 0; color: var(--fw-fg); border-inline-start: var(--fw-border-width-strong) solid var(--fw-red); padding-inline-start: var(--fw-space-xs); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold)"))
+		return css.Style(css.Decls("margin: 0; color: var(--fw-fg); border-inline-start: var(--fw-border-width-strong) solid var(--fw-signal); padding-inline-start: var(--fw-space-xs); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold)"))
 	}}
 	repeaterSummary = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("margin: 0; color: var(--fw-muted)")) }}
 )

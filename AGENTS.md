@@ -115,9 +115,10 @@ rules, Barlow type, ruled sections and square shoulders.
 - **One accent.** Cobalt (`--fw-blue`, `--fw-cyan-hi`, `--fw-focus`) marks what
   is interactive, selected or focused. Do not introduce a second accent. An
   application may swap it for another through `ds.Config` (section 5).
-- **Signal red is rare.** `--fw-red` is for destructive actions, errors, the
-  slider and the current-page mark in the top bar. Never use it for decoration
-  or emphasis.
+- **Signal red is rare.** `--fw-signal` is for destructive actions, errors, the
+  slider and the current-page mark in the top bar. It is red by default, and
+  `--fw-red` is the palette colour behind it. Never use it for decoration or
+  emphasis. Chart series take the palette (`--fw-red`), not the role.
 - **Status colours mean status.** Emerald (success), amber (warning) and rose
   (error) appear only on status, always with a word or an icon too: colour is
   never the only signal. Use the `*-tint` tokens for status backgrounds.
@@ -255,6 +256,13 @@ icon-only button takes its label as its accessible name.
   `ds/tables.go` (`cornerTable`, `densityTable`, `accentTable`, `signalTable`),
   so a preset is a table row, never a literal elsewhere. A new preset must pass
   WCAG AA in light and dark ([section 9](#9-accessibility)).
+- **Roles, not palette.** Components use role tokens: `--fw-signal` for danger,
+  brand and the current mark, `--fw-blue` and `--fw-focus` for interaction. The
+  palette tokens (`--fw-cobalt`, `--fw-red`, ...) name the colours and hold them.
+  `Accent` sets only the role tokens (`--fw-blue`, `--fw-cyan-hi`, `--fw-focus`,
+  `--fw-accent-tint`) and `Signal` sets `--fw-signal`, so a chart that uses the
+  palette keeps its colours. Overriding `--fw-red` through `Tokens` changes the
+  palette, not the danger colour; override `--fw-signal` for that.
 - Renaming or removing a token is a breaking change for anyone who copied the
   kit: note it in the changelog ([section 16](#16-versioning-commits-and-releases)).
 

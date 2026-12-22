@@ -13,7 +13,7 @@ var tokensEN = map[string]string{
 
 	"tok.surfaces": "Surfaces", "tok.surfaces.note": "Backgrounds, panels and rules.",
 	"tok.ink": "Ink", "tok.ink.note": "Text colours, strongest to quietest.",
-	"tok.accents": "Accents", "tok.accents.note": "Signal red, blued steel and status hues.",
+	"tok.accents": "Accents", "tok.accents.note": "Signal and accent roles, blued steel and status hues.",
 	"tok.tints": "Tints", "tok.tints.note": "Translucent fills for badges and hover states.",
 	"tok.topbar": "Top bar", "tok.topbar.note": "The fixed instrument strip across the top; it keeps its own ink in every mode.",
 
@@ -51,7 +51,7 @@ var tokensES = map[string]string{
 
 	"tok.surfaces": "Superficies", "tok.surfaces.note": "Fondos, paneles y filetes.",
 	"tok.ink": "Tinta", "tok.ink.note": "Colores de texto, del más intenso al más tenue.",
-	"tok.accents": "Acentos", "tok.accents.note": "Rojo de señal, acero pavonado y colores de estado.",
+	"tok.accents": "Acentos", "tok.accents.note": "Roles de señal y de acento, acero pavonado y colores de estado.",
 	"tok.tints": "Veladuras", "tok.tints.note": "Rellenos translúcidos para insignias y estados al pasar el puntero.",
 	"tok.topbar": "Barra superior", "tok.topbar.note": "La franja fija de la parte superior; conserva su propia tinta en todos los modos.",
 
@@ -89,7 +89,7 @@ var tokensAR = map[string]string{
 
 	"tok.surfaces": "الأسطح", "tok.surfaces.note": "الخلفيات واللوحات والخطوط الفاصلة.",
 	"tok.ink": "الحبر", "tok.ink.note": "ألوان النص، من الأقوى إلى الأخفت.",
-	"tok.accents": "ألوان التمييز", "tok.accents.note": "أحمر الإشارة والفولاذ المزرق وألوان الحالة.",
+	"tok.accents": "ألوان التمييز", "tok.accents.note": "أدوار الإشارة والتمييز، والفولاذ المزرق وألوان الحالة.",
 	"tok.tints": "الأصباغ الشفافة", "tok.tints.note": "تعبئة شبه شفافة للشارات وحالات مرور المؤشر.",
 	"tok.topbar": "الشريط العلوي", "tok.topbar.note": "الشريط الثابت في أعلى الصفحة؛ يحتفظ بحبره الخاص في كل الأنماط.",
 

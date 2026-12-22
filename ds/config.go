@@ -15,11 +15,14 @@ import (
 // through Tokens only when nothing reads it from Go.
 type Config struct {
 	// Accent is the one interactive colour: focus rings, selection, links and
-	// live values. The zero Pair keeps cobalt. The contrast mode keeps its own
-	// accent, so it stays legible whatever is chosen here.
+	// live values. The zero Pair keeps cobalt. It sets the role tokens, not
+	// the palette colour --fw-cobalt. The contrast mode keeps its own accent,
+	// so it stays legible whatever is chosen here.
 	Accent Pair
 	// Signal is the brand and danger colour: destructive actions, errors and
-	// the current-page mark. The zero Pair keeps signal red.
+	// the current-page mark. The zero Pair keeps signal red. It sets the role
+	// token --fw-signal, not the palette colour --fw-red, so data colours that
+	// use the palette keep theirs.
 	Signal Pair
 	// Corners chooses the radius scale.
 	Corners Corners
@@ -107,8 +110,8 @@ func parseFonts(row string) Fonts {
 
 // Names of the tokens each part of a Config sets.
 var (
-	accentNames = []string{"--fw-blue", "--fw-cobalt", "--fw-cyan-hi", "--fw-focus"}
-	signalNames = []string{"--fw-red"}
+	accentNames = []string{"--fw-blue", "--fw-cyan-hi", "--fw-focus"}
+	signalNames = []string{"--fw-signal"}
 	fontNames   = [3]string{"--fw-font-display", "--fw-font-body", "--fw-font-code"}
 )
 

@@ -25,6 +25,7 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-blue|#2148A0|#8FA9F0
 --fw-cobalt|#2148A0|#8FA9F0
 --fw-red|#D2291C|#FF5B45
+--fw-signal|var(--fw-red)|var(--fw-red)
 --fw-emerald|#2D7A4C|#6FBF8A
 --fw-emerald-hi|#226239|#93D7AA
 --fw-amber|#A86A12|#E0A84A
@@ -42,7 +43,7 @@ const themedTable = `--fw-bg|#E8ECEA|#1F2427
 --fw-red-ink|#F2F4F3|#1F2427
 --fw-scrim|rgba(20, 26, 30, 0.42)|rgba(0, 0, 0, 0.6)
 --fw-bar-bg|var(--fw-bg)|var(--fw-bg)
---fw-bar-accent|var(--fw-red)|var(--fw-red)
+--fw-bar-accent|var(--fw-signal)|var(--fw-signal)
 --fw-bar-fg|var(--fw-fg)|var(--fw-fg)
 --fw-bar-dim|var(--fw-fg-soft)|var(--fw-fg-soft)
 --fw-bar-line|var(--fw-border)|var(--fw-border)

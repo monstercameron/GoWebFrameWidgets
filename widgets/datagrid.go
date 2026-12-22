@@ -42,7 +42,7 @@ var dataGridCell = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("min-width: 0; padding: var(--fw-space-2xs); border-bottom: var(--fw-line-subtle); background: var(--fw-surface)"))
 }}
 var dataGridInput = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("width: 100%; min-width: var(--fw-size-col-cell); padding: var(--fw-space-xs); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); color: var(--fw-fg); background: var(--fw-bg)"), ds.FocusRing, css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red); background: var(--fw-surface-alt)")))
+	return css.Style(css.Decls("width: 100%; min-width: var(--fw-size-col-cell); padding: var(--fw-space-xs); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); color: var(--fw-fg); background: var(--fw-bg)"), ds.FocusRing, css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-signal); background: var(--fw-surface-alt)")))
 }}
 var dataGridSort = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: inline-block; padding-inline-start: var(--fw-space-2xs); color: var(--fw-muted); transform: rotate(var(--w-sort-turn, 0deg))"),

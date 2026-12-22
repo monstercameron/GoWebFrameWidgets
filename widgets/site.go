@@ -128,7 +128,7 @@ func dial() h.Node {
 	el := func(tag, a string) h.Node { return h.Elem(tag, attr(a)...) }
 	return h.Elem("svg", append(attr("viewBox=0 0 32 32"), h.Attr("viewBox", "0 0 32 32"), navBarMark.Sheet(), h.Aria("hidden", "true"),
 		el("circle", "cx=16 cy=16 r=14 fill=none stroke=currentColor stroke-width=2"),
-		el("line", "x1=16 y1=16 x2=23 y2=7 stroke=var(--fw-red) stroke-width=2.5 stroke-linecap=round"),
+		el("line", "x1=16 y1=16 x2=23 y2=7 stroke=var(--fw-signal) stroke-width=2.5 stroke-linecap=round"),
 		el("circle", "cx=16 cy=16 r=2.5 fill=currentColor"))...)
 }
 

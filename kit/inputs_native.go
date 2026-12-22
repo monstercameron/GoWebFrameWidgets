@@ -456,6 +456,6 @@ var (
 			css.FocusWithin(css.Decls("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")), css.AttrSel(`[data-disabled="true"]`, css.Decls(ctlDisabled)))
 	}}
 	progressBar = ds.Lazy{Build: func() css.Sheet {
-		return SizedSheet(css.Decls("grid-area: 1 / 1; width: 100%; height: var(--fw-space-md); accent-color: var(--fw-red)"))
+		return SizedSheet(css.Decls("grid-area: 1 / 1; width: 100%; height: var(--fw-space-md); accent-color: var(--fw-signal)"))
 	}}
 )

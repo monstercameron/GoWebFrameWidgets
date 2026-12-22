@@ -38,9 +38,13 @@ func TestConfigValues(t *testing.T) {
 	tests := []struct {
 		name, mode, want string
 	}{
-		{"--fw-cobalt", "light", teal.Light},
-		{"--fw-cobalt", "dark", teal.Dark},
-		{"--fw-red", "dark", "#B00020"}, // an empty Dark takes Light
+		// Accent and Signal set the role tokens; the palette colours keep their values.
+		{"--fw-blue", "light", teal.Light},
+		{"--fw-blue", "dark", teal.Dark},
+		{"--fw-cobalt", "light", stock("--fw-cobalt").Light},
+		{"--fw-cobalt", "dark", stock("--fw-cobalt").Dark},
+		{"--fw-signal", "dark", "#B00020"}, // an empty Dark takes Light
+		{"--fw-red", "dark", stock("--fw-red").Dark},
 		{"--fw-radius-md", "light", "14px"},
 		{"--fw-radius-md", "contrast", "14px"},
 		{"--fw-control-px-md", "dark", "0.7rem"},
@@ -122,5 +126,24 @@ func TestGlobalsResetTheDocument(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("Globals() lacks %s", want)
 		}
+	}
+}
+
+// Signal re-colours the danger and current-mark role without touching the
+// palette red that charts use.
+func TestSignalLeavesThePaletteRed(t *testing.T) {
+	c := Config{Signal: Pair{Light: "#B00020"}}
+	if got := c.ValueIn("--fw-signal", "light"); got != "#B00020" {
+		t.Errorf("--fw-signal = %q, want the configured signal", got)
+	}
+	if got := stock("--fw-bar-accent").Light; got != "var(--fw-signal)" {
+		t.Errorf("--fw-bar-accent = %q, want it to read --fw-signal", got)
+	}
+	if got, want := c.ValueIn("--fw-red", "light"), stock("--fw-red").Light; got != want {
+		t.Errorf("--fw-red = %q, want the palette %q", got, want)
+	}
+	out := css.RenderGlobalCSS(c.Globals())
+	if !strings.Contains(out, "--fw-signal:#B00020") || !strings.Contains(out, "--fw-red:"+stock("--fw-red").Light) {
+		t.Errorf("Config{Signal}.Globals() does not set --fw-signal alone")
 	}
 }

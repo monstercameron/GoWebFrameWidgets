@@ -299,7 +299,7 @@ var (
 		return css.Style(css.Decls("font-family: var(--fw-font-code); font-size: var(--fw-text-xs); overflow-wrap: break-word"))
 	}}
 	apiLive = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("color: var(--fw-red); text-align: center"), css.Media(ds.BelowMD, css.Decls("text-align: start")))
+		return css.Style(css.Decls("color: var(--fw-signal); text-align: center"), css.Media(ds.BelowMD, css.Decls("text-align: start")))
 	}}
 	apiLabel = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none"), css.Media(ds.BelowMD, css.Decls("display: inline; margin-inline-end: var(--fw-space-xs); font-family: var(--fw-font-body); color: var(--fw-muted)")))

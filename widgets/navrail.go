@@ -105,7 +105,7 @@ var (
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word"),
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover(css.Decls("background: var(--fw-subtle-hover); color: var(--fw-fg)")),
-			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-red); background: var(--fw-surface)")),
+			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-signal); background: var(--fw-surface)")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.FocusRing, ds.Touch())
 	}}
 	railLabel = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: 1; min-width: 0")) }}

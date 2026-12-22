@@ -296,9 +296,9 @@ var (
 		return css.Style(css.Decls("position: relative; width: var(--fw-size-track); height: var(--fw-space-md); border-bottom: var(--fw-line-subtle)"))
 	}}
 	dotStyle = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; top: 0; inset-inline-start: 0; width: var(--fw-space-md); height: var(--fw-space-md); border-radius: var(--fw-radius-full); background: var(--fw-red)"), css.AttrSel(`[data-on="true"]`, css.Decls("inset-inline-start: calc(100% - var(--fw-space-md))")))
+		return css.Style(css.Decls("position: absolute; top: 0; inset-inline-start: 0; width: var(--fw-space-md); height: var(--fw-space-md); border-radius: var(--fw-radius-full); background: var(--fw-signal)"), css.AttrSel(`[data-on="true"]`, css.Decls("inset-inline-start: calc(100% - var(--fw-space-md))")))
 	}}
 	animBox = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("width: var(--fw-space-lg); height: var(--fw-space-lg); background: var(--fw-fg); border-top: var(--fw-line-heavy); border-top-color: var(--fw-red); border-radius: var(--fw-radius-sm)"))
+		return css.Style(css.Decls("width: var(--fw-space-lg); height: var(--fw-space-lg); background: var(--fw-fg); border-top: var(--fw-line-heavy); border-top-color: var(--fw-signal); border-radius: var(--fw-radius-sm)"))
 	}}
 )

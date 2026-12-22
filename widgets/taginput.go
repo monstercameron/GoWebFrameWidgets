@@ -58,7 +58,7 @@ var (
 		return kit.SizedSheet(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); min-width: 0; min-height: var(--c-icon); padding: var(--fw-space-2xs); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"),
 			css.AttrSel(`[data-gap="1"]`, css.Decls("gap: var(--fw-space-sm)")), css.AttrSel(`[data-gap="2"]`, css.Decls("gap: var(--fw-space-md)")), css.AttrSel(`[data-gap="3"]`, css.Decls("gap: var(--fw-space-lg)")),
 			motion(css.Transition("var(--fw-transition-focus)")),
-			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red)")))
+			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-signal)")))
 	}}
 	tagChips = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("display: contents")) }}
 	tagChip  = ds.Lazy{Build: func() css.Sheet {
@@ -68,7 +68,7 @@ var (
 		return css.Style(css.Decls("flex: 1; min-width: var(--fw-size-chip-input); padding: 0 var(--fw-space-2xs); font: inherit; font-size: var(--c-text); color: var(--fw-fg); background: transparent; border: none"), ds.FocusRing, ds.Touch())
 	}}
 	tagError = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-red)"))
+		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); color: var(--fw-signal)"))
 	}}
 	tagLabel = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("font-size: var(--fw-text-md); font-weight: var(--fw-weight-semibold); color: var(--fw-fg-soft)"))

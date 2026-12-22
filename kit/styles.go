@@ -92,7 +92,7 @@ var (
 			css.AttrSel(`[data-icon="true"]`, css.Decls(iconBtn)), css.AttrSel(`[data-block="true"]`, css.Decls("display: flex; width: 100%")))
 	}}
 	cBtnDanger = ds.Lazy{Build: func() css.Sheet {
-		return buttonSheet(css.Decls(ctlBase+"background: var(--fw-red); color: var(--fw-red-ink); border-color: var(--fw-red); box-shadow: var(--fw-shadow-sm)"),
+		return buttonSheet(css.Decls(ctlBase+"background: var(--fw-signal); color: var(--fw-red-ink); border-color: var(--fw-signal); box-shadow: var(--fw-shadow-sm)"),
 			pointerHover(css.Decls("filter: var(--fw-filter-hover)")), css.Active(css.Decls("filter: var(--fw-filter-press); box-shadow: var(--fw-shadow-inset)")), ds.FocusRing, css.Disabled(css.Decls(ctlDisabled)),
 			css.AttrSel(`[data-icon="true"]`, css.Decls(iconBtn)), css.AttrSel(`[data-block="true"]`, css.Decls("display: flex; width: 100%")))
 	}}
@@ -131,7 +131,7 @@ var (
 			css.AttrSel(`[data-state="false"]`, css.Decls("--c-mark-scale: var(--fw-scale-dot)")),
 			css.AttrSel(`[data-state="true"]`, css.Decls("background: var(--fw-fg); border-color: var(--fw-fg)")),
 			css.AttrSel(`[data-state="mixed"]`, css.Decls("background: var(--fw-fg); border-color: var(--fw-fg)")),
-			css.AttrSel(`[data-invalid="true"]`, css.Decls("border-color: var(--fw-red)")))
+			css.AttrSel(`[data-invalid="true"]`, css.Decls("border-color: var(--fw-signal)")))
 	}}
 	// A stable glyph slot lets a newly selected mark grow without playing
 	// an entrance animation on a value already selected at first paint.
@@ -139,7 +139,7 @@ var (
 		return css.Style(motion(css.Transition("var(--fw-transition-spring)"), css.Transform("scale(var(--c-mark-scale, 1))")))
 	}}
 	cReq = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("color: var(--fw-red); font-weight: var(--fw-weight-bold)"))
+		return css.Style(css.Decls("color: var(--fw-signal); font-weight: var(--fw-weight-bold)"))
 	}}
 
 	cRadioRow = ds.Lazy{Build: func() css.Sheet {
@@ -208,7 +208,7 @@ var (
 			motion(css.Transition("var(--fw-transition-focus)")),
 			pointerHover(css.Decls("border-color: var(--fw-fg)")),
 			css.Focus(css.Decls("border-color: var(--fw-focus); box-shadow: var(--fw-focus-halo)")),
-			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-red)")),
+			css.AttrSel(`[aria-invalid="true"]`, css.Decls("border-color: var(--fw-signal)")),
 			css.Disabled(css.Decls(ctlDisabled+"; border-color: var(--fw-border-strong)")),
 			// Room for the button that sits over the end of the field.
 			css.AttrSel(`[data-trail="clear"]`, css.Decls("padding-inline-end: calc(var(--fw-control-icon-sm) + var(--fw-space-md))")),
@@ -221,7 +221,7 @@ var (
 	}}
 	cSelect = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("appearance: auto; cursor: pointer")) }}
 	cRange  = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("width: 100%; margin: 0; accent-color: var(--fw-red); cursor: pointer"), ds.FocusRing,
+		return css.Style(css.Decls("width: 100%; margin: 0; accent-color: var(--fw-signal); cursor: pointer"), ds.FocusRing,
 			motion(css.Transition("var(--fw-transition-shadow)")),
 			css.Active(css.Decls("box-shadow: var(--fw-focus-halo)")),
 			css.FocusVisible(css.Decls("box-shadow: var(--fw-focus-halo)")),
