@@ -331,3 +331,26 @@ func TestNavBarLinksWrapRatherThanOverlapTheBrand(t *testing.T) {
 		t.Errorf("narrow links rule %q, want the scrolling row to stay nowrap", narrow)
 	}
 }
+
+// A drawn icon takes the place of the glyph and of the iconless fallback, and
+// stays out of the item's name.
+func TestNavRailItemDrawsItsOwnIcon(t *testing.T) {
+	collapsed := rx.New(true)
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavRail(ctx, NavRailOpts{Collapsible: true, Collapsed: collapsed, Groups: []NavGroup{{Items: []NavItem{
+			{ID: "bills", Label: kit.Lit("Bills"), Icon: "B", Href: "/bills",
+				Leading: func(context.Context) h.Node { return h.Span(h.ID("drawn"), h.T("svg")) }},
+			{ID: "budgets", Label: kit.Lit("Budgets"), Icon: "G"},
+		}}}})
+	})
+	if got := dom.QueryAll(`li [aria-hidden="true"] #drawn`); len(got) != 1 {
+		t.Fatalf("got %d drawn icons hidden from assistive tech, want 1", len(got))
+	}
+	rows := dom.QueryAll("li")
+	if got := rows[0].Text(); got != "svgBills" {
+		t.Errorf("first item reads %q, want the drawn icon and the label with no glyph or fallback", got)
+	}
+	if got := rows[1].Text(); got != "GBudgets" {
+		t.Errorf("second item reads %q, want its glyph and label", got)
+	}
+}

@@ -297,7 +297,7 @@ var siteRef = map[string][]refRow{
 	},
 	"navrail": {
 		{"Label", "kit.Text", `"Side navigation"`, "Names the landmark.", ""},
-		{"Groups", "[]widgets.NavGroup", "none", "Label and Items; an item has ID, Label, Icon, Href (a path in this app or a full URL), Badge, Disabled, OnClick.", ""},
+		{"Groups", "[]widgets.NavGroup", "none", "Label and Items; an item has ID, Label, Icon, Leading (a drawn icon in place of Icon), Href (a path in this app or a full URL), Badge, Disabled, OnClick.", ""},
 		{"Value", "*rx.Signal[string]", "nil (kept inside)", "The current item's ID.", ""},
 		{"Collapsible", "bool", "false", "Adds a button that narrows the rail to its icons.", ""},
 		{"Collapsed", "*rx.Signal[bool]", "nil (kept inside)", "Narrow while true.", ""},

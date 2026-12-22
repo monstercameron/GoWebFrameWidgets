@@ -86,6 +86,7 @@ See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.
 - Calendar takes WeekContent, a summary for each week in an eighth column (headed by WeekLabel), which moves under its week as a full-width line on phones. ([#189](https://github.com/monstercameron/GoWebFrameWidgets/issues/189))
 - ds.Bind applies a Config to an element and follows it as it changes, so an app can let people pick the accent, corners, density and fonts while it runs. A configuration that is not valid is not applied. ([#190](https://github.com/monstercameron/GoWebFrameWidgets/issues/190))
 - ds.Config.Validate returns an error for bad colours, names and values instead of panicking, and ds.Config.Equal lets a signal hold a Config. ([#190](https://github.com/monstercameron/GoWebFrameWidgets/issues/190))
+- `NavItem.Leading` draws an icon of your own, such as an SVG, for a `NavRail` destination, and a collapsed rail narrows to it. ([#191](https://github.com/monstercameron/GoWebFrameWidgets/issues/191))
 
 ### Changed
 

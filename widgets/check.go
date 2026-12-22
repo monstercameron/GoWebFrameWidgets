@@ -468,7 +468,7 @@ func (o NavRailOpts) problems() []string {
 			if it.Label.Zero() {
 				p = append(p, at+" has no Label")
 			}
-			if o.Collapsible && it.Icon == "" && o.CollapsedLabelMode != CollapsedLabelFallback && o.CollapsedLabelMode != CollapsedLabelCompact {
+			if o.Collapsible && it.Icon == "" && it.Leading == nil && o.CollapsedLabelMode != CollapsedLabelFallback && o.CollapsedLabelMode != CollapsedLabelCompact {
 				p = append(p, at+" needs a supported CollapsedLabelMode for its iconless fallback")
 			}
 		}

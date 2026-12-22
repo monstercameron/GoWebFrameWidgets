@@ -323,6 +323,7 @@ func navRailLab() *lab {
 		toggle("header", "Header", true),
 		toggle("footer", "Footer", false),
 		toggle("badge", "Badge", true),
+		toggle("leading", "Items.Leading", false),
 		toggle("itemDisabled", "Items.Disabled", false),
 		choose("position", "Position", "sticky", "sticky", "static"),
 		choose("stickyOffset", "StickyOffset", "bar", "bar", "zero", "wrapped"),
@@ -356,6 +357,12 @@ func navRailLab() *lab {
 						if l.b("badge") && gi == 0 && i == 1 {
 							items[i].Badge = kit.Lit("3")
 						}
+						if l.b("leading") {
+							name := []widgets.IconName{widgets.IconInfo, widgets.IconCheck, widgets.IconClock, widgets.IconArrowRight}[i%4]
+							items[i].Leading = func(ctx context.Context) h.Node {
+								return widgets.Icon(ctx, widgets.IconOpts{Common: kit.Common{Size: kit.SizeSm}, Name: name, Decorative: true})
+							}
+						}
 						if l.b("itemDisabled") && gi == 0 && i == 3 {
 							items[i].Disabled = true
 						}
@@ -378,7 +385,11 @@ func navRailLab() *lab {
 		func(t *rx.Track, l *lab) string {
 			g := sourceFor(t, l)
 			g.str("label", "Label")
-			g.add("Groups", "[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}, {ID: \"docs\", Label: kit.Lit(\"Documentation\"), Badge: kit.Lit(\"12 pending\"), Href: \"/docs\"}, {ID: \"settings\", Label: kit.Lit(\"Settings\"), Disabled: true}},\n\t}}")
+			icon := `Icon: "▣"`
+			if g.has("leading") {
+				icon = "Leading: func(ctx context.Context) h.Node { return widgets.Icon(ctx, widgets.IconOpts{Common: kit.Common{Size: kit.SizeSm}, Name: widgets.IconCheck, Decorative: true}) }"
+			}
+			g.add("Groups", strings.Replace("[]widgets.NavGroup{{\n\t\tLabel: kit.Lit(\"Library\"),\n\t\tItems: []widgets.NavItem{{ID: \"controls\", Label: kit.Lit(\"Controls\"), Icon: \"\u25a3\", Href: \"/controls\"}, {ID: \"docs\", Label: kit.Lit(\"Documentation\"), Badge: kit.Lit(\"12 pending\"), Href: \"/docs\"}, {ID: \"settings\", Label: kit.Lit(\"Settings\"), Disabled: true}},\n\t}}", `Icon: "▣"`, icon, 1))
 			g.add("Value", "current // *rx.Signal[string], the item's ID")
 			g.yes("collapsible", "Collapsible")
 			if g.has("collapsible") {
