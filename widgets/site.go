@@ -61,6 +61,21 @@ const (
 	NarrowDisclosure NarrowMode = "disclosure"
 )
 
+// NavMark is how a NavBar marks its current link.
+type NavMark string
+
+// The NavBar current-link marks.
+const (
+	// NavMarkBar draws an inset bar under the current link, as the
+	// --fw-shadow-current token sets it. That token is the override to use.
+	NavMarkBar NavMark = ""
+	// NavMarkUnderline underlines the label of the current link only.
+	NavMarkUnderline NavMark = "underline"
+	// NavMarkNone draws no mark: the current link is bold and in the full text
+	// colour, so it is told apart by weight as well as colour.
+	NavMarkNone NavMark = "none"
+)
+
 // NavBarOpts parameterises NavBar.
 type NavBarOpts struct {
 	kit.Common
@@ -75,10 +90,13 @@ type NavBarOpts struct {
 	Trailing   func(context.Context) h.Node // what sits at the end, such as a ModeToggle
 	Sticky     bool                         // stays at the top while the page scrolls
 	NarrowMode NarrowMode
-	MenuLabel  kit.Text
-	MenuOpen   *rx.Signal[bool]
-	LinkGap    *Gap
-	Fit        Fit
+	// CurrentMark is how the current link is marked. The bar is drawn with
+	// --fw-shadow-current, which stays the supported way to restyle it.
+	CurrentMark NavMark
+	MenuLabel   kit.Text
+	MenuOpen    *rx.Signal[bool]
+	LinkGap     *Gap
+	Fit         Fit
 }
 
 var (
@@ -117,7 +135,9 @@ var (
 			css.Media(below("--fw-bp-narrow"), css.Decls("flex: 1 0 auto; padding: var(--fw-pad-nav-link-slim); text-align: center; font-size: var(--fw-text-md)")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
-			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)")),
+			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); box-shadow: var(--fw-shadow-current)"),
+				css.AttrSel(`[data-mark="underline"]`, css.Decls("box-shadow: none; text-decoration: underline; text-decoration-color: var(--fw-bar-accent); text-decoration-thickness: var(--fw-border-width-strong); text-underline-offset: var(--fw-size-underline-offset)")),
+				css.AttrSel(`[data-mark="none"]`, css.Decls("box-shadow: none; font-weight: var(--fw-weight-bold)"))),
 			css.Media(atLeast("--fw-bp-split"), css.AttrSel(`[data-show="narrow"]`, css.Decls("display: none"))),
 			css.Media(belowSplit, css.AttrSel(`[data-show="wide"]`, css.Decls("display: none"))),
 			ds.FocusRing, ds.Touch())
@@ -197,6 +217,9 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 		a := []h.Item{style, l.Label.Node(ctx)}
 		if l.ID != "" {
 			a = append(a, h.ID(l.ID))
+		}
+		if o.CurrentMark != NavMarkBar {
+			a = append(a, h.Attr("data-mark", string(o.CurrentMark)))
 		}
 		if l.Show != NavShowAlways {
 			a = append(a, h.Attr("data-show", string(l.Show)))

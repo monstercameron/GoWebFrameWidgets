@@ -162,6 +162,7 @@ func (o NavBarOpts) problems() []string {
 	}
 	p = append(p, unknownValue("NarrowMode", o.NarrowMode, NarrowScroll, NarrowWrap, NarrowDisclosure)...)
 	p = append(p, unknownValue("Fit", o.Fit, FitSite, FitReading, FitWide, FitFull)...)
+	p = append(p, unknownValue("CurrentMark", o.CurrentMark, NavMarkBar, NavMarkUnderline, NavMarkNone)...)
 	if o.LinkGap != nil {
 		p = append(p, unknownValue("LinkGap", *o.LinkGap, GapMD, GapNone, GapXS, GapSM, GapLG, GapXL, GapLinks)...)
 	}

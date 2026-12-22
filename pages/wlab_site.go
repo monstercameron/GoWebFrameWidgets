@@ -32,6 +32,7 @@ func navBarLab() *lab {
 		content("menuLabel", "MenuLabel", "Open navigation"),
 		choose("linkGap", "LinkGap", "default", "default", "none", "xs", "sm", "lg", "xl", "links"),
 		choose("fit", "Fit", "site", "site", "reading", "wide", "full"),
+		choose("currentMark", "CurrentMark", "bar", "bar", "underline", "none"),
 		content("brandHref", "BrandHref", "/"),
 		toggle("customMark", "Mark", false),
 		toggle("trailing", "Trailing", true),
@@ -69,7 +70,7 @@ func navBarLab() *lab {
 				v := gapFromLab(l.s("linkGap"))
 				linkGap = &v
 			}
-			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
+			o := widgets.NavBarOpts{Common: demo(l), Brand: l.text("brand"), BrandHref: l.s("brandHref"), Version: l.text("version"), Label: l.text("label"), NoMark: l.b("noMark"), Sticky: l.b("sticky"), NarrowMode: mode, CurrentMark: map[string]widgets.NavMark{"underline": widgets.NavMarkUnderline, "none": widgets.NavMarkNone}[l.s("currentMark")], LinkGap: linkGap, Fit: map[string]widgets.Fit{"site": widgets.FitSite, "reading": widgets.FitReading, "wide": widgets.FitWide, "full": widgets.FitFull}[l.s("fit")], Links: links}
 			if v := l.s("brandLabel"); v != "" {
 				o.BrandLabel = kit.Lit(v)
 			}
@@ -106,6 +107,7 @@ func navBarLab() *lab {
 				}
 			}
 			g.from("fit", "Fit", map[string]string{"reading": "widgets.FitReading", "wide": "widgets.FitWide", "full": "widgets.FitFull"})
+			g.from("currentMark", "CurrentMark", map[string]string{"underline": "widgets.NavMarkUnderline", "none": "widgets.NavMarkNone"})
 			if g.val("narrowMode") == "disclosure" {
 				g.add("MenuOpen", "rx.New(false)")
 			}

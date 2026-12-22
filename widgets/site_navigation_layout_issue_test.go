@@ -177,6 +177,31 @@ func TestNavBarBrandTokensAndNarrowSize(t *testing.T) {
 	}
 }
 
+func TestNavBarCurrentMarkIsDrawnPerOption(t *testing.T) {
+	for _, tt := range []struct {
+		mark NavMark
+		attr string
+	}{{NavMarkBar, ""}, {NavMarkUnderline, "underline"}, {NavMarkNone, "none"}} {
+		dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+			return NavBar(ctx, NavBarOpts{Brand: kit.Lit("App"), CurrentMark: tt.mark, Links: []NavLink{{ID: "one", Label: kit.Lit("One"), Href: "/one", Current: rx.Const(true)}}})
+		})
+		got, ok := dom.QueryAll("#one")[0].Attr("data-mark")
+		if tt.attr == "" && ok || tt.attr != "" && got != tt.attr {
+			t.Errorf("mark %q: data-mark = %q (present %t), want %q", tt.mark, got, ok, tt.attr)
+		}
+	}
+	var css strings.Builder
+	for _, rule := range navBarLink.Sheet().StyleEntries() {
+		css.WriteString(rule.CSS)
+	}
+	style := strings.ReplaceAll(css.String(), " ", "")
+	for _, want := range []string{`[data-mark="underline"]`, "text-decoration:underline", "text-underline-offset:var(--fw-size-underline-offset)", `[data-mark="none"]`, "font-weight:var(--fw-weight-bold)"} {
+		if !strings.Contains(style, want) {
+			t.Errorf("link styles lack %q", want)
+		}
+	}
+}
+
 func TestNavRailCollapseFallbackAndCallback(t *testing.T) {
 	collapsed := rx.New(false)
 	changes := 0

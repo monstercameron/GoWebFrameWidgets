@@ -17,6 +17,7 @@ var siteRef = map[string][]refRow{
 		{"Trailing", bodyFn, "nil", "What sits at the end, such as a ModeToggle.", "trailing"},
 		{"Sticky", "bool", "false", "Stays at the top while the page scrolls.", ""},
 		{"NarrowMode", "widgets.NarrowMode", "NarrowScroll", "NarrowScroll, NarrowWrap or NarrowDisclosure below the split width.", ""},
+		{"CurrentMark", "widgets.NavMark", "NavMarkBar", "How the current link is marked: NavMarkBar, the inset bar that --fw-shadow-current restyles; NavMarkUnderline, under the label; NavMarkNone, bold and in the full text colour, with no drawn mark.", "currentMark"},
 		{"MenuLabel", "kit.Text", `"Menu"`, "Accessible name of the narrow disclosure button.", ""},
 		{"MenuOpen", "*rx.Signal[bool]", "nil", "Controlled disclosure state; Escape closes it and restores menu-button focus.", ""},
 		{"LinkGap", "*widgets.Gap", "nil (compact default)", "Spacing between links, from the design tokens.", ""},
