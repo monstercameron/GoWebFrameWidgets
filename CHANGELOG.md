@@ -7,6 +7,106 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-21
+
+See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.
+
+### Breaking
+
+- Overriding `--fw-red` through Config.Tokens no longer changes the danger colour. Danger, errors and the current mark read `--fw-signal` now, so set Config.Signal or override `--fw-signal`; `--fw-red` only sets the palette colour that charts use. ([#144](https://github.com/monstercameron/GoWebFrameWidgets/issues/144))
+- widgets.NavBar: Common.AriaLabel now names the bar's navigation landmark, not the brand link; use NavBarOpts.BrandLabel for the brand link's name. ([#148](https://github.com/monstercameron/GoWebFrameWidgets/issues/148))
+- ds.Config.Tokens panics for a `--fw-bp-*` breakpoint. Set it in Config.Breakpoints, which also moves the media queries. ([#154](https://github.com/monstercameron/GoWebFrameWidgets/issues/154))
+- widgets.ImageGallery's viewer no longer crops pictures and no longer uses the gallery's Fit; Fit now only sets the grid thumbnails. ([#173](https://github.com/monstercameron/GoWebFrameWidgets/issues/173))
+
+### Added
+
+- NavBarOpts.ScrollSpy marks the section being read with aria-current="location", drawn as the current page is, for the links whose #fragment names a section of the page. ([#139](https://github.com/monstercameron/GoWebFrameWidgets/issues/139))
+- widgets.ModeToggle.Root wraps a page so the mode switch recolours it: it sets data-theme from the mode in effect and paints the background, text, colour scheme and body font. ([#140](https://github.com/monstercameron/GoWebFrameWidgets/issues/140))
+- ds.Config.Extra declares application tokens, emitted in every colour mode and read with Config.ValueIn. ([#142](https://github.com/monstercameron/GoWebFrameWidgets/issues/142))
+- `--fw-yellow` (a fill in light mode) and `--fw-yellow-ink`, with ink at 4.5:1 on yellow in all three modes. ([#142](https://github.com/monstercameron/GoWebFrameWidgets/issues/142))
+- Tokens `--fw-weight-brand` (default 600) and `--fw-text-brand-narrow` (default 1.3125rem, used below the split) style the NavBar brand; set them through ds.Config.Tokens, for example a weight of 400 for a single-weight display face. ([#143](https://github.com/monstercameron/GoWebFrameWidgets/issues/143))
+- `--fw-signal` is a themed role token, red by default, for danger, errors, required marks, the slider fill and the current-page mark. ([#144](https://github.com/monstercameron/GoWebFrameWidgets/issues/144))
+- widgets.NavBarOpts.CurrentMark chooses how the current NavBar link is marked: NavMarkBar (the default inset bar), NavMarkUnderline (under the label) or NavMarkNone (bold and full colour, no drawn mark). ([#145](https://github.com/monstercameron/GoWebFrameWidgets/issues/145))
+- widgets.NavLink.External draws the same new-tab arrow and spoken "(opens in a new tab)" hint as kit.Link; NavLink.NoMark drops the arrow and keeps the hint. ([#146](https://github.com/monstercameron/GoWebFrameWidgets/issues/146))
+- kit.NewTabMark and kit.NewTabHint, the shared arrow and hint of kit.Link and widgets.NavBar. ([#146](https://github.com/monstercameron/GoWebFrameWidgets/issues/146))
+- kit.Motion.Trigger: MotionInView plays a preset once, when the element first enters the viewport. Content below the fold is held back only by the running client, and never where reduced motion is on or IntersectionObserver is missing. ([#147](https://github.com/monstercameron/GoWebFrameWidgets/issues/147))
+- kit.Motion.Stagger plays a preset on a component's direct children one after another, 80 ms apart and capped at eight steps. It works on Stack, Grid and Container, and on a component that marks its wrapper with data-motion-items. ([#147](https://github.com/monstercameron/GoWebFrameWidgets/issues/147))
+- kit.Motion.Lift raises a linked card or image on hover and keyboard focus, with reduced motion respected. It works without a Preset. ([#147](https://github.com/monstercameron/GoWebFrameWidgets/issues/147))
+- kit.MotionSettle scales an image in from `--fw-scale-settle`. ([#147](https://github.com/monstercameron/GoWebFrameWidgets/issues/147))
+- widgets.NavBarOpts.BrandLabel: an explicit accessible name for the brand link. ([#148](https://github.com/monstercameron/GoWebFrameWidgets/issues/148))
+- widgets.SkipLink, a skip-to-content link that works without JavaScript and moves focus to its target once the client runs. ([#149](https://github.com/monstercameron/GoWebFrameWidgets/issues/149))
+- kit.DisclosureOpts.Quiet shows the summary as text under a hairline, with no box, background or body inline padding. ([#150](https://github.com/monstercameron/GoWebFrameWidgets/issues/150))
+- widgets.NavLink.Attrs adds attributes to a NavBar link, such as lang and hreflang. ([#151](https://github.com/monstercameron/GoWebFrameWidgets/issues/151))
+- widgets.NavLink.Show (NavShowNarrow, NavShowWide) shows a NavBar link only below or only at and above the split width where the bar folds. ([#151](https://github.com/monstercameron/GoWebFrameWidgets/issues/151))
+- widgets.LanguageSwitch: the locales of an app, each named in its own language, with lang, hreflang, aria-current and a list, menu or select variant. ([#152](https://github.com/monstercameron/GoWebFrameWidgets/issues/152))
+- widgets.MenuEntry.Attrs: extra attributes of a menu row, such as lang and dir. ([#152](https://github.com/monstercameron/GoWebFrameWidgets/issues/152))
+- kit.Image shows a picture lazily, with its box reserved from Width and Height. Priority gives the picture above the fold high fetch priority, and loads a lone picture eagerly. ([#153](https://github.com/monstercameron/GoWebFrameWidgets/issues/153))
+- kit.Image takes a DarkSrc that shows in dark and contrast modes by the nearest data-theme, with only the shown picture downloaded; NarrowSrc gives phones their own crop, Widths builds a srcset, and DimInDark darkens a picture in dark mode. ([#153](https://github.com/monstercameron/GoWebFrameWidgets/issues/153))
+- kit.Image crops to a named Aspect (square, 4-3, 3-2, 16-9, 16-10) from the `--fw-ratio-*` tokens, with Fit and Position; the development build warns on a missing Alt or size and on more than one Priority picture. ([#153](https://github.com/monstercameron/GoWebFrameWidgets/issues/153))
+- ds.Config.Breakpoints sets the widths at which the layout changes (SM, MD, LG, XL, XXL, Short, Split); the media queries of the components follow it. It is process-wide: Config.Globals sets it, once, at start-up. ([#154](https://github.com/monstercameron/GoWebFrameWidgets/issues/154))
+- widgets.StackOpts.FillNarrow stacks a row into full-width children below the medium breakpoint, centred buttons included. ([#155](https://github.com/monstercameron/GoWebFrameWidgets/issues/155))
+- widgets/glyph: glyph package with Symbol, Opts, Globals and the Navigation set (menu, close, chevron, arrow-right, external, home, search). ([#157](https://github.com/monstercameron/GoWebFrameWidgets/issues/157))
+- widgets/glyph/all: opt-in catalogue (All, In, Describe, Names, Lookup, Categories, Globals). ([#157](https://github.com/monstercameron/GoWebFrameWidgets/issues/157))
+- widgets.NavLink.Trailing: optional glyph drawn after the label, hidden from assistive technology. ([#157](https://github.com/monstercameron/GoWebFrameWidgets/issues/157))
+- ds: `--fw-glyph-*` and `--fw-duration-glyph-*` tokens, with a Glyph lab and tokens page section. ([#157](https://github.com/monstercameron/GoWebFrameWidgets/issues/157))
+- widgets/glyph: the Actions, Status, Display, Communication, Media, Code and Files sets, 47 glyphs in all, each with an animation of its own. ([#158](https://github.com/monstercameron/GoWebFrameWidgets/issues/158), [#159](https://github.com/monstercameron/GoWebFrameWidgets/issues/159), [#160](https://github.com/monstercameron/GoWebFrameWidgets/issues/160), [#161](https://github.com/monstercameron/GoWebFrameWidgets/issues/161), [#162](https://github.com/monstercameron/GoWebFrameWidgets/issues/162), [#163](https://github.com/monstercameron/GoWebFrameWidgets/issues/163), [#164](https://github.com/monstercameron/GoWebFrameWidgets/issues/164))
+- `widgets.ModeToggleOpts.Cookie`: mirrors the explicit colour mode into a cookie (Path=/, one year, SameSite=Lax, Secure on https), so the server can render it on the first response. Following the system removes it. ([#165](https://github.com/monstercameron/GoWebFrameWidgets/issues/165))
+- `widgets.WithMode(ctx, mode)` seeds a server render's colour mode, and `widgets.ModeFromRequest(r, cookie, modes...)` reads it from the cookie or the Sec-CH-Prefers-Color-Scheme hint. Server-only file (`!js`). ([#165](https://github.com/monstercameron/GoWebFrameWidgets/issues/165))
+- `ds.Globals` paints the document element (`:root`) with the background, text colour and colour scheme of the page's mode, keyed on the `data-theme` that `ModeToggle.Root` renders. ([#165](https://github.com/monstercameron/GoWebFrameWidgets/issues/165))
+- ds.SetWarnSink routes development warnings to your own function until the returned restore runs; ds.Warnings lists the messages collected so far. ([#167](https://github.com/monstercameron/GoWebFrameWidgets/issues/167))
+- ds/dstest.FailOnWarnings(t) reports every design-system warning as a test error, for tests that render widgets. ([#167](https://github.com/monstercameron/GoWebFrameWidgets/issues/167))
+- kit.Description renders text for screen readers only and returns the aria-describedby attribute that points an element at it. ([#169](https://github.com/monstercameron/GoWebFrameWidgets/issues/169))
+- widgets.ModeToggleOpts.OnLoad reports the stored colour mode once in the browser after hydration. ([#170](https://github.com/monstercameron/GoWebFrameWidgets/issues/170))
+- kit.NewTextSelection and TextFieldOpts.Selection give a single-line or Multiline TextField a handle for its caret and selected text: Range, Text, Insert, Wrap, SetRange and Focus, so a toolbar can insert or wrap text at the caret. Edits respect MaxLength, ReadOnly and Disabled, fire OnInput as typing does, and join the browser's undo stack. ([#172](https://github.com/monstercameron/GoWebFrameWidgets/issues/172))
+- TextFieldOpts.TabIndents on a Multiline field makes Tab insert a tab or indent every selected line, Shift+Tab outdent, and Escape then Tab leave the field, so the keyboard is never trapped; the field tells screen readers how to leave it. ([#172](https://github.com/monstercameron/GoWebFrameWidgets/issues/172))
+- widgets.NewLightbox: a full-screen picture viewer that any number of triggers on a page can open, with swipe, keys, preloading, a thumbnail placeholder and focus return. ([#173](https://github.com/monstercameron/GoWebFrameWidgets/issues/173))
+- widgets.Lightbox.Trigger: a link to the full-size picture that opens the viewer, and still opens the picture before the client loads. ([#173](https://github.com/monstercameron/GoWebFrameWidgets/issues/173))
+- widgets.LightboxImage, with Thumb, SrcSet, Alt, Caption, Width and Height. ([#173](https://github.com/monstercameron/GoWebFrameWidgets/issues/173))
+- widgets.GalleryImage.Thumb: a smaller source for the gallery grid; the viewer loads Src. ([#173](https://github.com/monstercameron/GoWebFrameWidgets/issues/173))
+- CodeBlock takes pre-tokenised `Lines` (of `CodeToken`) and a `Tokenize` hook, and colours token classes with `--fw-code-*` tokens in light, dark and contrast modes. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
+- CodeBlock accepts chroma and Pygments short class names such as "k" and "nf", mapped to its classes. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
+- CodeBlock `Marked` highlights one-based lines with a start-edge bar and an announced "Marked line"; `Title` names the block in its header. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
+- widgets.Video plays a file with the browser's own player: captions as WebVTT tracks, a poster, a download link as fallback, and 16:9, 9:16, 1:1 or 4:3 frames. A 9:16 frame is limited in height so it fits the viewport. ([#176](https://github.com/monstercameron/GoWebFrameWidgets/issues/176))
+- widgets.Embed plays a YouTube or Vimeo video behind a facade. The page makes no request to the provider until the reader presses play; then the provider's player replaces the link and takes focus. Modifier clicks still open the watch page. ([#176](https://github.com/monstercameron/GoWebFrameWidgets/issues/176))
+- Tokens `--fw-ratio-9-16`, `--fw-size-video-fit` and `--fw-size-play`. ([#176](https://github.com/monstercameron/GoWebFrameWidgets/issues/176))
+- kit.ButtonOpts.HrefFn and kit.LinkOpts.HrefFn: a destination that follows state on the same element; an empty string renders a disabled link. ([#178](https://github.com/monstercameron/GoWebFrameWidgets/issues/178))
+
+### Changed
+
+- The showcase shell fills the dynamic viewport height (100dvh) rather than 100vh, through the Root that ModeToggle now provides. ([#140](https://github.com/monstercameron/GoWebFrameWidgets/issues/140))
+- ds.Config.Tokens panics for a non-stock name and its message now points to Config.Extra. ([#142](https://github.com/monstercameron/GoWebFrameWidgets/issues/142))
+- Config.Accent sets the role tokens `--fw-blue`, `--fw-cyan-hi`, `--fw-focus` and `--fw-accent-tint` and no longer rewrites the palette colour `--fw-cobalt`. ([#144](https://github.com/monstercameron/GoWebFrameWidgets/issues/144))
+- Config.Signal sets the role token `--fw-signal` and no longer rewrites the palette colour `--fw-red`, so chart series keep their red. ([#144](https://github.com/monstercameron/GoWebFrameWidgets/issues/144))
+- widgets.NavBar: `--fw-shadow-current` remains the token that restyles the current-link bar; it is now documented as the supported override. ([#145](https://github.com/monstercameron/GoWebFrameWidgets/issues/145))
+- kit.Motion warns in development when Trigger or Stagger is set without a Preset. ([#147](https://github.com/monstercameron/GoWebFrameWidgets/issues/147))
+- widgets.AppShell skip link is now an anchor to its main landmark, so it works before the client loads. ([#149](https://github.com/monstercameron/GoWebFrameWidgets/issues/149))
+- NavBar links no longer draw over the brand: when they do not fit beside it they wrap onto a row of their own, and below the split they keep their scrolling row. ([#154](https://github.com/monstercameron/GoWebFrameWidgets/issues/154))
+- An image given Width and Height now takes the aspect ratio its CSS sets, not its height attribute, so the image gallery keeps its ratio in narrow columns. ([#156](https://github.com/monstercameron/GoWebFrameWidgets/issues/156))
+- `ModeToggle` accessible names use the lower-case mode name in running text (`wg.mode.<mode>.inline`); the visible labels stay capitalised. ([#165](https://github.com/monstercameron/GoWebFrameWidgets/issues/165))
+- `public/base.css` no longer carries the `html:has(...)` colour-scheme rule; `ds.Globals` replaces it, and the shell no longer sets `data-shell`. ([#165](https://github.com/monstercameron/GoWebFrameWidgets/issues/165))
+- widgets.ModeToggle OnChange is documented as firing for the visitor's choices only. ([#170](https://github.com/monstercameron/GoWebFrameWidgets/issues/170))
+- widgets.ImageGallery opens its pictures in the Lightbox: full-viewport, dark, whole pictures at their own shape, swipe and preloading. ([#173](https://github.com/monstercameron/GoWebFrameWidgets/issues/173))
+- CodeBlock empty lines keep their height, its code stays left to right in right-to-left pages, and highlighted lines use a code background instead of the accent tint. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
+- CodeBlock no longer draws a glyph in the marked line's text, so selecting and copying a block gives only its code. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
+- Charts give series palette slots in order: a keyed series takes the next free colour and keeps it as series come, go and reorder, instead of a hash of its key. Existing keyed charts change colour. Series.Slot and Values.Slot (1 to 8) pin a colour, and a bar's hatch pattern now follows its series rather than its category. ([#177](https://github.com/monstercameron/GoWebFrameWidgets/issues/177))
+- kit.ButtonOpts and kit.LinkOpts warn when both Href and HrefFn are set; HrefFn wins. ([#178](https://github.com/monstercameron/GoWebFrameWidgets/issues/178))
+
+### Fixed
+
+- A NavBar link to a #fragment on the current page is no longer marked current just because its path matches; every section link on a one-page site was drawn as the current page. ([#139](https://github.com/monstercameron/GoWebFrameWidgets/issues/139))
+- A Heatmap at phone width shows every column label that fits, not only the first, and its colour key stays inside the chart: the end values stack above the ramp when they do not fit beside it. ([#141](https://github.com/monstercameron/GoWebFrameWidgets/issues/141))
+- widgets.NavBar: a brand with text is named by its visible text, not the translated "Home", so spoken and visible labels match (WCAG 2.5.3). ([#148](https://github.com/monstercameron/GoWebFrameWidgets/issues/148))
+- widgets.NavBar: NavLink.ID is rendered on the link, and the duplicate-ID warning no longer asks for IDs on links that have none. ([#151](https://github.com/monstercameron/GoWebFrameWidgets/issues/151))
+- The showcase server serves /image-gallery/, so the sample pictures no longer fail to load in the production build. ([#153](https://github.com/monstercameron/GoWebFrameWidgets/issues/153))
+- ds.Globals and Config.Globals reset the document: no body margin, images kept within their column, and in-page links clear a sticky bar. The rules sit in the reset layer, so an application rule overrides them. ([#156](https://github.com/monstercameron/GoWebFrameWidgets/issues/156))
+- A server-rendered `ModeToggle` no longer reads or writes the process-wide storage when a mode is seeded with `WithMode`. ([#165](https://github.com/monstercameron/GoWebFrameWidgets/issues/165))
+- widgets.NavBar: Escape closes the narrow disclosure menu when focus is on its menu button as well as in the menu, and focus returns to the button; Escape with the menu closed is passed on. ([#166](https://github.com/monstercameron/GoWebFrameWidgets/issues/166))
+- A full URL on kit.Link without External now says how to fix it: set External for a new tab, or Target: kit.LinkSelf to keep it in this tab. ([#168](https://github.com/monstercameron/GoWebFrameWidgets/issues/168))
+- A text field prefix, suffix or reveal button no longer wraps mid-word; the input gives up the room instead. ([#171](https://github.com/monstercameron/GoWebFrameWidgets/issues/171))
+- A button Badge whose text is empty is hidden instead of drawn as an empty pill, and returns when the text comes back. ([#174](https://github.com/monstercameron/GoWebFrameWidgets/issues/174))
+- CodeBlock no longer draws an empty line after every line of code. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
+- The previous, next and submenu arrows of Calendar, DateRangePicker, Carousel, Menu, Pagination and the picture viewer point the right way in right-to-left languages.
+
 ## [0.15.3] - 2026-12-20
 
 ### Fixed
