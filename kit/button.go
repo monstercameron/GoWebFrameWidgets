@@ -109,7 +109,7 @@ type ButtonOpts struct {
 	Trailing func(context.Context) h.Node // independent trailing content, hidden from assistive tech
 	IconPos  IconPos                      // IconStart (default) or IconEnd
 	IconOnly bool                         // square icon button; set AriaLabel (falls back to Label)
-	Badge    Text                         // small count or tag after the label
+	Badge    Text                         // small count or tag after the label; an empty text (a Fn that returns "") hides it
 	Shortcut string                       // shown as a hint and exposed as aria-keyshortcuts
 
 	// Appearance.
@@ -422,7 +422,10 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			return label(t)
 		}))...))
 		if !o.Badge.Zero() {
-			items = append(items, h.Span(btnBadge.Sheet(), o.Badge.Node(ctx)))
+			// An empty badge is hidden, not drawn as an empty pill, so a count can
+			// come and go on the same element.
+			badge := o.Badge.Getter(ctx)
+			items = append(items, h.Span(btnBadge.Sheet(), h.HiddenIf(func(t *rx.Track) bool { return badge(t) == "" }), h.Text(badge)))
 		}
 		if o.Shortcut != "" {
 			items = append(items, h.Span(btnKbd.Sheet(), h.Aria("hidden", "true"), h.T(o.Shortcut)))
