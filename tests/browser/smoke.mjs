@@ -1194,8 +1194,39 @@ async function accessibility() {
   await page.close()
 }
 
+// Without scripts only the server's answer shows, which is the first paint.
+async function firstPaint() {
+  for (const mode of ["dark", "contrast", "light"]) {
+    const context = await browser.newContext({ baseURL, javaScriptEnabled: false, colorScheme: mode === "light" ? "dark" : "light" })
+    await context.addCookies([{ name: "gwfw-mode", value: mode, url: baseURL }])
+    const page = await context.newPage()
+    const response = await page.goto("/controls")
+    assert.match(response.headers().vary, /Cookie/i)
+    const root = page.locator("[data-page]")
+    assert.equal(await root.getAttribute("data-theme"), mode)
+    const paint = locator => locator.evaluate(el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).colorScheme])
+    const [canvas, own] = [await paint(page.locator("html")), await paint(root)]
+    assert.deepEqual(canvas, own, "the canvas does not match the " + mode + " page")
+    assert.equal(own[1], mode === "light" ? "light" : "dark")
+    await context.close()
+  }
+  const context = await browser.newContext({ baseURL })
+  const page = await context.newPage()
+  await open(page, "/controls")
+  for (let i = 0; i < 3; i++) {
+    await page.locator("#mode-toggle").click()
+    const chosen = await page.locator("[data-page]").getAttribute("data-theme")
+    const cookie = (await context.cookies()).find(c => c.name === "gwfw-mode")
+    assert.equal(cookie?.value, chosen)
+    assert.equal(cookie.sameSite, "Lax")
+  }
+  await context.close()
+  console.log("First paint passed")
+}
+
 try {
   await ready()
+  await firstPaint()
   const page = await browser.newPage({ baseURL, reducedMotion: "reduce" })
   page.setDefaultTimeout(15000)
   page.on("pageerror", error => errors.push(error.message))

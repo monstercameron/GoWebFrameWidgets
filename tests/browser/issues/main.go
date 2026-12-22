@@ -33,7 +33,7 @@ func main() {
 			nav(ctx, mode),
 			h.Main(h.ID("main"), h.TabIndex(-1),
 				h.P(h.ID("loaded"), h.Text(loaded.Get)), h.P(h.ID("chosen"), h.Text(chosen.Get)),
-				buttons(ctx), fields(ctx), described(ctx),
+				buttons(ctx), fields(ctx), described(ctx), code(ctx), pictures(ctx), languages(ctx),
 				kit.Disclosure(ctx, kit.DisclosureOpts{Common: kit.Common{ID: "quiet"}, Quiet: true, Summary: kit.Lit("How it works"), Body: func(context.Context) h.Node { return h.P(h.T("Body")) }})))
 	})
 	mux.Handle("/away", func(context.Context, *router.Context) h.Node { return h.P(h.ID("away"), h.T("Away")) })
@@ -42,7 +42,7 @@ func main() {
 	maps.Copy(catalog, widgets.Catalog("en"))
 	b.AddCatalog("en", i18n.Catalog{Messages: catalog, Plurals: kit.Plurals("en")})
 	theme := ds.Config{Signal: ds.Pair{Light: ds.Value("--fw-fg")}, Tokens: []ds.Token{{Name: "--fw-weight-brand", Light: "var(--fw-weight-regular)"}, {Name: "--fw-text-brand-narrow", Light: "var(--fw-text-base)"}}}
-	if err := app.New(mux, app.WithGlobalCSS(theme.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en"}, Bundle: b})).Mount("#app"); err != nil {
+	if err := app.New(mux, app.WithGlobalCSS(theme.Globals()...), app.WithI18n(i18n.Config{DefaultLocale: "en", Supported: []string{"en", "es", "ar"}, Bundle: b})).Mount("#app"); err != nil {
 		println(err.Error())
 	}
 }
@@ -94,4 +94,37 @@ func fields(ctx context.Context) h.Node {
 func described(ctx context.Context) h.Node {
 	note, ref := kit.Description(ctx, "commits", kit.Lit("4,149 commits"))
 	return h.Section(h.A(h.ID("project"), h.Href("#/away"), ref, h.T("CashFlux")), note)
+}
+
+func code(ctx context.Context) h.Node {
+	lines := [][]widgets.CodeToken{{{Class: "k", Text: "func"}, {Text: " main() {"}}, {}, {{Class: "c1", Text: "// marked"}}, {{Text: "}"}}}
+	return widgets.CodeBlock(ctx, widgets.CodeBlockOpts{Common: kit.Common{ID: "source"}, Title: kit.Lit("main.go"), Language: "go", Lines: lines, LineNumbers: true, StartLine: 10, Marked: []int{12}})
+}
+
+func pictures(ctx context.Context) h.Node {
+	filler := make([]h.Item, 12)
+	for i := range filler {
+		filler[i] = h.Div(tall.Sheet())
+	}
+	return h.Section(
+		kit.Image(ctx, kit.ImageOpts{Common: kit.Common{ID: "hero"}, Src: "/hero-light.svg", DarkSrc: "/hero-dark.svg", Alt: kit.Lit("A hill"), Width: 1600, Height: 900, Priority: true}),
+		h.Div(filler...),
+		kit.Image(ctx, kit.ImageOpts{Common: kit.Common{ID: "crop"}, Src: "/crop-wide.svg", NarrowSrc: "/crop-narrow.svg", Alt: kit.Lit("A tree"), Width: 1600, Height: 900, Aspect: kit.ImageAspectSquare}))
+}
+
+// tall blocks push the next picture far below the fold, where a lazy one waits.
+var tall = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("height: var(--fw-size-panel-tall)")) }}
+
+func languages(ctx context.Context) h.Node {
+	locales := []string{"en", "es", "ar"}
+	href := func(loc string) string {
+		if loc == "ar" {
+			return "https://ar.example.com/page"
+		}
+		return "/away"
+	}
+	return h.Section(
+		widgets.LanguageSwitch(ctx, widgets.LanguageSwitchOpts{Common: kit.Common{ID: "lang-links"}, Locales: locales, Href: href}),
+		widgets.LanguageSwitch(ctx, widgets.LanguageSwitchOpts{Common: kit.Common{ID: "lang-select"}, Locales: locales, Href: href, Variant: widgets.LanguageSelect}),
+		widgets.LanguageSwitch(ctx, widgets.LanguageSwitchOpts{Common: kit.Common{ID: "lang-place"}, Locales: []string{"en", "es"}, Compact: true}))
 }

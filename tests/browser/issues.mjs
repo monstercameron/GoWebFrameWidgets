@@ -16,8 +16,11 @@ const [app, exec] = await Promise.all([readFile(wasm), readFile(join(goRoot, "li
 const page0 = '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Issues</title><div id="app"></div><script src="/exec.js"></script>' +
   '<script>const go = new Go(); WebAssembly.instantiateStreaming(fetch("/app.wasm"), go.importObject).then(r => go.run(r.instance))</script>'
 const files = { "/app.wasm": ["application/wasm", app], "/exec.js": ["text/javascript", exec] }
+const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="teal"/></svg>'
+const fetched = []
 const server = createServer((req, res) => {
-  const [type, body] = files[req.url] || ["text/html", page0]
+  if (req.url.endsWith(".svg")) fetched.push(req.url)
+  const [type, body] = req.url.endsWith(".svg") ? ["image/svg+xml", picture] : files[req.url] || ["text/html", page0]
   res.writeHead(200, { "Content-Type": type })
   res.end(body)
 })
@@ -52,6 +55,8 @@ try {
   const focused = page => page.evaluate(() => document.activeElement.id)
 
   const wide = await open(1280)
+  await wide.waitForLoadState("networkidle")
+  const firstLoad = [...fetched]
   const $ = selector => wide.locator(selector)
   await check("#156 document reset", async () => {
     assert.equal(await css(wide, "body", "margin-top"), "0px")
@@ -162,8 +167,65 @@ try {
     const tops = await $("#actions button").evaluateAll(els => els.map(el => el.getBoundingClientRect().top))
     assert.equal(tops[0], tops[1])
   })
+  await check("#175 code lines", async () => {
+    const rows = await $("#source [data-line]").evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()))
+    assert.equal(rows.length, 4)
+    for (const [i, row] of rows.entries()) {
+      assert.ok(Math.abs(row.height - rows[0].height) < 1, "line " + i + " is " + row.height + " tall, not " + rows[0].height)
+      if (i) assert.ok(Math.abs(row.top - rows[i - 1].bottom) < 1, "line " + i + " leaves a gap of " + (row.top - rows[i - 1].bottom))
+    }
+    assert.notEqual(await css(wide, '#source [data-token="keyword"]', "color"), await css(wide, "#source", "color"))
+    assert.notEqual(await css(wide, '#source [data-line][data-highlight="true"]', "border-left-color"), "rgba(0, 0, 0, 0)")
+    const selected = await $("#source code").evaluate(el => {
+      getSelection().selectAllChildren(el)
+      const text = getSelection().toString()
+      getSelection().removeAllRanges()
+      return text
+    })
+    assert.match(selected, /func main\(\) \{\n\n.*\/\/ marked\n\}/s)
+  })
+  await check("#153 themed, lazy and cropped pictures", async () => {
+    assert.ok(firstLoad.includes("/hero-light.svg"))
+    assert.ok(!firstLoad.includes("/hero-dark.svg"), "the hidden dark picture was downloaded")
+    assert.ok(!firstLoad.some(url => url.startsWith("/crop")), "a picture far below the fold was downloaded")
+    assert.equal(await $("#hero").getAttribute("fetchpriority"), "high")
+    const hero = await $("#hero").boundingBox()
+    assert.ok(hero.width <= 1280 && Math.abs(hero.width / hero.height - 16 / 9) < 0.02, "hero is " + hero.width + " by " + hero.height)
+    await $("#mode").click()
+    await wide.waitForFunction(() => document.querySelector("#hero-dark").naturalWidth > 0)
+    assert.ok(await $("#hero-dark").isVisible() && !await $("#hero").isVisible())
+    assert.ok(fetched.includes("/hero-dark.svg"))
+    await $("#mode").click()
+    await $("#crop").scrollIntoViewIfNeeded()
+    await wide.waitForFunction(() => document.querySelector("#crop").naturalWidth > 0)
+    const crop = await $("#crop").boundingBox()
+    assert.ok(Math.abs(crop.width - crop.height) < 1, "crop is " + crop.width + " by " + crop.height)
+    assert.ok(fetched.includes("/crop-wide.svg") && !fetched.includes("/crop-narrow.svg"))
+  })
+  await check("#152 language switch", async () => {
+    const link = name => $("#lang-links").getByRole("link", { name, exact: true })
+    assert.equal(await link("English").getAttribute("aria-current"), "true")
+    assert.equal(await link("Español").getAttribute("hreflang"), "es")
+    assert.equal(await link("العربية").getAttribute("dir"), "rtl")
+    assert.equal(await link("العربية").getAttribute("href"), "https://ar.example.com/page")
+    await $("#lang-place").getByRole("button", { name: "Español (ES)" }).click()
+    await wide.waitForFunction(() => document.documentElement.lang === "es")
+    assert.equal(await link("Español").getAttribute("aria-current"), "true")
+    await $("#lang-place").getByRole("button", { name: "English (EN)" }).click()
+    await wide.waitForFunction(() => document.documentElement.lang === "en")
+    await wide.route("https://ar.example.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>ar</title>" }))
+    await $("#lang-select").selectOption("ar")
+    await wide.waitForURL("https://ar.example.com/page")
+  })
 
   const phone = await open(390)
+  await check("#153 a phone gets the narrow picture", async () => {
+    await phone.locator("#crop").scrollIntoViewIfNeeded()
+    await phone.waitForFunction(() => document.querySelector("#crop").naturalWidth > 0)
+    assert.ok(fetched.includes("/crop-narrow.svg"))
+    assert.ok((await phone.locator("#hero").boundingBox()).width <= 390)
+    await phone.evaluate(() => scrollTo(0, 0))
+  })
   const p = selector => phone.locator(selector)
   await check("#155 full-width actions on a phone", async () => {
     const [box, ...rows] = [await p("#actions").boundingBox(), ...await p("#actions button").evaluateAll(els => els.map(el => el.getBoundingClientRect().toJSON()))]
