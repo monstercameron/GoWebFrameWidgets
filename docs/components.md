@@ -14,7 +14,7 @@
 | Kind | Widgets |
 | --- | --- |
 | Overlays | `Dialog`, `Drawer`, `Popover`, `Tooltip`, `HoverCard`, `CommandPalette`, `Lightbox` |
-| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch` `LanguageSwitch`, `NewBackToTop` `NewBackToTop`, `NewSectionNav` |
+| Navigation | `NavBar`, `NavRail`, `BottomBar`, `Tabs`, `Menu`, `ContextMenu`, `Menubar`, `Toolbar`, `Breadcrumbs`, `Pagination`, `Stepper`, `Tree`, `LanguageSwitch`, `NewBackToTop`, `NewSectionNav` |
 | Input | `Form`, `Calendar`, `DateRangePicker`, `PeriodPicker`, `TagInput`, `TokenField`, `FileDrop`, `CopyField`, `NewModeToggle`, `TreeSelect`, `SplitButton`, `ExpressionEditor`, `RuleBuilder`, `ImportWizard`, `Repeater`, `EditablePanel` |
 | Feedback | `NewToaster`, `NewSpotlight`, `Alert`, `Banner`, `Callout`, `Spinner`, `Skeleton`, `EmptyState`, `Badge`, `Avatar`, `AvatarGroup`, `Icon`, `StatusPipeline` |
 | Data | `DataTable`, `Table`, `List`, `ShowMore`, `VirtualList`, `Stat`, `StatGrid`, `IndexList`, `Descriptions`, `Timeline`, `CodeBlock`, `Conversation`, `FilterBar`, `ImageGallery`, `MatrixTable`, `DataGrid`, `NodeEditor`, `FlowSteps`, `RecordRow`, `ReviewQueue`, `TransferList`, `UploadQueue`, `Video`, `Embed` |

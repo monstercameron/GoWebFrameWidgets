@@ -51,7 +51,7 @@ func WidgetsPage(ctx context.Context, rc *router.Context) h.Node {
 // widgetCtor is the widgets function a lab's code calls, such as widgets.Dialog.
 func widgetCtor(l *lab) string {
 	// Setup code can mention other widgets before the constructor.
-	if l.id == "toaster" || l.id == "modetoggle" || l.id == "lightbox" || l.id == "spotlight" "backtotop" || l.id == "sectionnav" {
+	if l.id == "toaster" || l.id == "modetoggle" || l.id == "lightbox" || l.id == "spotlight" || l.id == "backtotop" || l.id == "sectionnav" {
 		return "widgets.New" + l.name
 	}
 	// The glyph package is a sibling of widgets, so its lab names its own package.
@@ -75,12 +75,15 @@ func widgetSignature(ctor string, l *lab) string {
 		opts = "widgets.CommandOpts"
 	case "repeater":
 		opts += "[K, T]"
-	case "table", "datatable", "board", "sortablelist", "datagrid":
+	case "table", "datatable", "board", "sortablelist", "datagrid", "showmore":
 		opts += "[T]"
-	case "toaster", "modetoggle", "lightbox", "backtotop":
+	case "toaster", "modetoggle", "lightbox", "spotlight", "backtotop", "sectionnav":
 		// Their constructors return a handle; its Node method renders it.
 		opts = "widgets." + strings.TrimPrefix(ctor, "widgets.New") + "Opts"
 		result = "*widgets." + strings.TrimPrefix(ctor, "widgets.New")
+	}
+	if l.id == "sectionnav" {
+		return ctor + "(ctx context.Context, links []widgets.SectionLink, o " + opts + ") " + result
 	}
 	return ctor + "(ctx context.Context, o " + opts + ") " + result
 }

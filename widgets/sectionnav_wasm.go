@@ -11,7 +11,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/web/observers"
 )
 
-// sectionBand is the reading line, given as a root margin: the root is shrunk to
+// sectionBand is the reading line, written as insets of the root. The root is shrunk to
 // the strip a third of the way down its height, so a section that crosses the line
 // is intersecting, and only one does at a time.
 const sectionBand = "-33% 0px -66% 0px"

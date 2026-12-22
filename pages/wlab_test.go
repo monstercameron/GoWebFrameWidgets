@@ -58,11 +58,8 @@ var optsTypes = map[string]any{
 	"datatable": widgets.DataTableOpts[reading]{}, "list": widgets.ListOpts{}, "showmore": widgets.ShowMoreOpts[string]{}, "virtuallist": widgets.VirtualListOpts{}, "card": widgets.CardOpts{}, "featuregrid": widgets.FeatureGridOpts{},
 	"callout": widgets.CalloutOpts{}, "banner": widgets.BannerOpts{}, "statgrid": widgets.StatGridOpts{}, "indexlist": widgets.IndexListOpts{}, "carousel": widgets.CarouselOpts{},
 	"hovercard": widgets.HoverCardOpts{}, "filedrop": widgets.FileDropOpts{}, "daterange": widgets.DateRangePickerOpts{}, "modetoggle": widgets.ModeToggleOpts{},
-	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "video": widgets.VideoOpts{}, "embed": widgets.EmbedOpts{}, "navbar": widgets.NavBarOpts{}, "languageswitch": widgets.LanguageSwitchOpts{}, "skiplink": widgets.SkipLinkOpts{},
-widgets.SkipLinkOpts{}, "backtotop": widgets.BackToTopOpts{},
-	"navrail": widgets.NavRailOpts{}, "bottombar": widgets.BottomBarOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
 	"copyfield": widgets.CopyFieldOpts{}, "codeblock": widgets.CodeBlockOpts{}, "video": widgets.VideoOpts{}, "embed": widgets.EmbedOpts{}, "navbar": widgets.NavBarOpts{}, "languageswitch": widgets.LanguageSwitchOpts{}, "skiplink": widgets.SkipLinkOpts{}, "backtotop": widgets.BackToTopOpts{}, "sectionnav": widgets.SectionNavOpts{},
-	"navrail": widgets.NavRailOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
+	"navrail": widgets.NavRailOpts{}, "bottombar": widgets.BottomBarOpts{}, "footer": widgets.FooterOpts{}, "appshell": widgets.AppShellOpts{}, "hero": widgets.HeroOpts{}, "pageheader": widgets.PageHeaderOpts{},
 	"specsection": widgets.SpecSectionOpts{}, "container": widgets.ContainerOpts{}, "grid": widgets.GridOpts{}, "stack": widgets.StackOpts{}, "divider": widgets.DividerOpts{},
 }
 

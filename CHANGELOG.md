@@ -70,6 +70,22 @@ See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.
 - widgets.Embed plays a YouTube or Vimeo video behind a facade. The page makes no request to the provider until the reader presses play; then the provider's player replaces the link and takes focus. Modifier clicks still open the watch page. ([#176](https://github.com/monstercameron/GoWebFrameWidgets/issues/176))
 - Tokens `--fw-ratio-9-16`, `--fw-size-video-fit` and `--fw-size-play`. ([#176](https://github.com/monstercameron/GoWebFrameWidgets/issues/176))
 - kit.ButtonOpts.HrefFn and kit.LinkOpts.HrefFn: a destination that follows state on the same element; an empty string renders a disabled link. ([#178](https://github.com/monstercameron/GoWebFrameWidgets/issues/178))
+- widgets.BottomBar: a phone navigation bar of up to five destinations, fixed to the bottom edge below the medium width, with AppShellOpts.BottomBar to place it and the page clearing it through `--w-bottom-bar-space`. ([#179](https://github.com/monstercameron/GoWebFrameWidgets/issues/179))
+- kit: MeterOpts.Target draws a decorative tick on the bar at a value, and MeterOpts.TargetText describes it under the bar. ([#180](https://github.com/monstercameron/GoWebFrameWidgets/issues/180))
+- charts: ShareBar, a thin strip that shows how a whole divides into parts, with a legend list of each part's name, value and whole percentage, and optional buttons that report the picked part's ID. ([#181](https://github.com/monstercameron/GoWebFrameWidgets/issues/181))
+- widgets.ShowMore shows the first Limit items of a collection with a button that opens the rest in place. ([#182](https://github.com/monstercameron/GoWebFrameWidgets/issues/182))
+- ListOpts and IndexListOpts take Limit, MoreLabel, LessLabel, Open and OnToggle, so a list can show its first rows with a Show more button. ([#182](https://github.com/monstercameron/GoWebFrameWidgets/issues/182))
+- widgets.NewSectionNav: an on-this-page index beside the content, or a row on a phone. Its links work before the client loads, and the link of the section being read is marked with `aria-current="location"`, in the window or in a pane. ([#183](https://github.com/monstercameron/GoWebFrameWidgets/issues/183))
+- widgets.NewBackToTop, a button that appears after a long list has been scrolled, in the window or in a pane, and moves focus back to the top: Top marks the start of the content, Node or Button renders the control. ([#184](https://github.com/monstercameron/GoWebFrameWidgets/issues/184))
+- kit: RelativeTime shows how long ago or how far ahead a moment is, in the current locale, and keeps it current with one timer. ([#185](https://github.com/monstercameron/GoWebFrameWidgets/issues/185))
+- `widgets.NewSpotlight` points at a control that is already on the page: `Target` marks the control, `Point` scrolls to it, rings it and shows a note, `Clear` and `Current` reset and read it, and `Note` renders the status region once in the shell. Nothing is covered or blocked, and focus stays where it is. ([#186](https://github.com/monstercameron/GoWebFrameWidgets/issues/186))
+- CurrencyField accepts `Evaluate`, which turns a typed sum such as 12+8.50 into an amount. A preview shows the answer under the field, and Enter or blur replaces the text with it. ([#187](https://github.com/monstercameron/GoWebFrameWidgets/issues/187))
+- CurrencyField `InputMode` sets the keyboard hint; it defaults to `text` when `Evaluate` is set. ([#187](https://github.com/monstercameron/GoWebFrameWidgets/issues/187))
+- NodeEditor takes ReadOnly (rx.Getter[bool]): the graph shows at full contrast and can be panned, zoomed and selected, but cannot be moved, connected, removed or undone, and its editing controls are not rendered. ([#188](https://github.com/monstercameron/GoWebFrameWidgets/issues/188))
+- FlowSteps draws a linear flow as an ordered list with a line between steps and optional link text on each line; each step names its kind (start, action, condition or end) in the text and has its own outline. ([#188](https://github.com/monstercameron/GoWebFrameWidgets/issues/188))
+- Calendar takes WeekContent, a summary for each week in an eighth column (headed by WeekLabel), which moves under its week as a full-width line on phones. ([#189](https://github.com/monstercameron/GoWebFrameWidgets/issues/189))
+- ds.Bind applies a Config to an element and follows it as it changes, so an app can let people pick the accent, corners, density and fonts while it runs. A configuration that is not valid is not applied. ([#190](https://github.com/monstercameron/GoWebFrameWidgets/issues/190))
+- ds.Config.Validate returns an error for bad colours, names and values instead of panicking, and ds.Config.Equal lets a signal hold a Config. ([#190](https://github.com/monstercameron/GoWebFrameWidgets/issues/190))
 
 ### Changed
 
@@ -106,6 +122,8 @@ See the [migration guide](docs/migrations/v0.16.0.md) before you upgrade.
 - A button Badge whose text is empty is hidden instead of drawn as an empty pill, and returns when the text comes back. ([#174](https://github.com/monstercameron/GoWebFrameWidgets/issues/174))
 - CodeBlock no longer draws an empty line after every line of code. ([#175](https://github.com/monstercameron/GoWebFrameWidgets/issues/175))
 - The previous, next and submenu arrows of Calendar, DateRangePicker, Carousel, Menu, Pagination and the picture viewer point the right way in right-to-left languages.
+- The pan buttons and Fit graph of `NodeEditor` crashed the page. A pan button moves the canvas by one step, and Fit graph goes back to the start of the graph. ([#188](https://github.com/monstercameron/GoWebFrameWidgets/issues/188))
+- A popover, menu or other popup no longer opens off the edge of the page under reduced motion. In Arabic it happened nearly every time after the first.
 
 ## [0.15.3] - 2026-12-20
 
