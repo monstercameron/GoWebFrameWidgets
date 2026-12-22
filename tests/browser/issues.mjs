@@ -126,6 +126,13 @@ try {
     await $("#badge-on").click()
     assert.ok(await $("#badged").getByText("3").isVisible())
     assert.ok(await width() > bare)
+    assert.ok(await $("#relabelled").evaluate(el => [el, ...el.querySelectorAll("*")].every(n => n.scrollWidth <= n.clientWidth + 1 || getComputedStyle(n).display === "inline")), "a longer label is cut off")
+    assert.ok(await $("#relabelled").evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const text = range.getBoundingClientRect(), own = el.getBoundingClientRect()
+      return text.left >= own.left && text.right <= own.right
+    }), "a longer label leaves the button")
     await $("#badge-off").click()
     assert.equal(await width(), bare)
   })

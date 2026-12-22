@@ -70,6 +70,12 @@ func buttons(ctx context.Context) h.Node {
 		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "follow"}, Label: kit.Lit("Follow"), HrefFn: to.Get}),
 		kit.Link(ctx, kit.LinkOpts{Common: kit.Common{ID: "follow-link"}, Label: kit.Lit("Follow link"), HrefFn: to.Get}),
 		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "badged"}, Label: kit.Lit("Add to gallery"), Badge: kit.Fn(badge.Get)}),
+		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "relabelled"}, Label: kit.Fn(func(t *rx.Track) string {
+			if n := badge.Get(t); n != "" {
+				return "In the gallery at position " + n
+			}
+			return "Add"
+		})}),
 		widgets.Stack(ctx, widgets.StackOpts{Common: kit.Common{ID: "actions"}, Row: true, Wrap: true, FillNarrow: true, Items: []func(context.Context) h.Node{
 			func(ctx context.Context) h.Node { return kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit("One")}) },
 			func(ctx context.Context) h.Node { return kit.Button(ctx, kit.ButtonOpts{Label: kit.Lit("Two longer")}) },
