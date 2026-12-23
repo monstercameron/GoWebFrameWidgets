@@ -199,7 +199,7 @@ try {
       if (!large) {
         await page.locator("#say-long").click()
         await page.locator("#long").waitFor()
-        assert.ok(!beside(await box(page, "#long strong, #long span:has-text('All of')"), await box(page, '#long button:has-text("Undo")')), "below a longer text")
+        assert.ok(beside(await box(page, "#long span:has-text('All of')"), await box(page, '#long button:has-text("Undo")')), "beside a wrapping sentence at normal size")
       }
       if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `room-toast${large ? "-large" : ""}.png`) })
       await page.context().close()

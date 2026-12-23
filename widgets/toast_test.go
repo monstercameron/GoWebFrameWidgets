@@ -41,6 +41,12 @@ func testToasterLifecycle(t *testing.T) {
 	item := Toast{ID: "save", Title: kit.Fn(label.Get), ActionLabel: kit.Lit("Open"), OnAction: func() { called = "old" }}
 	toast.Show(item)
 	check(1)
+	if !toast.Has("save") {
+		t.Fatal("Has(\"save\") = false while shown, want true")
+	}
+	if toast.Has("missing") {
+		t.Fatal("Has(\"missing\") = true, want false")
+	}
 	label.Set("Saved")
 	dom.Flush()
 	if got := dom.QueryAll("#alerts")[0].Text(); !strings.Contains(got, "Saved") {
@@ -54,6 +60,9 @@ func testToasterLifecycle(t *testing.T) {
 	}
 	toast.Show(item)
 	check(1)
+	if got := len(dom.QueryAll("#save")); got != 1 {
+		t.Fatalf("got %d DOM nodes with id=save after replace, want 1", got)
+	}
 	if got, _ := dom.QueryAll("#save")[0].Attr("role"); got != "alert" {
 		t.Errorf("got role %q, want alert", got)
 	}
@@ -71,12 +80,52 @@ func testToasterLifecycle(t *testing.T) {
 	if !evicted {
 		t.Error("evicted notification retained")
 	}
+	if toast.Has("save") {
+		t.Error("Has(\"save\") = true after eviction, want false")
+	}
 	<-time.After(time.Second)
 	synctest.Wait()
 	check(1)
 	toast.Dismiss(id)
 	check(0)
+	if toast.Has(id) {
+		t.Errorf("Has(%q) = true after dismiss, want false", id)
+	}
 	toast.Show(item)
 	toast.Clear()
 	check(0)
+	if toast.Has(item.ID) {
+		t.Errorf("Has(%q) = true after clear, want false", item.ID)
+	}
+}
+
+func TestToasterLeavingEntryReleasesIDBeforeReshow(t *testing.T) {
+	var toast *Toaster
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		toast = NewToaster(ctx, ToasterOpts{Common: kit.Common{ID: "alerts"}, Duration: -1})
+		return h.Div(h.Div(h.ID("modal-root")), toast.Node(ctx))
+	})
+	toast.Show(Toast{ID: "outcome", Title: kit.Lit("Done"), ActionLabel: kit.Lit("Undo")})
+	dom.Flush()
+	first := toast.toasts["outcome"]
+	if first == nil || first.leaving.Peek() {
+		t.Fatalf("expected active entry with leaving=false, got %+v", first)
+	}
+	if got := len(dom.QueryAll("#outcome")); got != 1 {
+		t.Fatalf("got %d #outcome elements before dismiss, want 1", got)
+	}
+	toast.Dismiss("outcome")
+	dom.Flush()
+	if !first.leaving.Peek() {
+		t.Fatal("departed entry did not release its DOM id")
+	}
+	toast.Show(Toast{ID: "outcome", Title: kit.Lit("Undone")})
+	dom.Flush()
+	second := toast.toasts["outcome"]
+	if second == nil || second == first || second.leaving.Peek() {
+		t.Fatalf("expected fresh active entry, got %+v", second)
+	}
+	if got := len(dom.QueryAll("#outcome")); got != 1 {
+		t.Fatalf("got %d #outcome elements after rapid re-show, want 1", got)
+	}
 }
