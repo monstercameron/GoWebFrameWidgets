@@ -236,6 +236,8 @@ try {
     await item("Download").click()
     await item("PDF").click()
     await closed("pdf", "#menu button")
+    // An entry that opens under the pointer takes the focus, also between two keys.
+    await page.mouse.move(1270, 790)
     await page.locator("#menu button").press("ArrowDown")
     await page.keyboard.press("ArrowDown")
     await page.keyboard.press("ArrowRight")
