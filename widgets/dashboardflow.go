@@ -122,7 +122,7 @@ func DashboardFlow(ctx context.Context, o DashboardFlowOpts) h.Node {
 func keepFocus[T any](ctx context.Context, root *h.ElRef, order rx.Getter[T]) {
 	rx.WatchSync(ctx, func(t *rx.Track) {
 		order(t)
-		if root.Find(":focus") == nil {
+		if !hasFocus(root) {
 			return
 		}
 		held := focusNow()

@@ -132,15 +132,16 @@ func (s *Spotlight) Node(ctx context.Context) h.Node { return s.Note(ctx, kit.Ms
 // Note is the status region and the close button. Render it once, in the shell.
 // The region is always on the page, so a change of text is announced.
 func (s *Spotlight) Note(ctx context.Context, closeLabel kit.Text) h.Node {
-	// The shell renders again on every navigation, and the router's path getter
-	// does not notify a watch that was made on an earlier render, so a route
-	// change is seen here: a different path takes the ring and the note down.
+	// Watch the router path so a persistent shell layout (Werks v1.24+) still
+	// clears the ring and note when the route changes.
 	if rc := router.From(ctx); rc != nil {
-		path := rc.Path(rx.Untracked())
-		if s.routed && path != s.route {
-			s.Clear()
-		}
-		s.route, s.routed = path, true
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			path := rc.Path(t)
+			if s.routed && path != s.route {
+				s.Clear()
+			}
+			s.route, s.routed = path, true
+		})
 	}
 	o := s.o
 	on := func(t *rx.Track) string {

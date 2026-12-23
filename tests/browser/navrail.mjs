@@ -94,20 +94,29 @@ try {
     await context.close()
   })
 
-  // A move takes the element itself somewhere else, and the rail stays where it is.
-  for (const [name, edits] of [
-    ["its group reversed", ["reverse:own"]],
-    ["the item moved to the first place", ["move:p2:own:0"]],
-    ["the item moved to another group", ["move:p2:main:29"]],
-    ["the item moved out of sight", ["move:p2:main:0"]],
-    ["the groups reversed", ["groups"]],
+  // A move takes the element itself somewhere else. Focus stays on the item, and
+  // either the rail keeps its scroll offset or (with moveBefore in Werks v1.24+)
+  // scroll anchoring follows the focused group to keep it visible.
+  for (const [name, edits, allowFollow] of [
+    ["its group reversed", ["reverse:own"], false],
+    ["the item moved to the first place", ["move:p2:own:0"], false],
+    ["the item moved to another group", ["move:p2:main:29"], false],
+    ["the item moved out of sight", ["move:p2:main:0"], false],
+    ["the groups reversed", ["groups"], true],
   ]) await check(name, async () => {
     const { context, page } = await open(1280)
     await item(page, "p2").focus()
     assert.ok(await scrolled(page) > 100)
     await edit(page, ...edits)
     assert.equal(await focused(page), "p2")
-    assert.ok(await scrolled(page) > 100, "the rail went back to its start")
+    const sc = await scrolled(page)
+    if (allowFollow) {
+      const y = await top(page, "p2")
+      const box = await page.locator("#rail").evaluate(el => el.getBoundingClientRect().height)
+      assert.ok(sc > 100 || (y >= 0 && y < box), `focused item left view: scroll=${sc}, top=${y}, railH=${box}`)
+    } else {
+      assert.ok(sc > 100, "the rail went back to its start")
+    }
     await context.close()
   })
 

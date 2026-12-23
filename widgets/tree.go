@@ -239,7 +239,7 @@ func Tree(ctx context.Context, o TreeOpts) h.Node {
 		// following it. So follow the model onto a link while the tree has focus.
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			id := tree.FocusedID(t)
-			if ref := rowRefs[id]; links[id] && ref != nil && tops.Find(":focus").IsConnected() {
+			if ref := rowRefs[id]; links[id] && ref != nil && hasFocus(&tops) {
 				ref.Focus()
 			}
 		})

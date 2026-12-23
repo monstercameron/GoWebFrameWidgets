@@ -17,3 +17,17 @@ func focusGone() bool { return false }
 
 // focusInPlace focuses el. Off the browser nothing scrolls.
 func focusInPlace(el *h.ElRef) { el.Focus() }
+
+// hasFocus reports whether ref contains the focused element. testkit rejects
+// :focus selectors (Werks v1.22+), so native builds return false.
+func hasFocus(*h.ElRef) bool { return false }
+
+// focusedAttr returns ("", false) off the browser.
+func focusedAttr(*h.ElRef, string, string) (string, bool) { return "", false }
+
+// focusRadioOrSelf focuses ref itself off the browser; testkit rejects
+// :checked and :enabled selectors.
+func focusRadioOrSelf(ref *h.ElRef) { ref.Focus() }
+
+// isInvalidInput returns false off the browser; testkit rejects :invalid.
+func isInvalidInput(*h.ElRef) bool { return false }

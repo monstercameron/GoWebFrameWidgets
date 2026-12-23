@@ -158,11 +158,10 @@ func (r *rail) keepFocus(ctx context.Context, groups []NavGroup) {
 			delete(r.links, id)
 		}
 	}
-	held := r.root.Find("[data-nav-item]:focus")
-	if held == nil {
+	id, ok := focusedAttr(&r.root, "[data-nav-item]", "data-nav-item")
+	if !ok {
 		return
 	}
-	id := held.Data("nav-item")
 	rx.AfterCommit(ctx, func() {
 		if link := r.links[railHeir(before, id, enabled)]; link != nil && focusLost() {
 			focusInPlace(link)

@@ -222,7 +222,7 @@ func TestSearchHidesSectionsAndIndex(t *testing.T) {
 		t.Error("the checkbox section was rebuilt by the search")
 	}
 
-	entries := dom.QueryAll("#index-title ~ ul li, nav ul li")
+	entries := dom.QueryAll(`nav[aria-labelledby="index-title"] ul li`)
 	visible := 0
 	for _, li := range entries {
 		if v, ok := li.Attr("data-hidden"); ok && v == "false" {

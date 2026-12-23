@@ -547,7 +547,7 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 					}
 				}), h.OnKeyDown(func(e h.Event) {
 					// Enter belongs to the link or button in a cell that has the focus.
-					if e.Key() == "Enter" && enabled(rx.Untracked()) && !self.Find(":focus").IsConnected() {
+					if e.Key() == "Enter" && enabled(rx.Untracked()) && !hasFocus(&self) {
 						e.PreventDefault()
 						o.OnRowClick(tableRecordValue(item.Peek(), rx.Untracked()))
 					}

@@ -194,15 +194,8 @@ func (c *formControl) focus() {
 	if !c.ref.IsConnected() {
 		return
 	}
-	el := &c.ref
 	// A radio group's own element takes no focus: go to the choice, or the first option.
-	for _, sel := range []string{`input[type="radio"]:checked:enabled`, `input[type="radio"]:enabled`} {
-		if in := c.ref.Find(sel); in != nil {
-			el = in
-			break
-		}
-	}
-	el.Focus()
+	focusRadioOrSelf(&c.ref)
 	c.cell.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
 }
 
@@ -230,7 +223,7 @@ func (c *formControl) check(f Field, value string, values func(string) string) k
 	// unfinished edit such as "1e". Only the latter invalidates an optional
 	// empty control. Check just that case so step mismatch never masks a
 	// more specific validation message.
-	if f.Kind == FieldNumber && value == "" && !f.Required && c.ref.Closest("input:invalid") != nil {
+	if f.Kind == FieldNumber && value == "" && !f.Required && isInvalidInput(&c.ref) {
 		return kit.Msg("wg.err.number")
 	}
 	return check(f, value, values)

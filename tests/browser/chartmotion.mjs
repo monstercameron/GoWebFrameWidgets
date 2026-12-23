@@ -43,7 +43,7 @@ const tools = () => {
     // The drawing, an element to a line, without what only the first render has and
     // without the ids.
     drawing(id) {
-      const line = e => e.nodeName + [...e.attributes].filter(a => a.name !== "data-enter").map(a => " " + a.name + "=" + a.value.replaceAll(id + "-", "X-")).sort().join("") + (e.children.length ? "" : " " + e.textContent)
+      const line = e => e.nodeName + [...e.attributes].filter(a => a.name !== "data-enter" && a.name !== "data-fw-owner").map(a => " " + a.name + "=" + a.value.replaceAll(id + "-", "X-")).sort().join("") + (e.children.length ? "" : " " + e.textContent)
       return [plot(id).children[0], plot(id).children[1]].flatMap(g => [...g.querySelectorAll("*")].map(line)).join("\n")
     },
     amount(v) {
