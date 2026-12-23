@@ -216,6 +216,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-dialog|27.5rem
 --fw-size-drawer|min(21.25rem, 88vw)
 --fw-size-toast|20rem
+--fw-size-toast-narrow|14rem
 --fw-inset-toast|0rem
 --fw-inset-bar|0rem
 --fw-size-panel|25rem

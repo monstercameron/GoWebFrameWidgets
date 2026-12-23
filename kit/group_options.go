@@ -12,7 +12,7 @@ import (
 )
 
 var groupCards = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: grid; gap: var(--fw-space-2xs); grid-template-columns: repeat(var(--c-card-count), minmax(0, 1fr))"),
+	return css.Style(css.Decls("container-type: inline-size; display: grid; gap: var(--fw-space-2xs); grid-template-columns: repeat(var(--c-card-count), minmax(0, 1fr))"),
 		css.Media(ds.BelowMD, css.AttrSel("[data-columns]", css.Decls("grid-template-columns: minmax(0, 1fr)"))))
 }}
 

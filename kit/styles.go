@@ -165,6 +165,7 @@ var (
 	}}
 	cCardRadio = ds.Lazy{Build: func() css.Sheet {
 		return touchSheet(css.Decls("min-width: 0; overflow-wrap: break-word; display: flex; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text)"),
+			css.Container("(max-width: "+ds.Value("--fw-size-toast-narrow")+")", css.Decls("flex-direction: column; gap: var(--fw-space-xs); padding: var(--fw-space-xs)")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("border-color: var(--c-card-hover, var(--fw-border-strong))")),
 			css.FocusWithin(css.Decls("background: var(--fw-surface)")),
@@ -176,7 +177,7 @@ var (
 			css.Disabled(css.Decls("--c-card-hover: var(--fw-border)")))
 	}}
 	cOptions = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs)"))
+		return css.Style(css.Decls("container-type: inline-size; display: flex; flex-direction: column; gap: var(--fw-space-2xs)"))
 	}}
 	cInline = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-md)"))
