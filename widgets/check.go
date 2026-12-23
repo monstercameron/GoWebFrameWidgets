@@ -441,7 +441,7 @@ func (o PeriodPickerOpts) problems() []string {
 	return append(p, duplicated("PeriodPreset", ids)...)
 }
 
-func (o FormOpts[T]) problems() []string {
+func (o formOpts) problems() []string {
 	if len(o.Fields) == 0 {
 		return []string{"Fields is empty"}
 	}
@@ -458,15 +458,16 @@ func (o FormOpts[T]) problems() []string {
 	if o.StickyActions && o.buttonless() {
 		p = append(p, "StickyActions has no buttons to keep in view")
 	}
-	if o.OnSubmit == nil {
+	if o.submit == nil {
 		p = append(p, "OnSubmit is nil, so the values go nowhere")
 	}
 	return p
 }
 
-func (o FieldsOpts[T]) problems() []string {
+// fieldsProblems checks the options of a Fields.
+func (o formOpts) fieldsProblems() []string {
 	var p []string
-	if o.Model == nil {
+	if o.watch == nil {
 		p = append(p, "Model is nil, so nothing is drawn; pass the form that the fields are registered on")
 	}
 	if len(o.Fields) == 0 {
@@ -476,7 +477,7 @@ func (o FieldsOpts[T]) problems() []string {
 }
 
 // fieldProblems checks the questions of a Form or a Fields.
-func fieldProblems[T any](fields []FormField[T]) []string {
+func fieldProblems(fields []formField) []string {
 	var p, names []string
 	for i, f := range fields {
 		at := "Fields[" + strconv.Itoa(i) + "]"

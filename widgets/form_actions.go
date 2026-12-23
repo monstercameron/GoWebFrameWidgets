@@ -25,7 +25,7 @@ var formDock = ds.Lazy{Build: func() css.Sheet {
 
 // extraActions draws Actions. They never submit the form, so an Action.Form is
 // dropped, and like the fields they are off while the form is busy.
-func (o FormOpts[T]) extraActions(ctx context.Context, busy rx.Getter[bool]) []h.Item {
+func (o formOpts) extraActions(ctx context.Context, busy rx.Getter[bool]) []h.Item {
 	list := make([]Action, len(o.Actions))
 	copy(list, o.Actions)
 	for i := range list {
@@ -39,7 +39,7 @@ func (o FormOpts[T]) extraActions(ctx context.Context, busy rx.Getter[bool]) []h
 }
 
 // buttonless reports whether the form draws no button of its own.
-func (o FormOpts[T]) buttonless() bool {
+func (o formOpts) buttonless() bool {
 	return o.HideSubmit && len(o.Actions) == 0 && o.CancelLabel.Zero() && o.ResetLabel.Zero()
 }
 

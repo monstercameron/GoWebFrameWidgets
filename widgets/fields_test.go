@@ -236,7 +236,7 @@ func TestFieldsProblems(t *testing.T) {
 		{"fine", FieldsOpts[formTestValues]{Model: model, Fields: []FormField[formTestValues]{{Field: Field{Name: "a", Label: kit.Lit("A")}}}}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := strings.Join(tc.opts.problems(), "; "); !strings.Contains(got, tc.want) || tc.want == "" && got != "" {
+			if got := strings.Join(tc.opts.plain().fieldsProblems(), "; "); !strings.Contains(got, tc.want) || tc.want == "" && got != "" {
 				t.Errorf("got %q, want %q", got, tc.want)
 			}
 		})

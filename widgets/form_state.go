@@ -214,7 +214,7 @@ func finiteBound(v *float64) bool {
 	return v != nil && !math.IsNaN(*v) && !math.IsInf(*v, 0)
 }
 
-func (o FormOpts[T]) fieldDisabled(f Field) rx.Getter[bool] {
+func (o formOpts) fieldDisabled(f Field) rx.Getter[bool] {
 	if f.Disabled == nil {
 		return o.Disabled
 	}
@@ -224,7 +224,7 @@ func (o FormOpts[T]) fieldDisabled(f Field) rx.Getter[bool] {
 	return func(t *rx.Track) bool { return o.IsDisabled(t) || f.Disabled(t) }
 }
 
-func (o FormOpts[T]) active(t *rx.Track, f FormField[T], s *formState) bool {
+func (o formOpts) active(t *rx.Track, f formField, s *formState) bool {
 	disabled := o.fieldDisabled(f.Field)
 	return f.named() && (disabled == nil || !disabled(t)) && !s.hidden(t, f.Field)
 }
