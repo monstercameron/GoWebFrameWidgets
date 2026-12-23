@@ -29,6 +29,7 @@ See the [migration guide](docs/migrations/v0.21.0.md). No exported name was remo
 - The time of all toasts stands still while the pointer or the keyboard focus is on one of them. Afterwards each has its full time again. ([#288](https://github.com/monstercameron/GoWebFrameWidgets/issues/288))
 - The action of a toast is beside the words when both fit, and else below them. ([#284](https://github.com/monstercameron/GoWebFrameWidgets/issues/284))
 - The buttons of an `Alert` are on a line of their own from its edge, so they have its whole width. ([#274](https://github.com/monstercameron/GoWebFrameWidgets/issues/274))
+- The code of `Form` and `Fields` is compiled once, not again for each record type. In a program with 21 small forms, each type after the first adds 127 KB to the WebAssembly file, which was 265 KB. The comment of `Table`, which is still compiled for each type of row, says so. ([#293](https://github.com/monstercameron/GoWebFrameWidgets/issues/293))
 
 ### Fixed
 
@@ -47,6 +48,7 @@ See the [migration guide](docs/migrations/v0.21.0.md). No exported name was remo
 - The buttons of a centred `EmptyState` are centred too when they wrap. ([#283](https://github.com/monstercameron/GoWebFrameWidgets/issues/283))
 - A `kit.TextField` or other field without a `Label` no longer leaves an empty line above itself. ([#289](https://github.com/monstercameron/GoWebFrameWidgets/issues/289))
 - A `Form` can be submitted again after `OnSubmit` refused a field, without a change of its value. ([#290](https://github.com/monstercameron/GoWebFrameWidgets/issues/290))
+- A `SortableList` with `ItemsFn` no longer races when a new order arrives from a resource while the focus moves through its rows or one is grabbed. ([#294](https://github.com/monstercameron/GoWebFrameWidgets/issues/294))
 
 ## [0.20.1] - 2026-12-22
 
