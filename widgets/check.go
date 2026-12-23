@@ -389,6 +389,9 @@ func (o CalendarOpts) problems() []string {
 	if o.DayMeta != nil && o.DayMetaFn != nil {
 		p = append(p, "DayMeta and DayMetaFn are both set; DayMetaFn is used, so remove DayMeta")
 	}
+	if o.Fluid && o.Popup {
+		p = append(p, "Fluid has no effect with Popup, whose panel has a width of its own; leave one of them out")
+	}
 	if o.View != nil && o.View.Peek() > CalendarAgenda {
 		p = append(p, "View is not CalendarGrid or CalendarAgenda")
 	}

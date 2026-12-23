@@ -50,7 +50,12 @@ type CalendarOpts struct {
 	WeekStart *time.Weekday
 	Off       func(date a11y.CalendarDate) bool // days that cannot be picked
 	Popup     bool                              // a button that opens the calendar
-	OnChange  func(date string)
+	// Fluid fills the container, up to a comfortable width, and puts DayContent on a
+	// line of its own below the number, so that a day has room for an amount. From
+	// about 30rem on the cells are taller, with the number in the corner; in less
+	// room they are compact.
+	Fluid    bool
+	OnChange func(date string)
 }
 
 // CalendarDayMeta adds a short accessible label and a compact count to a day.
@@ -79,30 +84,47 @@ const (
 
 var (
 	calStyle = ds.Lazy{Build: func() css.Sheet {
-		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-xs); width: var(--fw-size-calendar); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)"))
+		return kit.SizedSheet(css.Decls("container-type: inline-size; contain-intrinsic-inline-size: var(--fw-size-calendar); display: flex; flex-direction: column; gap: var(--fw-space-xs); width: var(--fw-size-calendar); max-width: 100%; font-size: var(--c-text); color: var(--fw-fg)"),
+			css.AttrSel(`[data-fluid="true"]`, css.Decls("width: 100%; max-width: var(--fw-size-calendar-fluid)")))
 	}}
 	calBox = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--fw-space-sm); background: var(--fw-surface); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"))
 	}}
 	calPop  = ds.Lazy{Build: func() css.Sheet { return css.Style(floating.Sheet(), css.Decls("padding: var(--fw-space-sm)")) }}
 	calHead = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs)"))
+		return css.Style(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs)"),
+			css.Container(calNarrow(), css.Decls("flex-wrap: wrap")))
 	}}
 	calTitle = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("font-weight: var(--fw-weight-semibold); text-align: center"))
+		return css.Style(css.Decls("font-weight: var(--fw-weight-semibold); text-align: center"),
+			css.Container(calNarrow(), css.Decls("order: -1; flex-basis: 100%")))
+	}}
+	// calScroll lets a month whose seven columns do not fit scroll in its own box. It
+	// is positioned, so that the hidden words in the cells scroll with them.
+	calScroll = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("position: relative; min-width: 0; overflow-x: auto"))
 	}}
 	calGrid = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center"))
+		return css.Style(css.Decls("width: 100%; min-width: var(--fw-size-calendar-days); table-layout: fixed; border-collapse: collapse; text-align: center"),
+			css.AttrSel(`[data-fluid="true"]`, css.Decls("min-width: var(--fw-size-calendar-days-wide)")))
+	}}
+	// calNumber is the number of a day. It is in the corner of a roomy cell.
+	calNumber = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("white-space: nowrap")) }}
+	// calContent is DayContent in a Fluid calendar, on a line of its own.
+	calContent = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("font-size: var(--fw-text-xs); overflow-wrap: break-word"), css.Container(calRoomy(), css.Decls("padding-block-start: var(--fw-space-2xs); font-size: var(--fw-text-sm)")))
 	}}
 	calDow = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("padding: var(--fw-space-2xs) 0; font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)"))
+		return css.Style(css.Decls("padding: var(--fw-space-2xs) 0; font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted); white-space: nowrap"),
+			css.AttrSel(`[data-fluid="true"]`, css.Container(calRoomy(), css.Decls("padding-inline: var(--fw-space-xs); text-align: start"))))
 	}}
 	calCount = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("font-size: var(--fw-text-xs); line-height: var(--fw-leading-none); color: var(--fw-muted)"))
+		return css.Style(css.Decls("font-size: var(--fw-text-xs); line-height: var(--fw-leading-none); color: var(--fw-muted)"),
+			css.AttrSel(`[data-fluid="true"]`, css.Decls("padding-inline-start: var(--fw-space-2xs)")))
 	}}
 	// calWide widens the grid for the week column; the attribute makes it win over calStyle's width.
 	calWide = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.AttrSel(`[data-week-summary="true"]`, css.Decls("width: var(--fw-size-calendar-week)")))
+		return css.Style(css.AttrSel(`[data-week-summary="true"]`, css.Decls("width: var(--fw-size-calendar-week)"), css.AttrSel(`[data-fluid="true"]`, css.Decls("width: 100%"))))
 	}}
 	calWeekHead = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("width: var(--fw-size-calendar-week-col); text-align: end"), css.Media(ds.BelowMD, css.Decls("display: none")))
@@ -121,6 +143,7 @@ var (
 	calDay = ds.Lazy{Build: func() css.Sheet {
 		return kit.SizedSheet(css.Decls("height: var(--c-icon); padding: 0; cursor: pointer; border: var(--fw-line-clear); border-radius: var(--fw-radius-sm); font-variant-numeric: tabular-nums"),
 			motion(css.Transition("var(--fw-transition-fill)")),
+			css.AttrSel(`[data-fluid="true"]`, css.Container(calRoomy(), css.Decls("height: var(--fw-size-calendar-cell); padding: var(--fw-space-2xs) var(--fw-space-xs); vertical-align: top; text-align: start; border: var(--fw-line-subtle)"))),
 			pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")),
 			css.AttrSel(`[data-out="true"]`, css.Decls("color: var(--fw-muted)")),
 			css.AttrSel(`[aria-current="date"]`, css.Decls("border-color: var(--fw-border-strong); font-weight: var(--fw-weight-bold)")),
@@ -130,6 +153,12 @@ var (
 	}}
 )
 
+// calNarrow is a calendar with no room for the name of a month between its two
+// buttons, and calRoomy one with room for more than the number in a cell. Both go
+// by the calendar's own width, as it often stands in a column.
+func calNarrow() string { return "(max-width: " + ds.Value("--fw-size-calendar-narrow") + ")" }
+func calRoomy() string  { return "(min-width: " + ds.Value("--fw-size-calendar-roomy") + ")" }
+
 // Calendar picks a day from a month grid. The arrow keys move by day and week,
 // Page Up and Page Down by month.
 func Calendar(ctx context.Context, o CalendarOpts) h.Node {
@@ -138,6 +167,13 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "cal")
 	value := signal(o.Value, "")
+	if o.Popup {
+		o.Fluid = false // the panel over the page has a width of its own
+	}
+	fluid := h.Group()
+	if o.Fluid {
+		fluid = h.Attr("data-fluid", "true")
+	}
 	parse := func(s string) *a11y.CalendarDate {
 		if d, ok := a11y.ParseISO(s); ok {
 			return &d
@@ -266,7 +302,7 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 		days := []h.Item{}
 		for i := range 7 {
 			n := (int(first) + i) % 7
-			days = append(days, h.Th(calDow.Sheet(), h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return word(t, "wg.day."+strconv.Itoa(n)) })))
+			days = append(days, h.Th(calDow.Sheet(), fluid, h.Attr("scope", "col"), h.Text(func(t *rx.Track) string { return word(t, "wg.day."+strconv.Itoa(n)) })))
 		}
 		if o.WeekContent != nil {
 			label := o.WeekLabel
@@ -336,8 +372,8 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 								e.PreventDefault()
 								picker.Select(c.Date)
 							}
-						}), h.T(strconv.Itoa(c.Date.Day))}
-						if o.DayContent != nil {
+						}), h.Span(calNumber.Sheet(), h.T(strconv.Itoa(c.Date.Day)))}
+						if o.DayContent != nil && !o.Fluid {
 							children = append(children, o.DayContent(ctx, c.Date))
 						}
 						count := func(t *rx.Track) string {
@@ -348,11 +384,14 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 						}
 						// A mark that can change keeps its element, empty while there is nothing to count.
 						if o.DayMetaFn != nil {
-							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.Text(count)))
+							children = append(children, h.Span(calCount.Sheet(), fluid, h.Aria("hidden", "true"), h.Text(count)))
 						} else if n := count(rx.Untracked()); n != "" {
-							children = append(children, h.Span(calCount.Sheet(), h.Aria("hidden", "true"), h.T(n)))
+							children = append(children, h.Span(calCount.Sheet(), fluid, h.Aria("hidden", "true"), h.T(n)))
 						}
-						cellItems := []h.Item{calDay.Sheet(), o.SizeAttr(), h.Attr("data-out", out), h.Attr("data-today", strconv.FormatBool(o.Today != nil && o.Today.Equal(c.Date))), h.BindAttr("aria-label", label)}
+						if o.DayContent != nil && o.Fluid {
+							children = append(children, h.Div(calContent.Sheet(), o.DayContent(ctx, c.Date)))
+						}
+						cellItems := []h.Item{calDay.Sheet(), fluid, o.SizeAttr(), h.Attr("data-out", out), h.Attr("data-today", strconv.FormatBool(o.Today != nil && o.Today.Equal(c.Date))), h.BindAttr("aria-label", label)}
 						row = append(row, h.Td(append(cellItems, children...)...))
 					}
 					// The summary is a row header, not a day: it has no date and takes no focus.
@@ -371,11 +410,11 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 				return h.Tbody(rows...)
 			})
 		// The grid handles navigation after the key leaves its cell.
-		grid := h.Table(calGrid.Sheet(), picker.Grid(), h.OnKeyDown(func(h.Event) {
+		grid := h.Div(calScroll.Sheet(), h.Table(calGrid.Sheet(), fluid, picker.Grid(), h.OnKeyDown(func(h.Event) {
 			if o.Month != nil {
 				o.Month.Set(picker.ViewMonth(rx.Untracked()).ISO())
 			}
-		}), h.Aria("labelledby", id+"-month"), h.Aria("readonly", strconv.FormatBool(o.ReadOnly)), h.Thead(h.Tr(days...)), weeks)
+		}), h.Aria("labelledby", id+"-month"), h.Aria("readonly", strconv.FormatBool(o.ReadOnly)), h.Thead(h.Tr(days...)), weeks))
 		content := []h.Item{head}
 		if o.View != nil {
 			viewButtons := h.Div(ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.calendar.grid"), OnClick: func() { o.View.Set(CalendarGrid) }}),
@@ -406,13 +445,14 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 
 	items := box(ctx, o.Common, id, calStyle.Sheet())
 	items = append(items, h.Role("group"))
+	items = append(items, fluid)
 	items = append(items, weekColumn(o)...)
 	if !o.Popup {
 		if !name.Zero() {
 			items = append(items, name.Attr(ctx, "aria-label"), h.Span(ds.Strong, name.Node(ctx)))
 		}
 		items = append(items, h.Div(calBox.Sheet(), colTight.Sheet(), body(ctx)), hint(ctx, o.Common, id))
-		return o.Themed(h.Div(items...), false)
+		return o.Themed(h.Div(items...), o.Fluid)
 	}
 
 	open := rx.New(false)

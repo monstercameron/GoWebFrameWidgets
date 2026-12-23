@@ -242,7 +242,7 @@ func dateRangePicker(ctx context.Context, o DateRangePickerOpts, announceComplet
 								e.PreventDefault()
 								picker.Select(c.Date)
 							}
-						}), h.T(strconv.Itoa(c.Date.Day)),
+						}), h.Span(calNumber.Sheet(), h.T(strconv.Itoa(c.Date.Day))),
 						h.Span(ds.SrOnly, h.Text(func(t *rx.Track) string {
 							switch role(iso, t) {
 							case "start":
@@ -298,7 +298,7 @@ func dateRangePicker(ctx context.Context, o DateRangePickerOpts, announceComplet
 	}
 	items = append(items, h.Div(calBox.Sheet(), colTight.Sheet(),
 		h.Div(calHead.Sheet(), nav("wg.prevmonth", prev, picker.PrevMonth), h.Span(calTitle.Sheet(), h.ID(id+"-month"), h.Aria("live", "polite"), h.Text(title), feedback.Change(o.Common, func(t *rx.Track) string { return picker.ViewMonth(t).ISO() }, "scale")), nav("wg.nextmonth", next, picker.NextMonth)),
-		h.Table(calGrid.Sheet(), picker.Grid(), h.Aria("multiselectable", "true"), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks),
+		h.Div(calScroll.Sheet(), h.Table(calGrid.Sheet(), picker.Grid(), h.Aria("multiselectable", "true"), h.Aria("labelledby", id+"-month"), h.Thead(h.Tr(days...)), weeks)),
 		h.Div(foot...)), hint(ctx, o.Common, id))
 	return o.Themed(h.Div(items...), false)
 }
