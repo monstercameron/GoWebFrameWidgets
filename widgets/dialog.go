@@ -123,9 +123,11 @@ var (
 	scrim = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: fixed; inset: 0; z-index: var(--fw-z-overlay); background: var(--fw-scrim)"))
 	}}
-	// The layer centres a dialog and lets presses reach the backdrop under it.
+	// The layer centres a dialog and lets presses reach the backdrop under it. Its
+	// one row is as high as the window, so that a dialog's height in per cent is a
+	// limit and a long body scrolls.
 	layer = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: fixed; inset: 0; z-index: var(--fw-z-overlay); display: grid; place-items: center; padding: var(--fw-space-md); pointer-events: none"),
+		return css.Style(css.Decls("position: fixed; inset: 0; z-index: var(--fw-z-overlay); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: var(--fw-space-md); pointer-events: none"),
 			css.AttrSel(`[data-top="true"]`, css.Decls("align-items: start; padding-top: var(--fw-size-dialog-top)")))
 	}}
 	surface = ds.Lazy{Build: func() css.Sheet {
@@ -168,8 +170,10 @@ var (
 			css.AttrSel(`[data-layout="stacked"]`, css.Decls("flex-direction: column; align-items: stretch")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-layout="split"]`, css.Decls("flex-direction: column; align-items: stretch"))))
 	}}
+	// The body clips what it scrolls. The padding is room for a focus ring at its
+	// edge, and the margin takes it back, so the content stays where it was.
 	surfaceBody = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden"))
+		return css.Style(css.Decls("--w-ring: calc(var(--fw-focus-width) + var(--fw-focus-offset)); display: flex; flex-direction: column; gap: var(--fw-space-sm); flex: 1; min-height: 0; margin: calc(-1 * var(--w-ring)); padding: var(--w-ring); overflow-y: auto; overflow-x: hidden"))
 	}}
 )
 

@@ -19,7 +19,7 @@ const formCovered = "var(--w-form-bar, var(--w-bottom-bar-space, var(--fw-inset-
 // the safe area in its height, so only what is left of it is added. On a
 // landscape phone it stays in its place, because nothing pins there.
 var formDock = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(rowEnd.Sheet(), css.Decls("position: sticky; inset-block-end: "+formCovered+"; z-index: var(--fw-z-sticky); background: var(--fw-bg); border-block-start: var(--fw-line-subtle); padding-block: var(--fw-space-sm) calc(var(--fw-space-sm) + max(0rem, env(safe-area-inset-bottom) - "+formCovered+"))"),
+	return css.Style(rowEnd.Sheet(), css.Decls("position: sticky; inset-block-end: calc("+formCovered+" - var(--w-ring, 0rem)); z-index: var(--fw-z-sticky); background: var(--fw-bg); border-block-start: var(--fw-line-subtle); padding-block: var(--fw-space-sm) calc(var(--fw-space-sm) + max(0rem, env(safe-area-inset-bottom) - "+formCovered+"))"),
 		css.Media(ds.Short, css.Decls("position: static; border-block-start: none; padding-block: 0")))
 }}
 
