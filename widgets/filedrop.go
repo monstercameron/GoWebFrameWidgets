@@ -21,7 +21,7 @@ type FileDropOpts struct {
 	kit.Common
 	Name          string   // form field name for multipart submissions
 	Title         kit.Text // the heading of the zone
-	Prompt        kit.Text // what to do; "Drop files here, or press to choose" when unset
+	Prompt        kit.Text // what to do; defaults to a singular or plural prompt matching Multiple
 	Accept        string   // for example image/*,.pdf
 	Multiple      bool
 	Required      bool
@@ -44,7 +44,7 @@ var (
 			motion(css.Transition("var(--fw-transition-fill)")),
 			css.AttrSel(`[data-over="true"]`, css.Decls("background: var(--fw-accent-tint); border-color: var(--fw-blue); border-style: solid; --w-drop-lift: translateY(var(--fw-motion-lift))")),
 			css.AttrSel(`[data-disabled="true"]`, css.Decls(disabledLook)),
-			css.FocusWithin(css.Decls("outline: var(--fw-line-focus); outline-offset: var(--fw-focus-offset)")),
+			css.FocusWithin(css.Decls("outline: var(--fw-line-focus); outline-offset: calc(-1 * var(--fw-focus-width) - var(--fw-focus-offset))")),
 			pointerHover(css.Decls("border-color: var(--fw-blue)")))
 	}}
 	dropIcon = ds.Lazy{Build: func() css.Sheet {
@@ -138,7 +138,11 @@ func fileDrop(ctx context.Context, o FileDropOpts, enqueue func([]device.File) [
 	}
 	prompt := o.Prompt
 	if prompt.Zero() {
-		prompt = kit.Msg("wg.drop.prompt")
+		if o.Multiple {
+			prompt = kit.Msg("wg.drop.prompt")
+		} else {
+			prompt = kit.Msg("wg.drop.prompt-one")
+		}
 	}
 	name := o.Title
 	if !o.AriaLabel.Zero() {

@@ -212,3 +212,19 @@ func TestAccordionKeepOne(t *testing.T) {
 		t.Errorf("single-open KeepOne close: got %v, want [1]", got)
 	}
 }
+
+func TestPanelPaddingNoneAppliesToBodyOnly(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Panel(ctx, PanelOpts{
+			Common:        kit.Common{ID: "edge-panel"},
+			Title:         kit.Lit("Accounts"),
+			Padding:       PaddingNone,
+			HeaderActions: []Action{{ID: "all", Label: kit.Lit("All")}},
+			Actions:       []Action{{ID: "save", Label: kit.Lit("Save")}},
+			Body:          func(context.Context) h.Node { return h.P(h.T("Rows")) },
+		})
+	})
+	if got, _ := dom.QueryAll("#edge-panel")[0].Attr("data-pad"); got != "none" {
+		t.Errorf("panel data-pad = %q, want none", got)
+	}
+}

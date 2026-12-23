@@ -32,7 +32,7 @@ type Padding string
 // The paddings.
 const (
 	PaddingMd   Padding = ""
-	PaddingNone Padding = "none"
+	PaddingNone Padding = "none" // clears body padding; panel header and footer keep standard side padding
 	PaddingSm   Padding = "sm"
 	PaddingLg   Padding = "lg"
 )
@@ -78,14 +78,14 @@ type PanelOpts struct {
 
 var (
 	panelStyle = ds.Lazy{Build: func() css.Sheet {
-		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); --w-pad: var(--fw-space-md)"),
+		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); --w-pad: var(--fw-space-md); --w-pad-body: var(--fw-space-md)"),
 			append(toneRules(),
 				css.AttrSel(`[data-variant="raised"]`, css.Decls("background: var(--fw-surface-elev); box-shadow: var(--fw-shadow-md)")),
 				css.AttrSel(`[data-variant="filled"]`, css.Decls("background: var(--fw-surface-alt); border-color: transparent")),
 				css.AttrSel(`[data-variant="plain"]`, css.Decls("background: transparent; border-color: transparent")),
-				css.AttrSel(`[data-pad="none"]`, css.Decls("--w-pad: 0px")),
-				css.AttrSel(`[data-pad="sm"]`, css.Decls("--w-pad: var(--fw-space-xs)")),
-				css.AttrSel(`[data-pad="lg"]`, css.Decls("--w-pad: var(--fw-space-lg)")),
+				css.AttrSel(`[data-pad="none"]`, css.Decls("--w-pad-body: 0")),
+				css.AttrSel(`[data-pad="sm"]`, css.Decls("--w-pad: var(--fw-space-xs); --w-pad-body: var(--fw-space-xs)")),
+				css.AttrSel(`[data-pad="lg"]`, css.Decls("--w-pad: var(--fw-space-lg); --w-pad-body: var(--fw-space-lg)")),
 				css.AttrSel(`[data-edge="true"]`, css.Decls("border-top: var(--fw-border-width-accent) solid var(--w-tone)")))...)
 	}}
 	panelHead = ds.Lazy{Build: func() css.Sheet {
@@ -103,7 +103,7 @@ var (
 		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); width: 100%; min-height: var(--c-icon); padding: 0; border-radius: var(--fw-radius-sm)"))
 	}}
 	panelBody = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-pad)"),
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-sm); min-width: 0; padding: var(--w-pad-body)"),
 			css.AttrSel(`[data-gap="none"]`, css.Decls("gap: 0")),
 			css.AttrSel(`[data-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")),
 			css.AttrSel(`[data-gap="sm"]`, css.Decls("gap: var(--fw-space-sm)")),
