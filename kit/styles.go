@@ -279,7 +279,9 @@ func segBtn(borders css.Rule, extra ...css.Rule) css.Sheet {
 		append([]css.Rule{borders, motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("background: var(--fw-surface-hover)")), css.Active(css.Decls("box-shadow: var(--fw-shadow-inset)")),
 			ds.FocusRing, css.Disabled(css.Decls(ctlDisabled + "; box-shadow: none")),
-			css.AttrSel(`[aria-pressed="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg)"))}, extra...)...)
+			css.AttrSel(`[aria-pressed="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg)")),
+			css.Media("(forced-colors: active)",
+				css.AttrSel(`[aria-pressed="true"]`, css.Decls("forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight")))}, extra...)...)
 }
 
 func cbState(v bool) string {

@@ -296,6 +296,14 @@ icon-only button takes its label as its accessible name.
 - `css.RawDecl` is for declarations the typed API cannot express. Each use is
   reported by `fw vet` as `FW-VET-RAW-CSS`; keep them in `ds/globals.go` and
   explain each one in a comment.
+- **Contrast themes (`forced-colors: active`).** Forced-colors mode strips
+  backgrounds and paints every border (including `transparent` borders) in a
+  system colour. Give inactive transparent borders `Canvas` and active ones
+  `Highlight`. Any bar, dot or mark drawn only as a background needs
+  `forced-color-adjust: none` with a system colour (`Highlight`), and any
+  filled selected control that keeps its background needs paired `Highlight`
+  and `HighlightText` so text remains readable in both light and dark contrast
+  themes.
 
 ## 7. Animation
 

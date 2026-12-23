@@ -54,7 +54,8 @@ const (
 type Tab struct {
 	ID       string
 	Label    kit.Text
-	Icon     string // a glyph, drawn as text, such as "✓"; not an IconName
+	Icon     string                       // a glyph, drawn as text, such as "✓"; not an IconName
+	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
 	Badge    kit.Text
 	Disabled bool
 	Body     func(context.Context) h.Node
@@ -105,10 +106,21 @@ var (
 			css.AttrSel(`[data-slide="true"]`, css.Decls("--w-on-line: transparent")),
 			css.AttrSel(`[data-variant="pill"]`, css.Decls("border-radius: var(--fw-radius-sm); border-bottom: none; --w-on-fg: var(--fw-bg); --w-on-bg: var(--fw-fg)")),
 			css.AttrSel(`[data-variant="boxed"]`, css.Decls("border: var(--fw-line-clear); border-radius: var(--fw-radius-md) var(--fw-radius-md) 0 0; --w-on-bg: var(--fw-surface); --w-on-edge: var(--fw-border-strong); --w-on-line: var(--fw-surface)")),
-			css.AttrSel(`[aria-selected="true"]`, css.Decls("color: var(--w-on-fg, var(--fw-fg)); background: var(--w-on-bg, transparent); border-color: var(--w-on-edge, transparent); border-bottom-color: var(--w-on-line, transparent)")))
+			css.AttrSel(`[aria-selected="true"]`, css.Decls("color: var(--w-on-fg, var(--fw-fg)); background: var(--w-on-bg, transparent); border-color: var(--w-on-edge, transparent); border-bottom-color: var(--w-on-line, transparent)")),
+			css.Media("(forced-colors: active)",
+				css.AttrSel(`[data-variant="line"]`,
+					css.Decls("border-bottom-color: Canvas"),
+					css.AttrSel(`[aria-selected="true"]`, css.Decls("border-bottom-color: Highlight"))),
+				css.AttrSel(`[data-slide="true"]`,
+					css.AttrSel(`[aria-selected="true"]`, css.Decls("border-bottom-color: Canvas"))),
+				css.AttrSel(`[data-variant="pill"]`,
+					css.AttrSel(`[aria-selected="true"]`, css.Decls("forced-color-adjust: none; background: Highlight; color: HighlightText"))),
+				css.AttrSel(`[data-variant="boxed"]`,
+					css.AttrSel(`[aria-selected="true"]`, css.Decls("border-color: Highlight; border-bottom-color: Canvas")))))
 	}}
 	tabMark = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; bottom: 0; left: 0; width: var(--fw-border-width); height: var(--fw-border-width-accent); background: var(--w-tab-mark, var(--fw-blue)); transform-origin: 0 50%; pointer-events: none"))
+		return css.Style(css.Decls("position: absolute; bottom: 0; left: 0; width: var(--fw-border-width); height: var(--fw-border-width-accent); background: var(--w-tab-mark, var(--fw-blue)); transform-origin: 0 50%; pointer-events: none"),
+			css.Media("(forced-colors: active)", css.Decls("forced-color-adjust: none; background: Highlight")))
 	}}
 	tabBadge = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-2xs); font-size: var(--fw-text-xs); text-align: center; border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); color: var(--fw-fg)"))
@@ -237,7 +249,9 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 		} else if o.Disabled != nil {
 			button = append(button, h.DisabledIf(o.Disabled))
 		}
-		if tab.Icon != "" {
+		if tab.Leading != nil {
+			button = append(button, h.Span(railLeading.Sheet(), h.Aria("hidden", "true"), tab.Leading(ctx)))
+		} else if tab.Icon != "" {
 			button = append(button, glyph(tab.Icon))
 		}
 		button = append(button, tab.Attrs...)
