@@ -43,12 +43,19 @@ type BoardOpts[T any] struct {
 	Card        func(context.Context, T) h.Node
 	HandleLabel func(T) kit.Text
 	MoveLabel   kit.Text // accessible label for the per-card destination menu
-	Empty       kit.Text
-	Stacked     bool // use one column at every width
-	RTL         bool // reverse horizontal arrow movement for right-to-left lane order
-	AllowMove   func(BoardMove) bool
-	OnMove      func(BoardMove)
-	Announce    func(item T, lane kit.Text, position, total int) kit.Text
+	// HideMenu leaves that menu out, for a card with a menu of its own. The handle
+	// still moves the card, by pointer and by keyboard.
+	HideMenu bool
+	// Limit is how many cards of a lane show at first; a button under them shows the
+	// others, which are not built before. A card that was just moved past the limit
+	// shows as well. 0 shows them all.
+	Limit     int
+	Empty     kit.Text
+	Stacked   bool // use one column at every width
+	RTL       bool // reverse horizontal arrow movement for right-to-left lane order
+	AllowMove func(BoardMove) bool
+	OnMove    func(BoardMove)
+	Announce  func(item T, lane kit.Text, position, total int) kit.Text
 	// Lane is the lane shown below the medium breakpoint, where a switch above the
 	// board names each lane and its card count. The other lanes are hidden there,
 	// but stay in every card's move menu. A value that names no lane shows the
@@ -87,18 +94,24 @@ var boardCardStyle = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xs) var(--fw-space-sm); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md); background: var(--fw-surface); color: var(--fw-fg); overflow-wrap: break-word"), ds.FocusRing, ds.Touch(), motion(css.Transition("var(--fw-transition-fill)")), css.AttrSel(`[data-moving="true"]`, css.Decls("border-color: var(--fw-focus); background: var(--fw-accent-tint)")))
 }}
 
+// boardContentStyle fills the space between the handle and the menu. Its basis
+// does not follow the text, so all cards of a lane have the same shape.
+var boardContentStyle = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("flex: 1 1 var(--fw-size-words); min-width: 0"))
+}}
+
 // Board renders grouped cards with pointer and keyboard move handles. Space
 // starts a move; arrows select a lane and position; Enter commits; Escape and
 // pointer cancellation discard it. Empty lanes remain drop targets.
 func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 	id := o.ElementID(ctx, "board")
 	announce := rx.New("")
+	kept := &boardMemory{open: map[string]*rx.Signal[bool]{}}
 	root := box(ctx, o.Common, id, boardStyle.Sheet())
 	root = append(root, h.Attr("data-stacked", strconv.FormatBool(o.Stacked)), h.Role("region"), o.Label.Attr(ctx, "aria-label"))
 	var lanes rx.Getter[[]BoardLane[T]] = func(*rx.Track) []BoardLane[T] { return o.Lanes }
-	switchFocus := new(bool)
 	if o.LanesFn == nil {
-		root = append(root, boardRender(ctx, o, id, announce, switchFocus))
+		root = append(root, boardRender(ctx, o, id, announce, kept))
 	} else {
 		if o.Active == nil {
 			o.Active = rx.New("")
@@ -115,7 +128,7 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 		root = append(root, h.Key(version.Get, func(ctx context.Context, _ uint64) h.Node {
 			current := o
 			current.Lanes = snapshots.Peek()
-			return boardRender(ctx, current, id, announce, switchFocus)
+			return boardRender(ctx, current, id, announce, kept)
 		}))
 	}
 	root = append(root, h.Span(ds.SrOnly, h.Role("status"), h.Aria("atomic", "true"), h.Text(announce.Get)))
@@ -123,7 +136,14 @@ func Board[T any](ctx context.Context, o BoardOpts[T]) h.Node {
 	if o.Lane == nil {
 		return board
 	}
-	return h.Div(boardLanesStyle.Sheet(), h.Div(boardSwitchStyle.Sheet(), boardSwitch(ctx, o, id, lanes, switchFocus)), board)
+	return h.Div(boardLanesStyle.Sheet(), h.Div(boardSwitchStyle.Sheet(), boardSwitch(ctx, o, id, lanes, &kept.switchFocus)), board)
+}
+
+// boardMemory is what a board keeps when a new snapshot of the lanes draws its
+// cards again.
+type boardMemory struct {
+	switchFocus bool                        // the lane switch takes the focus next
+	open        map[string]*rx.Signal[bool] // the lanes that show the cards past Limit, by ID
 }
 
 // boardSwitch is the control that picks the lane shown below the medium
@@ -208,7 +228,7 @@ func boardVisibleLane(lane, step, count int, visible func(int) bool) int {
 	return lane
 }
 
-func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce *rx.Signal[string], switchFocus *bool) h.Node {
+func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce *rx.Signal[string], kept *boardMemory) h.Node {
 	if ds.Dev {
 		warn("Board", o.Common, boardProblems(o))
 	}
@@ -221,9 +241,14 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 	pointer := rx.New(-1)
 	laneRefs := make([]*h.ElRef, len(o.Lanes))
 	refs := make([][]*h.ElRef, len(o.Lanes))
+	mores := make([]*showMore, len(o.Lanes))
 	cardRefs := make([][]*h.ElRef, len(o.Lanes))
 	for li, lane := range o.Lanes {
 		laneRefs[li] = &h.ElRef{}
+		if kept.open[lane.ID] == nil {
+			kept.open[lane.ID] = rx.New(false)
+		}
+		mores[li] = newShowMore(kept.open[lane.ID], o.Limit, nil)
 		refs[li] = make([]*h.ElRef, len(lane.Items))
 		cardRefs[li] = make([]*h.ElRef, len(lane.Items))
 		for i := range refs[li] {
@@ -277,7 +302,7 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 			message = o.Announce(item, o.Lanes[toLane].Label, toIndex+1, total)
 		}
 		clear(false)
-		*switchFocus = false
+		kept.switchFocus = false
 		if o.LanesFn != nil {
 			focusKey := cardID
 			if o.Lane != nil && fromLane != toLane && !boardLaneDisplayed(laneRefs[toLane]) {
@@ -286,7 +311,7 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 				if next := boardNeighbour(fromIndex, len(o.Lanes[fromLane].Items)); next >= 0 && o.Key != nil {
 					focusKey = o.Key(o.Lanes[fromLane].Items[next])
 				} else {
-					*switchFocus = true
+					kept.switchFocus = true
 				}
 			}
 			activeKey.Set(focusKey)
@@ -308,7 +333,9 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 		if empty.Zero() {
 			empty = kit.Msg("wg.board.empty")
 		}
-		cards := []h.Item{boardCardsStyle.Sheet(), h.Ref(laneRefs[li]), h.Role("list"), lane.Label.Attr(ctx, "aria-label"),
+		listID := id + "-" + lane.ID + "-cards"
+		more := mores[li]
+		cards := []h.Item{boardCardsStyle.Sheet(), h.ID(listID), h.Ref(laneRefs[li]), h.Role("list"), lane.Label.Attr(ctx, "aria-label"),
 			h.BindAttr("data-drop", func(t *rx.Track) string {
 				if activeLane.Get(t) >= 0 && targetLane.Get(t) == li {
 					return "true"
@@ -321,11 +348,13 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 				}
 			}),
 			h.OnPointerCancel(cancelPointer)}
+		cards = append(cards, more.rowsFocus()...)
+		more.watch(ctx, nil)
 		if len(lane.Items) == 0 {
 			cards = append(cards, h.Li(empty.Node(ctx)))
 		}
-		for i, item := range lane.Items {
-			lii, item := li, item
+		card := func(ctx context.Context, i int) h.Node {
+			lii, item := li, lane.Items[i]
 			itemName := ""
 			if o.Key != nil {
 				itemName = o.Key(item)
@@ -359,7 +388,11 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 						if r.Width == 0 || e.ClientX() < r.Left || e.ClientX() > r.Right || e.ClientY() < r.Top || e.ClientY() > r.Bottom {
 							continue
 						}
+						// Below the last card means after it, and not after those past Limit.
 						at := len(o.Lanes[dest].Items)
+						if !mores[dest].open.Peek() {
+							at -= mores[dest].hiddenOf(at)
+						}
 						for j, cardRef := range cardRefs[dest] {
 							cardRect := cardRef.BoundingRect()
 							if e.ClientY() < cardRect.Top+cardRect.Height/2 {
@@ -438,9 +471,9 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 					}
 				}))
 			}
-			card := h.Fragment()
+			content := h.Fragment()
 			if o.Card != nil {
-				card = o.Card(ctx, item)
+				content = o.Card(ctx, item)
 			}
 			entries := make([]MenuEntry, 0, len(o.Lanes))
 			for dest, target := range o.Lanes {
@@ -463,23 +496,48 @@ func boardRender[T any](ctx context.Context, o BoardOpts[T], id string, announce
 				moveLabel = kit.Msg("wg.board.moveTo")
 			}
 			var menu h.Node = h.Fragment()
-			if len(entries) > 0 {
+			if len(entries) > 0 && !o.HideMenu {
 				menu = Menu(ctx, MenuOpts{Common: kit.Common{ID: id + "-" + lane.ID + "-" + strconv.Itoa(i) + "-menu", Disabled: o.Disabled}, Label: moveLabel, Items: entries, Variant: kit.Ghost})
 			}
-			cards = append(cards, h.Li(boardCardStyle.Sheet(), h.Ref(cardRefs[lii][i]), h.BindAttr("data-moving", func(t *rx.Track) string {
+			return h.Li(boardCardStyle.Sheet(), h.Ref(cardRefs[lii][i]), h.BindAttr("data-moving", func(t *rx.Track) string {
 				if targetLane.Get(t) == lii && targetIndex.Get(t) == i {
 					return "true"
 				}
 				return "false"
-			}), h.Button(handle...), h.Div(card), menu))
+			}), h.Button(handle...), h.Div(boardContentStyle.Sheet(), content), menu)
 		}
+		// The card that was just moved has the focus, so it shows past the limit too.
+		moved := -1
+		if o.Key != nil && activeKey.Peek() != "" {
+			moved = slices.IndexFunc(lane.Items, func(item T) bool { return o.Key(item) == activeKey.Peek() })
+		}
+		cards = append(cards, h.ForSlice(func(t *rx.Track) []int {
+			shown := make([]int, 0, len(lane.Items))
+			for i := range lane.Items {
+				if i == moved || more.shown(i, t) {
+					shown = append(shown, i)
+				}
+			}
+			return shown
+		}, func(i int) int { return i }, func(a, b int) bool { return a == b }, func(ctx context.Context, at rx.Read[int], _ rx.Read[int]) h.Node {
+			return card(ctx, at.Peek())
+		}))
 		section := []h.Item{boardLaneStyle.Sheet()}
 		if o.Lane != nil {
 			section = append(section, h.BindAttr("data-shown", func(t *rx.Track) string {
 				return strconv.FormatBool(boardLaneID(o.Lane.Get(t), o.Lanes) == lane.ID)
 			}))
 		}
-		root = append(root, h.Section(append(section, h.H2(boardLaneHeadStyle.Sheet(), lane.Label.Node(ctx), h.Span(h.Attr("aria-label", strconv.Itoa(len(lane.Items))), h.T(strconv.Itoa(len(lane.Items))))), h.Ul(cards...))...))
+		rest := h.Fragment()
+		if hidden := more.hiddenOf(len(lane.Items)); hidden > 0 {
+			if moved >= more.limit {
+				hidden--
+			}
+			if hidden > 0 {
+				rest = more.control(ctx, o.Common, id+"-"+lane.ID, listID, func(*rx.Track) int { return hidden }, nil, kit.Text{})
+			}
+		}
+		root = append(root, h.Section(append(section, h.H2(boardLaneHeadStyle.Sheet(), lane.Label.Node(ctx), h.Span(h.Attr("aria-label", strconv.Itoa(len(lane.Items))), h.T(strconv.Itoa(len(lane.Items))))), h.Ul(cards...), rest)...))
 	}
 	return h.Fragment(root...)
 }
@@ -527,6 +585,10 @@ func boardProblems[T any](o BoardOpts[T]) []string {
 	if o.OnMove == nil {
 		p = append(p, "OnMove is nil")
 	}
+	if o.HideMenu && !o.MoveLabel.Zero() {
+		p = append(p, "MoveLabel names the move menu, which HideMenu leaves out; leave one of them out")
+	}
+	p = append(p, capProblems(o.Limit, false)...)
 	ids := make([]string, len(o.Lanes))
 	seen := map[string]bool{}
 	for i, lane := range o.Lanes {
