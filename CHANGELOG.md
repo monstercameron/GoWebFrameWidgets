@@ -7,6 +7,30 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+- `Toaster.Has(id string) bool` reports whether a toast with that ID is currently up. ([#297](https://github.com/monstercameron/GoWebFrameWidgets/issues/297))
+- `TabsOpts.Slide` glides a single underline mark between tabs on a horizontal `TabLine` strip using `translate` and `scale`, resting under reduced motion and reading `--w-tab-mark` (default `--fw-blue`). ([#305](https://github.com/monstercameron/GoWebFrameWidgets/issues/305))
+- `NavGroup.Collapsible` and `NavGroup.Open` make `NavRail` group headings collapsible buttons with `aria-expanded`; a collapsible group opens automatically while it holds the current page. ([#303](https://github.com/monstercameron/GoWebFrameWidgets/issues/303))
+- `glyph.New`, `glyph.Path`, `glyph.Circle`, `glyph.Rect`, `glyph.Group`, `glyph.WithPart`, `glyph.WithAccent`, and `glyph.WithFill` let apps define custom symbols with the same animations and triggers as built-in glyphs. Added the `glyph.CatFinance` set: `Wallet`, `Pie`, `Target`, `Card`, `Flag`, `Coins`, `Sprout`, `Heart`, `Tag`, and `People`. ([#304](https://github.com/monstercameron/GoWebFrameWidgets/issues/304))
+
+### Changed
+
+- `Toast` lets its words wrap beside the action while keeping `--fw-size-words` of room instead of pushing the action onto a separate row as soon as the sentence wraps. ([#322](https://github.com/monstercameron/GoWebFrameWidgets/issues/322))
+- `Panel` `PaddingNone` now clears body padding only, keeping standard side padding on the header and footer so titles and actions no longer touch the border. ([#300](https://github.com/monstercameron/GoWebFrameWidgets/issues/300))
+- `FileDrop` defaults to a singular prompt (`wg.drop.prompt-one`) when `Multiple` is false and keeps the plural prompt when `Multiple` is true. ([#301](https://github.com/monstercameron/GoWebFrameWidgets/issues/301))
+
+### Fixed
+
+- A leaving `Toaster` card releases its DOM `id` immediately when dismissed, replaced, evicted, or cleared, so re-showing a toast with the same `Toast.ID` during the exit animation never duplicates an `id` in the document. ([#297](https://github.com/monstercameron/GoWebFrameWidgets/issues/297))
+- On narrow containers with large text (such as 320/360 px at 200%), a `Toast` puts its words on a full first row and groups the tone mark, action, and close button on the row below instead of leaving a tall nearly-empty first row. ([#319](https://github.com/monstercameron/GoWebFrameWidgets/issues/319))
+- `Tabs` with `TabOverflowScroll` scrolls only the tab strip to keep the active tab visible on mount and when the active tab changes, without disturbing page scroll. ([#298](https://github.com/monstercameron/GoWebFrameWidgets/issues/298))
+- `AppShell` stretches its side column (`align-self: stretch`) so a sticky `NavRail` stays pinned while scrolling a long page. ([#302](https://github.com/monstercameron/GoWebFrameWidgets/issues/302))
+- `NavRail` scrolls only the rail container to bring its current entry into view on mount without moving the page. ([#303](https://github.com/monstercameron/GoWebFrameWidgets/issues/303))
+- `FileDrop` draws its focus ring inside the drop zone so scrolling containers such as `Drawer` do not clip it. ([#301](https://github.com/monstercameron/GoWebFrameWidgets/issues/301))
+- `kit.RadioGroup` cards stack the radio circle above the text and reduce card padding in narrow containers (`--fw-size-toast-narrow`, moved to `ds/tables.go`) so words and amounts do not break mid-word at 200% text on a phone. ([#299](https://github.com/monstercameron/GoWebFrameWidgets/issues/299))
+- An anchored `Badge` sets `pointer-events: none` on its floating wrapper (with `pointer-events: auto` only on the remove button), so clicking a floating count over an icon button triggers the button underneath. ([#309](https://github.com/monstercameron/GoWebFrameWidgets/issues/309))
+
 ## [0.21.0] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.21.0.md). No exported name was removed.

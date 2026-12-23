@@ -250,7 +250,7 @@ var siteRef = map[string][]refRow{
 		{"Name", "string", `""`, "Field name in a multipart form.", ""},
 		{"OnFiles", "func([]device.File)", "nil", "Dropped or selected files in order. Empty after clearing or rejecting a replacement.", ""},
 		{"Title", "kit.Text", "none", "The heading of the zone.", ""},
-		{"Prompt", "kit.Text", `"Drop files here, or press to choose"`, "What to do.", ""},
+		{"Prompt", "kit.Text", `"Drop a file here, or press to choose it" (singular) / "Drop files here, or press to choose them" (Multiple)`, "What to do.", ""},
 		{"Accept", "string", `""`, "File types, such as image/*,.pdf.", ""},
 		{"Multiple", "bool", "false", "More than one file.", ""},
 		{"Required", "bool", "false", "A form needs a file here.", ""},
@@ -299,7 +299,7 @@ var siteRef = map[string][]refRow{
 	},
 	"navrail": {
 		{"Label", "kit.Text", `"Side navigation"`, "Names the landmark.", ""},
-		{"Groups", "[]widgets.NavGroup", "none", "ID (used with GroupsFn), Label and Items; an item has ID, Label, Icon, Leading (a drawn icon in place of Icon), Href (a path in this app or a full URL), Command (an entry that starts something: never the current one, and Value stays as it is), Within (marks the item, with aria-current true, on pages that belong to it but have no item), Badge, Disabled, OnClick.", ""},
+		{"Groups", "[]widgets.NavGroup", "none", "ID (used with GroupsFn), Label, Collapsible, Open (*rx.Signal[bool], auto-opens while holding the current page), and Items; an item has ID, Label, Icon, Leading (a drawn icon in place of Icon), Href (a path in this app or a full URL), Command (an entry that starts something: never the current one, and Value stays as it is), Within (marks the item, with aria-current true, on pages that belong to it but have no item), Badge, Disabled, OnClick.", ""},
 		{"GroupsFn", "rx.Getter[[]widgets.NavGroup]", "nil", "The groups as a getter, instead of Groups, for destinations that depend on data. Groups and items are kept by ID, so the focus and the scroll position of the rail survive a change to other items; when the focused item goes away, the focus goes to the next one, or the one before. A group without items is not drawn.", "groupsFn"},
 		{"Value", "*rx.Signal[string]", "nil (kept inside)", "The current item's ID.", ""},
 		{"Collapsible", "bool", "false", "Adds a button that narrows the rail to its icons.", ""},

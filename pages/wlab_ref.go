@@ -224,6 +224,7 @@ var widgetRef = map[string][]refRow{
 		{"Block", "bool", "false", "Tabs share the whole width.", ""},
 		{"NoLoop", "bool", "false", "Arrow keys stop at the ends.", ""},
 		{"KeepMounted", "bool", "false", "Build every panel once and keep its state.", ""},
+		{"Slide", "bool", "false", "Glides one underline mark between tabs on a horizontal TabLine strip with TabOverflowScroll via translate and scale, resting under reduced motion; coloured by --w-tab-mark (default --fw-blue).", ""},
 		{"OnChange", "func(string)", "nil", "A tab opened, by ID.", ""},
 	},
 	"breadcrumbs": {
@@ -505,7 +506,7 @@ var widgetRef = map[string][]refRow{
 		{"Body", "func(context.Context) h.Node", "nil", "The content.", ""},
 		{"Actions", "[]widgets.Action", "none", "Buttons under the content.", "actions"},
 		{"Variant", "widgets.PanelVariant", "PanelOutlined", "PanelOutlined, PanelRaised, PanelFilled or PanelPlain.", ""},
-		{"Padding", "widgets.Padding", "PaddingMd", "PaddingNone, PaddingSm, PaddingMd or PaddingLg.", ""},
+		{"Padding", "widgets.Padding", "PaddingMd", "PaddingNone, PaddingSm, PaddingMd or PaddingLg. PaddingNone clears body padding while header and footer keep standard side padding.", ""},
 		{"Tone", "widgets.Tone", "ToneNeutral", "A coloured top edge.", ""},
 		{"Collapsible", "bool", "false", "The body can be folded away.", ""},
 		{"Open", "*rx.Signal[bool]", "nil (open)", "Set it to fold or unfold.", ""},

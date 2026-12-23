@@ -291,6 +291,7 @@ func tabsLab() *lab {
 		flagParam("manual", "Manual", false, true).in("behaviour"),
 		flagParam("noLoop", "NoLoop", false, true).in("behaviour"),
 		flagParam("keepMounted", "KeepMounted", false, true).in("behaviour"),
+		flagParam("slide", "Slide", false, true).in("behaviour"),
 	}
 	return widgetLab("navigation", "tabs", "Tabs", events(params, "OnChange"),
 		func(ctx context.Context, l *lab) h.Node {
@@ -298,7 +299,7 @@ func tabsLab() *lab {
 			inset := map[string]widgets.TabPanelInset{"none": widgets.TabPanelInsetNone, "sm": widgets.TabPanelInsetSm, "md": widgets.TabPanelInsetMd, "lg": widgets.TabPanelInsetLg}[l.s("panelInset")]
 			overflow := map[string]widgets.TabOverflow{"scroll": widgets.TabOverflowScroll, "wrap": widgets.TabOverflowWrap}[l.s("overflow")]
 			o := widgets.TabsOpts{Common: demo(l), Label: l.text("label"), Vertical: l.b("vertical"), Block: l.b("block"), Manual: l.b("manual"),
-				NoLoop: l.b("noLoop"), KeepMounted: l.b("keepMounted"), Overflow: overflow, PanelInset: inset, Tabs: []widgets.Tab{
+				NoLoop: l.b("noLoop"), KeepMounted: l.b("keepMounted"), Slide: l.b("slide"), Overflow: overflow, PanelInset: inset, Tabs: []widgets.Tab{
 					{ID: "readings", Label: l.text("first"), Icon: "◉", Body: para(kit.Lit("Twelve readings since the last zero."))},
 					{ID: "limits", Label: l.text("second"), Icon: "⌁", Body: para(kit.Lit("Warn above 18 mm, stop above 22 mm."))},
 					{ID: "calibration", Label: kit.Lit("Calibration and verification"), Icon: "⊙", Body: para(kit.Lit("Calibration remains traceable to the master gauge."))},
@@ -338,6 +339,7 @@ func tabsLab() *lab {
 			g.yes("manual", "Manual")
 			g.yes("noLoop", "NoLoop")
 			g.yes("keepMounted", "KeepMounted")
+			g.yes("slide", "Slide")
 			g.on("OnChange", "func(id string) { /* the tab now open */ }")
 			return g.call("Tabs", "TabsOpts")
 		})
