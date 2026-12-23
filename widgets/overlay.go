@@ -2,6 +2,9 @@ package widgets
 
 import (
 	"context"
+	"math"
+	"strconv"
+	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
@@ -44,10 +47,30 @@ func place(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef, at a
 // overlayRect is a viewport-relative bounding box in CSS pixels.
 type overlayRect struct{ left, top, right, bottom, w, h float64 }
 
+// parsePxLength parses a CSS pixel length such as "56px" or "0". It returns
+// (0, false) for relative or composite values like "3.5rem" or "calc(...)" so
+// the caller can measure the resolved height in the DOM.
+func parsePxLength(raw string) (float64, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" || s == "0" || s == "0px" {
+		return 0, true
+	}
+	num, ok := strings.CutSuffix(s, "px")
+	if !ok {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(num), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0, false
+	}
+	return v, true
+}
+
 // fitSubmenuOffsets keeps a nested menu inside the viewport. When neither the
 // start nor the end side fits horizontally, it opens below its parent entry
-// (or above when there is not enough vertical room) clamped within padding.
-func fitSubmenuOffsets(anchor, popup overlayRect, vw, vh, posX, posY, gap, pad float64, isRTL bool) (float64, float64) {
+// (or above when there is not enough vertical room above bottomInset) clamped
+// within padding.
+func fitSubmenuOffsets(anchor, popup overlayRect, vw, vh, posX, posY, gap, pad, bottomInset float64, isRTL bool) (float64, float64) {
 	rightX := anchor.right + gap
 	leftX := anchor.left - gap - popup.w
 	fitsRight := rightX >= pad && rightX+popup.w <= vw-pad
@@ -71,13 +94,14 @@ func fitSubmenuOffsets(anchor, popup overlayRect, vw, vh, posX, posY, gap, pad f
 	if x < pad {
 		x = pad
 	}
+	padBottom := pad + max(0, bottomInset)
 	y := anchor.bottom + gap
-	if y+popup.h > vh-pad {
+	if y+popup.h > vh-padBottom {
 		above := anchor.top - gap - popup.h
 		if above >= pad {
 			y = above
 		} else {
-			y = max(pad, vh-pad-popup.h)
+			y = max(pad, vh-padBottom-popup.h)
 		}
 	}
 	if y < pad {
@@ -97,9 +121,11 @@ func placeOffsetWith(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.E
 	popup := &h.ElRef{}
 	gap := ds.Pixels(offset)
 	pad := ds.Pixels("--fw-space-sm")
+	bottomSpace := bottomBarSpacePx()
 	isRTL := rtl(ctx)
 	pos := a11y.PositionOverlay(ctx, anchor, popup, a11y.PositionOptions{
-		Placement: mirrored(ctx, at), Offset: gap, Padding: pad, Flip: true, Shift: true,
+		Placement: mirrored(ctx, at), Offset: gap, Padding: pad,
+		Inset: a11y.EdgeInset{Bottom: bottomSpace}, Flip: true, Shift: true,
 	})
 	xGet, yGet := pos.X, pos.Y
 	var subX, subY *rx.Signal[float64]
@@ -115,7 +141,7 @@ func placeOffsetWith(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.E
 		applyPopupOffsets(el, pos.X(rx.Untracked()), pos.Y(rx.Untracked()))
 		pos.Update()
 		if fitSubmenu {
-			x, y := computeSubmenuOffsets(anchor, el, pos.X(rx.Untracked()), pos.Y(rx.Untracked()), gap, pad, isRTL)
+			x, y := computeSubmenuOffsets(anchor, el, pos.X(rx.Untracked()), pos.Y(rx.Untracked()), gap, pad, bottomSpace, isRTL)
 			subX.Set(x)
 			subY.Set(y)
 			applyPopupOffsets(el, x, y)
@@ -140,7 +166,7 @@ func placeOffsetWith(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.E
 			if fitSubmenu {
 				rx.WatchSync(ctx, func(t *rx.Track) {
 					px, py := pos.X(t), pos.Y(t)
-					x, y := computeSubmenuOffsets(anchor, el, px, py, gap, pad, isRTL)
+					x, y := computeSubmenuOffsets(anchor, el, px, py, gap, pad, bottomSpace, isRTL)
 					subX.Set(x)
 					subY.Set(y)
 				})

@@ -1,4 +1,4 @@
-// Browser verification for Batch 2A issues (#307, #308, #314, #315, #317, #318, #320).
+// Browser verification for Batch 2A issues (#306, #307, #308, #314, #315, #317, #318, #320).
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { once } from "node:events"
@@ -117,6 +117,52 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "no horizontal overflow")
     await page.getByRole("menuitem", { name: "Primary Checking" }).click()
     assert.equal(await page.locator("#menu-picked").textContent(), "checking")
+    await context.close()
+  })
+
+  // #306: Menu opened from mid-page on 360x800 phone stays clear of BottomBar, flips above trigger, and "Delete" is clickable.
+  await check("#306 Menu and nested submenu stay clear of BottomBar on 360x800 phone", async () => {
+    const { context, page } = await open("/menu-bar", { width: 360, height: 800 })
+    const bar = page.locator("nav[data-bottom-bar]")
+    await bar.waitFor()
+    const trigger = page.getByRole("button", { name: "Row actions" })
+    await trigger.click()
+    const menu = page.locator('[role="menu"]').first()
+    await menu.waitFor()
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const rects = await page.evaluate(() => {
+      const m = document.querySelector('[role="menu"]').getBoundingClientRect()
+      const b = document.querySelector('nav[data-bottom-bar]').getBoundingClientRect()
+      const t = document.querySelector('#bar-menu button').getBoundingClientRect()
+      return {
+        menu: { top: m.top, bottom: m.bottom },
+        bar: { top: b.top, bottom: b.bottom },
+        trigger: { top: t.top, bottom: t.bottom },
+      }
+    })
+    assert.ok(rects.menu.bottom <= rects.bar.top + 0.5, `menu overlaps BottomBar: ${JSON.stringify(rects)}`)
+    assert.ok(rects.menu.bottom <= rects.trigger.top + 0.5, `menu should flip above trigger when BottomBar leaves too little space: ${JSON.stringify(rects)}`)
+    const del = page.getByRole("menuitem", { name: "Delete" })
+    const delRect = await del.boundingBox()
+    assert.ok(delRect && delRect.y + delRect.height <= rects.bar.top + 0.5, `Delete entry overlaps BottomBar: ${JSON.stringify(delRect)} bar=${rects.bar.top}`)
+    await del.click()
+    assert.equal(await page.locator("#menu-bar-picked").textContent(), "delete")
+
+    // Reopen and verify nested submenu also stays clear of BottomBar and inside [0, 360].
+    await trigger.click()
+    await page.locator('[data-menu-parent="move"]').waitFor()
+    await page.locator('[data-menu-parent="move"]').click()
+    const sub = page.locator('[role="menu"]').nth(1)
+    await sub.waitFor()
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const subRect = await sub.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+    })
+    assert.ok(subRect.left >= 0 && subRect.right <= 360, `submenu escaped [0, 360]: ${JSON.stringify(subRect)}`)
+    assert.ok(subRect.bottom <= rects.bar.top + 0.5, `submenu overlaps BottomBar: ${JSON.stringify(subRect)} bar=${rects.bar.top}`)
+    await page.getByRole("menuitem", { name: "Flagged" }).click()
+    assert.equal(await page.locator("#menu-bar-picked").textContent(), "flag")
     await context.close()
   })
 

@@ -24,12 +24,14 @@ import (
 var (
 	pageStyle    = css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-md); padding: var(--fw-space-md); max-width: 100%; box-sizing: border-box"))
 	rightEdgeRow = css.Style(css.Decls("display: flex; justify-content: flex-end; width: 100%"))
+	midPageRow   = css.Style(css.Decls("display: flex; justify-content: flex-end; width: 100%; margin-top: calc(100vh / 2)"))
 )
 
 func main() {
 	mux := router.New(router.WithHashMode())
 	mux.HandleIndex(homePage)
 	mux.Handle("/menu", menuPage)
+	mux.Handle("/menu-bar", menuBarPage)
 	mux.Handle("/contrast", contrastPage)
 	mux.Handle("/period", periodPage)
 	mux.Handle("/filter", filterPage)
@@ -115,6 +117,41 @@ func menuPage(ctx context.Context, _ *router.Context) h.Node {
 			OnSelect: func(id string) { picked.Set(id) },
 		})),
 		h.Span(h.ID("menu-picked"), h.Text(picked.Get)),
+	)
+}
+
+func menuBarPage(ctx context.Context, _ *router.Context) h.Node {
+	picked := rx.New("")
+	return h.Main(pageStyle, h.H1(h.T("Menu with bar")), h.Div(h.ID("modal-root")),
+		h.Div(midPageRow, widgets.Menu(ctx, widgets.MenuOpts{
+			Common: kit.Common{ID: "bar-menu"},
+			Label:  kit.Lit("Row actions"),
+			Items: []widgets.MenuEntry{
+				{ID: "open", Label: kit.Lit("Open")},
+				{ID: "edit", Label: kit.Lit("Edit")},
+				{ID: "duplicate", Label: kit.Lit("Duplicate")},
+				{ID: "move", Label: kit.Lit("Move to"), Attrs: []h.Item{h.Data("menu-parent", "move")}, Children: []widgets.MenuEntry{
+					{ID: "inbox", Label: kit.Lit("Inbox")},
+					{ID: "archive", Label: kit.Lit("Archive")},
+					{ID: "review", Label: kit.Lit("Review")},
+					{ID: "flag", Label: kit.Lit("Flagged")},
+				}},
+				{ID: "pin", Label: kit.Lit("Pin")},
+				{ID: "share", Label: kit.Lit("Share")},
+				{ID: "export", Label: kit.Lit("Export")},
+				{ID: "delete", Label: kit.Lit("Delete")},
+			},
+			OnSelect: func(id string) { picked.Set(id) },
+		})),
+		h.Span(h.ID("menu-bar-picked"), h.Text(picked.Get)),
+		widgets.BottomBar(ctx, widgets.BottomBarOpts{
+			Common: kit.Common{ID: "bottom"},
+			Label:  kit.Lit("Main"),
+			Items: []widgets.BottomBarItem{
+				{ID: "home", Label: kit.Lit("Home"), Icon: "H", Href: "/"},
+				{ID: "list", Label: kit.Lit("Menu"), Icon: "M", Href: "/menu-bar"},
+			},
+		}),
 	)
 }
 

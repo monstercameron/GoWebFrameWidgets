@@ -49,16 +49,46 @@ func TestBottomBarRootHrefExactMatch(t *testing.T) {
 	}
 }
 
-// #308: fitSubmenuOffsets keeps nested menus inside the viewport when neither side fits.
+// #306: parsePxLength parses literal CSS pixel lengths and rejects relative expressions.
+func TestParsePxLength(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want float64
+		ok   bool
+	}{
+		{"", 0, true},
+		{"  ", 0, true},
+		{"0", 0, true},
+		{"0px", 0, true},
+		{"56px", 56, true},
+		{" 56.5px ", 56.5, true},
+		{"3.5rem", 0, false},
+		{"calc(var(--fw-size-bottom-bar) + env(safe-area-inset-bottom))", 0, false},
+		{"-10px", 0, false},
+		{"NaNpx", 0, false},
+		{"Infpx", 0, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.raw, func(t *testing.T) {
+			got, ok := parsePxLength(tc.raw)
+			if got != tc.want || ok != tc.ok {
+				t.Errorf("parsePxLength(%q) = (%v, %v), want (%v, %v)", tc.raw, got, ok, tc.want, tc.ok)
+			}
+		})
+	}
+}
+
+// #308, #306: fitSubmenuOffsets keeps nested menus inside the viewport and clear of a BottomBar.
 func TestFitSubmenuOffsets(t *testing.T) {
 	tests := []struct {
-		name                 string
-		anchor, popup        overlayRect
-		vw, vh               float64
-		posX, posY, gap, pad float64
-		rtl                  bool
-		wantInViewport       bool
-		wantBelow            bool
+		name                            string
+		anchor, popup                   overlayRect
+		vw, vh                          float64
+		posX, posY, gap, pad, bottomBar float64
+		rtl                             bool
+		wantInViewport                  bool
+		wantBelow                       bool
+		wantAbove                       bool
 	}{
 		{
 			name:   "desktop fits right",
@@ -82,22 +112,38 @@ func TestFitSubmenuOffsets(t *testing.T) {
 			name:   "short viewport opens above when below clips",
 			anchor: overlayRect{left: 152, top: 500, right: 352, bottom: 536, w: 200, h: 36},
 			popup:  overlayRect{w: 196, h: 160}, vw: 360, vh: 580,
-			posX: -52, posY: 500, gap: 8, pad: 8, wantInViewport: true,
+			posX: -52, posY: 500, gap: 8, pad: 8, wantInViewport: true, wantAbove: true,
+		},
+		{
+			name:   "phone 360x800 with 56px BottomBar flips submenu above parent entry",
+			anchor: overlayRect{left: 152, top: 550, right: 352, bottom: 586, w: 200, h: 36},
+			popup:  overlayRect{w: 196, h: 160}, vw: 360, vh: 800,
+			posX: -52, posY: 550, gap: 8, pad: 12, bottomBar: 56, wantInViewport: true, wantAbove: true,
+		},
+		{
+			name:   "phone 360x800 with 56px BottomBar clamps tall submenu above bar",
+			anchor: overlayRect{left: 152, top: 380, right: 352, bottom: 416, w: 200, h: 36},
+			popup:  overlayRect{w: 196, h: 420}, vw: 360, vh: 800,
+			posX: -52, posY: 380, gap: 8, pad: 12, bottomBar: 56, wantInViewport: true,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			x, y := fitSubmenuOffsets(tc.anchor, tc.popup, tc.vw, tc.vh, tc.posX, tc.posY, tc.gap, tc.pad, tc.rtl)
+			x, y := fitSubmenuOffsets(tc.anchor, tc.popup, tc.vw, tc.vh, tc.posX, tc.posY, tc.gap, tc.pad, tc.bottomBar, tc.rtl)
 			if tc.wantInViewport {
 				if x < tc.pad || x+tc.popup.w > tc.vw-tc.pad {
 					t.Errorf("x=%v (right=%v) outside [%v, %v]", x, x+tc.popup.w, tc.pad, tc.vw-tc.pad)
 				}
-				if y < tc.pad || y+tc.popup.h > tc.vh-tc.pad {
-					t.Errorf("y=%v (bottom=%v) outside [%v, %v]", y, y+tc.popup.h, tc.pad, tc.vh-tc.pad)
+				maxBottom := tc.vh - tc.pad - tc.bottomBar
+				if y < tc.pad || y+tc.popup.h > maxBottom {
+					t.Errorf("y=%v (bottom=%v) outside [%v, %v]", y, y+tc.popup.h, tc.pad, maxBottom)
 				}
 			}
 			if tc.wantBelow && y < tc.anchor.bottom {
 				t.Errorf("got y=%v, want submenu below anchor bottom=%v", y, tc.anchor.bottom)
+			}
+			if tc.wantAbove && y+tc.popup.h > tc.anchor.top {
+				t.Errorf("got y+h=%v, want submenu above anchor top=%v", y+tc.popup.h, tc.anchor.top)
 			}
 		})
 	}
