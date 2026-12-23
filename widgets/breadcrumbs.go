@@ -175,7 +175,7 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 					return
 				}
 			}
-		})
+		}, nil)
 		crumbMenu = a11y.NewMenu(ctx, a11y.MenuOptions{Items: items})
 		if o.Disabled != nil {
 			rx.WatchSync(ctx, func(t *rx.Track) {

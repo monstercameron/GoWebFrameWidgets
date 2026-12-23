@@ -23,7 +23,7 @@ import (
 type MenuEntry struct {
 	ID        string // stable callback identifier, not a DOM ID
 	Label     kit.Text
-	Icon      string
+	Icon      string // a glyph, drawn as text, such as "✓"; not an IconName
 	Shortcut  string // shown as a hint; bind the key yourself
 	Disabled  rx.Getter[bool]
 	Checked   rx.Getter[bool] // non-nil makes it a checkable item
@@ -32,7 +32,7 @@ type MenuEntry struct {
 	Separator bool            // a rule before the next command
 	Heading   bool            // Label titles the commands after it
 	OnSelect  func()
-	Children  []MenuEntry // opens a nested menu; this entry is never selected
+	Children  []MenuEntry // opens a nested menu; this entry is never selected, and choosing one of them closes every menu
 	Attrs     []h.Item    // extra attributes of the row, such as lang and dir for a name in another language
 }
 
@@ -42,7 +42,7 @@ func (e MenuEntry) command() bool { return !e.Separator && !e.Heading }
 type MenuOpts struct {
 	kit.Common
 	Label        kit.Text
-	Icon         string
+	Icon         string                       // a glyph, drawn as text; for a drawn icon use Leading with Icon
 	Leading      func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon
 	IconOnly     bool
 	Variant      kit.Variant
@@ -95,8 +95,10 @@ var (
 )
 
 // menuModel turns entries into the framework's items. before[i] holds the
-// headings and separators drawn above command i.
-func menuModel(ctx context.Context, entries []MenuEntry, report func(id string)) (items []a11y.MenuItem, commands []MenuEntry, before [][]MenuEntry) {
+// headings and separators drawn above command i. done, for a nested menu, runs
+// first when one is chosen: it closes the menus above and gives the focus back,
+// which the framework does only for the menu the entry is in.
+func menuModel(ctx context.Context, entries []MenuEntry, report func(id string), done func()) (items []a11y.MenuItem, commands []MenuEntry, before [][]MenuEntry) {
 	var pending []MenuEntry
 	for _, e := range entries {
 		e := e
@@ -107,6 +109,9 @@ func menuModel(ctx context.Context, entries []MenuEntry, report func(id string))
 		items = append(items, a11y.MenuItem{Label: e.Label.Resolve(ctx), DisabledFn: e.Disabled, CheckedFn: e.Checked, Radio: e.Radio, OnSelect: func() {
 			if len(e.Children) != 0 {
 				return
+			}
+			if done != nil {
+				done()
 			}
 			if e.OnSelect != nil {
 				e.OnSelect()
@@ -173,12 +178,13 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 	return rows
 }
 
-// menuPanel is the popup of a button menu, mounted while open.
-func menuPanel(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, gap string, report func(string), common kit.Common) h.Node {
-	return menuPanelAt(menu, commands, before, anchor, at, match, mode, triggerID, "--fw-space-2xs", gap, nil, report, nil, common)
+// menuPanel is the popup of a button menu, mounted while open. done closes the
+// menu and focuses its button, for the entries of the menus nested in it.
+func menuPanel(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, gap string, report func(string), done func(), common kit.Common) h.Node {
+	return menuPanelAt(menu, commands, before, anchor, at, match, mode, triggerID, "--fw-space-2xs", gap, nil, report, done, nil, common)
 }
 
-func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, offset, gap string, parent *h.ElRef, report func(string), size h.Item, common kit.Common) h.Node {
+func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, anchor *h.ElRef, at a11y.Placement, match bool, mode rx.Getter[string], triggerID, offset, gap string, parent *h.ElRef, report func(string), done func(), size h.Item, common kit.Common) h.Node {
 	tr := common.Transition(anim.Fade(anim.WithDuration(ds.Duration("--fw-duration-fast"))))
 	// A retained WAAPI transform makes the scrolling menu a containing block
 	// even when its computed transform is none (Werks #118). Play movement
@@ -230,7 +236,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 				rowIndex++
 				continue
 			}
-			child := submenuModel(ctx, e.Children, report)
+			child := submenuModel(ctx, e.Children, report, done)
 			ref := &h.ElRef{}
 			nestedRefs[i] = ref
 			arrow := "›" // the browser mirrors it in right-to-left text
@@ -291,7 +297,10 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 						ref.Focus()
 					}
 				}),
-				icon, h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report, common))
+				icon, h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report, func() {
+				child.Close()
+				done()
+			}, common))
 			rowIndex++
 		}
 		attrs = append(attrs, h.OnKeyDown(func(e h.Event) {
@@ -307,14 +316,14 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 	})
 }
 
-func submenuModel(ctx context.Context, entries []MenuEntry, report func(string)) *a11y.Menu {
-	items, _, _ := menuModel(ctx, entries, report)
+func submenuModel(ctx context.Context, entries []MenuEntry, report func(string), done func()) *a11y.Menu {
+	items, _, _ := menuModel(ctx, entries, report, done)
 	return a11y.NewMenu(ctx, a11y.MenuOptions{Items: items})
 }
 
-func submenuPanel(ctx context.Context, menu *a11y.Menu, entries []MenuEntry, anchor *h.ElRef, mode rx.Getter[string], gap string, report func(string), common kit.Common) h.Node {
-	_, commands, before := menuModel(ctx, entries, report)
-	return menuPanelAt(menu, commands, before, anchor, submenuPlacement(), false, mode, "", gap, gap, anchor, report, nil, common)
+func submenuPanel(ctx context.Context, menu *a11y.Menu, entries []MenuEntry, anchor *h.ElRef, mode rx.Getter[string], gap string, report func(string), done func(), common kit.Common) h.Node {
+	_, commands, before := menuModel(ctx, entries, report, nil)
+	return menuPanelAt(menu, commands, before, anchor, submenuPlacement(), false, mode, "", gap, gap, anchor, report, done, nil, common)
 }
 
 func submenuGap(g MenuSubmenuGap) string {
@@ -348,7 +357,7 @@ func menu(ctx context.Context, o MenuOpts, triggerMotion kit.Motion) h.Node {
 		warn("Menu", o.Common, p)
 	}
 	id := o.ElementID(ctx, "menu")
-	items, commands, before := menuModel(ctx, o.Items, o.OnSelect)
+	items, commands, before := menuModel(ctx, o.Items, o.OnSelect, nil)
 	loop := !o.NoLoop
 	menu := a11y.NewMenu(ctx, a11y.MenuOptions{TriggerID: o.TriggerID, Items: items, Loop: &loop, OnOpenChange: o.OnOpenChange})
 	anchor := &h.ElRef{}
@@ -361,7 +370,12 @@ func menu(ctx context.Context, o MenuOpts, triggerMotion kit.Motion) h.Node {
 	}
 	return o.Themed(h.Span(fit.Sheet(), h.ID(id), h.Ref(anchor), o.SizeAttr(),
 		kit.Button(ctx, opts),
-		menuPanel(menu, commands, before, anchor, o.Placement, o.MatchWidth, o.Mode, o.TriggerID, submenuGap(o.SubmenuGap), o.OnSelect, o.Common)), false)
+		menuPanel(menu, commands, before, anchor, o.Placement, o.MatchWidth, o.Mode, o.TriggerID, submenuGap(o.SubmenuGap), o.OnSelect, func() {
+			menu.Close()
+			if button := anchor.Find("button"); button != nil {
+				button.Focus()
+			}
+		}, o.Common)), false)
 }
 
 // ContextMenuOpts parameterises ContextMenu.
@@ -424,14 +438,15 @@ func contextMenu(ctx context.Context, o ContextMenuOpts) h.Node {
 		warn("ContextMenu", o.Common, p)
 	}
 	id := o.ElementID(ctx, "ctx")
-	items, commands, before := menuModel(ctx, o.Items, o.OnSelect)
+	items, commands, before := menuModel(ctx, o.Items, o.OnSelect, nil)
 	cm := a11y.NewContextMenu(ctx, a11y.ContextMenuOptions{Items: items, OnOpenChange: o.OnOpenChange})
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
 	}
+	areaRef := &h.ElRef{}
 	area := func(ctx context.Context, trigger h.Item) h.Node {
-		attrs := []h.Item{contextArea.Sheet(), h.Role("group"), trigger}
+		attrs := []h.Item{contextArea.Sheet(), h.Role("group"), h.Ref(areaRef), trigger}
 		if o.TriggerID != "" {
 			attrs = append(attrs, h.ID(o.TriggerID))
 		}
@@ -465,7 +480,10 @@ func contextMenu(ctx context.Context, o ContextMenuOpts) h.Node {
 	anchor := h.Span(contextPin.Sheet(), h.Aria("hidden", "true"), h.Ref(pin),
 		css.BindPx("--c-x", func(t *rx.Track) float64 { return cm.Position(t).X }),
 		css.BindPx("--c-y", func(t *rx.Track) float64 { return cm.Position(t).Y }))
-	popup := menuPanelAt(cm.Menu(), commands, before, pin, o.Placement, false, o.Mode, o.TriggerID, o.Offset, submenuGap(MenuSubmenuGapMd), nil, o.OnSelect, o.SizeAttr(), o.Common)
+	popup := menuPanelAt(cm.Menu(), commands, before, pin, o.Placement, false, o.Mode, o.TriggerID, o.Offset, submenuGap(MenuSubmenuGapMd), nil, o.OnSelect, func() {
+		cm.Menu().Close()
+		areaRef.Focus()
+	}, o.SizeAttr(), o.Common)
 	rootItems := append([]h.Item{root.Sheet(), h.ID(id), o.SizeAttr()}, o.MotionItems()...)
 	return o.Themed(h.Div(append(rootItems, target, hint(ctx, o.Common, id), anchor, popup)...), true)
 }
@@ -532,7 +550,7 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 			if o.OnSelect != nil {
 				o.OnSelect(m.ID, item)
 			}
-		})
+		}, nil)
 		menus[i] = a11y.NewMenu(ctx, a11y.MenuOptions{TriggerID: m.TriggerID, Items: items, OnOpenChange: func(open bool) {
 			if o.OnOpenChange != nil {
 				o.OnOpenChange(m.ID, open)
@@ -652,6 +670,9 @@ func menubar(ctx context.Context, o MenubarOpts) h.Node {
 				if o.OnSelect != nil {
 					o.OnSelect(m.ID, item)
 				}
+			}, func() {
+				menus[i].Close()
+				refs[i].Focus()
 			}, o.Common)))
 	}
 	return o.Themed(h.Div(root.Sheet(), o.SizeAttr(), h.Div(items...), hint(ctx, o.Common, id)), true)
