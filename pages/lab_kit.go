@@ -541,6 +541,7 @@ func toggleLab() *lab {
 		textParam("label", "Label", "Text style", false).in("content"),
 		flagParam("multiple", "Multiple", true, true).in("behaviour"),
 		flagParam("wrap", "Wrap", false, true).in("appearance"),
+		flagParam("joined", "Joined", false, true).in("appearance"),
 		flagParam("requireOne", "RequireOne", false, true).in("behaviour"),
 		choiceParam("minimum", "MinSelections", "0", true, "0", "1", "2").in("behaviour"),
 		choiceParam("maximum", "MaxSelections", "0", true, "0", "1", "2").in("behaviour"),
@@ -555,7 +556,7 @@ func toggleLab() *lab {
 		if l.s("orientation") == "vertical" {
 			orientation = kit.Vertical
 		}
-		o := kit.ToggleGroupOpts{Common: l.common(), Label: l.text("label"), Values: v, Multiple: l.b("multiple"), Wrap: l.b("wrap"), RequireOne: l.b("requireOne"), MinSelections: int(floatOf(l.s("minimum"))), MaxSelections: int(floatOf(l.s("maximum"))), Orientation: orientation, EqualWidth: l.b("equalWidth"), RightToLeft: l.b("rtl"),
+		o := kit.ToggleGroupOpts{Common: l.common(), Label: l.text("label"), Values: v, Multiple: l.b("multiple"), Wrap: l.b("wrap"), Joined: l.b("joined"), RequireOne: l.b("requireOne"), MinSelections: int(floatOf(l.s("minimum"))), MaxSelections: int(floatOf(l.s("maximum"))), Orientation: orientation, EqualWidth: l.b("equalWidth"), RightToLeft: l.b("rtl"),
 			Options: []kit.Option{{Value: "b", Label: kit.Lit("Bold"), Leading: func(ctx context.Context) h.Node { return h.Span(h.T("B")) }}, {Value: "i", Label: kit.Lit("Italic")}, {Value: "u", Label: kit.Lit("Underline")},
 				{Value: "s", Label: kit.Lit("Strike"), Disabled: true}}}
 		if l.b("onChange") {
@@ -573,6 +574,9 @@ func toggleLab() *lab {
 		}
 		if l.bT(t, "wrap") {
 			g.add("Wrap", "true")
+		}
+		if l.bT(t, "joined") {
+			g.add("Joined", "true")
 		}
 		if l.bT(t, "requireOne") {
 			g.add("RequireOne", "true")

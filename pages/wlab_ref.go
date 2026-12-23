@@ -330,6 +330,7 @@ var widgetRef = map[string][]refRow{
 		{"WeekStart", "*time.Weekday", "nil (follows Monday)", "First day of the week, such as time.Saturday. A pointer, because time.Sunday is zero.", "weekStart"},
 		{"Off", "func(a11y.CalendarDate) bool", "nil", "Days that cannot be picked.", ""},
 		{"Popup", "bool", "false", "A button that opens the calendar.", ""},
+		{"Fluid", "bool", "false", "The month takes the width of its place, with higher cells when there is room and DayContent on a line of its own, such as an amount for each day. A Popup ignores it.", "fluid"},
 		{"OnChange", "func(string)", "nil", "The user picked a day.", ""},
 	},
 	"taginput": {

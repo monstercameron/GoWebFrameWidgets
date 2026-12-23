@@ -18,6 +18,7 @@ func bottomBarLab() *lab {
 		toggle("badge", "Badge", true),
 		toggle("leading", "Items.Leading", false),
 		toggle("command", "Items.Command", false),
+		toggle("within", "Items.Within", false),
 		toggle("openSignal", "Open (aria-expanded)", true),
 		toggle("embedded", "Embedded", true),
 		toggle("long", "Long labels", false),
@@ -33,6 +34,10 @@ func bottomBarLab() *lab {
 				{ID: "home", Label: kit.Lit("Home"), Icon: "\u2302", Href: "/widgets"},
 				{ID: "docs", Label: kit.Lit("Documents"), Icon: "\u25a4", Href: "/controls"},
 				{ID: "more", Label: kit.Lit(more), Icon: "\u2630", OnClick: func() { open.Set(!open.Peek()) }},
+			}
+			if l.b("within") {
+				items[0].Href = "/"
+				items[1].Within = func(path string) bool { return path == "/widgets" }
 			}
 			if l.b("badge") {
 				items[1].Badge = kit.Lit("3")
@@ -64,6 +69,9 @@ func bottomBarLab() *lab {
 			}
 			if g.has("command") {
 				items = strings.Replace(items, "\t\t{ID: \"more\"", "\t\t{ID: \"add\", Label: kit.Lit(\"Add\"), Icon: \"+\", Href: \"/docs?open=new\", Command: true},\n\t\t{ID: \"more\"", 1)
+			}
+			if g.has("within") {
+				items = strings.Replace(items, "Href: \"/docs\"}", "Href: \"/docs\", Within: func(path string) bool { return path == \"/widgets\" }}", 1)
 			}
 			g.add("Items", items)
 			return code + g.call("BottomBar", "BottomBarOpts")

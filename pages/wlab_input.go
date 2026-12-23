@@ -325,6 +325,7 @@ func calendarLab() *lab {
 		toggle("agenda", "Agenda view", false),
 		toggle("readOnly", "Read only", false),
 		toggle("popup", "Popup", false),
+		toggle("fluid", "Fluid", false),
 		toggle("monday", "Monday", true),
 		weekStartParam(),
 		toggle("weekSummary", "Week summary", false),
@@ -342,7 +343,7 @@ func calendarLab() *lab {
 			view := rx.New(widgets.CalendarGrid)
 			month := rx.New("2026-12-01")
 			today := a11y.CalendarDate{Year: 2026, Month: time.December, Day: 19}
-			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Monday: l.b("monday"), WeekStart: l.weekStart(), Clearable: l.b("clearable"), Placement: calendarLabPlacement(l.s("placement")), ReadOnly: l.b("readOnly"), View: view, Month: month, Today: &today,
+			o := widgets.CalendarOpts{Common: demo(l), Label: l.text("label"), Popup: l.b("popup"), Fluid: l.b("fluid"), Monday: l.b("monday"), WeekStart: l.weekStart(), Clearable: l.b("clearable"), Placement: calendarLabPlacement(l.s("placement")), ReadOnly: l.b("readOnly"), View: view, Month: month, Today: &today,
 				Events: []widgets.CalendarEvent{
 					{ID: "calibration", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.calibration")},
 					{ID: "inspection", Date: "2026-12-19", Label: kit.Msg("wg.calendar.sample.inspection")},
@@ -385,6 +386,9 @@ func calendarLab() *lab {
 				o.WeekContent = func(_ context.Context, _ a11y.CalendarDate) h.Node { return h.T("in 1,240, out 860") }
 			}
 			if !l.b("dayMetaFn") {
+				if o.Fluid {
+					return wide(widgets.Calendar(ctx, o))
+				}
 				return widgets.Calendar(ctx, o)
 			}
 			// The count is data that changes while the calendar stays on screen.
@@ -424,6 +428,7 @@ func calendarLab() *lab {
 				g.add("Off", "func(d a11y.CalendarDate) bool { return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday }")
 			}
 			g.yes("popup", "Popup")
+			g.yes("fluid", "Fluid")
 			g.add("Events", "[]widgets.CalendarEvent{{ID: \"calibration\", Date: \"2026-12-19\", Label: kit.Msg(\"wg.calendar.sample.calibration\")}, {ID: \"inspection\", Date: \"2026-12-19\", Label: kit.Msg(\"wg.calendar.sample.inspection\")}, {ID: \"handoff\", Date: \"2026-12-22\", Label: kit.Msg(\"wg.calendar.sample.handoff\")}}")
 			viewValue := "rx.New(widgets.CalendarGrid)"
 			if g.has("agenda") {

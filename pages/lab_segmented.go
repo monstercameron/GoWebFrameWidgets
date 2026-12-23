@@ -22,6 +22,7 @@ func segmentedLab() *lab {
 		textParam("third", "Options[2]", "Month", true),
 		flagParam("lastDisabled", "Options[2].Disabled", false, true),
 		flagParam("wrap", "Wrap", false, true),
+		flagParam("joined", "Joined", false, true),
 		choiceParam("orientation", "Orientation", "horizontal", true, "horizontal", "vertical"),
 		flagParam("equalWidth", "EqualWidth", false, true),
 		flagParam("dynamic", "OptionsFn", false, true),
@@ -38,7 +39,7 @@ func segmentedLab() *lab {
 		if l.s("orientation") == "vertical" {
 			orientation = kit.Vertical
 		}
-		o := kit.SegmentedOpts{Common: l.common(), Label: l.text("label"), Value: rx.New(l.s("starting")), Options: opts, Wrap: l.b("wrap"), Orientation: orientation, EqualWidth: l.b("equalWidth"), RightToLeft: l.b("rtl")}
+		o := kit.SegmentedOpts{Common: l.common(), Label: l.text("label"), Value: rx.New(l.s("starting")), Options: opts, Wrap: l.b("wrap"), Joined: l.b("joined"), Orientation: orientation, EqualWidth: l.b("equalWidth"), RightToLeft: l.b("rtl")}
 		if l.b("dynamic") {
 			dynamic := rx.NewMemoEqual(ctx, nil, func(*rx.Track) []kit.Option { return opts })
 			o.Options = nil
@@ -64,6 +65,9 @@ func segmentedLab() *lab {
 		}
 		if l.bT(t, "wrap") {
 			g.add("Wrap", "true")
+		}
+		if l.bT(t, "joined") {
+			g.add("Joined", "true")
 		}
 		if l.sT(t, "orientation") == "vertical" {
 			g.add("Orientation", "kit.Vertical")

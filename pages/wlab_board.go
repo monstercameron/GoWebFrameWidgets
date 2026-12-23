@@ -15,7 +15,7 @@ import (
 
 func boardLab() *lab {
 	active, lane := rx.New(""), rx.New("")
-	return widgetLab("layout", "board", "Board", events([]*param{toggle("rtl", "RTL", false), toggle("lane", "Lane switch (narrow)", false), choiceParam("grouping", "Group by", "status", true, "status", "priority")}, "OnMove"),
+	return widgetLab("layout", "board", "Board", events([]*param{toggle("rtl", "RTL", false), toggle("lane", "Lane switch (narrow)", false), toggle("hideMenu", "HideMenu", false), choose("limit", "Limit", "0", "0", "1"), choiceParam("grouping", "Group by", "status", true, "status", "priority")}, "OnMove"),
 		func(ctx context.Context, l *lab) h.Node {
 			lanes := rx.NewEqual(boardDemoLanes(l.s("grouping")), nil)
 			previous := rx.NewEqual([]widgets.BoardLane[string](nil), nil)
@@ -26,7 +26,7 @@ func boardLab() *lab {
 				shown = lane
 			}
 			board := widgets.Board(ctx, widgets.BoardOpts[string]{
-				Common: common, Label: kit.Msg("wg.board.label"), LanesFn: lanes.Get, Active: active, Lane: shown, RTL: l.b("rtl"),
+				Common: common, Label: kit.Msg("wg.board.label"), LanesFn: lanes.Get, Active: active, Lane: shown, RTL: l.b("rtl"), HideMenu: l.b("hideMenu"), Limit: l.num("limit"),
 				Key: key, Card: func(ctx context.Context, s string) h.Node { return h.Span(kit.Msg("wg.board." + s).Node(ctx)) },
 				HandleLabel: func(s string) kit.Text {
 					return kit.Fn(func(t *rx.Track) string {
@@ -85,6 +85,8 @@ active := rx.New("")
 			g.add("Card", `func(ctx context.Context, id string) h.Node { return h.Span(kit.Msg("wg.board."+id).Node(ctx)) }`)
 			g.add("HandleLabel", `func(id string) kit.Text { return kit.Msg("wg.board.moveCard", i18n.Str("item", kit.Msg("wg.board."+id).Resolve(ctx))) }`)
 			g.yes("rtl", "RTL")
+			g.yes("hideMenu", "HideMenu")
+			g.number("limit", "Limit", "0")
 			g.add("AllowMove", `func(m widgets.BoardMove) bool { return m.FromLane != "done" || m.ToLane != "todo" }`)
 			g.add("OnMove", `func(m widgets.BoardMove) {
    before := lanes.Peek()
@@ -123,6 +125,8 @@ func boardRef() []refRow {
 		{"Card", "func(context.Context, T) h.Node", "required", "Builds visible card content.", ""},
 		{"HandleLabel", "func(T) kit.Text", "required", "Accessible name of each move handle.", ""},
 		{"MoveLabel", "kit.Text", "Move to", "Accessible name of the per-card menu for moving directly to a lane.", ""},
+		{"HideMenu", "bool", "false", "Leaves out the menu that moves a card to a lane, so a card is only its handle and its content. The handle still moves cards with the pointer, a finger and the keyboard.", "hideMenu"},
+		{"Limit", "int", "0 (all)", "Draws the first cards of a lane, with a button that shows the rest. The number in the heading counts them all, and the card moved last is always shown.", "limit"},
 		{"Empty", "kit.Text", "empty", "Content shown inside an empty lane and drop target.", ""},
 		{"Stacked", "bool", "false", "Use one lane column at every width.", ""},
 		{"Lane", "*rx.Signal[string]", "nil (stacked)", "Lane ID shown below the medium breakpoint, chosen by a switch that names each lane and its card count. Other lanes stay in the move menu; an unknown ID shows the first lane.", "lane"},
