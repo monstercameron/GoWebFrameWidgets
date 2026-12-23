@@ -264,7 +264,7 @@ const fixedTable = `--fw-font-display|"Barlow Condensed", "Bahnschrift SemiConde
 --fw-size-split|16rem
 --fw-size-calendar|17.5rem
 --fw-size-calendar-days|11.5rem
---fw-size-calendar-days-wide|18rem
+--fw-size-calendar-days-wide|calc(20rem - 32px)
 --fw-size-calendar-narrow|15rem
 --fw-size-calendar-roomy|30rem
 --fw-size-calendar-fluid|60rem

@@ -35,13 +35,14 @@ async function check(name, run) {
   }
 }
 
-// brokenWords lists the words under a selector whose letters are on more than one line.
+// brokenWords lists the words under a selector whose letters are on more than one line. A
+// line may end after a hyphen, as in a date.
 const brokenWords = (page, selector) => page.locator(selector).first().evaluate(root => {
   const out = []
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   while (walk.nextNode()) {
     const node = walk.currentNode
-    for (const m of node.data.matchAll(/\S+/g)) {
+    for (const m of node.data.matchAll(/[^\s-]+/g)) {
       const r = document.createRange()
       r.setStart(node, m.index)
       r.setEnd(node, m.index + m[0].length)
@@ -55,6 +56,9 @@ const box = (page, selector) => page.locator(selector).first().evaluate(el => {
   const r = el.getBoundingClientRect()
   return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }
 })
+// widen gives the page a font with wide letters, so that the room does not depend on the
+// fonts of the computer.
+const widen = page => page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important }' })
 const beside = (a, b) => a.top < b.bottom && b.top < a.bottom
 
 try {
@@ -86,7 +90,10 @@ try {
     await check(`letters of twice the size break no word, rtl ${rtl}`, async () => {
       const page = await open("/", { large: true, rtl })
       await fits(page, "the page")
-      for (const id of ["panel", "folding", "accordion", "alert", "alert-end", "alert-wide", "facts", "empty", "rules", "board"]) assert.deepEqual(await brokenWords(page, "#" + id), [], id)
+      const whole = async font => {
+        for (const id of ["panel", "folding", "accordion", "alert", "alert-end", "alert-wide", "facts", "empty", "rules", "board"]) assert.deepEqual(await brokenWords(page, "#" + id), [], id + font)
+      }
+      await whole("")
       const title = await box(page, "#panel h3 span span"), action = await box(page, "#panel button")
       assert.ok(action.top >= title.bottom, "the action is below the title")
       const icon = await box(page, "#alert > span"), words = await box(page, "#alert > div"), button = await box(page, '#alert button:has-text("Update")')
@@ -95,6 +102,9 @@ try {
       const turn = selector => page.locator(selector).evaluate(el => { const m = new DOMMatrix(getComputedStyle(el).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI) })
       assert.equal(await turn('#folding [data-up="true"]'), 0)
       assert.equal(await turn('#accordion button >> nth=0 >> [data-up="false"]'), rtl ? 90 : -90)
+      await widen(page)
+      await whole(" with wide letters")
+      await fits(page, "the page with wide letters")
       await page.context().close()
     })
 
@@ -107,6 +117,8 @@ try {
         assert.ok(prev.top >= month.bottom - 1, id + ": the month is above the buttons")
         assert.ok(await page.locator(`#${id} table`).evaluate(el => el.parentElement.scrollWidth > el.parentElement.clientWidth), id + ": the days scroll in their own box")
       }
+      await widen(page)
+      for (const id of ["plain", "range", "fluid"]) assert.deepEqual(await brokenWords(page, "#" + id), [], id + " with wide letters")
       await page.context().close()
     })
   }
@@ -160,11 +172,18 @@ try {
 
   await check("buttons that wrap stand under the text", async () => {
     const page = await open("/")
-    const middle = b => (b.left + b.right) / 2
     const at = await box(page, "#empty")
-    for (const name of ["Add", "Import"]) assert.ok(Math.abs(middle(await box(page, `#empty button:has-text("${name}")`)) - middle(at)) < 80, name)
-    const last = await box(page, '#empty button:has-text("Later")')
-    assert.ok(Math.abs(middle(last) - middle(at)) < 100 && last.left > at.left + 40, "the last line is centred")
+    const lines = await page.locator("#empty").evaluate(el => {
+      const lines = {}
+      for (const b of el.querySelectorAll("button")) {
+        const r = b.getBoundingClientRect(), line = lines[Math.round(r.top)] ||= { left: r.left, right: r.right }
+        line.left = Math.min(line.left, r.left)
+        line.right = Math.max(line.right, r.right)
+      }
+      return Object.values(lines)
+    })
+    assert.ok(lines.length > 1, "the buttons wrap")
+    for (const line of lines) assert.ok(Math.abs(line.left + line.right - at.left - at.right) <= 2, "every line is centred: " + JSON.stringify(lines))
     const start = await box(page, "#empty-start h3")
     assert.equal((await box(page, '#empty-start button:has-text("Add")')).left, start.left)
     await page.context().close()

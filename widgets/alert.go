@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"slices"
 
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
@@ -84,6 +85,12 @@ var alertActions = ds.Lazy{Build: func() css.Sheet {
 		css.AttrSel(`[data-placement="trailing"]`, css.Decls("flex: 0 1 auto; justify-content: flex-end")))
 }}
 
+// alertButton has sides that stop growing with the letters, so that a word fits
+// between them in a narrow alert.
+var alertButton = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.AttrSel(`[data-in="alert"]`, css.Decls("padding-inline: min(var(--c-px), var(--fw-pad-side-max))")))
+}}
+
 // Alert is a message that stays in the page: the state of something, with what
 // to do about it.
 func Alert(ctx context.Context, o AlertOpts) h.Node {
@@ -132,7 +139,11 @@ func Alert(ctx context.Context, o AlertOpts) h.Node {
 		items = append(items, h.Div(main...))
 		trailing := o.ActionPlacement == AlertActionsTrailing
 		buttons := func() {
-			items = append(items, h.Div(append([]h.Item{alertActions.Sheet(), h.Attr("data-placement", string(o.ActionPlacement))}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
+			list := slices.Clone(o.Actions)
+			for i, a := range list {
+				list[i].Attrs = append(slices.Clone(a.Attrs), alertButton.Sheet(), h.Attr("data-in", "alert"))
+			}
+			items = append(items, h.Div(append([]h.Item{alertActions.Sheet(), h.Attr("data-placement", string(o.ActionPlacement))}, actions(ctx, list, o.Common, nil, o.OnAction)...)...))
 		}
 		if len(o.Actions) > 0 && trailing {
 			items = append(items, h.Attr("data-actions", "trailing"))
