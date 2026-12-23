@@ -87,7 +87,10 @@ func TestExpressionDiagnosticRefresh(t *testing.T) {
 	})
 	message.Set("Error")
 	list := dom.QueryAll("button")
-	if len(list) != 2 || list[0].Text() != "Error" || list[1].Text() != "Details" {
-		t.Fatalf("got %q, want both current messages at the same range", dom.Text())
+	if len(list) != 2 || list[0].Text() != "a Error" || list[1].Text() != "a Details" {
+		t.Fatalf("got %q, want both highlighted excerpts and current messages at the same range", dom.Text())
+	}
+	if marks := dom.QueryAll("button mark"); len(marks) != 2 || marks[0].Text() != "a" || marks[1].Text() != "a" {
+		t.Fatalf("got marks %v, want highlighted excerpt %q on both diagnostics", marks, "a")
 	}
 }

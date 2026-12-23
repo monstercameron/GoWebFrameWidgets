@@ -13,12 +13,20 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `TabsOpts.Slide` glides a single underline mark between tabs on a horizontal `TabLine` strip using `translate` and `scale`, resting under reduced motion and reading `--w-tab-mark` (default `--fw-blue`). ([#305](https://github.com/monstercameron/GoWebFrameWidgets/issues/305))
 - `NavGroup.Collapsible` and `NavGroup.Open` make `NavRail` group headings collapsible buttons with `aria-expanded`; a collapsible group opens automatically while it holds the current page. ([#303](https://github.com/monstercameron/GoWebFrameWidgets/issues/303))
 - `glyph.New`, `glyph.Path`, `glyph.Circle`, `glyph.Rect`, `glyph.Group`, `glyph.WithPart`, `glyph.WithAccent`, and `glyph.WithFill` let apps define custom symbols with the same animations and triggers as built-in glyphs. Added the `glyph.CatFinance` set: `Wallet`, `Pie`, `Target`, `Card`, `Flag`, `Coins`, `Sprout`, `Heart`, `Tag`, and `People`. ([#304](https://github.com/monstercameron/GoWebFrameWidgets/issues/304))
+- `FormOpts.HeadingLevel` and `FieldsOpts.HeadingLevel` set the heading rank of `FieldHeading` rows (including folded headings; 0 defaults to 4). ([#311](https://github.com/monstercameron/GoWebFrameWidgets/issues/311))
+- `SubmitLeading`, `ResetLeading`, `CancelLeading` on `FormOpts`; `EditLeading`, `SaveLeading`, `CancelLeading` on `EditablePanelOpts`; and `SendLeading`, `CancelLeading` on `ConversationOpts` render leading icons inside built-in buttons. ([#310](https://github.com/monstercameron/GoWebFrameWidgets/issues/310))
+- `Tab.Leading`, `MenuEntry.Leading`, and `Command.Leading` render caller-drawn icons (hidden from assistive tech) in the leading column of tabs, menus (including entries with `Children`), and command palette results. ([#313](https://github.com/monstercameron/GoWebFrameWidgets/issues/313))
+- `CommandOpts.Rank`, `CommandOpts.GroupHeadings`, and `CommandOpts.CommandsFn` add scored result ordering (with stable ties), once-per-group headings skipped by keyboard navigation, and reactive command lists. ([#314](https://github.com/monstercameron/GoWebFrameWidgets/issues/314))
+- `PeriodPickerOpts.PrevLabel` and `NextLabel` override the step button labels; when unset, labels now follow `Granularity` in `en`, `es`, and `ar`. ([#315](https://github.com/monstercameron/GoWebFrameWidgets/issues/315))
+- `FilterFacet.OptionsFn`, `FilterFacet.Render` (with `FilterFacetControl`), and `FilterFacet.ChipLabel` support async/live facet options (keeping pre-existing choices) and custom facet controls such as ranges. ([#317](https://github.com/monstercameron/GoWebFrameWidgets/issues/317))
 
 ### Changed
 
 - `Toast` lets its words wrap beside the action while keeping `--fw-size-words` of room instead of pushing the action onto a separate row as soon as the sentence wraps. ([#322](https://github.com/monstercameron/GoWebFrameWidgets/issues/322))
 - `Panel` `PaddingNone` now clears body padding only, keeping standard side padding on the header and footer so titles and actions no longer touch the border. ([#300](https://github.com/monstercameron/GoWebFrameWidgets/issues/300))
 - `FileDrop` defaults to a singular prompt (`wg.drop.prompt-one`) when `Multiple` is false and keeps the plural prompt when `Multiple` is true. ([#301](https://github.com/monstercameron/GoWebFrameWidgets/issues/301))
+- `PeriodInline` reserves a stable slot width for the period label so stepping between months keeps the step buttons under the pointer, and wraps long labels instead of truncating them with an ellipsis. ([#315](https://github.com/monstercameron/GoWebFrameWidgets/issues/315))
+- `ExpressionEditor` renders a highlighted expression excerpt (using `<mark>` and design tokens) inside diagnostic buttons that carry a valid non-empty UTF-8 range, exposing the offending characters alongside the message. ([#318](https://github.com/monstercameron/GoWebFrameWidgets/issues/318))
 
 ### Fixed
 
@@ -30,6 +38,11 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `FileDrop` draws its focus ring inside the drop zone so scrolling containers such as `Drawer` do not clip it. ([#301](https://github.com/monstercameron/GoWebFrameWidgets/issues/301))
 - `kit.RadioGroup` cards stack the radio circle above the text and reduce card padding in narrow containers (`--fw-size-toast-narrow`, moved to `ds/tables.go`) so words and amounts do not break mid-word at 200% text on a phone. ([#299](https://github.com/monstercameron/GoWebFrameWidgets/issues/299))
 - An anchored `Badge` sets `pointer-events: none` on its floating wrapper (with `pointer-events: auto` only on the remove button), so clicking a floating count over an icon button triggers the button underneath. ([#309](https://github.com/monstercameron/GoWebFrameWidgets/issues/309))
+- `BottomBar` passes `"/"` (with `exact: true`) instead of `""` to `router.Active`, so a Home item (`Href: "/"`) is only current on `"/"` under GoWebFrameWerks v1.22.0+. ([#321](https://github.com/monstercameron/GoWebFrameWidgets/issues/321))
+- `Dialog` and `Drawer` give their scrolling body `tabindex="0"`, `role="region"`, and the dialog/drawer title when it overflows vertically and holds no focusable descendant, removing them otherwise. ([#320](https://github.com/monstercameron/GoWebFrameWidgets/issues/320))
+- `Menu` opens a nested submenu below (or above) its parent entry clamped inside the viewport when neither horizontal side fits on narrow phones. ([#308](https://github.com/monstercameron/GoWebFrameWidgets/issues/308))
+- `MenuEntry` entries with `Children` now apply `Attrs` to their menuitem row. ([#313](https://github.com/monstercameron/GoWebFrameWidgets/issues/313))
+- `kit.Segmented`, `NavRail`, and `Tabs` (`TabLine`, `TabSlide`, `TabPill`, `TabBoxed`) define `@media (forced-colors: active)` rules so selected and current items remain distinguishable in contrast themes. ([#307](https://github.com/monstercameron/GoWebFrameWidgets/issues/307))
 
 ## [0.21.0] - 2026-12-22
 

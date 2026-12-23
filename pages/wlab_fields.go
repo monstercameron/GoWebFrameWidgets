@@ -117,6 +117,7 @@ func fieldsRef() []refRow {
 		{"Model", "*validate.TypedForm[T]", "required", "Owner of the typed record. Read the record with Model.Value(t); it holds the last value that could be parsed.", ""},
 		{"Fields", "[]widgets.FormField[T]", "required", "The same fields a Form takes: each pairs a widgets.Field with a Binding from widgets.BindTypedField. Hidden, Disabled, Validate, Render, Fold and Span work as they do there.", "fold"},
 		{"Columns", "int", "1", "1 to 3; phones always use one.", ""},
+		{"HeadingLevel", "int", "4", "Heading level of FieldHeading rows, including folded headings; 0 uses 4.", ""},
 		{"Checked", "rx.Getter[bool]", "nil", "Shows what is wrong while true and follows each edit. Nil shows nothing; rx.Const(true) checks from the start.", ""},
 		{"OnChange", "func(name, value string)", "nil", "The person changed a field.", ""},
 	}

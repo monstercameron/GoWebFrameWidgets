@@ -1,5 +1,5 @@
 // Checks PeriodPicker's inline layout in Chromium at 320 px: the previous and next steps
-// and the period sit on one line, a long period is cut short rather than wrapped, the
+// and the period sit on one row, a long period wraps instead of cutting off, the
 // page does not scroll sideways, and a step speaks the new period once.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -46,7 +46,7 @@ try {
     const line = document.getElementById(id).querySelector('[aria-live="polite"]').parentElement
     const boxes = [...line.children].filter(el => !el.matches('[aria-live]')).map(el => {
       const r = el.getBoundingClientRect()
-      return { top: Math.round(r.top), height: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) }
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) }
     })
     return { boxes }
   }, id)
@@ -57,17 +57,18 @@ try {
     const { boxes } = await row(id)
     assert.equal(boxes.length, 3, id + ": previous, period and next are not the three children of one line")
     const [prev, period, next] = boxes
-    assert.equal(prev.top, period.top, id + ": the period sits on a different line from previous")
-    assert.equal(next.top, period.top, id + ": next sits on a different line from the period")
-    assert.ok(period.height <= prev.height + 1, id + ": the period is taller than one line (" + period.height + " px against " + prev.height + " px)")
+    assert.ok(period.top <= prev.bottom && prev.top <= period.bottom, id + ": the period does not sit on the same row as previous")
+    assert.ok(period.top <= next.bottom && next.top <= period.bottom, id + ": next does not sit on the same row as the period")
     assert.ok(period.right <= next.left + 1 && prev.right <= period.left + 1, id + ": the three parts overlap or run past their neighbours")
   }
+  const longStyle = await page.evaluate(() => getComputedStyle(document.querySelector("#long button[aria-haspopup], #long span")).whiteSpace)
+  assert.notEqual(longStyle, "nowrap", "long period should wrap instead of cutting off")
 
   const live = () => page.evaluate(() => document.querySelector('#inline [aria-live="polite"]').textContent.trim())
   assert.equal(await page.locator('[aria-live="polite"]').count(), 2, "one live region per picker is expected")
   const before = await live()
   assert.match(before, /^[A-Za-z]+ 2026$/, "the period in words before the step: " + before)
-  await page.getByRole("button", { name: "Next period" }).first().click()
+  await page.getByRole("button", { name: "Next month" }).first().click()
   await page.waitForFunction(old => document.querySelector('#inline [aria-live="polite"]').textContent.trim() !== old, before)
   assert.notEqual(await live(), before, "a step did not change the spoken period")
 

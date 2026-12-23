@@ -105,6 +105,8 @@ func periodPickerRef() []refRow {
 		{"Max", "string", `""`, "Inclusive latest allowed date.", ""},
 		{"Custom", "bool", "false", "Adds a custom range editor; incomplete edits stay local drafts.", ""},
 		{"WeekStart", "*time.Weekday", "nil (Sunday)", "First day of the week in the custom range's calendar. PeriodWeek still steps by seven days.", "weekStart"},
+		{"PrevLabel", "kit.Text", "granularity default", "Overrides the previous step button label (follows Granularity when unset).", ""},
+		{"NextLabel", "kit.Text", "granularity default", "Overrides the next step button label (follows Granularity when unset).", ""},
 		{"CancelLabel", "kit.Text", `"Cancel changes"`, "Names the custom draft cancel action.", ""},
 		{"OnChange", "func(widgets.Period)", "nil", "One complete interval was committed.", ""},
 		{"OnCancel", "func()", "nil", "The visitor discarded an incomplete custom edit.", ""},

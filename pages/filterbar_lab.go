@@ -112,7 +112,7 @@ func FilterBarReference() []refRow {
 	return []refRow{
 		{"Label", "kit.Text", "localized Filters", "Accessible name for the search landmark.", ""},
 		{"State", "*rx.Signal[widgets.FilterBarState]", "nil (kept inside)", "Initialize with widgets.NewFilterBarState; typed query, scope and facet IDs. Reset preserves Scope.", ""},
-		{"Facets", "[]widgets.FilterFacet", "none", "Groups with stable IDs, localized labels and option IDs; FilterOption.RemoveLabel overrides the localized chip removal name. FilterFacet.Single allows one value, and every control has a way back to no value; FilterFacet.Control picks FacetButtons, FacetSelect or FacetCombobox, and a facet that takes several values shows chips with type-ahead instead of a plain select.", ""},
+		{"Facets", "[]widgets.FilterFacet", "none", "Groups with stable IDs, localized labels and Options or reactive OptionsFn (which takes precedence and keeps existing choices); FilterOption.RemoveLabel overrides the chip removal name. FilterFacet.Single allows one value; Control picks FacetButtons, FacetSelect or FacetCombobox; Render replaces the control with a custom FilterFacetControl (such as a range) and ChipLabel formats its chip.", ""},
 		{"SavedViews", "[]widgets.FilterSavedView", "none", "Caller-owned typed snapshots; selecting one restores its state.", ""},
 		{"Preset", "widgets.FilterBarPreset", "FilterBarInline", "Inline applies immediately; FilterBarCompact uses an accessible drawer with a cancellable draft; FilterBarFolded keeps the search in reach and folds the facets behind a button named with the count, such as Filters, 2 on.", "preset"},
 		{"ScopeLabel", "kit.Text", "none", "Visible surrounding account or household scope, kept outside resettable criteria.", ""},
