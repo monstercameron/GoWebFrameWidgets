@@ -81,7 +81,7 @@ func (b *barChart) build(e *env) *model {
 		fv = e.value
 	}
 	m.table = b.table(e, datumKeys, labels, data, fv)
-	m.desc = b.describe(e, data)
+	m.desc = b.describe(e, data, fv)
 	c := newCart(e, m.h)
 	if n > 0 {
 		m.desc += b.describeRefs(e, fv)
@@ -158,11 +158,7 @@ func (b *barChart) build(e *env) *model {
 	vt, ct := e.tx(b.valueTitle), e.tx(b.catTitle)
 	if b.horizontal {
 		capW := e.w * 0.35
-		ls := make([]string, len(labels))
-		for i, s := range labels {
-			ls[i] = truncate(s, capW, mt.tick)
-		}
-		c.margins(ls, ct, vt, m.h)
+		c.marginsFor(math.Min(widestLabel(labels), capW), ct, vt, m.h)
 		sx := linear{nlo, nhi, c.l, c.r}
 		bd := newBand(n, c.t, c.b, inner, outer)
 		c.bottomAxis(ticks, sx, axisFmt, vt)
@@ -404,7 +400,7 @@ func (b *barChart) draw(e *env, m *model, c *cart, data []Values, visible []int,
 	m.grid = rows
 }
 
-func (b *barChart) describe(e *env, data []Values) string {
+func (b *barChart) describe(e *env, data []Values, fv func(float64) string) string {
 	n, lo, hi := 0, math.Inf(1), math.Inf(-1)
 	for _, s := range data {
 		n = max(n, len(s.Values))
@@ -417,7 +413,7 @@ func (b *barChart) describe(e *env, data []Values) string {
 	if n == 0 || !finite(lo) {
 		return e.msg("ch.empty")
 	}
-	return e.msg("ch.auto.series", "kind", e.msg("ch.kind."+b.kind), "series", strconv.Itoa(len(data)), "n", strconv.Itoa(n), "min", e.value(lo), "max", e.value(hi))
+	return e.msg("ch.auto.series", "kind", e.msg("ch.kind."+b.kind), "series", strconv.Itoa(len(data)), "n", strconv.Itoa(n), "min", fv(lo), "max", fv(hi))
 }
 
 func (b *barChart) table(e *env, keys []string, labels []string, data []Values, fv func(float64) string) tableData {

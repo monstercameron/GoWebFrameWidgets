@@ -53,7 +53,8 @@ type frame struct {
 	sp     frameSpec
 	id     string
 	mm     *rx.Memo[*model]
-	width  *rx.Signal[float64]
+	width  *rx.Signal[float64] // the measured width in px
+	unit   *rx.Signal[float64] // the px that a unit of the plot stands for: 1 at the default text size
 	hidden *rx.Signal[[]bool]
 	act    *rx.Signal[pos]
 	open   *rx.Signal[bool]
@@ -77,7 +78,7 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 	if sp.compact {
 		w = mt.sparkW
 	}
-	f.width = rx.New(w)
+	f.width, f.unit = rx.New(w), rx.New(1.0)
 	locale := i18n.Locale(ctx)
 	id0, words := f.id, new(texts)
 	f.mm = rx.NewMemo(ctx, func(t *rx.Track) *model {
@@ -86,13 +87,13 @@ func render(ctx context.Context, sp frameSpec) h.Node {
 		if sp.selected != nil {
 			selected = sp.selected(t)
 		}
-		e := &env{id: id0, ctx: ctx, t: t, w: f.width.Get(t), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), selected: selected, locale: loc, rtl: i18n.Dir(loc) == "rtl", slots: f.slots, texts: words}
+		e := &env{id: id0, ctx: ctx, t: t, w: unitsWide(f.width.Get(t), f.unit.Get(t)), size: sizeOf(sp.c, t), hidden: f.hidden.Get(t), selected: selected, locale: loc, rtl: i18n.Dir(loc) == "rtl", slots: f.slots, texts: words}
 		m := sp.build(e)
 		if m.empty {
 			m.desc = e.msg("ch.empty")
 		}
 		f.seq++
-		m.seq, m.size = f.seq, drawn{e.w, e.size, e.rtl}
+		m.seq, m.size = f.seq, drawn{e.w, e.size, e.rtl, f.unit.Peek()}
 		for i := range m.own {
 			m.own[i].seq = f.seq
 		}
@@ -191,6 +192,26 @@ func (f *frame) name(ctx context.Context) rx.Getter[string] {
 	}
 }
 
+// unitsWide is how many units a plot of w px is wide. A plot that is too narrow for
+// its large text keeps the least width a chart is laid out for, and is drawn smaller.
+func unitsWide(w, unit float64) float64 { return math.Max(w/unit, math.Min(w, mt.widthMin)) }
+
+// textUnit is the px a unit stands for when the text of an axis is size px high.
+// Small differences are rounding, and no chart is worth drawing far from its size.
+func textUnit(size float64) float64 {
+	unit := math.Round(size/mt.tick*100) / 100
+	if !finite(unit) || unit <= 0 || math.Abs(unit-1) < 0.03 {
+		return 1
+	}
+	return math.Min(math.Max(unit, 0.5), 5)
+}
+
+// place is where an event happened, in the units of the plot.
+func (f *frame) place(e h.Event) (x, y float64) {
+	scale := unitsWide(f.width.Peek(), f.unit.Peek()) / f.width.Peek()
+	return e.OffsetX() * scale, e.OffsetY() * scale
+}
+
 func (f *frame) disabled() bool { return f.sp.c.IsDisabled(rx.Untracked()) }
 
 // plotNode is the focusable region holding the SVG.
@@ -205,7 +226,16 @@ func (f *frame) plotNode(ctx context.Context) h.Node {
 			return f.svg(ctx, f.mm.Peek(), first)
 		})
 	disabled := func(t *rx.Track) string { return strconv.FormatBool(f.sp.c.IsDisabled(t)) }
-	items := []h.Item{chPlot.Sheet(), h.ID(id + "-plot"), h.Role("group"),
+	// The width of the probe is the size of the axis text, whatever set it.
+	probe := h.Span(chProbe.Sheet(), h.Aria("hidden", "true"), h.OnMount(func(mctx context.Context, el *h.ElRef) {
+		size := observers.ElementSize(mctx, el)
+		rx.WatchSync(mctx, func(t *rx.Track) {
+			if w := size(t).Width; w > 0 {
+				f.unit.Set(textUnit(w))
+			}
+		})
+	}))
+	items := []h.Item{chPlot.Sheet(), h.ID(id + "-plot"), h.Role("group"), css.BindProp("--ch-unit", func(t *rx.Track) string { return num(f.unit.Get(t)) }),
 		h.BindAttr("tabindex", func(t *rx.Track) string {
 			if f.sp.c.IsDisabled(t) || f.mm.Get(t).empty {
 				return "-1"
@@ -237,11 +267,11 @@ func (f *frame) plotNode(ctx context.Context) h.Node {
 		h.OnBlur(func(h.Event) { f.set(pos{}) }),
 		region,
 		h.OnClick(func(e h.Event) {
-			if p, ok := f.mm.Peek().nearest(e.OffsetX(), e.OffsetY()); ok {
+			if p, ok := f.mm.Peek().nearest(f.place(e)); ok {
 				f.activateCell(p)
 			}
 		}),
-		h.Span(chSr.Sheet(), h.ID(id+"-hint"), kit.Msg("ch.hint").Node(ctx))}
+		probe, h.Span(chSr.Sheet(), h.ID(id+"-hint"), kit.Msg("ch.hint").Node(ctx))}
 	return h.Div(items...)
 }
 
@@ -341,7 +371,7 @@ func (f *frame) pointer(e h.Event) {
 	if f.disabled() {
 		return
 	}
-	if p, ok := f.mm.Peek().nearest(e.OffsetX(), e.OffsetY()); ok {
+	if p, ok := f.mm.Peek().nearest(f.place(e)); ok {
 		f.set(p)
 	}
 }

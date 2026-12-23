@@ -54,6 +54,19 @@ var (
 		return css.Style(css.Decls("display: block; width: 100%; height: auto; max-width: 100%; user-select: none; direction: ltr; font-family: var(--fw-font-body)"),
 			css.Media("(prefers-reduced-motion: no-preference)", css.AttrSel(`[data-enter="true"]`, css.Decls("animation: var(--fw-anim-fade)"))))
 	}}
+	// The text of a plot is as large as its token says after the viewBox has scaled the
+	// drawing by --ch-unit. chProbe is as wide as the text of an axis.
+	chProbe = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("position: absolute; width: var(--fw-text-xs); height: var(--fw-text-xs); visibility: hidden; pointer-events: none"))
+	}}
+	// A legend entry is quiet: a swatch and a name. Hiding its series fades the swatch
+	// and strikes the name out, so the state shows without colour.
+	chEntry = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-xs); min-width: 0; max-width: 100%; min-height: var(--fw-control-icon-sm); padding: var(--fw-space-2xs) var(--fw-space-xs); font: inherit; font-size: var(--fw-text-sm); text-align: start; overflow-wrap: anywhere; color: var(--fw-fg); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
+			css.Media("(hover: hover)", css.Hover(css.Decls("background: var(--fw-subtle-hover)"))), ds.FocusRing, ds.Touch(),
+			css.AttrSel(`[aria-pressed="false"]`, css.Decls("color: var(--fw-muted); text-decoration: line-through")),
+			css.Disabled(css.Decls("opacity: var(--fw-opacity-disabled); cursor: not-allowed")))
+	}}
 	chSwatch = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("order: -1; flex: none; width: var(--fw-space-md); height: var(--fw-space-md); overflow: visible; transition: opacity var(--ch-time) var(--fw-ease)"),
 			css.AttrSel(`[data-off="true"]`, css.Decls("opacity: var(--fw-opacity-hint)")))
@@ -63,16 +76,18 @@ var (
 	}}
 
 	chTick = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-chart-label); font-size: var(--fw-text-xs); font-variant-numeric: tabular-nums"))
+		return css.Style(css.Decls("fill: var(--fw-chart-label); font-size: calc(var(--fw-text-xs) / var(--ch-unit, 1)); font-variant-numeric: tabular-nums"))
 	}}
 	chAxisTx = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-fg-soft); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-medium)"))
+		return css.Style(css.Decls("fill: var(--fw-fg-soft); font-size: calc(var(--fw-text-sm) / var(--ch-unit, 1)); font-weight: var(--fw-weight-medium)"))
 	}}
 	chValTx = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-fg); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--fw-bg); stroke-width: var(--fw-border-width-accent); stroke-linejoin: round"))
+		return css.Style(css.Decls("fill: var(--fw-fg); font-size: calc(var(--fw-text-xs) / var(--ch-unit, 1)); font-weight: var(--fw-weight-semibold); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--fw-bg); stroke-width: var(--fw-border-width-accent); stroke-linejoin: round"))
 	}}
-	chEmpty = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("fill: var(--fw-muted); font-size: var(--fw-text-md)")) }}
-	chGrid  = ds.Lazy{Build: func() css.Sheet {
+	chEmpty = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("fill: var(--fw-muted); font-size: calc(var(--fw-text-md) / var(--ch-unit, 1))"))
+	}}
+	chGrid = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("stroke: var(--fw-chart-grid); stroke-width: var(--fw-border-width); shape-rendering: crispEdges; fill: none"))
 	}}
 	chAxis = ds.Lazy{Build: func() css.Sheet {
@@ -146,10 +161,10 @@ var (
 			css.AttrSel(`[data-end="true"]`, css.Decls("stop-opacity: 0")))
 	}}
 	chEndTx = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-fg); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-medium)"))
+		return css.Style(css.Decls("fill: var(--fw-fg); font-size: calc(var(--fw-text-xs) / var(--ch-unit, 1)); font-weight: var(--fw-weight-medium)"))
 	}}
 	chRefTx = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-fg-soft); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-medium); paint-order: stroke; stroke: var(--fw-bg); stroke-width: var(--fw-border-width-accent); stroke-linejoin: round"))
+		return css.Style(css.Decls("fill: var(--fw-fg-soft); font-size: calc(var(--fw-text-xs) / var(--ch-unit, 1)); font-weight: var(--fw-weight-medium); paint-order: stroke; stroke: var(--fw-bg); stroke-width: var(--fw-border-width-accent); stroke-linejoin: round"))
 	}}
 
 	chLayer = ds.Lazy{Build: func() css.Sheet {
@@ -167,9 +182,11 @@ var (
 	chTipBg = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("fill: var(--fw-chart-tip); stroke: var(--fw-border-strong); stroke-width: var(--fw-border-width)"))
 	}}
-	chTipHd = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("fill: var(--fw-muted); font-size: var(--fw-text-xs)")) }}
+	chTipHd = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("fill: var(--fw-muted); font-size: calc(var(--fw-text-xs) / var(--ch-unit, 1))"))
+	}}
 	chTipTx = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-fg); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-semibold); font-variant-numeric: tabular-nums"))
+		return css.Style(css.Decls("fill: var(--fw-fg); font-size: calc(var(--fw-text-sm) / var(--ch-unit, 1)); font-weight: var(--fw-weight-semibold); font-variant-numeric: tabular-nums"))
 	}}
 	chHit = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("fill: transparent; stroke: none; cursor: crosshair")) }}
 
@@ -227,7 +244,7 @@ var (
 		return css.Style(css.Decls("fill: none; stroke: var(--fw-fg); stroke-linecap: butt"))
 	}}
 	chBig = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("fill: var(--fw-fg); font-family: var(--fw-font-display); font-size: var(--fw-text-2xl); font-weight: var(--fw-weight-semibold); font-variant-numeric: tabular-nums"))
+		return css.Style(css.Decls("fill: var(--fw-fg); font-family: var(--fw-font-display); font-size: calc(var(--fw-text-2xl) / var(--ch-unit, 1)); font-weight: var(--fw-weight-semibold); font-variant-numeric: tabular-nums"))
 	}}
 )
 

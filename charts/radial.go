@@ -114,7 +114,7 @@ func (o RadarOpts) build(e *env) *model {
 			}
 		}
 	}
-	m.desc = (&barChart{kind: "radar"}).describe(e, data)
+	m.desc = (&barChart{kind: "radar"}).describe(e, data, fv)
 	if n < 3 || len(visible) == 0 {
 		m.empty = true
 		m.body = []*mark{txt(st(chEmpty.Sheet()), m.w/2, m.h/2, "middle", e.msg("ch.empty"))}

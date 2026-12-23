@@ -60,13 +60,13 @@ func (f *frame) legendNode(ctx context.Context, key rx.Getter[string], where Leg
 			btns := make([]h.Item, 0, len(m.legend)+3)
 			btns = append(btns, chLegend.Sheet(), h.Role("group"), kit.Msg("ch.legend").Attr(ctx, "aria-label"))
 			for i, it := range m.legend {
-				btns = append(btns, f.legendButton(ctx, i, it))
+				btns = append(btns, f.legendButton(i, it))
 			}
 			return h.Div(btns...)
 		})
 }
 
-func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
+func (f *frame) legendButton(i int, it legendItem) h.Node {
 	disabled := f.sp.c.Disabled
 	if !it.drawable {
 		disabled = rx.Const(true)
@@ -96,13 +96,13 @@ func (f *frame) legendButton(ctx context.Context, i int, it legendItem) h.Node {
 		sw = append(sw, h.Line(append([]h.Item{chLine.Sheet()}, line...)...),
 			h.Path(chMark.Sheet(), h.Attr("data-on", "true"), h.Attr("d", markerStylePath(i, markerShape, 8, 8, 3.5))))
 	}
-	return kit.Button(ctx, kit.ButtonOpts{
-		Common:  kit.Common{ID: f.id + "-legend-" + strconv.Itoa(i), Size: kit.SizeSm, Disabled: disabled, Attrs: []h.Item{h.Svg(sw...)}},
-		Label:   kit.Lit(it.name),
-		Variant: kit.Ghost,
-		Pressed: visible,
-		OnClick: func() { f.toggleSeries(i) },
-	})
+	entry := []h.Item{chEntry.Sheet(), h.ID(f.id + "-legend-" + strconv.Itoa(i)), h.Type("button"),
+		h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(visible(t)) }),
+		h.Click(func() { f.toggleSeries(i) }), h.Svg(sw...), h.Span(h.T(it.name))}
+	if disabled != nil {
+		entry = append(entry, h.DisabledIf(disabled))
+	}
+	return h.Button(entry...)
 }
 
 func styleLineAttrs(style LineStyle) attrList {
