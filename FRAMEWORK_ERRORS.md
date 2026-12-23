@@ -625,3 +625,12 @@ way, and nothing moves the points of a path or the angles of a slice. `charts/st
 steps `graphics.FrameScheduler` with `anim.EaseOutCubic`, and `charts/morph.go`
 interpolates path data and arcs. Use a tween of `anim` when it has one with a duration, a
 new target in the middle and a function to interpolate with.
+
+## FW-067 The time of a toast cannot be stopped
+
+`a11y.ToastManager` starts a timer in `Push` and has no `Pause` or `Resume`, so a
+toast goes away while someone is about to press its button (WCAG 2.2.1).
+`widgets/toast_clock.go` pushes the toasts of `Toaster.Show` with a negative
+`Duration`, keeps their time itself and calls `Dismiss`. It cannot help a toast that
+the application pushes to a manager it shares, nor one whose time is the shared
+manager's default. Remove it when the manager can stop its timers.

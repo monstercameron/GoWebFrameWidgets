@@ -36,7 +36,7 @@ type Toast struct {
 	Title         kit.Text
 	Text          kit.Text
 	Tone          Tone
-	Duration      time.Duration // 0 uses the toaster's; negative stays until dismissed
+	Duration      time.Duration // 0 uses the toaster's; negative stays until dismissed. The time stands still under the pointer and the focus
 	ActionLabel   kit.Text
 	OnAction      func()
 	KeepOnAction  bool               // stay after the action
@@ -90,6 +90,8 @@ type ToasterOpts struct {
 	// Manager is a toast manager the application already shares, for example one
 	// held by its store. The toaster then draws what is pushed to it, from any
 	// code, as well as what Show raises; Max and Duration are the manager's own.
+	// The time of a toast stands still under the pointer and the focus only when
+	// Show raised it with a Duration, because a manager cannot stop its own timers.
 	Manager *a11y.ToastManager
 	// ItemAttrs are extra attributes of every toast, such as a test id.
 	ItemAttrs []h.Item
@@ -98,13 +100,16 @@ type ToasterOpts struct {
 }
 
 // Toaster shows notifications. Make one with NewToaster, put its Node on the
-// page once, and call Show from anywhere.
+// page once, and call Show from anywhere. While the pointer or the focus is on
+// one of its toasts, the time of all of them stands still; afterwards each has
+// its full time again.
 type Toaster struct {
 	o       ToasterOpts
 	ctx     context.Context
 	manager *a11y.ToastManager
 	list    *rx.KeyedList[string, *toastEntry]
 	changed *rx.Signal[uint64]
+	clock   *toastClock
 	prefix  string
 
 	mu       sync.Mutex
@@ -122,7 +127,7 @@ type toastEntry struct {
 
 var (
 	toastRegion = ds.Lazy{Build: func() css.Sheet {
-		return kit.SizedSheet(css.Decls("position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none"),
+		return kit.SizedSheet(css.Decls("container-type: inline-size; position: fixed; z-index: var(--fw-z-toast); display: flex; flex-direction: column; gap: var(--fw-space-sm); width: var(--fw-size-toast); max-width: calc(100% - var(--fw-space-md) * 2); font-family: var(--fw-font-body); font-size: var(--c-text); pointer-events: none"),
 			css.AttrSel(`[data-toast-width="menu"]`, css.Decls("width: var(--fw-size-menu)")),
 			css.AttrSel(`[data-toast-width="panel"]`, css.Decls("width: var(--fw-size-panel)")),
 			css.AttrSel(`[data-toast-gap="none"]`, css.Decls("gap: 0")),
@@ -140,8 +145,18 @@ var (
 			css.AttrSel(`[data-pos^="top"]`, css.Decls("top: calc(max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-top)) + var(--fw-inset-toast))")),
 			css.AttrSel(`[data-pos^="bottom"]`, css.Decls("bottom: calc(max(var(--w-toast-inset, var(--fw-space-md)), env(safe-area-inset-bottom)) + var(--fw-inset-toast) + var(--w-bottom-bar-space, var(--fw-inset-bar)))")))
 	}}
+	// In a stack that is narrow for its letters the words take a line of their own,
+	// below the mark and the close button, so that none of them breaks.
 	toastCard = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(append([]css.Rule{css.Decls("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)")}, toneRules()...)...)
+		return css.Style(append([]css.Rule{css.Container("(max-width: "+ds.Value("--fw-size-toast-narrow")+")", css.Decls("flex-wrap: wrap")), css.Decls("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)")}, toneRules()...)...)
+	}}
+	// The action stands beside the words when both fit, and else below them.
+	toastBody = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex: 1; flex-flow: row wrap; align-items: center; justify-content: space-between; gap: var(--fw-space-2xs) var(--fw-space-sm); min-width: 0"),
+			css.Container("(max-width: "+ds.Value("--fw-size-toast-narrow")+")", css.Decls("order: 1; flex-basis: 100%")))
+	}}
+	toastWords = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--fw-space-2xs); max-width: 100%"))
 	}}
 	toneMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: inline-grid; place-items: center; flex: none; width: var(--fw-text-xl); height: var(--fw-text-xl); border-radius: var(--fw-radius-full); border: var(--fw-border-width-strong) solid var(--w-tone); font-size: var(--fw-text-sm); font-weight: var(--fw-weight-bold); line-height: var(--fw-leading-none)"))
@@ -172,7 +187,9 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 	if t.manager == nil {
 		t.manager = a11y.NewToastManager(ctx, a11y.WithMaxToasts(o.Max), a11y.WithDefaultDuration(o.Duration))
 	}
+	t.clock = newToastClock(ctx, t.manager.Dismiss)
 	rx.OnCleanup(ctx, func() {
+		t.clock.close()
 		t.mu.Lock()
 		t.toasts = nil
 		t.mu.Unlock()
@@ -206,6 +223,7 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 		}
 		t.toasts = active
 		t.mu.Unlock()
+		t.clock.keep(func(id string) bool { return active[id] != nil })
 		rx.Reconcile(ctx, t.list, rows)
 	})
 	return t
@@ -241,6 +259,15 @@ func (t *Toaster) Show(toast Toast) string {
 	}
 	t.revision++
 	item := a11y.ToastItem{ID: toast.ID, Title: title, Message: message, Level: level, Duration: toast.Duration}
+	// The manager cannot stop a timer, so the toaster keeps the time itself. Only
+	// a shared manager knows how long its toasts stay by default.
+	stays := toast.Duration
+	if stays == 0 && t.o.Manager == nil {
+		stays = t.o.Duration
+	}
+	if stays != 0 {
+		item.Duration = -1
+	}
 	entry := &toastEntry{Toast: toast, item: item, revision: t.revision}
 	t.toasts[toast.ID] = entry
 	t.pending++
@@ -250,6 +277,7 @@ func (t *Toaster) Show(toast Toast) string {
 	t.mu.Lock()
 	t.pending--
 	t.mu.Unlock()
+	t.clock.start(toast.ID, stays)
 	t.changed.Set(entry.revision)
 	return toast.ID
 }
@@ -300,9 +328,9 @@ func (t *Toaster) Node(ctx context.Context) h.Node {
 
 func (t *Toaster) card(ctx context.Context, toast *toastEntry) h.Node {
 	item := toast.item
-	card := []h.Item{toastCard.Sheet(), t.manager.Toast(item), toast.Tone.attr(),
+	card := []h.Item{toastCard.Sheet(), t.manager.Toast(item), toast.Tone.attr(), t.clock.watch(ctx, item.ID),
 		glyph(toast.Tone.glyph(), toneMark.Sheet()),
-		h.Div(colTight.Sheet(), grow.Sheet(), text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Text, "span", ds.Soft),
+		h.Div(toastBody.Sheet(), h.Div(toastWords.Sheet(), text(ctx, toast.Title, "strong", ds.Strong), text(ctx, toast.Text, "span", ds.Soft)),
 			when(!toast.ActionLabel.Zero(), func() h.Node {
 				return h.Span(rowWrap.Sheet(), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: toast.ActionLabel, Variant: kit.Secondary, OnClick: func() {
 					if !t.current(toast) {
@@ -324,7 +352,7 @@ func (t *Toaster) card(ctx context.Context, toast *toastEntry) h.Node {
 		dismiss = false
 	}
 	if dismiss {
-		card = append(card, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
+		card = append(card, h.Span(atEnd.Sheet(), kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
 			if !t.current(toast) {
 				return
 			}
@@ -332,7 +360,7 @@ func (t *Toaster) card(ctx context.Context, toast *toastEntry) h.Node {
 			if t.o.OnDismiss != nil {
 				t.o.OnDismiss(item.ID)
 			}
-		}}))
+		}})))
 	}
 	return h.Div(card...)
 }
