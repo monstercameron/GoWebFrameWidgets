@@ -7,6 +7,11 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-23
+
+See the [migration guide](docs/migrations/v0.22.0.md). Minimum framework
+version: GoWebFrameWerks v1.24.0. No exported name was removed.
+
 ### Added
 
 - `Toaster.Has(id string) bool` reports whether a toast with that ID is currently up. ([#297](https://github.com/monstercameron/GoWebFrameWidgets/issues/297))

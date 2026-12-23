@@ -304,7 +304,7 @@ try {
   const art = await openGlyphs()
   await check("#157 to #164 every glyph draws and plays its own animation", async () => {
     const still = await glyphs(art)
-    assert.equal(still.length, 47)
+    assert.equal(still.length, 57)
     for (const g of still) assert.ok(g.width > 0 && g.drawn && !g.running, g.name + " " + JSON.stringify(g))
     for (const { name } of still) {
       await art.locator("#host-" + name).hover()
