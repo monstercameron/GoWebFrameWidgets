@@ -22,9 +22,10 @@ func btnFX() []css.Rule {
 	return []css.Rule{
 		ds.Touch(),
 		css.AttrSel(`[data-content-align="start"]`, css.Decls("justify-content: flex-start")),
-		// A flat button is the compact kind, so it keeps its own height on a touch
+		css.Media(ds.Coarse, css.AttrSel(`[data-icon="true"]`, css.Decls("min-width: var(--fw-touch-target)"))),
+		// A flat button is the compact kind, so it keeps its own size on a touch
 		// screen; it is still above the 24 px that WCAG 2.2 asks for.
-		css.AttrSel(`[data-flat="true"]`, css.Decls("box-shadow: none; min-height: 0")),
+		css.AttrSel(`[data-flat="true"]`, css.Decls("box-shadow: none; min-width: 0; min-height: 0")),
 		css.AttrSel(`[data-shape="pill"]`, css.Decls("border-radius: var(--fw-radius-full)")),
 		css.AttrSel(`[data-shape="square"]`, css.Decls("border-radius: 0")),
 		motion(css.Transition("var(--fw-transition-control)"),

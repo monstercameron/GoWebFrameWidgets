@@ -143,7 +143,7 @@ func (e formFieldError) FieldErrors() map[string]string { return e }
 func TestFormFoldProblems(t *testing.T) {
 	o := FormOpts[formTestValues]{OnSubmit: func(context.Context, formTestValues) error { return nil }}
 	o.Fields = []FormField[formTestValues]{{Field: Field{Name: "a", Label: kit.Lit("A"), Fold: true}}, {Field: Field{Kind: FieldHeading, Label: kit.Lit("H"), Fold: true}}}
-	got := o.problems()
+	got := o.plain().problems()
 	if len(got) != 1 || !strings.Contains(got[0], "Fields[0]") || !strings.Contains(got[0], "FieldHeading") {
 		t.Errorf("got problems %q, want one naming Fields[0] and FieldHeading", got)
 	}

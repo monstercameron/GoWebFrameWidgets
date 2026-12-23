@@ -579,6 +579,11 @@ tells a drawer or a pane, which a `BottomBar` does not cover, from the page.
 Replace it when the framework has a visual viewport getter and scroll getters for
 an element's scroller.
 
+A sticky `NavBar` measures itself in the same way: `widgets/navbar_sticky_wasm.go`
+writes its height on the document root, for `scroll-padding-top`. The framework has
+no way to bind a property on the root element, and none to read a computed style,
+which tells a bar that a style of the application lets scroll away.
+
 ## FW-063 Portals and focus traps follow the order of mounting
 
 `h.Portal` appends its contents to the target as they are mounted, and has no way to
@@ -620,3 +625,12 @@ way, and nothing moves the points of a path or the angles of a slice. `charts/st
 steps `graphics.FrameScheduler` with `anim.EaseOutCubic`, and `charts/morph.go`
 interpolates path data and arcs. Use a tween of `anim` when it has one with a duration, a
 new target in the middle and a function to interpolate with.
+
+## FW-067 The time of a toast cannot be stopped
+
+`a11y.ToastManager` starts a timer in `Push` and has no `Pause` or `Resume`, so a
+toast goes away while someone is about to press its button (WCAG 2.2.1).
+`widgets/toast_clock.go` pushes the toasts of `Toaster.Show` with a negative
+`Duration`, keeps their time itself and calls `Dismiss`. It cannot help a toast that
+the application pushes to a manager it shares, nor one whose time is the shared
+manager's default. Remove it when the manager can stop its timers.

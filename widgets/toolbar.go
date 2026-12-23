@@ -17,7 +17,7 @@ import (
 type ToolItem struct {
 	ID        string
 	Label     kit.Text
-	Icon      string
+	Icon      string             // a glyph, drawn as text, such as "✓"; not an IconName
 	Pressed   *rx.Signal[bool]   // non-nil makes it a toggle
 	Choice    *rx.Signal[string] // shared by items that select one ID exclusively; takes precedence over Pressed
 	Disabled  rx.Getter[bool]
@@ -110,6 +110,7 @@ func Toolbar(ctx context.Context, o ToolbarOpts) h.Node {
 		}
 		i := n
 		n++
+		checkGlyph(it.Icon)
 		opts := kit.ButtonOpts{
 			Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: func(t *rx.Track) bool { return off(i, t) }, Attrs: []h.Item{bar.Item(i)}},
 			Label:  it.Label, Icon: it.Icon, IconOnly: o.IconOnly && it.Icon != "", Variant: variant,

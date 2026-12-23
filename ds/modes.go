@@ -101,6 +101,14 @@ func TouchChip() css.Rule {
 	return css.Media(Coarse, css.Decls("min-width: var(--fw-control-icon-sm); min-height: var(--fw-control-icon-sm)"))
 }
 
+// TouchArea is for a small button that keeps its size on a touch screen: it enlarges
+// only the area that takes a press, to --fw-touch-target in both directions. The
+// element has to be positioned, and it needs room around it that takes no other press.
+func TouchArea() css.Rule {
+	const out = "min(0px, (100% - var(--fw-touch-target)) / 2)"
+	return css.Media(Coarse, css.After(css.Decls("content: ''; position: absolute; inset-block: "+out+"; inset-inline: "+out)))
+}
+
 // Calm switches an entrance animation off for people who prefer reduced motion.
 func Calm() css.Rule {
 	return css.Media("(prefers-reduced-motion: reduce)", css.Decls("animation: none"))

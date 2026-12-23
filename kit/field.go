@@ -12,7 +12,10 @@ import (
 // fieldLabel is the visible label of a form control, with the required marker
 // for sighted users and a spoken hint for screen readers.
 func fieldLabel(ctx context.Context, id string, label Text, required bool) h.Node {
-	items := []h.Item{cLabel.Sheet(), h.HtmlFor(id), label.Node(ctx)}
+	if label.Zero() {
+		return h.Fragment()
+	}
+	items := []h.Item{cLabel.Sheet(), h.ID(id + "-label"), h.HtmlFor(id), label.Node(ctx)}
 	if required {
 		items = append(items, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
 	}

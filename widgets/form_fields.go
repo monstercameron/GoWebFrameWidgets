@@ -20,7 +20,7 @@ type fieldSet struct {
 
 // fieldSet connects state to the bindings and finds the folds. drafted runs
 // each time a binding gives a control its text.
-func (o FormOpts[T]) fieldSet(ctx context.Context, state *formState, drafted func()) *fieldSet {
+func (o formOpts) fieldSet(ctx context.Context, state *formState, drafted func()) *fieldSet {
 	set := &fieldSet{controls: make(map[string]*formControl, len(o.Fields)), folds: make(map[int]*rx.Signal[bool]), foldOf: make(map[string]int)}
 	fold := -1 // a fold holds the fields after its heading, up to the next heading
 	for i, f := range o.Fields {
@@ -56,7 +56,7 @@ func (s *fieldSet) open(name string) {
 }
 
 // grid draws the fields in their columns, with the folded ones in groups.
-func (o FormOpts[T]) grid(ctx context.Context, id string, state *formState, set *fieldSet) h.Node {
+func (o formOpts) grid(ctx context.Context, id string, state *formState, set *fieldSet) h.Node {
 	grid := []h.Item{formGrid.Sheet(), h.Attr("data-columns", strconv.Itoa(min(max(o.Columns, 1), 3))), h.Attr("data-row-gap", string(o.RowGap)), h.Attr("data-column-gap", string(o.ColumnGap))}
 	// group collects the cells of the fold being drawn; endFold puts them in the grid.
 	var group []h.Item

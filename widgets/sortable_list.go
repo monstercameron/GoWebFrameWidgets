@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -66,9 +67,10 @@ var sortableMoveStyle = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: var(--fw-touch-target); min-height: var(--fw-touch-target); padding: 0 var(--fw-space-xs); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); background: var(--fw-surface); color: var(--fw-fg); cursor: pointer"), ds.FocusRing, css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)))
 }}
 
-// sortableCardStyle lets a card shrink inside a row that wraps.
+// sortableCardStyle is a card in a row that wraps. Its basis does not follow the
+// text, so all rows of a list have the same shape.
 var sortableCardStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("flex: 1 1 auto; min-width: 0"))
+	return css.Style(css.Decls("flex: 1 1 var(--fw-size-words); min-width: 0"))
 }}
 
 // The parts of a row that take the focus.
@@ -161,8 +163,10 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 	announce := rx.New("")
 	id := o.ElementID(ctx, "sortable-list")
 	scroll := newEdgeScroll(ctx)
-	var grabbed string // the key of the item being moved, with ItemsFn
-	var want *sortableFocus
+	// Events write these two, and a new order reads them, which can come on the
+	// goroutine that loaded the items.
+	var grabbed atomic.Pointer[string]     // the key of the item being moved, with ItemsFn
+	var want atomic.Pointer[sortableFocus] // the part that has the focus, or gets it back
 	lastY := 0.0
 	reset := func() {
 		scroll.Stop()
@@ -200,7 +204,7 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 		}
 		reset()
 		if fn {
-			want = &sortableFocus{key, part}
+			want.Store(&sortableFocus{key, part})
 		}
 		if o.OnMove != nil {
 			o.OnMove(from, to)
@@ -239,14 +243,18 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 			}
 			keyed.Unlock()
 			if active.Peek() >= 0 {
-				if i, ok := at[grabbed]; ok {
+				i, ok := 0, false
+				if key := grabbed.Load(); key != nil {
+					i, ok = at[*key]
+				}
+				if ok {
 					target.Set(max(0, min(len(list)-1, target.Peek()+i-active.Peek())))
 					active.Set(i)
 				} else {
 					reset()
 				}
 			}
-			if want != nil {
+			if want := want.Load(); want != nil {
 				rx.AfterCommit(ctx, func() {
 					i, ok := at[want.key]
 					if !ok {
@@ -280,12 +288,12 @@ func SortableList[T any](ctx context.Context, o SortableListOpts[T]) h.Node {
 			if !fn {
 				return nil
 			}
-			return []h.Item{h.OnFocus(func(h.Event) { want = &sortableFocus{key, part} })}
+			return []h.Item{h.OnFocus(func(h.Event) { want.Store(&sortableFocus{key, part}) })}
 		}
 		grab := func() {
+			grabbed.Store(&key) // first, as a new order looks for it once active is set
 			active.Set(pos.Peek())
 			target.Set(pos.Peek())
-			grabbed = key
 		}
 		handleLabel := func(v T) kit.Text {
 			if o.HandleLabel != nil {

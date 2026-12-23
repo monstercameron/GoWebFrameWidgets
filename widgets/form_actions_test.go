@@ -127,7 +127,7 @@ func TestFormActionsProblems(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			o := base
 			tc.set(&o)
-			got := strings.Join(o.problems(), "; ")
+			got := strings.Join(o.plain().problems(), "; ")
 			if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
 				t.Errorf("got problems %q, want %q", got, tc.want)
 			}

@@ -105,6 +105,7 @@ type drawn struct {
 	w    float64
 	size kit.Size
 	rtl  bool
+	unit float64
 }
 
 // legendKey changes when the legend's buttons do.

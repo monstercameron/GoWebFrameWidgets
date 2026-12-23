@@ -22,7 +22,7 @@ import (
 type TreeItem struct {
 	ID       string
 	Label    kit.Text
-	Icon     string
+	Icon     string // a glyph, drawn as text, such as "✓"; not an IconName
 	Disabled bool
 	Children []TreeItem
 	// Href makes the whole row a link: Enter or a click follows it, and the

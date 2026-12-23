@@ -226,11 +226,7 @@ func (o ComboOpts) build(e *env) *model {
 		if secFormat == nil {
 			secFormat = e.tickFormatter(secStep)
 		}
-		wide := 0.0
-		for _, v := range secTicks {
-			wide = math.Max(wide, textW(secFormat(v), mt.tick))
-		}
-		side := wide + tickLen() + mt.gap
+		side := widestLabel(axisLabels(secTicks, secFormat)) + tickLen() + mt.gap
 		if e.rtl {
 			c.l += side
 		} else {

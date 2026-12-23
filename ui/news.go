@@ -13,7 +13,7 @@ import (
 
 // newsItems are the releases in the ledger, newest first. Each has a "news."
 // date, title and body message in newsCatalog.
-var newsItems = []string{"0.20.1", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
+var newsItems = []string{"0.21.0", "0.20.1", "0.20.0", "0.19.0", "0.18.0", "0.17.0", "0.16.0", "0.15.3", "0.15.2", "0.15.1", "0.15.0", "0.14.0", "0.13.0", "0.12.0", "0.11.0", "0.10.0", "0.9.0", "0.8.0"}
 
 // newsDrawer is the News button and the release ledger it opens.
 func newsDrawer(ctx context.Context) h.Node {
@@ -43,6 +43,8 @@ func newsCatalog(locale string) map[string]string {
 	switch locale {
 	case "es":
 		return map[string]string{
+			"news.0.21.0.date": "22 dic 2026", "news.0.21.0.title": "Sitio para letras grandes y dedos",
+			"news.0.21.0.body": "Con letras al doble de tamaño ninguna palabra se parte y nada sale de la ventana. Los botones pequeños se pulsan bien con el dedo, los avisos esperan mientras se usan y las tablas de periodos se imprimen enteras. El calendario puede ocupar todo el ancho.",
 			"news.0.20.1.date": "22 dic 2026", "news.0.20.1.title": "Correcciones para servidores y medidores",
 			"news.0.20.1.body": "Los campos con búsqueda, las listas y los diálogos se dibujan sin conflictos en el servidor mientras llegan datos. Un medidor sin rangos ya no muestra el nombre de un rango.",
 			"news.0.20.0.date": "22 dic 2026", "news.0.20.0.title": "Gráficos que se mueven con sus datos",
@@ -80,6 +82,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	case "ar":
 		return map[string]string{
+			"news.0.21.0.date": "22 ديسمبر 2026", "news.0.21.0.title": "مساحة للأحرف الكبيرة وللأصابع",
+			"news.0.21.0.body": "عند مضاعفة حجم الأحرف لا تنقسم أي كلمة ولا يخرج شيء من النافذة. ويسهل لمس الأزرار الصغيرة، وتنتظر الإشعارات أثناء استخدامها، وتُطبع جداول الفترات كاملة. ويمكن للتقويم أن يملأ العرض كله.",
 			"news.0.20.1.date": "22 ديسمبر 2026", "news.0.20.1.title": "إصلاحات للخوادم والمقاييس",
 			"news.0.20.1.body": "تُرسم حقول البحث والقوائم ومربعات الحوار على الخادم دون تعارض أثناء وصول البيانات. ولم يعد المقياس الذي لا نطاقات له يعرض اسم نطاق.",
 			"news.0.20.0.date": "22 ديسمبر 2026", "news.0.20.0.title": "رسوم بيانية تتحرك مع بياناتها",
@@ -117,6 +121,8 @@ func newsCatalog(locale string) map[string]string {
 		}
 	}
 	return map[string]string{
+		"news.0.21.0.date": "22 Dec 2026", "news.0.21.0.title": "Room for large letters and fingers",
+		"news.0.21.0.body": "With letters twice the size no word breaks and nothing leaves the window. Small buttons are easy to press with a finger, toasts wait while they are in use, and tables of periods print whole. A calendar can fill the width of its place.",
 		"news.0.20.1.date": "22 Dec 2026", "news.0.20.1.title": "Fixes for servers and meters",
 		"news.0.20.1.body": "Search fields, lists and dialogs draw safely on a server while data arrives. A meter without ranges no longer names one.",
 		"news.0.20.0.date": "22 Dec 2026", "news.0.20.0.title": "Charts that move with their data",

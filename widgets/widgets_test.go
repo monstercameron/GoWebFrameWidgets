@@ -162,7 +162,8 @@ func TestTwoOfAWidgetShareNoIDs(t *testing.T) {
 }
 
 // Space between widgets belongs to whatever lays them out. A menu's separator
-// and a tree's guide line are spaced inside their own widget.
+// and a tree's guide line are spaced inside their own widget. An auto margin adds
+// none, and that of a surface's body only takes back its room for a focus ring.
 func TestWidgetsSetNoMargins(t *testing.T) {
 	// scroll-margin adds no space: it only says where a scroll to the element stops.
 	margin := regexp.MustCompile(`(?:^|[^a-z-])margin[a-z-]*:\s*([^;"]+)`)
@@ -188,11 +189,11 @@ func TestWidgetsSetNoMargins(t *testing.T) {
 				exempt = true
 				continue
 			}
-			if strings.Contains(line, `[data-guides="true"]`) {
+			if strings.Contains(line, `[data-guides="true"]`) || strings.Contains(line, "--w-ring: ") {
 				continue
 			}
 			for _, m := range margin.FindAllStringSubmatch(line, -1) {
-				if strings.TrimSpace(m[1]) != "0" {
+				if v := strings.TrimSpace(m[1]); v != "0" && v != "auto" {
 					t.Errorf("%s: %q adds space around a widget; use gap in the parent", f.Name(), m[0])
 				}
 			}

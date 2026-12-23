@@ -313,6 +313,9 @@ func view[T any](rows []T, columns []Column[T], query, sortBy string, descending
 }
 
 // Table lists rows in columns, with sorting, searching, selection and paging.
+//
+// Go compiles the table again for each type of row, which adds up in a
+// WebAssembly program: use one row type for tables that look alike.
 func Table[T any](ctx context.Context, o TableOpts[T]) h.Node {
 	if ds.Dev {
 		warn("Table", o.Common, o.problems())

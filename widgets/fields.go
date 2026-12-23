@@ -34,34 +34,46 @@ type FieldsOpts[T any] struct {
 // submits that form. A control's id is the ID of the group, a dash and the
 // field's Name; without an ID every Fields gets one of its own.
 func Fields[T any](ctx context.Context, o FieldsOpts[T]) h.Node {
-	if ds.Dev {
-		warn("Fields", o.Common, o.problems())
+	return fields(ctx, o.plain(), o.Checked)
+}
+
+// plain is o for the code that every Fields shares. watch is nil without a Model.
+func (o FieldsOpts[T]) plain() formOpts {
+	out := formOpts{Common: o.Common, Fields: plainFields(o.Fields), Columns: o.Columns, OnChange: o.OnChange}
+	if o.Model != nil {
+		out.watch = func(t *rx.Track) { o.Model.Value(t) }
 	}
-	if o.Model == nil {
+	return out
+}
+
+func fields(ctx context.Context, o formOpts, checked rx.Getter[bool]) h.Node {
+	if ds.Dev {
+		warn("Fields", o.Common, o.fieldsProblems())
+	}
+	if o.watch == nil {
 		return h.Fragment()
 	}
 	id := o.ElementID(ctx, "fields")
-	form := FormOpts[T]{Common: o.Common, Fields: o.Fields, Columns: o.Columns, OnChange: o.OnChange}
 	state := &formState{}
 	state.init()
-	set := form.fieldSet(ctx, state, func() {})
-	if o.Checked != nil {
-		rx.WatchSync(ctx, func(t *rx.Track) { form.recheck(t, o.Checked(t), o.Model, state, set) })
+	set := o.fieldSet(ctx, state, func() {})
+	if checked != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) { o.recheck(t, checked(t), state, set) })
 	}
 
 	items := box(ctx, o.Common, id, formStyle.Sheet())
 	if !o.AriaLabel.Zero() || !o.Description.Zero() {
 		items = append(items, h.Role("group"))
 	}
-	return o.Themed(h.Div(append(items, hint(ctx, o.Common, id), form.grid(ctx, id, state, set))...), true)
+	return o.Themed(h.Div(append(items, hint(ctx, o.Common, id), o.grid(ctx, id, state, set))...), true)
 }
 
 // recheck marks every wrong field while checked, and clears the marks
 // otherwise. It tracks all that a check can read, as one field's Validate may
 // look at another field or at the record.
-func (o FormOpts[T]) recheck(t *rx.Track, checked bool, model *validate.TypedForm[T], state *formState, set *fieldSet) {
+func (o formOpts) recheck(t *rx.Track, checked bool, state *formState, set *fieldSet) {
 	if checked {
-		model.Value(t)
+		o.watch(t)
 		for _, f := range o.Fields {
 			if f.named() {
 				state.Value(f.Name).Get(t)

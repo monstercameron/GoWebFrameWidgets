@@ -96,7 +96,7 @@ func matrixLabCode(summary bool) string {
 
 func matrixTableLab() *lab {
 	params := []*param{content("label", "Label", "Annual budget comparison"), toggle("summary", "Summary", true), toggle("numeric", "Numeric", true), choose("align", "Align", "start", "start", "center", "end"),
-		toggle("sortByValue", "SortByValue", true), toggle("unsorted", "Unsorted", false), callback("onActivate", "OnActivate"), browser(onKey, false), browser(onFocus, false)}
+		toggle("sortByValue", "SortByValue", true), toggle("unsorted", "Unsorted", false), choose("printPeriods", "PrintPeriods", "0", "0", "2"), callback("onActivate", "OnActivate"), browser(onKey, false), browser(onFocus, false)}
 	return widgetLab("data", "matrixtable", "MatrixTable", params, func(ctx context.Context, l *lab) h.Node {
 		periods := make([]widgets.MatrixPeriod, len(matrixLabMonths))
 		for i, month := range matrixLabMonths {
@@ -107,7 +107,7 @@ func matrixTableLab() *lab {
 			rows[i] = widgets.MatrixRow{ID: r.id, ParentID: r.parent, Label: kit.Msg("wg.matrix." + r.id), Group: r.group, Total: r.total, Cells: r.cells(l.b("summary"))}
 		}
 		o := widgets.MatrixTableOpts{Common: demo(l), Label: l.text("label"), Rows: rx.NewEqual(rows, nil), Periods: periods, Numeric: l.b("numeric"), Align: widgets.Align(l.enum("align", "start")),
-			SortByValue: l.b("sortByValue"), Unsorted: l.b("unsorted")}
+			SortByValue: l.b("sortByValue"), Unsorted: l.b("unsorted"), PrintPeriods: l.num("printPeriods")}
 		if l.b("summary") {
 			o.Summary = &widgets.MatrixPeriod{ID: "year", Label: kit.Msg("wg.matrix.year")}
 		}
@@ -135,6 +135,7 @@ func matrixTableLab() *lab {
 		g.from("align", "Align", map[string]string{"center": "widgets.AlignCenter", "end": "widgets.AlignEnd"})
 		g.yes("sortByValue", "SortByValue")
 		g.yes("unsorted", "Unsorted")
+		g.number("printPeriods", "PrintPeriods", "0")
 		g.on("OnActivate", "func(rowID, periodID string) { /* open the month detail */ }")
 		return g.call("MatrixTable", "MatrixTableOpts")
 	})

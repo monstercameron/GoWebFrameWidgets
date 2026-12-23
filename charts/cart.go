@@ -31,13 +31,24 @@ func (c *cart) add(i ...*mark) { c.body = append(c.body, i...) }
 // tickLen is the length of an axis tick mark.
 func tickLen() float64 { return mt.tight }
 
+// widestLabel is the room that the widest of some axis labels takes in any font. The
+// labels end at the axis, so one that needs more is cut off by the edge of the chart.
+func widestLabel(labels []string) float64 {
+	widest := 0.0
+	for _, s := range labels {
+		widest = math.Max(widest, textMax(s, mt.tick))
+	}
+	return widest
+}
+
 // margins sets the plot box from the widest value label and the axis titles.
 // The value axis sits at the start side of the reading direction.
 func (c *cart) margins(yLabels []string, yTitle, xTitle string, h float64) {
-	widest := 0.0
-	for _, s := range yLabels {
-		widest = math.Max(widest, textW(s, mt.tick))
-	}
+	c.marginsFor(widestLabel(yLabels), yTitle, xTitle, h)
+}
+
+// marginsFor is margins with labels of a known width.
+func (c *cart) marginsFor(widest float64, yTitle, xTitle string, h float64) {
 	side := widest + tickLen() + mt.gap
 	if yTitle != "" {
 		side += mt.label + mt.gap

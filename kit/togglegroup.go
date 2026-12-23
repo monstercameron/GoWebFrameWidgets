@@ -19,6 +19,7 @@ type ToggleGroupOpts struct {
 	Options       []Option
 	Multiple      bool // any number may be pressed; otherwise at most one, and pressing it again releases it
 	Wrap          bool // flow onto more rows as separate chips instead of scrolling
+	Joined        bool // with Wrap: stay one strip on every row instead of separate chips; EqualWidth has no effect
 	OnChange      func([]string)
 	MinSelections int
 	MaxSelections int
@@ -56,15 +57,12 @@ func ToggleGroup(ctx context.Context, o ToggleGroupOpts) h.Node {
 	for i := range refs {
 		refs[i] = &h.ElRef{}
 	}
-	group, button := cGroup.Sheet(), cGroupBtn.Sheet()
-	if o.Wrap {
-		group, button = cChips.Sheet(), cChipBtn.Sheet()
-	}
+	group, button := segmentedSheets(o.Wrap, o.Joined)
 	items := []h.Item{group, h.Role("group"), h.Data("orientation", orientationName(o.Orientation))}
 	if o.RightToLeft {
 		items = append(items, h.Attr("dir", "rtl"))
 	}
-	if layout := segmentedToggleLayout(o.Orientation, o.Wrap, o.EqualWidth); layout != nil {
+	if layout := segmentedToggleLayout(o.Orientation, o.Wrap, o.EqualWidth && !(o.Wrap && o.Joined)); layout != nil {
 		items = append(items, layout)
 	}
 	if name := nameOf(o.AriaLabel, o.Label); !name.Zero() {

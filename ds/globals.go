@@ -58,6 +58,28 @@ func selectionBarRules() []css.GlobalRule {
 	}
 }
 
+// navBarRules let the page scroll what takes the focus, or what a link leads to,
+// clear of a sticky widgets.NavBar. The bar publishes its height as
+// --w-navbar-height; until then the height it is designed for stands in. What
+// keeps a distance of its own from a bar reads --w-bar-margin, which is nothing
+// here, as the room must not count twice.
+func navBarRules() []css.GlobalRule {
+	const bar = ":root:has([data-navbar-sticky])"
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, bar, css.Decls("--w-bar-margin: 0rem; scroll-padding-top: calc(var(--w-navbar-height, var(--fw-size-bar)) + var(--fw-space-sm))")),
+		css.GlobalMedia(css.LayerBase, "(width < "+Value("--fw-bp-split")+")", bar, css.Decls("scroll-padding-top: calc(var(--w-navbar-height, var(--fw-size-bar-wrapped)) + var(--fw-space-sm))")),
+	}
+}
+
+// directionRules give a style the reading direction as a factor, for a turn that
+// has to be mirrored: 1 from left to right, -1 from right to left.
+func directionRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, `[dir="rtl"]`, css.Decls("--w-dir: -1")),
+		css.Global(css.LayerBase, `[dir="ltr"]`, css.Decls("--w-dir: 1")),
+	}
+}
+
 // recordListRules draw the rule between two rows of a widgets.RecordList. It
 // belongs to the later row, so the last one has none under it.
 func recordListRules() []css.GlobalRule {

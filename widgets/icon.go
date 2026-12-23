@@ -2,6 +2,8 @@ package widgets
 
 import (
 	"context"
+	"slices"
+	"strconv"
 
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
@@ -31,6 +33,18 @@ const (
 	IconSearch     IconName = "search"
 	IconWarning    IconName = "warning"
 )
+
+// iconNames are the names of the built-in symbols.
+var iconNames = []IconName{IconArrowLeft, IconArrowRight, IconCheck, IconClose, IconClock, IconCloud, IconCloudOff,
+	IconDevice, IconInfo, IconMenu, IconRefresh, IconSearch, IconWarning}
+
+// checkGlyph warns about the name of a drawn icon in an Icon field that is drawn as
+// text: string(IconCheck) would put the word "check" on the page.
+func checkGlyph(s string) {
+	if ds.Dev && slices.Contains(iconNames, IconName(s)) {
+		ds.Warn("widgets: Icon " + strconv.Quote(s) + " is drawn as that word, because the field takes a glyph such as \u2713; draw it with widgets.Icon in Leading.")
+	}
+}
 
 // IconOpts parameterises Icon. Give Label for a named image, or set Decorative
 // when it accompanies text or an already named control.

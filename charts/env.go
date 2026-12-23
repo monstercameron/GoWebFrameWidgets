@@ -19,7 +19,9 @@ import (
 
 // metrics are the lengths and ratios the geometry needs, read once from the
 // tokens. SVG geometry is numbers, so the Go side reads the same tables the CSS
-// is generated from.
+// is generated from. They hold for the browser's default text size. Where the reader
+// has set another one, the chart is laid out in units of that many px (frame.unit) and
+// its viewBox scales the drawing, so the text and the room for it grow together.
 type metrics struct {
 	tick, label, big       float64 // font sizes in px
 	glyph                  float64 // average glyph width as a fraction of the font size
@@ -123,7 +125,7 @@ func fit(s string, px, font float64) string {
 	return s
 }
 
-// env is what a chart builds from: the width it was measured at, which series
+// env is what a chart builds from: the width it was measured at in units, which series
 // are hidden, the locale and the reactive tracker, so everything the build
 // reads is a dependency of the model.
 type env struct {

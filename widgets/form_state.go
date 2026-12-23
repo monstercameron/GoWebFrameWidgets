@@ -17,6 +17,7 @@ type formState struct {
 	defaults   map[string]string
 	errorsMu   sync.Mutex // guards errors; never held while a signal is set
 	errors     map[string]kit.Text
+	refused    []string        // the fields the last answer refused, guarded by errorsMu
 	revision   *rx.Signal[int] // bumps when errors change
 	taskMu     sync.Mutex
 	taskCancel context.CancelFunc
@@ -87,6 +88,22 @@ func (s *formState) Error(t *rx.Track, name string) kit.Text {
 	s.errorsMu.Lock()
 	defer s.errorsMu.Unlock()
 	return s.errors[name]
+}
+
+// refuse remembers the fields that OnSubmit refused.
+func (s *formState) refuse(names []string) {
+	s.errorsMu.Lock()
+	defer s.errorsMu.Unlock()
+	s.refused = names
+}
+
+// takeRefused gives those fields, once.
+func (s *formState) takeRefused() []string {
+	s.errorsMu.Lock()
+	defer s.errorsMu.Unlock()
+	names := s.refused
+	s.refused = nil
+	return names
 }
 
 // Reset puts every field back and clears the errors.
@@ -197,7 +214,7 @@ func finiteBound(v *float64) bool {
 	return v != nil && !math.IsNaN(*v) && !math.IsInf(*v, 0)
 }
 
-func (o FormOpts[T]) fieldDisabled(f Field) rx.Getter[bool] {
+func (o formOpts) fieldDisabled(f Field) rx.Getter[bool] {
 	if f.Disabled == nil {
 		return o.Disabled
 	}
@@ -207,7 +224,7 @@ func (o FormOpts[T]) fieldDisabled(f Field) rx.Getter[bool] {
 	return func(t *rx.Track) bool { return o.IsDisabled(t) || f.Disabled(t) }
 }
 
-func (o FormOpts[T]) active(t *rx.Track, f FormField[T], s *formState) bool {
+func (o formOpts) active(t *rx.Track, f formField, s *formState) bool {
 	disabled := o.fieldDisabled(f.Field)
 	return f.named() && (disabled == nil || !disabled(t)) && !s.hidden(t, f.Field)
 }

@@ -101,7 +101,11 @@ func (o RangeBandOpts) build(e *env) *model {
 		}
 	}
 	m.table = rangeBandTable(e, data, cleaned, o)
-	m.desc = e.msg("ch.auto.series", "kind", e.msg("ch.kind.rangeband"), "series", strconv.Itoa(len(visible)), "n", strconv.Itoa(maxRangeLen(cleaned)), "min", e.value(ylo), "max", e.value(yhi))
+	said := o.FormatY
+	if said == nil {
+		said = e.value
+	}
+	m.desc = e.msg("ch.auto.series", "kind", e.msg("ch.kind.rangeband"), "series", strconv.Itoa(len(visible)), "n", strconv.Itoa(maxRangeLen(cleaned)), "min", said(ylo), "max", said(yhi))
 	c := newCart(e, m.h)
 	if len(visible) == 0 {
 		m.empty = true

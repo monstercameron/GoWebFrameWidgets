@@ -81,6 +81,10 @@ type AccordionOpts struct {
 	Ref *AccordionRef
 }
 
+// accPad is the inset of a heading and its content. The sides give way in a narrow
+// place, so that large letters have the room.
+const accPad = "padding: var(--c-pad); padding-inline: min(var(--c-px), var(--fw-pad-narrow))"
+
 var (
 	accRoot = ds.Lazy{Build: func() css.Sheet {
 		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-subtle); border-radius: var(--fw-radius-md)"),
@@ -91,19 +95,25 @@ var (
 	}}
 	accHead   = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("margin: 0; font: inherit")) }}
 	accButton = ds.Lazy{Build: func() css.Sheet {
-		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-weight: var(--fw-weight-semibold)"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
+		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); "+accPad+"; font-weight: var(--fw-weight-semibold)"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
 			// A link, Reveal and the arrow keys bring the button clear of a sticky bar.
-			css.Decls("scroll-margin-top: calc(var(--fw-size-bar) + var(--fw-space-sm))"),
-			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-sm))")))
+			css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar)) + var(--fw-space-sm))"),
+			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar-wrapped)) + var(--fw-space-sm))")))
 	}}
+	// The badge goes below the title when both do not fit beside the marker.
+	accLabel = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs) var(--fw-space-sm); min-width: 0"))
+	}}
+	// A closed chevron points along the text and an open one down, as the marker of
+	// a kit.Disclosure does.
 	accMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-text-lg); text-align: center; color: var(--fw-muted)"),
 			motion(css.Transition("var(--fw-transition-transform)")),
 			css.AttrSel(`[data-turn="true"]`, css.Decls("transform: rotate(var(--fw-motion-turn))")),
-			css.AttrSel(`[data-up="true"]`, css.Decls("transform: rotate(calc(4 * var(--fw-motion-turn)))")))
+			css.AttrSel(`[data-up="false"]`, css.Decls("transform: rotate(calc(-2 * var(--w-dir, 1) * var(--fw-motion-turn)))")))
 	}}
 	accContent = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("padding: var(--c-pad); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"),
+		return css.Style(css.Decls(accPad+"; color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"),
 			css.AttrSel(`[data-pad="none"]`, css.Decls("padding: 0")),
 			css.AttrSel(`[data-pad="sm"]`, css.Decls("padding: var(--fw-space-xs)")),
 			css.AttrSel(`[data-pad="md"]`, css.Decls("padding: var(--fw-space-md)")),
@@ -138,7 +148,7 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 			button = append(button, h.DisabledIf(func(t *rx.Track) bool { return s.Disabled || o.IsDisabled(t) }))
 		}
 		button = append(button, s.Attrs...)
-		label := []h.Item{h.Span(grow.Sheet(), s.Title.Node(ctx)), text(ctx, s.Badge, "span", tabBadge.Sheet())}
+		label := h.Span(accLabel.Sheet(), h.Span(words.Sheet(), s.Title.Node(ctx)), text(ctx, s.Badge, "span", tabBadge.Sheet()))
 		marker := []h.Item{}
 		switch o.Marker {
 		case MarkerPlus:
@@ -149,7 +159,7 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 		if o.MarkerSide == MarkerSideStart {
 			button = append(button, marker...)
 		}
-		button = append(button, label...)
+		button = append(button, label)
 		if o.MarkerSide != MarkerSideStart {
 			button = append(button, marker...)
 		}

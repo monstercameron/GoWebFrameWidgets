@@ -36,7 +36,7 @@ type FormField[T any] struct {
 	Binding TypedBinding[T]
 }
 
-func (f FormField[T]) check(c *formControl, state *formState) kit.Text {
+func (f formField) check(c *formControl, state *formState) kit.Text {
 	if f.Binding.MarkTouched != nil {
 		f.Binding.MarkTouched()
 	}

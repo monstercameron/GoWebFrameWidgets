@@ -115,11 +115,7 @@ func (o HeatmapOpts) build(e *env) *model {
 		lowColor, neutralColor, highColor = heatColor(HeatColorOne), heatColor(HeatColorEight), heatColor(HeatColorTwo)
 	}
 
-	widest := 0.0
-	for _, s := range yl {
-		widest = math.Max(widest, textW(s, mt.tick))
-	}
-	side := math.Min(widest, m.w*0.3) + tickLen() + mt.gap
+	side := math.Min(widestLabel(yl), m.w*0.3) + tickLen() + mt.gap
 	keyH := mt.tick + mt.gap
 	l, r := side, m.w-mt.tight
 	if e.rtl {

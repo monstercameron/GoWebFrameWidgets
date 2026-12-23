@@ -93,10 +93,6 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	if kind == "" {
 		kind = KindText
 	}
-	label := []h.Item{cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)}
-	if o.Required {
-		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
-	}
 	in := []h.Item{cInput.Sheet(), h.ID(id), o.SizeAttr(), h.BindValue(o.Value)}
 	if sel != nil {
 		sel.bind(selectionField{ctx: ctx, value: o.Value, onInput: o.OnInput, maxLength: o.MaxLength, readOnly: o.ReadOnly, disabled: o.Disabled})
@@ -228,7 +224,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	for _, a := range o.TrailingActions {
 		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
-	parts := []h.Item{cField.Sheet(), h.Label(label...), h.Div(wrap...), descNode(ctx, id, o.Common)}
+	parts := []h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common)}
 	if tab {
 		parts = append(parts, h.Span(ds.SrOnly, h.ID(tabID), Msg("kit.tabindents").Node(ctx)))
 	}

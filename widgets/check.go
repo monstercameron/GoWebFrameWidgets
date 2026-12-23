@@ -277,6 +277,9 @@ func (o MatrixTableOpts) problems() []string {
 		ids = append(ids, c.ID)
 	}
 	p = append(p, duplicated("period, and Summary,", ids)...)
+	if o.PrintPeriods < 0 {
+		p = append(p, "PrintPeriods is negative; leave it out to print every period side by side")
+	}
 	if o.Unsorted && o.SortBy != nil {
 		p = append(p, "SortBy has no effect with Unsorted; leave one of them out")
 	}
@@ -386,6 +389,9 @@ func (o CalendarOpts) problems() []string {
 	if o.WeekContent == nil && !o.WeekLabel.Zero() {
 		p = append(p, "WeekLabel is set but WeekContent is nil, so there is no week column")
 	}
+	if o.Fluid && o.Popup {
+		p = append(p, "Fluid has no effect with Popup, whose panel has a width of its own; leave one of them out")
+	}
 	if o.DayMeta != nil && o.DayMetaFn != nil {
 		p = append(p, "DayMeta and DayMetaFn are both set; DayMetaFn is used, so remove DayMeta")
 	}
@@ -435,7 +441,7 @@ func (o PeriodPickerOpts) problems() []string {
 	return append(p, duplicated("PeriodPreset", ids)...)
 }
 
-func (o FormOpts[T]) problems() []string {
+func (o formOpts) problems() []string {
 	if len(o.Fields) == 0 {
 		return []string{"Fields is empty"}
 	}
@@ -452,15 +458,16 @@ func (o FormOpts[T]) problems() []string {
 	if o.StickyActions && o.buttonless() {
 		p = append(p, "StickyActions has no buttons to keep in view")
 	}
-	if o.OnSubmit == nil {
+	if o.submit == nil {
 		p = append(p, "OnSubmit is nil, so the values go nowhere")
 	}
 	return p
 }
 
-func (o FieldsOpts[T]) problems() []string {
+// fieldsProblems checks the options of a Fields.
+func (o formOpts) fieldsProblems() []string {
 	var p []string
-	if o.Model == nil {
+	if o.watch == nil {
 		p = append(p, "Model is nil, so nothing is drawn; pass the form that the fields are registered on")
 	}
 	if len(o.Fields) == 0 {
@@ -470,7 +477,7 @@ func (o FieldsOpts[T]) problems() []string {
 }
 
 // fieldProblems checks the questions of a Form or a Fields.
-func fieldProblems[T any](fields []FormField[T]) []string {
+func fieldProblems(fields []formField) []string {
 	var p, names []string
 	for i, f := range fields {
 		at := "Fields[" + strconv.Itoa(i) + "]"
@@ -605,6 +612,9 @@ func (o NavRailOpts) groupProblems(field string, groups []NavGroup) []string {
 			ids = append(ids, it.ID)
 			if it.Label.Zero() {
 				p = append(p, at+" has no Label")
+			}
+			if it.Command && it.Within != nil {
+				p = append(p, at+" has Within, which a Command ignores")
 			}
 			if o.Collapsible && it.Icon == "" && it.Leading == nil && o.CollapsedLabelMode != CollapsedLabelFallback && o.CollapsedLabelMode != CollapsedLabelCompact {
 				p = append(p, at+" needs a supported CollapsedLabelMode for its iconless fallback")

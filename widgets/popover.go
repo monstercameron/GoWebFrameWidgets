@@ -21,7 +21,7 @@ type PopoverOpts struct {
 	Label kit.Text         // the trigger button
 	// Trigger builds the trigger with the supplied ID, state, relationship, click, and disabled attributes.
 	Trigger       func(context.Context, []h.Item) h.Node
-	Icon          string
+	Icon          string // a glyph, drawn as text, such as "✓"; not an IconName
 	Variant       kit.Variant
 	Title         kit.Text
 	Body          func(context.Context) h.Node
@@ -90,6 +90,7 @@ func Popover(ctx context.Context, o PopoverOpts) h.Node {
 		triggerAttrs = append(triggerAttrs, o.AriaLabel.Attr(ctx, "aria-label"))
 	}
 	triggerAttrs = append(triggerAttrs, o.Attrs...)
+	checkGlyph(o.Icon)
 	var trigger h.Node
 	if o.Trigger != nil {
 		trigger = o.Trigger(ctx, append(triggerAttrs, o.MotionItems()...))
@@ -130,7 +131,7 @@ type TooltipOpts struct {
 	kit.Common
 	Text    kit.Text // what the tooltip says
 	Label   kit.Text // the trigger button, when For is nil
-	Icon    string
+	Icon    string   // a glyph, drawn as text, such as "✓"; not an IconName
 	Variant kit.Variant
 	// For wraps your own control: put attrs in its kit.Common.Attrs.
 	For          func(ctx context.Context, attrs []h.Item) h.Node
@@ -253,6 +254,7 @@ func Tooltip(ctx context.Context, o TooltipOpts) h.Node {
 		})
 	}
 	anchor := &h.ElRef{}
+	checkGlyph(o.Icon)
 	var trigger h.Node
 	if o.For != nil {
 		trigger = o.For(ctx, append(append(attrs, o.MotionItems()...), o.Attrs...))

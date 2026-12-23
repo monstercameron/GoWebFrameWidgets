@@ -387,7 +387,7 @@ func (c Config) Globals() []css.GlobalRule {
 		// inside their column; in-page links clear a sticky bar.
 		css.Global(css.LayerReset, "body", css.Decls("margin: 0")),
 		css.Global(css.LayerReset, "img", css.Decls("max-inline-size: 100%; block-size: auto")),
-		css.Global(css.LayerReset, ":target", css.Decls("scroll-margin-top: var(--fw-size-bar)")),
+		css.Global(css.LayerReset, ":target", css.Decls("scroll-margin-top: var(--w-bar-margin, var(--fw-size-bar))")),
 		css.RootVars(day...),
 		css.Theme(`[data-theme="light"]`, day...),
 		css.Theme(`[data-theme="dark"]`, night...),
@@ -405,6 +405,8 @@ func (c Config) Globals() []css.GlobalRule {
 	}
 	rules = append(rules, keyframes()...)
 	rules = append(rules, stackRules()...)
+	rules = append(rules, directionRules()...)
+	rules = append(rules, navBarRules()...)
 	rules = append(rules, bottomBarRules()...)
 	rules = append(rules, selectionBarRules()...)
 	rules = append(rules, recordListRules()...)

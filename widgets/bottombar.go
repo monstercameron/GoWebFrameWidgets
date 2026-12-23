@@ -23,14 +23,19 @@ const bottomBarMax = 5
 type BottomBarItem struct {
 	ID    string
 	Label kit.Text // always visible, under the icon
-	Icon  string   // a glyph, drawn above the label
+	Icon  string   // a glyph, drawn as text above the label; for a drawn icon use Leading with Icon
 	Href  string   // a router link: a path in this app, or a full URL
 	// Command marks a link that starts something instead of naming a place, such
 	// as "Add" at "/transactions?open=new". It stays a link with its address, but
 	// is never the current page.
 	Command bool
-	Badge   kit.Text        // a count or status, beside the icon
-	Open    rx.Getter[bool] // a button that opens something: aria-expanded while true
+	// Within marks the entry on pages that belong to it but have a path of their
+	// own, or that a button such as "More" leads to. It gets the path of the page.
+	// While it is true and no entry names the page, the entry looks current and has
+	// aria-current="true". The first such entry wins.
+	Within func(path string) bool
+	Badge  kit.Text        // a count or status, beside the icon
+	Open   rx.Getter[bool] // a button that opens something: aria-expanded while true
 	// OnClick runs when a button is pressed, or a link is followed.
 	OnClick func()
 	Leading func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
@@ -69,6 +74,7 @@ var (
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover(css.Decls("background: var(--fw-bar-hover)")),
 			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-bar-accent)")),
+			css.AttrSel(`[aria-current="true"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-bar-accent)")),
 			css.AttrSel(`[aria-expanded="true"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-block-start-color: var(--fw-bar-accent)")),
 			ds.FocusRing, ds.Touch())
 	}}
@@ -137,16 +143,21 @@ func BottomBar(ctx context.Context, o BottomBarOpts) h.Node {
 				it.OnClick()
 			}
 		})
-		var node h.Node
-		if it.Href != "" {
+		if it.Href != "" || it.Within != nil {
 			// This follows the router's own mark, which goes by the path alone, and
 			// has the last word.
 			row = append(row, h.BindAttr("aria-current", func(t *rx.Track) string {
-				if current(t) == i {
+				switch at, exact := current(t); {
+				case at != i:
+					return ""
+				case exact:
 					return "page"
 				}
-				return ""
+				return "true"
 			}))
+		}
+		var node h.Node
+		if it.Href != "" {
 			node = router.Link(it.Href, append(row, click)...)
 		} else {
 			if it.Open != nil {
@@ -161,13 +172,14 @@ func BottomBar(ctx context.Context, o BottomBarOpts) h.Node {
 
 // currentItem gives the index of the one item that says where the reader is, or
 // -1: the longest path that holds the page, then the query that fits best, then
-// the first in the bar.
-func currentItem(ctx context.Context, items []BottomBarItem) rx.Getter[int] {
+// the first in the bar. When there is none, it is the first item the page is
+// Within, and exact is false.
+func currentItem(ctx context.Context, items []BottomBarItem) func(*rx.Track) (at int, exact bool) {
 	rc := router.From(ctx)
-	return func(t *rx.Track) int {
+	return func(t *rx.Track) (int, bool) {
 		best, bestPath, bestQuery := -1, 0, 0
 		if rc == nil {
-			return best
+			return best, false
 		}
 		loc := rc.Location(t)
 		for i, it := range items {
@@ -185,7 +197,12 @@ func currentItem(ctx context.Context, items []BottomBarItem) rx.Getter[int] {
 				best, bestPath, bestQuery = i, len(path), fit
 			}
 		}
-		return best
+		if best >= 0 {
+			return best, true
+		}
+		return slices.IndexFunc(items, func(it BottomBarItem) bool {
+			return it.Within != nil && !it.Command && it.Within(rc.Path(t))
+		}), false
 	}
 }
 
@@ -225,6 +242,9 @@ func (o BottomBarOpts) problems() []string {
 		}
 		if it.Command && it.Href == "" {
 			p = append(p, "item "+name+" has Command without Href; a button is never the current page, so leave it out")
+		}
+		if it.Command && it.Within != nil {
+			p = append(p, "item "+name+" has Within, which a Command ignores")
 		}
 	}
 	return p

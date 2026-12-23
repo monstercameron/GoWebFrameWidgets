@@ -122,7 +122,7 @@ func (x *xyChart) build(e *env) *model {
 		fy = e.value
 	}
 	m.table = x.table(e, data, all, weights, fx, fy)
-	if m.desc = x.describe(e, all); slices.ContainsFunc(all, func(p []indexedPoint) bool { return len(p) > 0 }) {
+	if m.desc = x.describe(e, all, fy); slices.ContainsFunc(all, func(p []indexedPoint) bool { return len(p) > 0 }) {
 		m.desc += x.describeMarks(e, data, all, fx, fy) + e.describeRefs(x.annotations, fx, fy)
 	}
 	c := newCart(e, m.h)
@@ -571,7 +571,7 @@ func (x *xyChart) markerStylesAt(i int) MarkerStyle {
 
 // describe is the automatic description: what kind of chart, how much data and
 // the range of the values.
-func (x *xyChart) describe(e *env, all [][]indexedPoint) string {
+func (x *xyChart) describe(e *env, all [][]indexedPoint, fy func(float64) string) string {
 	n, lo, hi := 0, math.Inf(1), math.Inf(-1)
 	for _, pts := range all {
 		n = max(n, len(pts))
@@ -582,7 +582,7 @@ func (x *xyChart) describe(e *env, all [][]indexedPoint) string {
 	if n == 0 {
 		return e.msg("ch.empty")
 	}
-	return e.msg("ch.auto.series", "kind", e.msg("ch.kind."+x.kind.name()), "series", strconv.Itoa(len(all)), "n", strconv.Itoa(n), "min", e.value(lo), "max", e.value(hi))
+	return e.msg("ch.auto.series", "kind", e.msg("ch.kind."+x.kind.name()), "series", strconv.Itoa(len(all)), "n", strconv.Itoa(n), "min", fy(lo), "max", fy(hi))
 }
 
 // table is the data table: one row for each x when every series shares its x

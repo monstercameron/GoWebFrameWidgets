@@ -123,6 +123,17 @@ func optionContent(ctx context.Context, opt Option) h.Node {
 	return h.Span(css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-xs)")), h.Span(h.Aria("hidden", "true"), opt.Leading(ctx)), h.Span(cText.Sheet(), opt.Label.Node(ctx)))
 }
 
+// segmentedSheets returns the sheets of a group and of its buttons.
+func segmentedSheets(wrap, joined bool) (group, button css.Sheet) {
+	switch {
+	case wrap && joined:
+		return cJoined.Sheet(), cJoinedBtn.Sheet()
+	case wrap:
+		return cChips.Sheet(), cChipBtn.Sheet()
+	}
+	return cGroup.Sheet(), cGroupBtn.Sheet()
+}
+
 func segmentedToggleLayout(o Orientation, wrap, equal bool) h.Item {
 	if o == Vertical {
 		decl := "display: flex; flex-direction: column; overflow-x: visible; overflow-y: auto"

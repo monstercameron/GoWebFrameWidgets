@@ -7,6 +7,49 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-22
+
+See the [migration guide](docs/migrations/v0.21.0.md). No exported name was removed.
+
+### Added
+
+- `CalendarOpts.Fluid` makes a calendar as wide as its place, up to a limit. With room its cells are higher, the number is in the corner and `DayContent` is on a line below it, for an amount in every day. The size goes by the calendar and not by the window. ([#264](https://github.com/monstercameron/GoWebFrameWidgets/issues/264))
+- `MatrixTableOpts.PrintPeriods` prints the periods in pieces below each other, each with the row labels. ([#268](https://github.com/monstercameron/GoWebFrameWidgets/issues/268))
+- `BoardOpts.Limit` shows the first cards of each lane, with a button that shows the others. `BoardOpts.HideMenu` leaves the **Move to** menu out of the cards; the handle still moves them by pointer and keyboard. ([#273](https://github.com/monstercameron/GoWebFrameWidgets/issues/273))
+- `SegmentedOpts.Joined` and `ToggleGroupOpts.Joined`, with `Wrap`, keep the choices one strip with hairlines on every row. ([#282](https://github.com/monstercameron/GoWebFrameWidgets/issues/282))
+- `NavItem.Within` and `BottomBarItem.Within` mark an entry on pages that belong to it but have a path of their own. It looks current and has `aria-current="true"` while no entry names the page itself. ([#291](https://github.com/monstercameron/GoWebFrameWidgets/issues/291))
+- `ds.TouchArea()` enlarges the press area of a small button on touch screens to `--fw-touch-target` without changing its size. ([#270](https://github.com/monstercameron/GoWebFrameWidgets/issues/270))
+- A development build warns when an `Icon` field that is drawn as text holds the name of a drawn icon, such as `string(widgets.IconCheck)`. The comments of these fields say that they take a glyph. ([#292](https://github.com/monstercameron/GoWebFrameWidgets/issues/292))
+
+### Changed
+
+- A `MatrixTable` prints every period and every row, without its buttons, its scrolling box and its sticky headings. It printed one period, and the rows that fit the box. ([#268](https://github.com/monstercameron/GoWebFrameWidgets/issues/268))
+- A closed `Panel` or `Accordion` section has a chevron that points along the text, and an open one down, as in a `kit.Disclosure`. Closed was down, and open was up. ([#281](https://github.com/monstercameron/GoWebFrameWidgets/issues/281))
+- The legend of a chart is quiet: a swatch and a name without a frame. The name of a hidden series is struck through and its swatch is faded. ([#280](https://github.com/monstercameron/GoWebFrameWidgets/issues/280))
+- The time of all toasts stands still while the pointer or the keyboard focus is on one of them. Afterwards each has its full time again. ([#288](https://github.com/monstercameron/GoWebFrameWidgets/issues/288))
+- The action of a toast is beside the words when both fit, and else below them. ([#284](https://github.com/monstercameron/GoWebFrameWidgets/issues/284))
+- The buttons of an `Alert` are on a line of their own from its edge, so they have its whole width. ([#274](https://github.com/monstercameron/GoWebFrameWidgets/issues/274))
+- The code of `Form` and `Fields` is compiled once, not again for each record type. In a program with 21 small forms, each type after the first adds 127 KB to the WebAssembly file, which was 265 KB. The comment of `Table`, which is still compiled for each type of row, says so. ([#293](https://github.com/monstercameron/GoWebFrameWidgets/issues/293))
+
+### Fixed
+
+- The body of a `Dialog` that is taller than the window scrolls. It ran out of the dialog, and its buttons could not be reached. ([#260](https://github.com/monstercameron/GoWebFrameWidgets/issues/260))
+- `Dialog` and `Drawer` no longer cut off the focus ring of a control at the edge of their body. ([#272](https://github.com/monstercameron/GoWebFrameWidgets/issues/272))
+- Choosing an entry of a nested menu closes every menu and gives the focus back, in `Menu`, `ContextMenu` and `Menubar`. ([#261](https://github.com/monstercameron/GoWebFrameWidgets/issues/261))
+- The text field of an `Editable` `kit.ColorField` has a name for screen readers and follows the value when the picker or the application changes it, but not while somebody types in it. ([#262](https://github.com/monstercameron/GoWebFrameWidgets/issues/262))
+- On touch screens these are at least 44 px high and wide: small icon buttons, the summary of a quiet `kit.Disclosure`, the remove button of a `Chip`, the options of a `Combobox`, the brand of a `NavBar` and the clear button of a `SearchField`. ([#263](https://github.com/monstercameron/GoWebFrameWidgets/issues/263), [#265](https://github.com/monstercameron/GoWebFrameWidgets/issues/265), [#270](https://github.com/monstercameron/GoWebFrameWidgets/issues/270), [#286](https://github.com/monstercameron/GoWebFrameWidgets/issues/286))
+- The description of a chart says its values with `FormatValue` or `FormatY`, as its axis does. ([#266](https://github.com/monstercameron/GoWebFrameWidgets/issues/266))
+- The room for the axis labels of a chart grows with the letters, so labels are not cut off at 200% text. Labels with wide letters, such as "100%", are no longer cut off at the left edge. ([#276](https://github.com/monstercameron/GoWebFrameWidgets/issues/276), [#277](https://github.com/monstercameron/GoWebFrameWidgets/issues/277))
+- With large letters, no word is broken into pieces and nothing leaves the window: in the title of a `Panel` beside its actions, in a toast, in an `Alert`, in the title of an `Accordion` section with a badge, in the inline pairs of `Descriptions`, and in the days and the month of a `Calendar` and a `DateRangePicker`. The sides of an `Accordion` section and of the buttons in an `Alert` stop growing with the letters in a narrow place. ([#267](https://github.com/monstercameron/GoWebFrameWidgets/issues/267), [#269](https://github.com/monstercameron/GoWebFrameWidgets/issues/269), [#274](https://github.com/monstercameron/GoWebFrameWidgets/issues/274), [#278](https://github.com/monstercameron/GoWebFrameWidgets/issues/278), [#285](https://github.com/monstercameron/GoWebFrameWidgets/issues/285), [#287](https://github.com/monstercameron/GoWebFrameWidgets/issues/287))
+- The rows of a `SortableList` with `MoveButtons` all have the same shape, whatever the length of their text. ([#271](https://github.com/monstercameron/GoWebFrameWidgets/issues/271))
+- The content of a `Board` card fills the card, so it can use container queries. ([#273](https://github.com/monstercameron/GoWebFrameWidgets/issues/273))
+- The page scrolls a control that takes the focus, and the target of a link, clear of a sticky `NavBar`, by the height the bar has. ([#275](https://github.com/monstercameron/GoWebFrameWidgets/issues/275))
+- The label of a mark at the end of a `kit.Slider` stays inside the track. ([#279](https://github.com/monstercameron/GoWebFrameWidgets/issues/279))
+- The buttons of a centred `EmptyState` are centred too when they wrap. ([#283](https://github.com/monstercameron/GoWebFrameWidgets/issues/283))
+- A `kit.TextField` or other field without a `Label` no longer leaves an empty line above itself. ([#289](https://github.com/monstercameron/GoWebFrameWidgets/issues/289))
+- A `Form` can be submitted again after `OnSubmit` refused a field, without a change of its value. ([#290](https://github.com/monstercameron/GoWebFrameWidgets/issues/290))
+- A `SortableList` with `ItemsFn` no longer races when a new order arrives from a resource while the focus moves through its rows or one is grabbed. ([#294](https://github.com/monstercameron/GoWebFrameWidgets/issues/294))
+
 ## [0.20.1] - 2026-12-22
 
 See the [migration guide](docs/migrations/v0.20.1.md). No exported API changed.

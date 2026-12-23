@@ -202,7 +202,7 @@ func (c *formControl) focus() {
 	c.cell.ScrollIntoView(h.ScrollOpts{Block: "nearest"})
 }
 
-func (o FormOpts[T]) change(c *formControl, f FormField[T], value string, state *formState) {
+func (o formOpts) change(c *formControl, f formField, value string, state *formState) {
 	if state.busy.Peek() {
 		return
 	}
@@ -243,8 +243,8 @@ var (
 	}}
 	// A scroll to a field or a message stops clear of a sticky bar.
 	formTarget = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("scroll-margin-block: calc(var(--fw-size-bar) + var(--fw-space-sm)) var(--fw-space-sm)"),
-			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-sm))")))
+		return css.Style(css.Decls("scroll-margin-block: calc(var(--w-bar-margin, var(--fw-size-bar)) + var(--fw-space-sm)) var(--fw-space-sm)"),
+			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar-wrapped)) + var(--fw-space-sm))")))
 	}}
 	formCell = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"), formTarget.Sheet(),
@@ -273,9 +273,9 @@ func formGapAttrs(attr, variable string) []css.Rule {
 	return []css.Rule{css.AttrSel(`[data-`+attr+`="none"]`, css.Decls(variable+": 0")), css.AttrSel(`[data-`+attr+`="xs"]`, css.Decls(variable+": var(--fw-space-xs)")), css.AttrSel(`[data-`+attr+`="sm"]`, css.Decls(variable+": var(--fw-space-sm)")), css.AttrSel(`[data-`+attr+`="md"]`, css.Decls(variable+": var(--fw-space-md)")), css.AttrSel(`[data-`+attr+`="lg"]`, css.Decls(variable+": var(--fw-space-lg)")), css.AttrSel(`[data-`+attr+`="xl"]`, css.Decls(variable+": var(--fw-space-xl)"))}
 }
 
-func (o FormOpts[T]) disabledDuringSubmit(f Field, state *formState) rx.Getter[bool] {
+func (o formOpts) disabledDuringSubmit(f Field, state *formState) rx.Getter[bool] {
 	disabled := o.fieldDisabled(f)
-	if o.OnSubmit == nil {
+	if o.submit == nil {
 		return disabled
 	}
 	return func(t *rx.Track) bool { return state.busy.Get(t) || disabled != nil && disabled(t) }
@@ -288,12 +288,16 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	if o.Model == nil {
 		return h.Fragment()
 	}
+	return form(ctx, o.plain())
+}
+
+func form(ctx context.Context, o formOpts) h.Node {
 	if ds.Dev {
 		warn("Form", o.Common, o.problems())
 	}
 	id := o.ElementID(ctx, "form")
 	state := &formState{}
-	asyncEnabled := o.OnSubmit != nil
+	asyncEnabled := o.submit != nil
 	if asyncEnabled {
 		if owner, ok := rx.OwnerFromContext(ctx); ok && owner != nil {
 			owner.OnCleanup(func() { state.cancelTask(ctx) })
@@ -304,7 +308,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	// partial edit can invalidate an outstanding response independently.
 	var revision atomic.Uint64
 	if asyncEnabled {
-		rx.WatchSync(ctx, func(t *rx.Track) { o.Model.Value(t); revision.Add(1) })
+		rx.WatchSync(ctx, func(t *rx.Track) { o.watch(t); revision.Add(1) })
 	}
 	set := o.fieldSet(ctx, state, func() { revision.Add(1) })
 	// Both wait for the commit: until then a control may still be in a closed fold,
@@ -345,6 +349,14 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		if state.busy.Peek() || o.IsDisabled(rx.Untracked()) || o.Busy != nil && o.Busy(rx.Untracked()) {
 			return
 		}
+		// What OnSubmit said about a field was true of the last submit only. The model
+		// keeps it while the value is the same, until the value is set again.
+		refused := state.takeRefused()
+		for _, f := range o.Fields {
+			if f.Binding.Set != nil && slices.Contains(refused, f.Name) {
+				f.Binding.Set(state.Get(f.Name))
+			}
+		}
 		var wrong []string
 		for _, f := range o.Fields {
 			if !f.named() {
@@ -369,14 +381,14 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		}
 		if asyncEnabled {
 			accepted := revision.Load()
-			snapshot := o.Model.Peek()
+			save := o.submit()
 			from := focusNow()
 			taskID, taskCtx, started := state.startTask(ctx)
 			if !started {
 				return
 			}
 			app.Go(taskCtx, func(taskCtx context.Context) {
-				err := o.OnSubmit(taskCtx, snapshot)
+				err := save(taskCtx)
 				var fieldErrors map[string]kit.Text
 				formError := kit.Text{}
 				if err != nil {
@@ -407,12 +419,13 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 				}
 				names := make([]string, 0, len(fieldErrors))
 				if len(fieldErrors) > 0 {
-					o.Model.ApplyRPCError(err)
+					o.refuse(err)
 					for _, field := range o.Fields {
 						if _, ok := fieldErrors[field.Name]; ok {
 							names = append(names, field.Name)
 						}
 					}
+					state.refuse(names)
 					if o.OnInvalid != nil {
 						o.OnInvalid(names)
 					}
@@ -484,7 +497,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 	if !o.ResetLabel.Zero() {
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.ResetLabel, Variant: kit.Secondary, OnClick: func() {
 			state.Reset(ctx)
-			o.Model.Reset()
+			o.reset()
 			if o.OnReset != nil {
 				o.OnReset()
 			}
@@ -510,7 +523,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 
 // field draws one question with the kit control for its kind, keeping the
 // control and the form's text value the same.
-func (o FormOpts[T]) field(ctx context.Context, f FormField[T], state *formState, id string, control *formControl) h.Node {
+func (o formOpts) field(ctx context.Context, f formField, state *formState, id string, control *formControl) h.Node {
 	value := state.Value(f.Name)
 	c := kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.disabledDuringSubmit(f.Field, state), Description: f.Help, Attrs: []h.Item{h.Ref(&control.ref)}}
 	invalid := func(t *rx.Track) bool { return !c.IsDisabled(t) && !state.Error(t, f.Name).Zero() }

@@ -87,7 +87,8 @@ func (r *rail) liveItem(row rx.Read[railRow[NavItem]]) h.Node {
 	}, func(e railElement) railElement { return e }, func(a, b railElement) bool { return a == b },
 		func(ctx context.Context, _ rx.Read[railElement], _ rx.Read[int]) h.Node {
 			live := rx.NewMemoEqual(ctx, sameItem[NavItem], func(t *rx.Track) NavItem { return row.Get(t).v })
-			return r.item(ctx, live.Peek(), live)
+			id := live.Peek().ID
+			return r.item(ctx, live.Peek(), live, func(p railPlace) bool { return id != "" && p.id == id })
 		})
 }
 

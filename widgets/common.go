@@ -54,7 +54,7 @@ func (t Tone) attr() h.Item {
 type Action struct {
 	ID       string // reported to OnAction
 	Label    kit.Text
-	Icon     string
+	Icon     string                       // a glyph, drawn as text; for a drawn icon use Leading with Icon
 	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon
 	Href     string                       // makes it a link, which for a path in the app goes through the router
 	Variant  kit.Variant                  // kit.Primary by default
@@ -86,6 +86,7 @@ func actions(ctx context.Context, list []Action, c kit.Common, close func(), rep
 			extra = append(append([]h.Item{}, extra...), h.Attr("form", a.Form))
 			kind, a.Keep = kit.TypeSubmit, true
 		}
+		checkGlyph(a.Icon)
 		items = append(items, kit.Button(ctx, kit.ButtonOpts{
 			Common:  kit.Common{Size: c.Size, SizeFn: c.SizeFn, Disabled: disabled, Attrs: extra},
 			Label:   a.Label,
@@ -203,6 +204,7 @@ func heading(level int, items ...h.Item) h.Node {
 
 // glyph is a decorative symbol, hidden from assistive technology.
 func glyph(s string, items ...h.Item) h.Node {
+	checkGlyph(s)
 	return h.Span(append(items, h.Aria("hidden", "true"), h.T(s))...)
 }
 

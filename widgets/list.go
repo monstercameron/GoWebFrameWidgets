@@ -20,7 +20,7 @@ type ListItem struct {
 	Label    kit.Text
 	Text     kit.Text // a second, quieter line
 	Meta     kit.Text // at the far end, such as a count or a date
-	Icon     string
+	Icon     string   // a glyph, drawn as text; for a drawn icon use Leading with Icon
 	Disabled bool
 	Leading  func(context.Context) h.Node // noninteractive content before the label
 	Trailing func(context.Context) h.Node // noninteractive content after the label

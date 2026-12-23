@@ -654,7 +654,19 @@ items = append(items, widgets.BottomBarItem{
 })
 ```
 
-`NavItem.Command` does the same in a `NavRail`, where a command also leaves
+A page that belongs to a destination but has a path of its own, such as
+`/duplicates` for "Transactions", marks nothing. Give the destination `Within`:
+
+```go
+widgets.NavItem{ID: "transactions", Label: kit.Lit("Transactions"), Href: "/transactions",
+	Within: func(path string) bool { return path == "/duplicates" }}
+```
+
+While no item names the page, the first item whose `Within` returns true looks
+current and has `aria-current="true"`, which says "part of this" and not "this
+page". A `BottomBarItem` takes it too, also for a button such as **More**.
+
+`NavItem.Command` does the same as `BottomBarItem.Command` in a `NavRail`, where a command also leaves
 `Value` as it is. In a `NavBar`, set `NavLink.Current` to `rx.Const(false)`.
 
 The bar is hidden from the medium width up. While it shows, it publishes its
@@ -756,6 +768,13 @@ says where the card went, and the focus goes to the next card (the previous one
 when it was last, the switch when the lane is empty). A `Lane` value that names
 no lane shows the first lane. With `Lane` nil the lanes stack as before, and
 above the breakpoint every lane shows.
+
+`HideMenu` leaves the **Move to** menu out of every card, for cards with controls
+of their own on a phone. The handle still moves a card with a pointer, a finger and
+the keyboard. `Limit: 5` draws the first five cards of a lane and a button that
+shows the rest. The heading still counts all of them, and the card moved last shows
+even when its new place is past the limit.
+
 `SortableList` takes the same keys on its handle. Set `MoveButtons` to add a
 **Move up** and a **Move down** button beside each handle, so that a person who
 cannot drag can still reorder (WCAG 2.5.7); `UpLabel` and `DownLabel` replace
@@ -958,6 +977,27 @@ widgets.Calendar(ctx, widgets.CalendarOpts{
 })
 ```
 
+## A calendar as wide as the page
+
+A `Calendar` is as wide as its days need. With `Fluid` it takes the width of its
+place, up to a limit, for a month with an amount in every day. `DayContent` is on a
+line below the number, and when the calendar has room its cells are higher and the
+number moves to the corner. The size goes by the calendar and not by the window, so
+it also fits in a pane. Letters of a larger size never overlap: a month that no
+longer fits scrolls sideways in its own box.
+
+```go
+widgets.Calendar(ctx, widgets.CalendarOpts{Label: kit.Lit("Money by day"), Fluid: true, DayContent: dayNet})
+```
+
+## Printing a matrix
+
+On paper a `MatrixTable` shows every period and every row, without its buttons and
+its scrolling box. When that many periods make the columns too narrow for the
+amounts, set `PrintPeriods`: twelve months with `PrintPeriods: 6` print as two
+tables below each other, each with the row labels, and the summary at the end of the
+last one.
+
 ## The first day of the week
 
 `Calendar`, `DateRangePicker` and `PeriodPicker` start the week on Sunday.
@@ -1097,8 +1137,10 @@ open := kit.NewList("import")
 widgets.AccordionOpts{Sections: found, Multiple: true, ExpandedIDs: open}
 ```
 
-A page whose sticky bar is higher than `NavBar` adds the difference with
-`scroll-padding-top` on its scroller.
+Under a sticky `NavBar` the page already leaves room for the bar, also when it wraps
+onto more lines: a heading that is jumped to and a control that gets the focus stop
+below it. A page with a sticky bar of its own sets `scroll-padding-top` on its
+scroller.
 
 ## A folded filter bar
 

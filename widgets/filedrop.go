@@ -32,7 +32,7 @@ type FileDropOpts struct {
 	Reset         *rx.Signal[uint64] // increment to clear the native selection
 	ValidateFile  func(device.File) kit.Text
 	OnReject      func([]kit.FileRejection)
-	Icon          string
+	Icon          string              // a glyph, drawn as text, such as "✓"; not an IconName
 	OnChange      func(count int)     // files were dropped or chosen
 	OnFiles       func([]device.File) // ordered selection, empty when cleared
 }
