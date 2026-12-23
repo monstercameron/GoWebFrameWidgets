@@ -165,6 +165,9 @@ func TestMatrixPrintsInPieces(t *testing.T) {
 
 // The name of a drawn icon in a field for a glyph would be put on the page as a word.
 func TestGlyphFieldReportsAnIconName(t *testing.T) {
+	if !ds.Dev {
+		t.Skip("a production build does not warn")
+	}
 	var got []string
 	defer ds.SetWarnSink(func(s string) { got = append(got, s) })()
 	testkit.Mount(t, func(ctx context.Context) h.Node {
