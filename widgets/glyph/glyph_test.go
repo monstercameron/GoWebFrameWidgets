@@ -160,3 +160,31 @@ func TestGlobalsHoldOnlyTheSymbolsGiven(t *testing.T) {
 		t.Error("Globals(Menu) lacks the menu keyframes")
 	}
 }
+
+func TestCustomSymbolRendersAndAnimates(t *testing.T) {
+	custom := New("my-wallet",
+		Path("M18 9V5H6a2 2 0 0 0 0 4h14v11H6z", WithPart("body")),
+		Circle(16, 13, 1.2, WithFill(), WithAccent()),
+		Rect(4, 4, 2, 2, 0.5),
+		Group("extra", Path("M2 2h1")),
+	)
+	if d := custom.Describe(); d.Name != "my-wallet" || d.Special == "" {
+		t.Errorf("got %+v, want name my-wallet and special description", d)
+	}
+	out := render(t, "", Opts{
+		Symbol: custom, Decorative: true, Weight: Bold, Tone: Emerald,
+		Anim: AnimDraw, Trigger: OnHover,
+	})
+	for _, want := range []string{
+		`data-glyph="my-wallet"`, `data-weight="bold"`, `data-tone="emerald"`,
+		`data-anim="draw"`, `data-trigger="hover"`, `pathLength="1"`,
+		`data-p="body"`, `data-fill=""`, `data-accent-part=""`, `data-p="extra"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("got %s, want it to contain %s", out, want)
+		}
+	}
+	if cssOut := css.RenderGlobalCSS(Globals(custom)); !strings.Contains(cssOut, `svg[data-glyph="my-wallet"][data-anim="special"]`) {
+		t.Errorf("Globals(custom) missing special animation rule: %s", cssOut)
+	}
+}

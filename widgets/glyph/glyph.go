@@ -65,10 +65,11 @@ const (
 	CatMedia         Category = "media"
 	CatCode          Category = "code"
 	CatFiles         Category = "files"
+	CatFinance       Category = "finance"
 )
 
 // Categories lists every category in catalogue order.
-var Categories = []Category{CatNavigation, CatActions, CatStatus, CatDisplay, CatCommunication, CatMedia, CatCode, CatFiles}
+var Categories = []Category{CatNavigation, CatActions, CatStatus, CatDisplay, CatCommunication, CatMedia, CatCode, CatFiles, CatFinance}
 
 // Weight is the stroke weight.
 type Weight string
@@ -334,6 +335,66 @@ func r(x, y, w, ht, radius float64, opts ...opt) h.Item {
 // g groups shapes into one part.
 func g(name string, items ...h.Item) h.Item {
 	return h.Elem("g", append([]h.Item{h.Attr("data-p", name)}, items...)...)
+}
+
+// ---- Custom symbols --------------------------------------------------------
+
+// PartOpt configures a shape passed to New.
+type PartOpt func(*[]h.Item)
+
+// WithPart names a piece of a custom glyph so CSS rules can target it.
+func WithPart(name string) PartOpt { return PartOpt(part(name)) }
+
+// WithAccent draws the shape in the glyph's accent tone.
+func WithAccent() PartOpt { return PartOpt(accent()) }
+
+// WithFill fills the shape instead of stroking it.
+func WithFill() PartOpt { return PartOpt(filled()) }
+
+func convertPartOpts(opts []PartOpt) []opt {
+	if len(opts) == 0 {
+		return nil
+	}
+	out := make([]opt, len(opts))
+	for i, o := range opts {
+		out[i] = opt(o)
+	}
+	return out
+}
+
+// Path creates an SVG path on the 24-unit grid with pathLength="1", so
+// stroke-dash animations behave the same as on built-in symbols.
+func Path(d string, opts ...PartOpt) h.Item { return p(d, convertPartOpts(opts)...) }
+
+// Circle creates an SVG circle on the 24-unit grid with pathLength="1".
+func Circle(cx, cy, radius float64, opts ...PartOpt) h.Item {
+	return c(cx, cy, radius, convertPartOpts(opts)...)
+}
+
+// Rect creates a rounded SVG rectangle on the 24-unit grid with pathLength="1".
+func Rect(x, y, w, ht, radius float64, opts ...PartOpt) h.Item {
+	return r(x, y, w, ht, radius, convertPartOpts(opts)...)
+}
+
+// Group groups shapes into one named part.
+func Group(name string, items ...h.Item) h.Item { return g(name, items...) }
+
+// New defines a custom Symbol from caller-supplied shapes on the 24-unit grid.
+// It supports the same animations, triggers, weights, tones and active states
+// as built-in symbols.
+func New(name string, shapes ...h.Item) *Symbol {
+	items := append([]h.Item(nil), shapes...)
+	return &Symbol{
+		name:    name,
+		special: "the strokes draw themselves",
+		shapes:  func() []h.Item { return items },
+		rules: func() []css.GlobalRule {
+			return []css.GlobalRule{
+				drawable(name, ":is(path, circle, rect):not([data-fill])"),
+				play(name, ":is(path, circle, rect):not([data-fill])", "glyph-draw-part", durSteady, easeOut, "both"),
+			}
+		},
+	}
 }
 
 func n(k string, v float64) h.Item { return h.Attr(k, strconv.FormatFloat(v, 'f', -1, 64)) }
