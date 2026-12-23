@@ -121,10 +121,24 @@ func TestGlobalsResetTheDocument(t *testing.T) {
 	for _, want := range []struct{ layer, rule string }{
 		{"fw-reset", "body{margin:0}"},
 		{"fw-reset", "img{max-inline-size:100%;block-size:auto}"},
-		{"fw-reset", ":target{scroll-margin-top:var(--fw-size-bar)}"},
+		{"fw-reset", ":target{scroll-margin-top:var(--w-bar-margin, var(--fw-size-bar))}"},
 	} {
 		if !layerContains(out, want.layer, want.rule) {
 			t.Errorf("Globals() lacks %s in layer %s", want.rule, want.layer)
+		}
+	}
+}
+
+// A sticky NavBar gives the page its scroll padding, and what keeps a distance of
+// its own from a bar then keeps none, so that the room does not count twice.
+func TestGlobalsKeepRoomUnderAStickyNavBar(t *testing.T) {
+	out := css.RenderGlobalCSS(Globals())
+	for _, rule := range []string{
+		":root:has([data-navbar-sticky]){--w-bar-margin:0rem;scroll-padding-top:calc(var(--w-navbar-height, var(--fw-size-bar)) + var(--fw-space-sm))}",
+		`[dir="rtl"]{--w-dir:-1}`, `[dir="ltr"]{--w-dir:1}`,
+	} {
+		if !layerContains(out, "fw-base", rule) {
+			t.Errorf("Globals() lacks %s in layer fw-base", rule)
 		}
 	}
 }
