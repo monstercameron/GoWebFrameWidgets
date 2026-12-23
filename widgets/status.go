@@ -380,13 +380,13 @@ var (
 		return css.Style(css.Decls("flex: none; width: var(--fw-size-dot); height: var(--fw-size-dot); border-radius: var(--fw-radius-full); background: var(--w-tone)"))
 	}}
 	badgeRemove = ds.Lazy{Build: func() css.Sheet {
-		return plainButton(css.Decls("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none)"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.TouchChip())
+		return plainButton(css.Decls("display: inline-grid; place-items: center; flex: none; padding: 0; border-radius: var(--fw-radius-full); line-height: var(--fw-leading-none); pointer-events: auto"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.TouchChip())
 	}}
 	badgeAnchor = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: relative; display: inline-flex; max-width: 100%; min-width: 0; vertical-align: middle"))
 	}}
 	badgeFloating = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; inset-block-start: calc(0px - var(--fw-space-2xs)); inset-inline-end: calc(0px - var(--fw-space-2xs)); z-index: var(--fw-z-raised)"),
+		return css.Style(css.Decls("position: absolute; inset-block-start: calc(0px - var(--fw-space-2xs)); inset-inline-end: calc(0px - var(--fw-space-2xs)); z-index: var(--fw-z-raised); pointer-events: none"),
 			css.AttrSel(`[data-badge-placement="top-start"]`, css.Decls("inset-inline-start: calc(0px - var(--fw-space-2xs)); inset-inline-end: auto")),
 			css.AttrSel(`[data-badge-placement="bottom-end"]`, css.Decls("inset-block-end: calc(0px - var(--fw-space-2xs)); inset-block-start: auto")),
 			css.AttrSel(`[data-badge-placement="bottom-start"]`, css.Decls("inset-block-end: calc(0px - var(--fw-space-2xs)); inset-block-start: auto; inset-inline-start: calc(0px - var(--fw-space-2xs)); inset-inline-end: auto")))
