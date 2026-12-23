@@ -262,3 +262,63 @@ func TestNavRailCommandIsNeverCurrent(t *testing.T) {
 		}
 	}
 }
+
+func TestNavRailCollapsibleGroupsAndAutoOpenCurrent(t *testing.T) {
+	openA := rx.New(false)
+	openB := rx.New(false)
+	value := rx.New("b1")
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return NavRail(ctx, NavRailOpts{
+			Common: kit.Common{ID: "rail"},
+			Value:  value,
+			Groups: []NavGroup{
+				{ID: "ga", Label: kit.Lit("Group A"), Collapsible: true, Open: openA, Items: railItems("a1")},
+				{ID: "gb", Label: kit.Lit("Group B"), Collapsible: true, Open: openB, Items: railItems("b1")},
+			},
+		})
+	})
+	heads := dom.QueryAll("#rail button[aria-expanded]")
+	if len(heads) != 2 {
+		t.Fatalf("got %d collapsible group heading buttons, want 2", len(heads))
+	}
+	if got, _ := heads[0].Attr("aria-expanded"); got != "false" {
+		t.Errorf("Group A aria-expanded = %q, want false", got)
+	}
+	if got, _ := heads[1].Attr("aria-expanded"); got != "true" || !openB.Peek() {
+		t.Errorf("Group B holding current item should auto-open; aria-expanded=%q open=%t", got, openB.Peek())
+	}
+	// Clicking Group A toggles it open.
+	heads[0].Click()
+	dom.Flush()
+	if !openA.Peek() {
+		t.Errorf("Group A did not open after click")
+	}
+	if got, _ := heads[0].Attr("aria-expanded"); got != "true" {
+		t.Errorf("Group A aria-expanded after click = %q, want true", got)
+	}
+	// Collapse Group A, then set Value to its item: it should auto-open.
+	heads[0].Click()
+	dom.Flush()
+	if openA.Peek() {
+		t.Fatalf("Group A did not close after second click")
+	}
+	value.Set("a1")
+	dom.Flush()
+	if !openA.Peek() {
+		t.Errorf("Group A did not auto-open when Value moved to its item")
+	}
+}
+
+func TestNavRailCollapsibleGroupProblems(t *testing.T) {
+	open := rx.New(true)
+	o := NavRailOpts{Groups: []NavGroup{
+		{ID: "g1", Label: kit.Lit("One"), Open: open, Items: railItems("a")},
+		{ID: "g2", Collapsible: true, Items: railItems("b")},
+	}}
+	got := strings.Join(o.problems(), "; ")
+	for _, want := range []string{"Groups[0].Open needs Collapsible", "Groups[1].Collapsible needs Label"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("problems = %q, want %q", got, want)
+		}
+	}
+}

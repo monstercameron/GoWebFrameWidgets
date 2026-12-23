@@ -634,3 +634,17 @@ toast goes away while someone is about to press its button (WCAG 2.2.1).
 `Duration`, keeps their time itself and calls `Dismiss`. It cannot help a toast that
 the application pushes to a manager it shares, nor one whose time is the shared
 manager's default. Remove it when the manager can stop its timers.
+
+## FW-068 Container-only scrolling and tab mark measurement
+
+`h.ElRef` can call `ScrollIntoView`, which also scrolls the page vertically and
+disturbs restored scroll positions. It cannot read `scrollHeight`, `clientHeight`,
+`scrollTop`, `scrollLeft`, `offsetLeft`, `offsetWidth`, or check
+`prefers-reduced-motion` for `graphics.Animate`. `widgets/tabs_wasm.go` reads the
+tab strip and active tab through `ElRef.JS()` to scroll only the strip
+horizontally and glide the `TabsOpts.Slide` underline mark via `translate` and
+`scale` (resting immediately under reduced motion). `widgets/navrail_wasm.go`
+reads the rail container and current item through `ElRef.JS()` to scroll only the
+rail vertically on mount without moving the page. Remove both once `ElRef` and
+`web/graphics` expose container-scoped scrolling and reduced-motion animation
+helpers.

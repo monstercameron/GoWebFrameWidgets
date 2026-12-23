@@ -94,6 +94,28 @@ try {
     assert.equal(await toggles(), 1)
   })
 
+  await check("a sticky NavRail stays pinned while scrolling a long page", async () => {
+    await page.goto(origin + "/#/long")
+    await page.waitForFunction(() => document.querySelector("h1")?.textContent === "A long page")
+    const before = await page.evaluate(() => ({
+      bar: document.getElementById("bar").getBoundingClientRect().bottom,
+      rail: document.getElementById("rail").getBoundingClientRect().top,
+      sideH: document.getElementById("rail").parentElement.getBoundingClientRect().height,
+      mainH: document.querySelector("main").getBoundingClientRect().height,
+    }))
+    assert.ok(before.mainH > 1200, "page is tall enough to scroll: " + JSON.stringify(before))
+    assert.ok(Math.abs(before.sideH - before.mainH) < 2, "side column stretches to main height: " + JSON.stringify(before))
+    await page.evaluate(() => window.scrollTo(0, 600))
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const after = await page.evaluate(() => ({
+      scrollY: window.scrollY,
+      bar: document.getElementById("bar").getBoundingClientRect().bottom,
+      rail: document.getElementById("rail").getBoundingClientRect().top,
+    }))
+    assert.ok(after.scrollY >= 590, "page scrolled: " + JSON.stringify(after))
+    assert.ok(Math.abs(after.rail - after.bar) < 1, "rail stayed pinned beneath sticky bar: " + JSON.stringify(after))
+  })
+
   assert.deepEqual(errors, [], "console errors, warnings or page errors")
   console.log("shell: ok")
 } finally {

@@ -45,6 +45,11 @@ type NavGroup struct {
 	ID    string
 	Label kit.Text
 	Items []NavItem
+	// Collapsible turns the group heading into a button that folds its items.
+	// A collapsible group opens automatically while it holds the current page.
+	Collapsible bool
+	// Open holds the expanded state of a Collapsible group; nil starts open.
+	Open *rx.Signal[bool]
 }
 
 // RailPosition controls whether NavRail follows the viewport while scrolling.
@@ -122,6 +127,10 @@ var (
 	railHead = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("margin: 0; padding: 0 var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted)"))
 	}}
+	railHeadBtn = ds.Lazy{Build: func() css.Sheet {
+		return plainButton(css.Decls("display: flex; align-items: center; justify-content: space-between; gap: var(--fw-space-xs); width: 100%; margin: 0; padding: var(--fw-space-2xs) var(--fw-space-xs); font-size: var(--fw-text-xs); font-weight: var(--fw-weight-semibold); color: var(--fw-muted); text-align: start; border-radius: var(--fw-radius-sm)"),
+			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.TouchChip())
+	}}
 	railItem = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-width: 0; box-sizing: border-box; padding: var(--fw-space-xs) var(--fw-space-sm); font: inherit; font-size: var(--fw-text-base); color: var(--fw-fg-soft); text-align: start; text-decoration: none; background: none; border: none; border-inline-start: var(--fw-border-width-accent) solid transparent; border-radius: 0; cursor: pointer; width: 100%; overflow-wrap: break-word"),
 			motion(css.Transition("var(--fw-transition-fill)")),
@@ -188,8 +197,11 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 	}
 	r := &rail{o: o, id: id, value: value, collapsed: collapsed}
 	r.holder = r.within(ctx)
+	items = append(items, h.Ref(&r.root), h.OnMount(func(_ context.Context, el *h.ElRef) {
+		rx.AfterCommit(ctx, func() { scrollRailCurrentIntoView(el) })
+	}))
 	if o.GroupsFn != nil {
-		items = append(items, h.Ref(&r.root), r.liveGroups(ctx))
+		items = append(items, r.liveGroups(ctx))
 	} else {
 		for gi, g := range o.Groups {
 			items = append(items, r.group(ctx, gi, g))
@@ -272,6 +284,26 @@ func (r *rail) current(ctx context.Context, it NavItem) rx.Getter[bool] {
 	}
 }
 
+// groupHasCurrent reports whether any item in g is the current page or the
+// active Within holder.
+func (r *rail) groupHasCurrent(ctx context.Context, at int, g NavGroup, t *rx.Track) bool {
+	holder := r.holder(t)
+	for i, it := range g.Items {
+		if r.current(ctx, it)(t) {
+			return true
+		}
+		if holder != (railPlace{}) {
+			if it.ID != "" && holder.id == it.ID {
+				return true
+			}
+			if at >= 0 && holder == (railPlace{at + 1, i + 1, it.ID}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // group draws a group that does not change.
 func (r *rail) group(ctx context.Context, at int, g NavGroup) h.Node {
 	section, list := []h.Item{colTight.Sheet()}, []h.Item{railGroup.Sheet()}
@@ -281,8 +313,28 @@ func (r *rail) group(ctx context.Context, at int, g NavGroup) h.Node {
 	}
 	if !g.Label.Zero() {
 		hid := r.id + "-g" + strconv.Itoa(at)
-		section = append(section, h.P(railHead.Sheet(), h.ID(hid), css.When(r.collapsed.Get, ds.SrOnly), g.Label.Node(ctx)))
-		list = append(list, h.Aria("labelledby", hid))
+		if g.Collapsible {
+			lid := hid + "-list"
+			open := signal(g.Open, true)
+			hasCurrent := func(t *rx.Track) bool { return r.groupHasCurrent(ctx, at, g, t) }
+			if hasCurrent(rx.Untracked()) && !open.Peek() {
+				open.Set(true)
+			}
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				if hasCurrent(t) && !open.Peek() {
+					open.Set(true)
+				}
+			})
+			section = append(section, h.Button(railHeadBtn.Sheet(), h.Type("button"), h.ID(hid),
+				h.Aria("controls", lid), h.BindAttr("aria-expanded", flag(open.Get)),
+				css.When(r.collapsed.Get, ds.SrOnly),
+				h.Click(func() { open.Set(!open.Peek()) }),
+				h.Span(g.Label.Node(ctx)), chevron(open.Get)))
+			list = append(list, h.ID(lid), h.Aria("labelledby", hid), h.HiddenIf(func(t *rx.Track) bool { return !open.Get(t) }))
+		} else {
+			section = append(section, h.P(railHead.Sheet(), h.ID(hid), css.When(r.collapsed.Get, ds.SrOnly), g.Label.Node(ctx)))
+			list = append(list, h.Aria("labelledby", hid))
+		}
 	}
 	return h.Div(append(section, h.Ul(list...))...)
 }

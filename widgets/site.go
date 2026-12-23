@@ -536,7 +536,7 @@ var (
 		return css.Style(css.Decls("flex: 1; min-width: 0; padding-block: var(--fw-space-column); outline: none; font-size: var(--fw-text-body)"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 1")), css.AttrSel(`[data-main-padding="none"]`, css.Decls("padding-block: 0")), css.AttrSel(`[data-main-padding="sm"]`, css.Decls("padding-block: var(--fw-space-sm)")), css.AttrSel(`[data-main-padding="lg"]`, css.Decls("padding-block: var(--fw-space-lg)")))
 	}}
 	shellSide = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; flex: none"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 2")), css.Media(belowSplit(), css.AttrSel(`[data-narrow-side="drawer"]`, css.Decls("display: none"))))
+		return css.Style(css.Decls("display: block; flex: none; align-self: stretch"), css.AttrSel(`[data-side-position="end"]`, css.Decls("order: 2")), css.Media(belowSplit(), css.AttrSel(`[data-narrow-side="drawer"]`, css.Decls("display: none"))))
 	}}
 	shellSideTrigger = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: none; align-items: center; gap: var(--fw-space-xs)"), ds.Touch(), ds.FocusRing,

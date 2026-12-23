@@ -195,3 +195,30 @@ func TestTabsManualActivationKeepsMountedPanelState(t *testing.T) {
 		t.Errorf("note after switching away and back = %q, want kept note", got)
 	}
 }
+
+func TestTabsSlideOptionAndProblems(t *testing.T) {
+	dom := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return Tabs(ctx, TabsOpts{
+			Slide: true,
+			Tabs: []Tab{
+				{ID: "one", Label: kit.Lit("One"), Body: func(context.Context) h.Node { return h.P(h.T("1")) }},
+				{ID: "two", Label: kit.Lit("Two"), Body: func(context.Context) h.Node { return h.P(h.T("2")) }},
+			},
+		})
+	})
+	if got, _ := dom.QueryAll(`[role="tablist"]`)[0].Attr("data-slide"); got != "true" {
+		t.Errorf("tablist data-slide = %q, want true", got)
+	}
+	if marks := dom.QueryAll(`[data-tab-mark="true"]`); len(marks) != 1 {
+		t.Errorf("got %d sliding marks, want 1", len(marks))
+	}
+	bad := TabsOpts{
+		Slide:    true,
+		Variant:  TabPill,
+		Vertical: true,
+		Tabs:     []Tab{{ID: "one", Label: kit.Lit("One"), Body: func(context.Context) h.Node { return h.T("1") }}},
+	}
+	if got := bad.problems(); len(got) == 0 {
+		t.Errorf("expected warning for Slide on vertical TabPill")
+	}
+}

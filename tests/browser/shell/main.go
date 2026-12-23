@@ -46,6 +46,26 @@ func main() {
 				}})
 			}})
 	})
+	mux.Handle("/long", func(ctx context.Context, _ *router.Context) h.Node {
+		items := make([]widgets.NavItem, 40)
+		for i := range items {
+			items[i] = widgets.NavItem{ID: fmt.Sprint("l", i), Label: kit.Lit(fmt.Sprint("Section ", i)), Icon: "\u25a3"}
+		}
+		paragraphs := make([]h.Item, 60)
+		for i := range paragraphs {
+			paragraphs[i] = h.P(h.T(fmt.Sprint("Long line ", i, " to make the document tall enough to scroll well past the initial viewport.")))
+		}
+		return widgets.AppShell(ctx, widgets.AppShellOpts{Common: kit.Common{ID: "shell"},
+			Header: func(ctx context.Context) h.Node {
+				return widgets.NavBar(ctx, widgets.NavBarOpts{Common: kit.Common{ID: "bar"}, Brand: kit.Lit("Gauges"), Sticky: true})
+			},
+			Side: func(ctx context.Context) h.Node {
+				return widgets.NavRail(ctx, widgets.NavRailOpts{Common: kit.Common{ID: "rail"}, Groups: []widgets.NavGroup{{Items: items}}})
+			},
+			Main: func(context.Context) h.Node {
+				return h.Div(append([]h.Item{h.H1(h.T("A long page"))}, paragraphs...)...)
+			}})
+	})
 	b := i18n.NewBundle("en")
 	catalog := maps.Clone(kit.Catalog("en"))
 	maps.Copy(catalog, widgets.Catalog("en"))

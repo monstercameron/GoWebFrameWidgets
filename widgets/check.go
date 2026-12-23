@@ -88,6 +88,9 @@ func (o TabsOpts) problems() []string {
 	p := unknownValue("Variant", o.Variant, TabLine, TabPill, TabBoxed)
 	p = append(p, unknownValue("Overflow", o.Overflow, TabOverflowScroll, TabOverflowWrap)...)
 	p = append(p, unknownValue("PanelInset", o.PanelInset, TabPanelInsetNone, TabPanelInsetSm, TabPanelInsetMd, TabPanelInsetLg)...)
+	if o.Slide && (o.Variant != TabLine || o.Vertical || o.Overflow != TabOverflowScroll) {
+		p = append(p, "Slide only applies to a horizontal TabLine strip with TabOverflowScroll")
+	}
 	if len(o.Tabs) == 0 {
 		return append(p, "Tabs is empty")
 	}
@@ -606,6 +609,12 @@ func (o NavRailOpts) groupProblems(field string, groups []NavGroup) []string {
 	for gi, g := range groups {
 		if g.ID != "" {
 			groupIDs = append(groupIDs, g.ID)
+		}
+		if g.Open != nil && !g.Collapsible {
+			p = append(p, field+"["+strconv.Itoa(gi)+"].Open needs Collapsible")
+		}
+		if g.Collapsible && g.Label.Zero() {
+			p = append(p, field+"["+strconv.Itoa(gi)+"].Collapsible needs Label")
 		}
 		for i, it := range g.Items {
 			at := field + "[" + strconv.Itoa(gi) + "].Items[" + strconv.Itoa(i) + "]"

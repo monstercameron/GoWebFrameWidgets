@@ -75,7 +75,11 @@ type TabsOpts struct {
 	Block       bool          // tabs share the whole width
 	NoLoop      bool          // arrow keys stop at the first and last tab
 	KeepMounted bool          // build every panel once and hide the others, keeping their state
-	OnChange    func(id string)
+	// Slide glides a single underline mark between tabs on a horizontal line
+	// strip via translate and scale, resting under reduced motion. Its colour
+	// comes from --w-tab-mark, defaulting to --fw-blue.
+	Slide    bool
+	OnChange func(id string)
 }
 
 var (
@@ -85,6 +89,7 @@ var (
 	}}
 	tabList = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; gap: var(--fw-space-2xs); min-width: 0; max-width: 100%; overflow-x: auto"),
+			css.AttrSel(`[data-slide="true"]`, css.Decls("position: relative")),
 			css.AttrSel(`[data-overflow="wrap"]`, css.Decls("flex-wrap: wrap; overflow: visible")),
 			css.AttrSel(`[data-variant="line"]`, css.Decls("border-bottom: var(--fw-line-subtle)")),
 			css.AttrSel(`[data-variant="boxed"]`, css.Decls("gap: 0; border-bottom: var(--fw-line-default)")),
@@ -97,9 +102,13 @@ var (
 			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[data-block="true"]`, css.Decls("flex: 1")),
 			css.AttrSel(`[data-variant="line"]`, css.Decls("--w-on-line: var(--fw-fg)")),
+			css.AttrSel(`[data-slide="true"]`, css.Decls("--w-on-line: transparent")),
 			css.AttrSel(`[data-variant="pill"]`, css.Decls("border-radius: var(--fw-radius-sm); border-bottom: none; --w-on-fg: var(--fw-bg); --w-on-bg: var(--fw-fg)")),
 			css.AttrSel(`[data-variant="boxed"]`, css.Decls("border: var(--fw-line-clear); border-radius: var(--fw-radius-md) var(--fw-radius-md) 0 0; --w-on-bg: var(--fw-surface); --w-on-edge: var(--fw-border-strong); --w-on-line: var(--fw-surface)")),
 			css.AttrSel(`[aria-selected="true"]`, css.Decls("color: var(--w-on-fg, var(--fw-fg)); background: var(--w-on-bg, transparent); border-color: var(--w-on-edge, transparent); border-bottom-color: var(--w-on-line, transparent)")))
+	}}
+	tabMark = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("position: absolute; bottom: 0; left: 0; width: var(--fw-border-width); height: var(--fw-border-width-accent); background: var(--w-tab-mark, var(--fw-blue)); transform-origin: 0 50%; pointer-events: none"))
 	}}
 	tabBadge = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("min-width: var(--fw-size-badge); padding: 0 var(--fw-space-2xs); font-size: var(--fw-text-xs); text-align: center; border-radius: var(--fw-radius-full); background: var(--fw-surface-alt); color: var(--fw-fg)"))
@@ -169,7 +178,42 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 		}
 	})
 
-	list := []h.Item{tabList.Sheet(), tabs.List(), h.Attr("data-variant", variant), h.Attr("data-overflow", overflow)}
+	slide := o.Slide && variant == "line" && !o.Vertical && overflow == string(TabOverflowScroll)
+	scrollStrip := !o.Vertical && overflow == string(TabOverflowScroll)
+	var listRef, markRef h.ElRef
+	var slider *tabSlider
+	if slide {
+		slider = newTabSlider(ctx)
+	}
+	list := []h.Item{tabList.Sheet(), h.Ref(&listRef), tabs.List(), h.Attr("data-variant", variant), h.Attr("data-overflow", overflow)}
+	if slide {
+		list = append(list, h.Attr("data-slide", "true"))
+	}
+	if scrollStrip || slide {
+		list = append(list, h.OnMount(func(context.Context, *h.ElRef) {
+			idx := tabs.ActiveIndexSignal().Peek()
+			if scrollStrip {
+				scrollTabIntoStrip(&listRef, idx)
+			}
+			if slide {
+				slider.place(&listRef, &markRef, idx, false)
+			}
+		}))
+		mounted := false
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			idx := tabs.ActiveIndex(t)
+			animate := mounted && o.Motion.Preset != kit.MotionNone
+			mounted = true
+			rx.AfterCommit(ctx, func() {
+				if scrollStrip {
+					scrollTabIntoStrip(&listRef, idx)
+				}
+				if slide {
+					slider.place(&listRef, &markRef, idx, animate)
+				}
+			})
+		})
+	}
 	name := o.Label
 	if !o.AriaLabel.Zero() {
 		name = o.AriaLabel
@@ -182,6 +226,9 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 	for i, tab := range o.Tabs {
 		i, tab := i, tab
 		button := []h.Item{tabButton.Sheet(), h.Type("button"), o.SizeAttr(), tabs.Tab(i), h.Attr("data-variant", variant), h.Attr("data-overflow", overflow)}
+		if slide {
+			button = append(button, h.Attr("data-slide", "true"))
+		}
 		if o.Block {
 			button = append(button, h.Attr("data-block", "true"))
 		}
@@ -205,6 +252,9 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 			panel = append(panel, anim.If(active, o.Transition(trans), func(ctx context.Context) h.Node { return content(ctx, tab.Body) }))
 		}
 		panels = append(panels, h.Div(panel...))
+	}
+	if slide {
+		list = append(list, h.Span(tabMark.Sheet(), h.Ref(&markRef), h.Aria("hidden", "true"), h.Data("tab-mark", "true")))
 	}
 	outer := box(ctx, o.Common, id, tabsRoot.Sheet())
 	if o.Vertical {

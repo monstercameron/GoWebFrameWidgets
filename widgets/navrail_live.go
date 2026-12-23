@@ -60,18 +60,61 @@ func (r *rail) liveGroups(ctx context.Context) h.Node {
 
 func (r *rail) liveGroup(ctx context.Context, group rx.Read[railRow[NavGroup]], pos rx.Read[int]) h.Node {
 	titled := func(t *rx.Track) bool { return !group.Get(t).v.Label.Zero() }
+	collapsible := func(t *rx.Track) bool { return titled(t) && group.Get(t).v.Collapsible }
+	initial := group.Peek().v
+	open := signal(initial.Open, true)
+	openFor := func(t *rx.Track) *rx.Signal[bool] {
+		if s := group.Get(t).v.Open; s != nil {
+			return s
+		}
+		return open
+	}
+	hasCurrent := func(t *rx.Track) bool {
+		return r.groupHasCurrent(ctx, -1, group.Get(t).v, t)
+	}
+	if initial.Collapsible && hasCurrent(rx.Untracked()) && !open.Peek() {
+		open.Set(true)
+	}
+	rx.WatchSync(ctx, func(t *rx.Track) {
+		g := group.Get(t).v
+		if g.Collapsible && hasCurrent(t) {
+			s := openFor(t)
+			if !s.Peek() {
+				s.Set(true)
+			}
+		}
+	})
 	hid := func(t *rx.Track) string {
 		if !titled(t) {
 			return ""
 		}
 		return r.id + "-g" + strconv.Itoa(pos.Get(t))
 	}
+	lid := func(t *rx.Track) string {
+		if !collapsible(t) {
+			return ""
+		}
+		return hid(t) + "-list"
+	}
 	return h.Div(colTight.Sheet(),
-		h.If(titled, func(ctx context.Context) h.Node {
+		h.If(func(t *rx.Track) bool { return titled(t) && !collapsible(t) }, func(ctx context.Context) h.Node {
 			return h.P(railHead.Sheet(), h.BindAttr("id", hid), css.When(r.collapsed.Get, ds.SrOnly),
 				h.Text(func(t *rx.Track) string { return group.Get(t).v.Label.Getter(ctx)(t) }))
 		}),
-		h.Ul(railGroup.Sheet(), h.BindAttr("aria-labelledby", hid),
+		h.If(collapsible, func(ctx context.Context) h.Node {
+			expanded := func(t *rx.Track) bool { return openFor(t).Get(t) }
+			return h.Button(railHeadBtn.Sheet(), h.Type("button"), h.BindAttr("id", hid),
+				h.BindAttr("aria-controls", lid), h.BindAttr("aria-expanded", flag(expanded)),
+				css.When(r.collapsed.Get, ds.SrOnly),
+				h.Click(func() {
+					s := openFor(rx.Untracked())
+					s.Set(!s.Peek())
+				}),
+				h.Span(h.Text(func(t *rx.Track) string { return group.Get(t).v.Label.Getter(ctx)(t) })),
+				chevron(expanded))
+		}),
+		h.Ul(railGroup.Sheet(), h.BindAttr("id", lid), h.BindAttr("aria-labelledby", hid),
+			h.HiddenIf(func(t *rx.Track) bool { return collapsible(t) && !openFor(t).Get(t) }),
 			h.ForSlice(func(t *rx.Track) []railRow[NavItem] {
 				return railRows(group.Get(t).v.Items, func(it NavItem) string { return it.ID })
 			}, railRowKey[NavItem], sameItem[railRow[NavItem]], func(_ context.Context, row rx.Read[railRow[NavItem]], _ rx.Read[int]) h.Node {
