@@ -103,6 +103,10 @@ type MatrixTableOpts struct {
 	OnActivate func(rowID, periodID string)
 	Numeric    bool  // tabular figures, aligned to the end so that amounts can be compared
 	Align      Align // where the period headings and their cells sit; the row labels stay at the start
+	// PrintPeriods prints the periods in pieces of so many, one below the other,
+	// each with the row labels. 0 prints them side by side on the width of the sheet.
+	// Every period is on paper either way, and every row that is not collapsed.
+	PrintPeriods int
 }
 
 // align is where the period columns sit, with the end as the start of a Numeric table.
@@ -132,6 +136,12 @@ func (o MatrixTableOpts) columns() []matrixColumn {
 	return out
 }
 
+// matrixNarrow is a narrow screen, where one period shows at a time. A sheet of
+// paper is as narrow, and shows them all.
+func matrixNarrow() string { return "screen and " + ds.BelowMD }
+
+const matrixPaper = "print"
+
 // The scrolling box is the grid, and the heading and every row take its columns
 // through subgrid, so one label cannot move the cells of its own row.
 var matrixTableSheet = ds.Lazy{Build: func() css.Sheet {
@@ -139,8 +149,18 @@ var matrixTableSheet = ds.Lazy{Build: func() css.Sheet {
 	for count := 1; count <= matrixPeriodLimit+1; count++ {
 		rules = append(rules, css.AttrSel(`[data-m-periods="`+strconv.Itoa(count)+`"]`, css.Decls("grid-template-columns: minmax(max-content, 1fr) repeat("+strconv.Itoa(count)+", var(--fw-size-col-cell))")))
 	}
-	return css.Style(append(rules, css.Media(ds.BelowMD, css.AttrSel(`[data-m-periods]`, css.Decls("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)"))))...)
+	return css.Style(append(rules, css.Media(matrixNarrow(), css.AttrSel(`[data-m-periods]`, css.Decls("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)"))),
+		css.Media(matrixPaper, css.Decls("max-height: none; overflow: visible")), matrixPaperColumns(), css.Media(matrixPaper, css.AttrSel(`[data-m-pieces="true"]`, css.Decls("display: none"))))...)
 }}
+
+// matrixPaperColumns fits every period on the width of the sheet.
+func matrixPaperColumns() css.Rule {
+	rules := make([]css.Rule, 0, matrixPeriodLimit+1)
+	for count := 1; count <= matrixPeriodLimit+1; count++ {
+		rules = append(rules, css.AttrSel(`[data-m-periods="`+strconv.Itoa(count)+`"]`, css.Decls("grid-template-columns: auto repeat("+strconv.Itoa(count)+", minmax(0, 1fr))")))
+	}
+	return css.Media(matrixPaper, rules...)
+}
 
 // matrixGridSheet is the heading, the group of rows and each row: a full line of
 // the table's own columns. The rows are isolated, so their labels, which stay at the
@@ -148,23 +168,25 @@ var matrixTableSheet = ds.Lazy{Build: func() css.Sheet {
 var matrixGridSheet = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: grid; grid-column: 1 / -1; grid-template-columns: subgrid"),
 		css.AttrSel(`[role="rowgroup"]`, css.Decls("isolation: isolate")),
-		css.AttrSel(`[data-head="true"]`, css.Decls("position: sticky; top: 0; z-index: var(--fw-z-raised); background: var(--fw-surface-alt)")))
+		css.AttrSel(`[data-head="true"]`, css.Decls("position: sticky; top: 0; z-index: var(--fw-z-raised); background: var(--fw-surface-alt)")),
+		css.Media(matrixPaper, css.AttrSel(`[role="row"]`, css.Decls("position: static; break-inside: avoid"))))
 }}
 var matrixCellSheet = ds.Lazy{Build: func() css.Sheet {
-	rules := []css.Rule{css.Decls("min-width: 0; overflow-wrap: anywhere; padding: var(--fw-space-xs) var(--fw-space-sm); border-bottom: var(--fw-line-subtle); background: var(--fw-surface); color: var(--fw-fg)"), ds.FocusRing, css.AttrSel(`[data-band="true"]`, css.Decls("background: var(--fw-surface-alt)")), css.AttrSel(`[data-group="true"]`, css.Decls("font-weight: var(--fw-weight-semibold)")), css.AttrSel(`[data-rowhead="true"]`, css.Decls("position: sticky; inset-inline-start: 0; z-index: var(--fw-z-raised); min-width: var(--fw-size-col-name-min); background: var(--fw-surface)")), css.AttrSel(`[data-head="true"]`, css.Decls("background: var(--fw-surface-alt)")),
+	rules := []css.Rule{css.Decls("min-width: 0; overflow-wrap: anywhere; padding: var(--fw-space-xs) var(--fw-space-sm); border-bottom: var(--fw-line-subtle); background: var(--fw-surface); color: var(--fw-fg)"), ds.FocusRing, css.AttrSel(`[data-band="true"]`, css.Decls("background: var(--fw-surface-alt)")), css.AttrSel(`[scope]`, css.Decls("font-weight: var(--fw-weight-regular)")), css.AttrSel(`[data-group="true"]`, css.Decls("font-weight: var(--fw-weight-semibold)")), css.AttrSel(`[data-rowhead="true"]`, css.Decls("position: sticky; inset-inline-start: 0; z-index: var(--fw-z-raised); min-width: var(--fw-size-col-name-min); background: var(--fw-surface)")), css.AttrSel(`[data-head="true"]`, css.Decls("background: var(--fw-surface-alt)")),
 		css.AttrSel(`[data-total="true"]`, css.Decls("border-top: var(--fw-line-default); background: var(--fw-surface-alt); font-weight: var(--fw-weight-semibold)")),
 		css.AttrSel(`[data-summary="true"]`, css.Decls("border-inline-start: var(--fw-line-default); font-weight: var(--fw-weight-semibold)")),
 		css.AttrSel(`[data-current="true"]`, css.Decls("background: var(--fw-accent-tint)")),
-		css.AttrSel(`[data-align="center"]`, css.Decls("text-align: center")), css.AttrSel(`[data-align="end"]`, css.Decls("text-align: end")),
+		css.AttrSel(`[data-align="start"]`, css.Decls("text-align: start")), css.AttrSel(`[data-align="center"]`, css.Decls("text-align: center")), css.AttrSel(`[data-align="end"]`, css.Decls("text-align: end")),
 		css.AttrSel(`[data-numeric="true"]`, css.Decls("font-variant-numeric: tabular-nums")),
-		css.Media(ds.BelowMD, css.AttrSel(`[data-mobile-hidden="true"]`, css.Decls("display: none")), css.AttrSel(`[data-rowhead="true"]`, css.Decls("min-width: 0")))}
+		css.Media(matrixNarrow(), css.AttrSel(`[data-mobile-hidden="true"]`, css.Decls("display: none")), css.AttrSel(`[data-rowhead="true"]`, css.Decls("min-width: 0"))),
+		css.Media(matrixPaper, css.Decls("padding: var(--fw-space-2xs) var(--fw-space-xs); font-size: var(--fw-text-xs)"), css.AttrSel(`[data-rowhead="true"]`, css.Decls("position: static; min-width: 0")))}
 	return css.Style(append(rules, toneRules()...)...)
 }}
 
 // matrixLabelSheet bounds what a row label asks for: the widest one sets the name
 // column for every row, and one wider than this wraps.
 var matrixLabelSheet = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: block; max-width: var(--fw-size-col-name)"), css.Media(ds.BelowMD, css.Decls("max-width: none")))
+	return css.Style(css.Decls("display: block; max-width: var(--fw-size-col-name)"), css.Media(matrixNarrow(), css.Decls("max-width: none")))
 }}
 var matrixLineSheet = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: flex; align-items: center; gap: var(--fw-space-xs); min-width: 0"),
@@ -268,7 +290,7 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 				return "ascending"
 			}
 			return "none"
-		}), h.Button(plainButton(css.Decls("padding: 0; text-align: inherit")), h.Ref(periodRef), h.Type("button"), name, h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(o.ActivePeriod.Get(t) == p.ID) }), h.Click(func() {
+		}), h.Button(plainButton(css.Decls("width: 100%; padding: 0; text-align: inherit"), css.Media(matrixPaper, css.Decls("font-size: inherit"))), h.Ref(periodRef), h.Type("button"), name, h.BindAttr("aria-pressed", func(t *rx.Track) string { return strconv.FormatBool(o.ActivePeriod.Get(t) == p.ID) }), h.Click(func() {
 			o.ActivePeriod.Set(p.ID)
 			if o.SortBy.Peek() == p.ID {
 				o.SortBy.Set("")
@@ -377,8 +399,12 @@ func MatrixTable(ctx context.Context, o MatrixTableOpts) h.Node {
 	if !o.AriaLabel.Zero() {
 		label = o.AriaLabel
 	}
-	grid := h.Div(append(box(ctx, o.Common, gridID, matrixTableSheet.Sheet()), h.Ref(gridRef), h.Role("grid"), h.Attr("data-m-periods", strconv.Itoa(len(columns))), label.Attr(ctx, "aria-label"), h.Div(head...), body)...)
-	return o.Themed(h.Div(controls, grid, hint(ctx, o.Common, gridID)), true)
+	grid := h.Div(append(box(ctx, o.Common, gridID, matrixTableSheet.Sheet()), h.Ref(gridRef), h.Role("grid"), h.Attr("data-m-periods", strconv.Itoa(len(columns))), h.Attr("data-m-pieces", strconv.FormatBool(o.PrintPeriods > 0)), label.Attr(ctx, "aria-label"), h.Div(head...), body)...)
+	pieces := h.Fragment()
+	if o.PrintPeriods > 0 {
+		pieces = matrixPieces(ctx, o, columns, visible)
+	}
+	return o.Themed(h.Div(controls, grid, pieces, hint(ctx, o.Common, gridID)), true)
 }
 
 func matrixStep(ctx context.Context, o MatrixTableOpts, columns []matrixColumn, delta int, key string) h.Node {
@@ -395,7 +421,7 @@ func matrixStep(ctx context.Context, o MatrixTableOpts, columns []matrixColumn, 
 }
 
 var matrixMobileControlsSheet = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--fw-space-xs)"), css.Media(ds.BelowMD, css.Decls("display: flex")))
+	return css.Style(css.Decls("display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--fw-space-xs)"), css.Media(matrixNarrow(), css.Decls("display: flex")))
 }}
 
 func activeMatrixLabel(ctx context.Context, o MatrixTableOpts, columns []matrixColumn, t *rx.Track) string {
@@ -437,7 +463,11 @@ func toneName(t Tone) string {
 // and the Label is read in its place.
 func matrixValue(item rx.Read[MatrixRow], index int, id, align string) h.Node {
 	cell := func(t *rx.Track) MatrixCell { return item.Get(t).cellAt(index) }
-	return h.Div(matrixValueSheet.Sheet(), h.ID(id),
+	named := h.Group()
+	if id != "" {
+		named = h.ID(id)
+	}
+	return h.Div(matrixValueSheet.Sheet(), named,
 		h.Div(matrixLineSheet.Sheet(), h.Attr("data-align", align),
 			h.If(func(t *rx.Track) bool { return cell(t).Tone != ToneNeutral }, func(context.Context) h.Node {
 				return h.Span(toneMark.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string { return cell(t).Tone.glyph() }))

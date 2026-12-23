@@ -277,6 +277,9 @@ func (o MatrixTableOpts) problems() []string {
 		ids = append(ids, c.ID)
 	}
 	p = append(p, duplicated("period, and Summary,", ids)...)
+	if o.PrintPeriods < 0 {
+		p = append(p, "PrintPeriods is negative; leave it out to print every period side by side")
+	}
 	if o.Unsorted && o.SortBy != nil {
 		p = append(p, "SortBy has no effect with Unsorted; leave one of them out")
 	}
