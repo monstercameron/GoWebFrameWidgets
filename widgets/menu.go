@@ -360,6 +360,7 @@ func menu(ctx context.Context, o MenuOpts, triggerMotion kit.Motion) h.Node {
 	items, commands, before := menuModel(ctx, o.Items, o.OnSelect, nil)
 	loop := !o.NoLoop
 	menu := a11y.NewMenu(ctx, a11y.MenuOptions{TriggerID: o.TriggerID, Items: items, Loop: &loop, OnOpenChange: o.OnOpenChange})
+	checkGlyph(o.Icon)
 	anchor := &h.ElRef{}
 	opts := kit.ButtonOpts{
 		Common: kit.Common{Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: triggerMotion, Attrs: append([]h.Item{menu.Trigger(), h.Data("menu", id)}, o.Attrs...)},

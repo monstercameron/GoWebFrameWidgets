@@ -22,7 +22,7 @@ type CardOpts struct {
 	Eyebrow       kit.Text
 	Title         kit.Text
 	Text          kit.Text
-	Icon          string
+	Icon          string                       // a glyph, drawn as text, such as "✓"; not an IconName
 	HeadingLevel  int                          // heading level of the title, 3 when unset
 	Media         func(context.Context) h.Node // a picture or figure above the text
 	Body          func(context.Context) h.Node
@@ -312,7 +312,7 @@ type CalloutOpts struct {
 	Tone     Tone
 	Title    kit.Text
 	Text     kit.Text
-	Icon     string         // replaces the tone's glyph
+	Icon     string         // replaces the tone's glyph with another, drawn as text, such as "✓"; not an IconName
 	HideIcon bool           // omits the tone glyph and its space
 	Variant  CalloutVariant // the accented surface, a tone tint or a quiet note
 	Padding  *Padding       // overrides the variant's inset when set

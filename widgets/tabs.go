@@ -54,7 +54,7 @@ const (
 type Tab struct {
 	ID       string
 	Label    kit.Text
-	Icon     string
+	Icon     string // a glyph, drawn as text, such as "✓"; not an IconName
 	Badge    kit.Text
 	Disabled bool
 	Body     func(context.Context) h.Node

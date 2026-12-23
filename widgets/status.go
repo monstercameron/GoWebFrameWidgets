@@ -219,7 +219,7 @@ func Skeleton(ctx context.Context, o SkeletonOpts) h.Node {
 // EmptyOpts parameterises EmptyState.
 type EmptyOpts struct {
 	kit.Common
-	Icon         string
+	Icon         string                       // a glyph, drawn as text; for a drawn icon use Leading with Icon
 	Leading      func(context.Context) h.Node // a picture drawn by the caller, such as an SVG, in place of Icon
 	Title        kit.Text
 	Text         kit.Text

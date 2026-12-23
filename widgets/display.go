@@ -27,9 +27,9 @@ type StatOpts struct {
 	ValueSize   StatValueSize
 	Note        kit.Text // what the change is measured against
 	UpIsBad     bool     // a rise is shown as bad
-	Icon        string
-	Tone        Tone // a coloured edge
-	Plain       bool // no box
+	Icon        string   // a glyph, drawn as text, such as "✓"; not an IconName
+	Tone        Tone     // a coloured edge
+	Plain       bool     // no box
 }
 
 // StatValueSize sets the display scale of a Stat value.
