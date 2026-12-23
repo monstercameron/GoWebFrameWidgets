@@ -480,6 +480,6 @@ var (
 			motion(css.Transition("var(--fw-transition-control)")),
 			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")),
 			css.AttrSel(`[aria-expanded="true"]`, css.Decls("color: var(--fw-fg); transform: rotate(calc(360deg / 2))")),
-			ds.FocusRing, ds.TouchChip(), css.Disabled(css.Decls(ctlDisabled+"; background: none; color: var(--fw-muted)")))
+			ds.FocusRing, ds.TouchChip(), ds.TouchArea(), css.Disabled(css.Decls(ctlDisabled+"; background: none; color: var(--fw-muted)")))
 	}}
 )

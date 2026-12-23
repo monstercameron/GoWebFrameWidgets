@@ -115,7 +115,7 @@ func (o SegmentedOpts) problems() []string {
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by Segmented; put the text beside it")
 	}
-	return p
+	return append(p, joinedProblems(o.Joined, o.Wrap, o.EqualWidth)...)
 }
 
 func (o SelectOpts) problems() []string {
@@ -316,6 +316,27 @@ func hexColor(s string) bool {
 	}
 	_, err := strconv.ParseUint(s[1:], 16, 32)
 	return err == nil
+}
+
+// fullHex is typed text as the lowercase #rrggbb it stands for, and whether it is
+// a colour. The short form #abc stands for #aabbcc.
+func fullHex(s string) (string, bool) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if len(s) == 4 && s[0] == '#' {
+		s = string([]byte{'#', s[1], s[1], s[2], s[2], s[3], s[3]})
+	}
+	return s, hexColor(s)
+}
+
+// joinedProblems reports a Joined that changes nothing, or that hides EqualWidth.
+func joinedProblems(joined, wrap, equalWidth bool) []string {
+	switch {
+	case joined && !wrap:
+		return []string{"Joined does nothing without Wrap, because a strip on one line is always joined"}
+	case joined && equalWidth:
+		return []string{"EqualWidth has no effect on a Joined strip; remove EqualWidth or Joined"}
+	}
+	return nil
 }
 
 func (o FileFieldOpts) problems() []string {
@@ -572,7 +593,7 @@ func (o ToggleGroupOpts) problems() []string {
 	if !o.Description.Zero() {
 		p = append(p, "Description is not shown by ToggleGroup; put the text beside it")
 	}
-	return p
+	return append(p, joinedProblems(o.Joined, o.Wrap, o.EqualWidth)...)
 }
 
 func (o CheckboxGroupOpts) problems() []string {

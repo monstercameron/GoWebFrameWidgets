@@ -34,6 +34,7 @@ type SegmentedOpts struct {
 	OptionsFn   rx.Getter[[]Option]
 	OnChange    func(string)
 	Wrap        bool // flow onto more rows as separate chips instead of scrolling
+	Joined      bool // with Wrap: stay one strip on every row instead of separate chips; EqualWidth has no effect
 	Orientation Orientation
 	EqualWidth  bool
 	RightToLeft bool // reverse horizontal arrow navigation for an RTL group
@@ -41,7 +42,8 @@ type SegmentedOpts struct {
 }
 
 // Segmented renders toggle buttons where exactly one is pressed: a connected
-// strip, or chips when Wrap is set.
+// strip that scrolls when it is too wide, chips that flow onto more rows when Wrap
+// is set, or a strip that does when Joined is set too.
 func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 	if o.focused == nil {
 		o.focused = rx.New("")
@@ -85,15 +87,12 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 	for i := range refs {
 		refs[i] = &h.ElRef{}
 	}
-	group, button := cGroup.Sheet(), cGroupBtn.Sheet()
-	if o.Wrap {
-		group, button = cChips.Sheet(), cChipBtn.Sheet()
-	}
+	group, button := segmentedSheets(o.Wrap, o.Joined)
 	items := []h.Item{group, h.Role("group"), h.Data("orientation", orientationName(o.Orientation))}
 	if o.RightToLeft {
 		items = append(items, h.Attr("dir", "rtl"))
 	}
-	if layout := segmentedToggleLayout(o.Orientation, o.Wrap, o.EqualWidth); layout != nil {
+	if layout := segmentedToggleLayout(o.Orientation, o.Wrap, o.EqualWidth && !(o.Wrap && o.Joined)); layout != nil {
 		items = append(items, layout)
 	}
 	name := o.AriaLabel

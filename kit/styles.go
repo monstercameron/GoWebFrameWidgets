@@ -106,8 +106,9 @@ var (
 			css.AttrSel(`[data-icon="true"]`, css.Decls(iconBtn)), css.AttrSel(`[data-block="true"]`, css.Decls("display: flex; width: 100%")))
 	}}
 
-	// A segmented group is either a connected strip that scrolls when it is too
-	// wide, or (Wrap) separate chips that flow onto more rows.
+	// A segmented group is a connected strip that scrolls when it is too wide,
+	// (Wrap) separate chips that flow onto more rows, or (Wrap and Joined) a strip
+	// that does.
 	cGroup = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls(ownSize + "display: inline-flex; min-width: 0; max-width: 100%; overflow-x: auto; border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"))
 	}}
@@ -122,6 +123,15 @@ var (
 	}}
 	cChipBtn = ds.Lazy{Build: func() css.Sheet {
 		return segBtn(css.Decls("min-height: var(--c-icon); max-width: 100%; overflow-wrap: break-word; border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"))
+	}}
+	// The strip's own colour shows through its gaps: the hairlines between the
+	// buttons, along the lines as well as across them.
+	cJoined = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls(ownSize + "display: flex; flex-wrap: wrap; gap: var(--fw-border-width); min-width: 0; overflow: clip; background: var(--fw-border); border: var(--fw-line-default); border-radius: var(--fw-radius-sm)"))
+	}}
+	cJoinedBtn = ds.Lazy{Build: func() css.Sheet {
+		return segBtn(css.Decls("flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: calc(var(--c-icon) - var(--fw-border-width) * 2); overflow-wrap: break-word; border: none"),
+			css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")))
 	}}
 
 	cCheckRow = ds.Lazy{Build: func() css.Sheet {
@@ -244,7 +254,7 @@ var (
 	}}
 	cClear = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: absolute; inset-inline-end: var(--fw-space-2xs); display: grid; place-items: center; width: var(--fw-control-icon-sm); height: var(--fw-control-icon-sm); padding: 0; font-size: var(--fw-text-xl); line-height: var(--fw-leading-none); color: var(--fw-muted); background: none; border: none; border-radius: var(--fw-radius-sm); cursor: pointer"),
-			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, pressFeedback())
+			pointerHover(css.Decls("color: var(--fw-fg); background: var(--fw-subtle-hover)")), ds.FocusRing, pressFeedback(), ds.TouchArea())
 	}}
 	cCount = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("margin: 0; font-size: var(--fw-text-xs); color: var(--fw-muted); text-align: end; font-variant-numeric: tabular-nums"))

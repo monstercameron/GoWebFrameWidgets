@@ -188,7 +188,8 @@ var (
 		return css.Style(css.Decls("padding: var(--c-pad); font-weight: var(--fw-weight-semibold); cursor: pointer; background: var(--c-summary-fill, transparent)"),
 			css.AttrSel(`[data-indicator="end"]`, css.Decls("list-style-position: inside; text-align: end")),
 			motion(css.Transition("var(--fw-transition-fill)")),
-			css.AttrSel(`[data-quiet="true"]`, css.Decls("padding: var(--fw-space-2xs) 0; min-block-size: var(--c-icon); --c-summary-fill: transparent; --c-summary-hover: transparent")),
+			css.AttrSel(`[data-quiet="true"]`, css.Decls("padding: var(--fw-space-2xs) 0; min-block-size: var(--c-icon); --c-summary-fill: transparent; --c-summary-hover: transparent"),
+				css.Media(ds.Coarse, css.Decls("min-block-size: max(var(--c-icon), var(--fw-touch-target))"))),
 			pointerHover(css.Decls("background: var(--c-summary-hover, var(--fw-surface-hover))")), ds.FocusRing, ds.Touch(), css.AttrSel(`[aria-disabled="true"]`, css.Decls("cursor: not-allowed; transition: none")))
 	}}
 	discBody = ds.Lazy{Build: func() css.Sheet {

@@ -158,8 +158,10 @@ var (
 	cChipStatic = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("cursor: default")) }}
 	cChipIcon   = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: none")) }}
 	cChipRemove = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: inline-grid; place-items: center; flex: none; min-width: var(--fw-control-icon-sm); padding: 0 var(--fw-space-xs); font: inherit; font-size: var(--fw-text-lg); line-height: var(--fw-leading-none); color: inherit; background: none; border: none; border-inline-start: var(--fw-line-subtle); border-start-end-radius: var(--fw-radius-full); border-end-end-radius: var(--fw-radius-full); cursor: pointer"),
+		return css.Style(css.Decls("display: inline-grid; place-items: center; flex: none; min-width: var(--fw-control-icon-sm); padding: 0 var(--fw-space-xs); font: inherit; font-size: var(--fw-text-lg); line-height: var(--fw-leading-none); color: inherit; background: none; border: none; border-inline-start: var(--fw-line-subtle); position: relative; border-start-end-radius: var(--fw-radius-full); border-end-end-radius: var(--fw-radius-full); cursor: pointer"),
 			pressFeedback(), pointerHover(css.Decls("background: var(--fw-subtle-hover)")), ds.FocusRing,
-			css.Disabled(css.Decls("cursor: not-allowed; background: none")), ds.TouchChip())
+			css.Disabled(css.Decls("cursor: not-allowed; background: none")), ds.TouchChip(),
+			// The press area grows into the chip only: the next chip begins right after it.
+			css.Media(ds.Coarse, css.After(css.Decls("content: ''; position: absolute; inset-block: calc(-1 * var(--fw-border-width)); inset-inline: min(0px, 100% - var(--fw-touch-target)) 0"))))
 	}}
 )

@@ -86,15 +86,15 @@ func scaleItems(ctx context.Context, marks []SliderMark, minimum, maximum float6
 	}
 	nodes := make([]h.Item, 0, len(marks)+1)
 	locale := i18n.Locale(ctx)
-	// A transform knows no reading direction, so the shift that centres a mark does.
-	nodes = append(nodes, box, css.BindProp("--c-mark-shift", func(t *rx.Track) string {
+	// A transform knows no reading direction, so the sign of a mark's shift does.
+	nodes = append(nodes, box, css.BindProp("--c-mark-dir", func(t *rx.Track) string {
 		if i18n.Dir(locale(t)) == "rtl" {
-			return "50%"
+			return "-1"
 		}
-		return "-50%"
+		return "1"
 	}))
 	for _, mark := range marks {
-		nodes = append(nodes, h.Span(sheet, css.BindProp("--c-mark", func(*rx.Track) string { return scalePercent(mark.Value, minimum, maximum) }), h.Text(mark.Label.Getter(ctx))))
+		nodes = append(nodes, h.Span(sheet, css.BindProp("--c-mark", func(*rx.Track) string { return formatNum((mark.Value - minimum) / (maximum - minimum)) }), h.Text(mark.Label.Getter(ctx))))
 	}
 	items := []h.Item{h.Div(nodes...)}
 	if orientation == SliderVertical {
@@ -117,12 +117,15 @@ var (
 		return css.Style(css.Decls("margin: 0; writing-mode: vertical-lr; direction: rtl; block-size: var(--fw-touch-target); inline-size: var(--fw-size-col-card); " + rangeAccent))
 	}}
 	// The marks of a horizontal scale share one grid cell above the track, so the
-	// scale is as tall as its tallest mark, wrapped ones included.
+	// scale is as tall as its tallest mark, wrapped ones included. The cell is a size
+	// container, so that a mark near an end can stop at the edge of the track.
 	cScaleMarks = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("order: -1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; justify-items: start; line-height: var(--fw-leading-normal)"))
+		return css.Style(css.Decls("order: -1; container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; justify-items: start; line-height: var(--fw-leading-normal)"))
 	}}
+	// --c-mark is the place of the mark, from 0 to 1. The mark is centred on it, or as
+	// near to that as it can be inside the track.
 	cScaleMark = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: relative; grid-area: 1 / 1; min-width: min-content; max-width: calc(100% - var(--c-mark)); inset-inline-start: var(--c-mark); transform: translateX(var(--c-mark-shift)); color: var(--fw-muted); font-size: var(--fw-text-xs)"))
+		return css.Style(css.Decls("position: relative; grid-area: 1 / 1; min-width: min-content; max-width: calc(100% - 100% * var(--c-mark)); inset-inline-start: calc(100% * var(--c-mark)); transform: translateX(calc(var(--c-mark-dir) * clamp(-100cqi * var(--c-mark), -50%, 100cqi - 100cqi * var(--c-mark) - 100%))); color: var(--fw-muted); font-size: var(--fw-text-xs)"))
 	}}
 	cScaleRoomVertical = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding-block: " + scaleHalfLine))
@@ -133,6 +136,6 @@ var (
 		return css.Style(css.Decls("position: absolute; inset-block: " + scaleHalfLine + "; inset-inline: 0; line-height: var(--fw-leading-normal); pointer-events: none"))
 	}}
 	cScaleMarkVertical = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("position: absolute; inset-inline-end: 0; inset-block-end: var(--c-mark); transform: translateY(50%); color: var(--fw-muted); font-size: var(--fw-text-xs)"))
+		return css.Style(css.Decls("position: absolute; inset-inline-end: 0; inset-block-end: calc(100% * var(--c-mark)); transform: translateY(50%); color: var(--fw-muted); font-size: var(--fw-text-xs)"))
 	}}
 )

@@ -58,7 +58,14 @@ func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
 	in = append(in, o.Attrs...)
 	row := []h.Item{colorRow.Sheet(), h.Input(in...)}
 	if o.Editable {
-		draft := rx.New(o.Value.Peek())
+		// The text is the reader's while they type in it, and the value at any other time.
+		draft, typing, seen := rx.New(o.Value.Peek()), false, o.Value.Peek()
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			if v := o.Value.Get(t); v != seen && !typing {
+				seen = v
+				draft.Set(v)
+			}
+		})
 		textItems := []h.Item{cInput.Sheet(), h.ID(id + "-hex"), h.Type("text"), h.Attr("inputmode", "text"), h.Attr("autocomplete", "off"), h.Attr("spellcheck", "false"), o.SizeAttr(), h.BindValue(draft), describedBy(id+"-hex", o.Common, false)}
 		if !o.AriaLabel.Zero() {
 			textItems = append(textItems, o.AriaLabel.Attr(ctx, "aria-label"))
@@ -66,18 +73,23 @@ func ColorField(ctx context.Context, o ColorFieldOpts) h.Node {
 			textItems = append(textItems, h.Aria("labelledby", id+"-label"))
 		}
 		textItems = append(textItems, o.disabledItems()...)
-		textItems = append(textItems, h.OnInput(func(e h.Event) {
-			v := strings.ToLower(strings.TrimSpace(e.Value()))
-			if len(v) == 4 && v[0] == '#' {
-				v = "#" + string([]byte{v[1], v[1], v[2], v[2], v[3], v[3]})
+		textItems = append(textItems, h.OnFocus(func(h.Event) { typing = true }), h.OnBlur(func(h.Event) {
+			typing = false
+			// Text that is no colour stays for the reader to correct, unless the value moved on.
+			_, valid := fullHex(draft.Peek())
+			if v := o.Value.Peek(); valid || v != seen {
+				seen = v
+				draft.Set(v)
 			}
-			if !hexColor(v) {
+		}), h.OnInput(func(e h.Event) {
+			v, valid := fullHex(e.Value())
+			if !valid {
 				if o.OnInvalid != nil {
 					o.OnInvalid(e.Value())
 				}
 				return
 			}
-			draft.Set(v)
+			seen = v
 			o.Value.Set(v)
 			emit(o.OnInput, v)
 			emit(o.OnChange, v)

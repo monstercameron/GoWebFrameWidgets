@@ -66,7 +66,10 @@ async function check(page, name, touch, rtl) {
     }
     for (const [i, share] of [0, 0.25, 1].entries()) {
       const m = s.marks[i], t = s.inputs[0]
-      near((m.left + m.right) / 2, rtl ? t.right - share * t.width : t.left + share * t.width, `${name} ${id}: centre of ${m.text}`)
+      // A mark is centred on its value, or as near to that as it can be inside the track.
+      const at = rtl ? t.right - share * t.width : t.left + share * t.width, half = (m.right - m.left) / 2
+      near((m.left + m.right) / 2, Math.min(Math.max(at, t.left + half), t.right - half), `${name} ${id}: centre of ${m.text}`)
+      assert.ok(m.left >= t.left - 0.5 && m.right <= t.right + 0.5, `${name} ${id}: ${m.text} leaves the track`)
     }
   }
   const wrapped = await measure(page, "wrapped")
