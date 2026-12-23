@@ -66,9 +66,10 @@ var sortableMoveStyle = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: var(--fw-touch-target); min-height: var(--fw-touch-target); padding: 0 var(--fw-space-xs); border: var(--fw-line-subtle); border-radius: var(--fw-radius-sm); background: var(--fw-surface); color: var(--fw-fg); cursor: pointer"), ds.FocusRing, css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)))
 }}
 
-// sortableCardStyle lets a card shrink inside a row that wraps.
+// sortableCardStyle is a card in a row that wraps. Its basis does not follow the
+// text, so all rows of a list have the same shape.
 var sortableCardStyle = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("flex: 1 1 auto; min-width: 0"))
+	return css.Style(css.Decls("flex: 1 1 var(--fw-size-words); min-width: 0"))
 }}
 
 // The parts of a row that take the focus.

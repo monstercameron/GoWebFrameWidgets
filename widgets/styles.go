@@ -56,6 +56,16 @@ var (
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"))
 	}}
 	grow = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: 1; min-width: 0")) }}
+	// words is the text beside something in a row that wraps. It keeps the width of
+	// its longest word, so what stands beside it wraps before a word breaks.
+	words = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("flex: 1 1 var(--fw-size-words); max-width: 100%"))
+	}}
+
+	// atEnd keeps a small button at the end of a row, also of one it wrapped to.
+	atEnd = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex: none; margin-inline-start: auto"))
+	}}
 
 	titleStyle = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("margin: 0; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight); overflow-wrap: break-word"))

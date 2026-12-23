@@ -260,17 +260,21 @@ var (
 		return kit.SizedSheet(css.Decls("display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fw-space-sm); min-width: 0; padding: var(--fw-space-xl) var(--fw-space-md); text-align: center; overflow-wrap: break-word; font-size: var(--c-text); color: var(--fw-fg)"),
 			css.AttrSel(`[data-compact="true"]`, css.Decls("padding: var(--fw-space-md); gap: var(--fw-space-xs)")),
 			css.AttrSel(`[data-bordered="true"]`, css.Decls("border: var(--fw-line-dashed); border-radius: var(--fw-radius-md)")),
-			css.AttrSel(`[data-align="start"]`, css.Decls("align-items: flex-start; text-align: start")),
+			css.AttrSel(`[data-align="start"]`, css.Decls("--w-empty-justify: flex-start; align-items: flex-start; text-align: start")),
 			css.AttrSel(`[data-gap="xs"]`, css.Decls("gap: var(--fw-space-xs)")),
 			css.AttrSel(`[data-gap="sm"]`, css.Decls("gap: var(--fw-space-sm)")),
 			css.AttrSel(`[data-gap="md"]`, css.Decls("gap: var(--fw-space-md)")),
 			css.AttrSel(`[data-gap="lg"]`, css.Decls("gap: var(--fw-space-lg)")),
 			css.AttrSel(`[data-gap="xl"]`, css.Decls("gap: var(--fw-space-xl)")),
 			css.AttrSel(`[data-gap="none"]`, css.Decls("gap: 0")),
-			css.Media(atLeast("--fw-bp-split"), css.AttrSel(`[data-layout="side-by-side"]`, css.Decls("flex-direction: row; align-items: center; text-align: start"))))
+			css.Media(atLeast("--fw-bp-split"), css.AttrSel(`[data-layout="side-by-side"]`, css.Decls("--w-empty-justify: flex-start; flex-direction: row; align-items: center; text-align: start"))))
 	}}
 	emptyContent = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; align-items: inherit; gap: var(--fw-space-sm); min-width: 0; max-width: 100%; flex: 1"))
+	}}
+	// The lines of buttons that wrap stand under the text as the text stands.
+	emptyActions = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(rowWrap.Sheet(), css.Decls("justify-content: var(--w-empty-justify, center)"))
 	}}
 	emptyIcon = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("font-size: var(--fw-size-symbol); line-height: var(--fw-leading-none); color: var(--fw-muted)"))
@@ -307,7 +311,7 @@ func EmptyState(ctx context.Context, o EmptyOpts) h.Node {
 	}
 	contentItems = append(contentItems, text(ctx, o.Text, "p", subStyle.Sheet()), hint(ctx, o.Common, id))
 	if len(o.Actions) > 0 {
-		contentItems = append(contentItems, h.Div(append([]h.Item{rowWrap.Sheet()}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
+		contentItems = append(contentItems, h.Div(append([]h.Item{emptyActions.Sheet()}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
 	}
 	if o.Leading != nil {
 		items = append(items, h.Span(emptyIcon.Sheet(), h.Aria("hidden", "true"), o.Leading(ctx)))

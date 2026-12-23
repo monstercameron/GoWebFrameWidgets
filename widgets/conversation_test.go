@@ -401,8 +401,12 @@ func TestConversationLayouts(t *testing.T) {
 			if got, _ := log.Attr("tabindex"); got != tt.tabindex {
 				t.Errorf("got the transcript's tabindex %q, want %q", got, tt.tabindex)
 			}
-			if got := dom.QueryAll("label")[0].Text(); got != tt.label {
-				t.Errorf("got the visible label %q, want %q", got, tt.label)
+			label := ""
+			if found := dom.QueryAll("label"); len(found) > 0 {
+				label = found[0].Text()
+			}
+			if label != tt.label {
+				t.Errorf("got the visible label %q, want %q", label, tt.label)
 			}
 			if got, _ := dom.QueryAll("textarea")[0].Attr("aria-label"); tt.label == "" && got != "Thread" {
 				t.Errorf("got the field's name %q, want Thread", got)

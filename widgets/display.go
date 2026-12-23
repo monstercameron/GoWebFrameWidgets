@@ -158,7 +158,7 @@ var (
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"),
 			css.AttrSel(`[data-span="2"]`, css.Decls("grid-column: span 2")), css.AttrSel(`[data-span="3"]`, css.Decls("grid-column: span 3")),
 			css.Media(ds.BelowMD, css.AttrSel(`[data-span]`, css.Decls("grid-column: span 1"))),
-			css.AttrSel(`[data-inline="true"]`, css.Decls("flex-direction: row; justify-content: space-between; gap: var(--fw-space-md); border-bottom: var(--fw-line-subtle)")))
+			css.AttrSel(`[data-inline="true"]`, css.Decls("flex-flow: row wrap; justify-content: space-between; gap: var(--fw-space-2xs) var(--fw-space-md); border-bottom: var(--fw-line-subtle)")))
 	}}
 	descTerm  = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("font-size: var(--fw-text-sm); color: var(--fw-muted)")) }}
 	descValue = ds.Lazy{Build: func() css.Sheet {

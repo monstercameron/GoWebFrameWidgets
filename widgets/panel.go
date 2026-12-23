@@ -55,7 +55,7 @@ type PanelOpts struct {
 	kit.Common
 	Title         kit.Text
 	Subtitle      kit.Text
-	Icon          string
+	Icon          string // a glyph, drawn as text, such as "✓"; not an IconName
 	Badge         kit.Text
 	HeadingLevel  int // 2 to 6; 3 when unset
 	HeaderActions []Action
@@ -91,8 +91,12 @@ var (
 	panelHead = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; align-items: center; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--w-pad)"))
 	}}
-	panelTitle = ds.Lazy{Build: func() css.Sheet { return css.Style(css.Decls("flex: 1; min-width: 0; margin: 0; font: inherit")) }}
-	panelName  = ds.Lazy{Build: func() css.Sheet {
+	// The title keeps the width of its longest word, so the actions go below it
+	// before a word has to break.
+	panelTitle = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("flex: 1; max-width: 100%; margin: 0; font: inherit"))
+	}}
+	panelName = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: block; font-family: var(--fw-font-display); font-weight: var(--fw-weight-semibold); font-size: var(--fw-text-xl); line-height: var(--fw-leading-tight)"))
 	}}
 	panelToggle = ds.Lazy{Build: func() css.Sheet {

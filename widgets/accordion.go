@@ -96,11 +96,17 @@ var (
 			css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar)) + var(--fw-space-sm))"),
 			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar-wrapped)) + var(--fw-space-sm))")))
 	}}
+	// The badge goes below the title when both do not fit beside the marker.
+	accLabel = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs) var(--fw-space-sm); min-width: 0"))
+	}}
+	// A closed chevron points along the text and an open one down, as the marker of
+	// a kit.Disclosure does.
 	accMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-text-lg); text-align: center; color: var(--fw-muted)"),
 			motion(css.Transition("var(--fw-transition-transform)")),
 			css.AttrSel(`[data-turn="true"]`, css.Decls("transform: rotate(var(--fw-motion-turn))")),
-			css.AttrSel(`[data-up="true"]`, css.Decls("transform: rotate(calc(4 * var(--fw-motion-turn)))")))
+			css.AttrSel(`[data-up="false"]`, css.Decls("transform: rotate(calc(-2 * var(--w-dir, 1) * var(--fw-motion-turn)))")))
 	}}
 	accContent = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("padding: var(--c-pad); color: var(--fw-fg-soft); line-height: var(--fw-leading-normal)"),
@@ -138,7 +144,7 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 			button = append(button, h.DisabledIf(func(t *rx.Track) bool { return s.Disabled || o.IsDisabled(t) }))
 		}
 		button = append(button, s.Attrs...)
-		label := []h.Item{h.Span(grow.Sheet(), s.Title.Node(ctx)), text(ctx, s.Badge, "span", tabBadge.Sheet())}
+		label := h.Span(accLabel.Sheet(), h.Span(words.Sheet(), s.Title.Node(ctx)), text(ctx, s.Badge, "span", tabBadge.Sheet()))
 		marker := []h.Item{}
 		switch o.Marker {
 		case MarkerPlus:
@@ -149,7 +155,7 @@ func Accordion(ctx context.Context, o AccordionOpts) h.Node {
 		if o.MarkerSide == MarkerSideStart {
 			button = append(button, marker...)
 		}
-		button = append(button, label...)
+		button = append(button, label)
 		if o.MarkerSide != MarkerSideStart {
 			button = append(button, marker...)
 		}

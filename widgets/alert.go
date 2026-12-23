@@ -49,7 +49,7 @@ type AlertOpts struct {
 	Variant         AlertVariant
 	Title           kit.Text
 	Text            kit.Text
-	Icon            string // replaces the tone's glyph
+	Icon            string // replaces the tone's glyph with another, drawn as text, such as "✓"; not an IconName
 	NoIcon          bool
 	Banner          bool // full width, no corners, for the top of a page
 	Live            bool // announce it when it appears
@@ -62,19 +62,26 @@ type AlertOpts struct {
 	OnAction        func(id string)
 }
 
+// alertStyle is a row that wraps: with large letters on a phone the text goes
+// below the icon and the paddings give way, so that no word has to break.
 var alertStyle = ds.Lazy{Build: func() css.Sheet {
-	return kit.SizedSheet(css.Decls("display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-md)"),
-
-		append(toneRules(), css.AttrSel(`[data-actions="trailing"]`, css.Decls("flex-wrap: wrap")),
+	return kit.SizedSheet(css.Decls("display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--fw-space-xs) var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) min(var(--fw-space-md), var(--fw-pad-narrow)); font-size: var(--c-text); color: var(--fw-fg); border: var(--fw-line-clear); border-radius: var(--fw-radius-md)"),
+		append(toneRules(),
 			css.AttrSel(`[data-variant="soft"]`, css.Decls("background: var(--w-tint)")),
 			css.AttrSel(`[data-variant="outline"]`, css.Decls("border-color: var(--w-tone)")),
 			css.AttrSel(`[data-variant="accent"]`, css.Decls("background: var(--fw-surface); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone)")),
 			css.AttrSel(`[data-banner="true"]`, css.Decls("border-radius: 0")))...)
 }}
 
+var alertWords = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(words.Sheet(), css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs)"))
+}}
+
+// alertActions stand on a line of their own from the edge of the message, or at
+// its end while there is room for them.
 var alertActions = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-xs); min-width: 0"),
-		css.AttrSel(`[data-placement="trailing"]`, css.Decls("justify-content: flex-end; max-width: 100%")))
+	return css.Style(css.Decls("display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: var(--fw-space-xs); max-width: 100%"),
+		css.AttrSel(`[data-placement="trailing"]`, css.Decls("flex: 0 1 auto; justify-content: flex-end")))
 }}
 
 // Alert is a message that stays in the page: the state of something, with what
@@ -121,27 +128,26 @@ func Alert(ctx context.Context, o AlertOpts) h.Node {
 			}
 			items = append(items, glyph(icon, toneMark.Sheet()))
 		}
-		main := []h.Item{colTight.Sheet(), grow.Sheet(), text(ctx, o.Title, "strong", ds.Strong), text(ctx, o.Text, "span", bodyStyle.Sheet()), hint(ctx, o.Common, id)}
-		if len(o.Actions) > 0 {
-			actionItems := append([]h.Item{alertActions.Sheet(), h.Attr("data-placement", string(o.ActionPlacement))}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)
-			if o.ActionPlacement == AlertActionsTrailing {
-				items = append(items, h.Attr("data-actions", "trailing"))
-				items = append(items, h.Div(main...))
-				items = append(items, h.Div(actionItems...))
-			} else {
-				main = append(main, h.Div(actionItems...))
-				items = append(items, h.Div(main...))
-			}
-		} else {
-			items = append(items, h.Div(main...))
+		main := []h.Item{alertWords.Sheet(), text(ctx, o.Title, "strong", ds.Strong), text(ctx, o.Text, "span", bodyStyle.Sheet()), hint(ctx, o.Common, id)}
+		items = append(items, h.Div(main...))
+		trailing := o.ActionPlacement == AlertActionsTrailing
+		buttons := func() {
+			items = append(items, h.Div(append([]h.Item{alertActions.Sheet(), h.Attr("data-placement", string(o.ActionPlacement))}, actions(ctx, o.Actions, o.Common, nil, o.OnAction)...)...))
+		}
+		if len(o.Actions) > 0 && trailing {
+			items = append(items, h.Attr("data-actions", "trailing"))
+			buttons()
 		}
 		if o.Dismissible {
-			items = append(items, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
+			items = append(items, h.Span(atEnd.Sheet(), kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: kit.Msg("wg.dismiss"), Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", OnClick: func() {
 				open.Set(false)
 				if o.OnDismiss != nil {
 					o.OnDismiss()
 				}
-			}}))
+			}})))
+		}
+		if len(o.Actions) > 0 && !trailing {
+			buttons()
 		}
 		return h.Div(items...)
 	})
