@@ -89,7 +89,9 @@ type NavBarOpts struct {
 	Label      kit.Text // the name of the navigation landmark; "Primary" when unset
 	Links      []NavLink
 	Trailing   func(context.Context) h.Node // what sits at the end, such as a ModeToggle
-	Sticky     bool                         // stays at the top while the page scrolls
+	// Sticky keeps the bar at the top while the page scrolls. The page then
+	// scrolls what takes the focus clear of the bar, by the height it has.
+	Sticky     bool
 	NarrowMode NarrowMode
 	// CurrentMark is how the current link is marked. The bar is drawn with
 	// --fw-shadow-current, which stays the supported way to restyle it.
@@ -119,7 +121,7 @@ var (
 			css.Media(belowSplit(), css.Decls("padding-top: var(--fw-space-brand)")))
 	}}
 	navBarBrand = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-brand); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), css.Media(belowSplit(), css.Decls("font-size: var(--fw-text-brand-narrow)")), ds.FocusRing)
+		return css.Style(css.Decls("display: inline-flex; align-items: center; gap: var(--fw-space-brand); color: var(--fw-fg); text-decoration: none; font-family: var(--fw-font-display); font-weight: var(--fw-weight-brand); font-size: var(--fw-text-brand); border-radius: var(--fw-radius-sm)"), css.Media(belowSplit(), css.Decls("font-size: var(--fw-text-brand-narrow)")), ds.FocusRing, ds.Touch())
 	}}
 	navBarMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-size-bar-mark); height: var(--fw-size-bar-mark)"))
@@ -331,6 +333,9 @@ func NavBar(ctx context.Context, o NavBarOpts) h.Node {
 	}
 	items := append(box(ctx, kit.Common{ID: o.ID, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, Description: o.Description, Motion: o.Motion, Attrs: o.Attrs}, id, navBarStyle.Sheet()),
 		h.Attr("data-sticky", strconv.FormatBool(o.Sticky)), h.Div(inner...))
+	if o.Sticky {
+		items = append(items, h.Data("navbar-sticky", "true"), h.OnMount(followNavBar))
+	}
 	if mode == NarrowDisclosure {
 		// On the bar, not the links, so Escape works from the menu button too.
 		// Without an open menu it is left alone for whatever else handles it.

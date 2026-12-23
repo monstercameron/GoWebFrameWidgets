@@ -93,8 +93,8 @@ var (
 	accButton = ds.Lazy{Build: func() css.Sheet {
 		return plainButton(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); width: 100%; min-height: var(--c-icon); padding: var(--c-pad); font-weight: var(--fw-weight-semibold)"), pointerHover(css.Decls("background: var(--fw-subtle-hover)")),
 			// A link, Reveal and the arrow keys bring the button clear of a sticky bar.
-			css.Decls("scroll-margin-top: calc(var(--fw-size-bar) + var(--fw-space-sm))"),
-			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-sm))")))
+			css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar)) + var(--fw-space-sm))"),
+			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar-wrapped)) + var(--fw-space-sm))")))
 	}}
 	accMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("flex: none; width: var(--fw-text-lg); text-align: center; color: var(--fw-muted)"),

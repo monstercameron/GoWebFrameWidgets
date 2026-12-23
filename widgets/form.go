@@ -243,8 +243,8 @@ var (
 	}}
 	// A scroll to a field or a message stops clear of a sticky bar.
 	formTarget = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("scroll-margin-block: calc(var(--fw-size-bar) + var(--fw-space-sm)) var(--fw-space-sm)"),
-			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--fw-size-bar-wrapped) + var(--fw-space-sm))")))
+		return css.Style(css.Decls("scroll-margin-block: calc(var(--w-bar-margin, var(--fw-size-bar)) + var(--fw-space-sm)) var(--fw-space-sm)"),
+			css.Media(belowSplit(), css.Decls("scroll-margin-top: calc(var(--w-bar-margin, var(--fw-size-bar-wrapped)) + var(--fw-space-sm))")))
 	}}
 	formCell = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs); min-width: 0"), formTarget.Sheet(),

@@ -579,6 +579,11 @@ tells a drawer or a pane, which a `BottomBar` does not cover, from the page.
 Replace it when the framework has a visual viewport getter and scroll getters for
 an element's scroller.
 
+A sticky `NavBar` measures itself in the same way: `widgets/navbar_sticky_wasm.go`
+writes its height on the document root, for `scroll-padding-top`. The framework has
+no way to bind a property on the root element, and none to read a computed style,
+which tells a bar that a style of the application lets scroll away.
+
 ## FW-063 Portals and focus traps follow the order of mounting
 
 `h.Portal` appends its contents to the target as they are mounted, and has no way to
