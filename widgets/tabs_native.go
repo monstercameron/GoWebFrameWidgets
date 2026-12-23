@@ -15,3 +15,5 @@ func newTabSlider(_ context.Context) *tabSlider { return &tabSlider{} }
 func scrollTabIntoStrip(_ *h.ElRef, _ int) {}
 
 func (s *tabSlider) place(_, _ *h.ElRef, _ int, _ bool) {}
+
+func (s *tabSlider) observe(_, _ *h.ElRef, _ func() int) {}

@@ -172,6 +172,21 @@ try {
     await context.close()
   })
 
+  // #299: Stacked RadioGroup and CheckboxGroup inside flex row and fit-content keep natural width
+  await check("#299 RadioGroup and CheckboxGroup keep natural width in flex row and fit-content", async () => {
+    const { context, page } = await open("/", { width: 1280, height: 800 })
+    for (const id of ["radio-in-flex", "check-in-flex", "radio-in-fit"]) {
+      const r = await box(page, "#" + id)
+      assert.ok(r.width > 100, `${id} collapsed to width ${r.width}px`)
+      assert.deepEqual(await brokenWords(page, "#" + id), [], `${id} broke words`)
+      const labelHeights = await page.locator(`#${id} label`).evaluateAll(els => els.map(el => el.getBoundingClientRect().height))
+      for (const h of labelHeights) {
+        assert.ok(h < 48, `${id} label wrapped too tall (${h}px): ${JSON.stringify(labelHeights)}`)
+      }
+    }
+    await context.close()
+  })
+
   // #309: Badge pointer-events pass through to anchored icon button; remove button still works
   await check("#309 Badge lets clicks pass through to anchored button while remove button still works", async () => {
     const { context, page } = await open("/")
@@ -219,6 +234,14 @@ try {
       assert.ok(init.scrollWidth > init.clientWidth, "tab strip overflows at 360px")
       assert.ok(init.activeRight <= init.listRight + 2 && init.activeLeft >= init.listLeft - 2, `last tab visible on mount: ${JSON.stringify(init)}`)
       const tBefore = await mark.evaluate(el => el.style.transform)
+      assert.ok(tBefore && tBefore.length > 0, "sliding mark has non-empty transform on initial load")
+      const initAlign = await list.evaluate(el => {
+        const m = el.querySelector('[data-tab-mark="true"]').getBoundingClientRect()
+        const a = el.querySelector('[aria-selected="true"]').getBoundingClientRect()
+        return { markLeft: m.left, markWidth: m.width, tabLeft: a.left, tabWidth: a.width }
+      })
+      assert.ok(Math.abs(initAlign.markLeft - initAlign.tabLeft) <= 2 && Math.abs(initAlign.markWidth - initAlign.tabWidth) <= 2,
+        `mark aligned with active tab on initial load: ${JSON.stringify(initAlign)}`)
       // Programmatically switch to first tab.
       await page.locator("#go-first").click({ force: true })
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
@@ -237,6 +260,38 @@ try {
       await context.close()
     })
   }
+
+  // #305: Block Tabs sliding mark aligns on load, after container resize (1000->600), and after label change
+  await check("#305 Block Tabs sliding mark aligns on mount, resize, and label change", async () => {
+    const { context, page } = await open("/tabs", { width: 1280, height: 800, reduced: true })
+    const align = () => page.locator('#block-tabs [role="tablist"]').evaluate(el => {
+      const m = el.querySelector('[data-tab-mark="true"]').getBoundingClientRect()
+      const a = el.querySelector('[aria-selected="true"]').getBoundingClientRect()
+      return {
+        transform: el.querySelector('[data-tab-mark="true"]').style.transform,
+        markLeft: m.left, markWidth: m.width, tabLeft: a.left, tabWidth: a.width,
+        leftDiff: Math.abs(m.left - a.left), widthDiff: Math.abs(m.width - a.width),
+      }
+    })
+    const onMount = await align()
+    assert.ok(onMount.transform.length > 0 && onMount.leftDiff <= 2 && onMount.widthDiff <= 2, `initial mount align: ${JSON.stringify(onMount)}`)
+    // Resize container 1000px -> 600px
+    await page.evaluate(() => { document.getElementById("block-wrap").style.width = "1000px" })
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const at1000 = await align()
+    assert.ok(at1000.leftDiff <= 2 && at1000.widthDiff <= 2, `at 1000px align: ${JSON.stringify(at1000)}`)
+    await page.evaluate(() => { document.getElementById("block-wrap").style.width = "600px" })
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const afterResize = await align()
+    assert.ok(afterResize.leftDiff <= 2 && afterResize.widthDiff <= 2, `after resize 1000->600 align: ${JSON.stringify(afterResize)}`)
+    assert.ok(afterResize.tabWidth < at1000.tabWidth, `tab should shrink after resize: before=${at1000.tabWidth} after=${afterResize.tabWidth}`)
+    // Change first tab label text
+    await page.locator("#rename-tab").click()
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const afterRename = await align()
+    assert.ok(afterRename.leftDiff <= 2 && afterRename.widthDiff <= 2, `after rename align: ${JSON.stringify(afterRename)}`)
+    await context.close()
+  })
 
   // #303: NavRail collapsible groups + auto-open + scroll current entry into view without scrolling page
   await check("#303 NavRail collapsible groups auto-open and scroll current item into view", async () => {
@@ -257,6 +312,24 @@ try {
     await page.evaluate(() => document.getElementById("pick-a").click())
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
     assert.equal(await heads.nth(0).getAttribute("aria-expanded"), "true", "first group auto-opened when active item moved into it")
+    // Close first group and collapse the rail: its items must stay visible and clickable, and Tab must skip the toggle.
+    await heads.nth(0).click()
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    assert.equal(await heads.nth(0).getAttribute("aria-expanded"), "false")
+    await page.locator("#collapse-rail").click()
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const firstItem = page.locator('#rail ul').first().locator('button').first()
+    const firstBox = await firstItem.boundingBox()
+    assert.ok(firstBox && firstBox.width > 0 && firstBox.height > 0, `folded group item visible while collapsed: ${JSON.stringify(firstBox)}`)
+    await firstItem.click()
+    assert.equal(await page.locator("#rail-picked").textContent(), "item-0")
+    // Tab through the collapsed rail and verify focus never lands on a group toggle button.
+    await page.locator('#rail button[aria-pressed]').focus()
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab")
+      const landed = await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded"))
+      assert.equal(landed, null, `Tab landed on collapsed group toggle at step ${i}`)
+    }
     await context.close()
   })
 

@@ -152,6 +152,26 @@ func main() {
 	}
 	mux.HandleIndex(page)
 	mux.Handle("/m1", page)
+	mux.Handle("/folded", func(ctx context.Context, _ *router.Context) h.Node {
+		openA := rx.New(false)
+		collapsed := rx.New(false)
+		picked := rx.New("")
+		groups := rx.NewEqual([]widgets.NavGroup{
+			{ID: "ga", Label: kit.Lit("Folded"), Collapsible: true, Open: openA, Items: []widgets.NavItem{
+				{ID: "f1", Label: kit.Lit("Alpha"), Icon: "\u25c7", OnClick: func() { picked.Set("f1") }},
+				{ID: "f2", Label: kit.Lit("Beta"), Icon: "\u25c7", OnClick: func() { picked.Set("f2") }},
+			}},
+		}, nil)
+		return h.Div(ds.Page(),
+			widgets.NavRail(ctx, widgets.NavRailOpts{
+				Common:      kit.Common{ID: "folded-rail"},
+				Collapsible: true,
+				Collapsed:   collapsed,
+				GroupsFn:    groups.Get,
+			}),
+			h.Span(h.ID("folded-picked"), h.Text(picked.Get)),
+		)
+	})
 	b := i18n.NewBundle("en")
 	for _, locale := range []string{"en", "ar"} {
 		catalog := maps.Clone(kit.Catalog(locale))

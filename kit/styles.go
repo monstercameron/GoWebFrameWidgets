@@ -164,20 +164,23 @@ var (
 		return css.Style(css.Decls("flex: none; width: var(--c-check); height: var(--c-check); margin: 0; accent-color: var(--fw-fg); cursor: pointer"), ds.FocusRing, pressFeedback(), css.Disabled(css.Decls("cursor: not-allowed")))
 	}}
 	cCardRadio = ds.Lazy{Build: func() css.Sheet {
-		return touchSheet(css.Decls("min-width: 0; overflow-wrap: break-word; display: flex; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text)"),
-			css.Container("(max-width: "+ds.Value("--fw-size-toast-narrow")+")", css.Decls("flex-direction: column; gap: var(--fw-space-xs); padding: var(--fw-space-xs)")),
+		return touchSheet(css.Decls("min-width: 0; overflow-wrap: break-word; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--fw-space-sm); padding: var(--fw-space-sm) var(--fw-space-md); border: var(--fw-border-width) solid var(--fw-border); border-radius: var(--fw-radius-md); background: var(--fw-surface-elev); cursor: pointer; font-size: var(--c-text)"),
+			css.Media(ds.BelowMD, css.Decls("gap: var(--fw-space-xs); padding: var(--fw-space-xs)")),
 			motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("border-color: var(--c-card-hover, var(--fw-border-strong))")),
 			css.FocusWithin(css.Decls("background: var(--fw-surface)")),
 			css.AttrSel(`[data-disabled="true"]`, css.Decls("--c-card-hover: var(--fw-border); cursor: not-allowed")),
 			css.AttrSel(`[data-checked="true"]`, css.Decls("border-color: var(--fw-fg); box-shadow: inset 0 0 0 var(--fw-border-width) var(--fw-fg)")))
 	}}
+	cCardText = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("flex: 1 1 var(--fw-size-words); min-width: 0; max-width: 100%"))
+	}}
 	cFieldset = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("overflow-wrap: break-word; margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: var(--fw-space-xs); min-inline-size: 0"),
 			css.Disabled(css.Decls("--c-card-hover: var(--fw-border)")))
 	}}
 	cOptions = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("container-type: inline-size; display: flex; flex-direction: column; gap: var(--fw-space-2xs)"))
+		return css.Style(css.Decls("display: flex; flex-direction: column; gap: var(--fw-space-2xs)"))
 	}}
 	cInline = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: flex; flex-wrap: wrap; gap: var(--fw-space-md)"))

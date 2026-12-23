@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"maps"
+	"strconv"
 	"strings"
 	"time"
 
@@ -53,9 +54,20 @@ func homePage(ctx context.Context, _ *router.Context) h.Node {
 	lastCmd := rx.New("")
 	dynCmds := rx.NewEqual([]widgets.Command{
 		{ID: "settings", Label: kit.Lit("Settings"), Group: kit.Lit("App"), Keywords: "open preferences"},
-		{ID: "open-doc", Label: kit.Lit("Open document"), Group: kit.Lit("Files")},
+		{ID: "open-doc", Label: kit.Lit("Open document"), Group: kit.Lit("Files"), Shortcut: "Ctrl+O", Leading: func(context.Context) h.Node { return h.Span(h.Data("lead", "v1"), h.T("1")) }, OnRun: func() { lastCmd.Set("open-doc-v1") }},
 		{ID: "open-tab", Label: kit.Lit("Open tab"), Group: kit.Lit("Files")},
 	}, nil)
+	manyCmds := make([]widgets.Command, 80)
+	for i := range manyCmds {
+		group := "Match "
+		if i%2 == 0 {
+			group = "Noise "
+		}
+		manyCmds[i] = widgets.Command{
+			ID:    "cmd-" + strconv.Itoa(i),
+			Label: kit.Lit(group + "Entry " + strconv.Itoa(i)),
+		}
+	}
 	longText := strings.Repeat("Review the monthly ledger entries carefully before confirming the transfer across all linked accounts. ", 8)
 	return h.Main(pageStyle, h.H1(h.T("Batch 2A")), h.Div(h.ID("modal-root")),
 		// #320 Dialog with long text only vs short text only
@@ -78,6 +90,18 @@ func homePage(ctx context.Context, _ *router.Context) h.Node {
 			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "add-cmd"}, Label: kit.Lit("Add command"), OnClick: func() {
 				dynCmds.Set(append(dynCmds.Peek(), widgets.Command{ID: "open-new", Label: kit.Lit("Open new ledger"), Group: kit.Lit("Files")}))
 			}}),
+			kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "update-cmd"}, Label: kit.Lit("Update command"), OnClick: func() {
+				next := make([]widgets.Command, len(dynCmds.Peek()))
+				copy(next, dynCmds.Peek())
+				for i := range next {
+					if next[i].ID == "open-doc" {
+						next[i].Shortcut = "Ctrl+Shift+O"
+						next[i].Leading = func(context.Context) h.Node { return h.Span(h.Data("lead", "v2"), h.T("2")) }
+						next[i].OnRun = func() { lastCmd.Set("open-doc-v2") }
+					}
+				}
+				dynCmds.Set(next)
+			}}),
 			widgets.CommandPalette(ctx, widgets.CommandOpts{
 				Common:        kit.Common{ID: "cmd-pal"},
 				TriggerLabel:  kit.Lit("Commands"),
@@ -92,7 +116,11 @@ func homePage(ctx context.Context, _ *router.Context) h.Node {
 					}
 					return 10
 				},
-				OnRun: func(id string) { lastCmd.Set(id) },
+			}),
+			widgets.CommandPalette(ctx, widgets.CommandOpts{
+				Common:       kit.Common{ID: "cmd-many"},
+				TriggerLabel: kit.Lit("Many commands"),
+				Commands:     manyCmds,
 			}),
 			h.Span(h.ID("cmd-result"), h.Text(lastCmd.Get)),
 		),

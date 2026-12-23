@@ -331,10 +331,11 @@ func (r *rail) group(ctx context.Context, at int, g NavGroup) h.Node {
 			})
 			section = append(section, h.Button(railHeadBtn.Sheet(), h.Type("button"), h.ID(hid),
 				h.Aria("controls", lid), h.BindAttr("aria-expanded", flag(open.Get)),
-				css.When(r.collapsed.Get, ds.SrOnly),
+				h.HiddenIf(r.collapsed.Get),
 				h.Click(func() { open.Set(!open.Peek()) }),
 				h.Span(g.Label.Node(ctx)), chevron(open.Get)))
-			list = append(list, h.ID(lid), h.Aria("labelledby", hid), h.HiddenIf(func(t *rx.Track) bool { return !open.Get(t) }))
+			list = append(list, h.ID(lid), h.Aria("labelledby", hid),
+				h.HiddenIf(func(t *rx.Track) bool { return !r.collapsed.Get(t) && !open.Get(t) }))
 		} else {
 			section = append(section, h.P(railHead.Sheet(), h.ID(hid), css.When(r.collapsed.Get, ds.SrOnly), g.Label.Node(ctx)))
 			list = append(list, h.Aria("labelledby", hid))

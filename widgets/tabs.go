@@ -268,7 +268,11 @@ func Tabs(ctx context.Context, o TabsOpts) h.Node {
 		panels = append(panels, h.Div(panel...))
 	}
 	if slide {
-		list = append(list, h.Span(tabMark.Sheet(), h.Ref(&markRef), h.Aria("hidden", "true"), h.Data("tab-mark", "true")))
+		list = append(list, h.Span(tabMark.Sheet(), h.Ref(&markRef), h.Aria("hidden", "true"), h.Data("tab-mark", "true"),
+			h.OnMount(func(context.Context, *h.ElRef) {
+				slider.place(&listRef, &markRef, tabs.ActiveIndexSignal().Peek(), false)
+				slider.observe(&listRef, &markRef, func() int { return tabs.ActiveIndexSignal().Peek() })
+			})))
 	}
 	outer := box(ctx, o.Common, id, tabsRoot.Sheet())
 	if o.Vertical {

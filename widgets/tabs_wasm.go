@@ -15,19 +15,63 @@ import (
 )
 
 type tabSlider struct {
-	anim *graphics.AnimationHandle
-	prev string
+	anim     *graphics.AnimationHandle
+	prev     string
+	ro       js.Value
+	roCB     js.Func
+	disposed bool
+}
+
+func (s *tabSlider) disconnect() {
+	if !s.ro.IsUndefined() && !s.ro.IsNull() {
+		s.ro.Call("disconnect")
+		s.ro = js.Undefined()
+	}
+	if s.roCB.Truthy() {
+		s.roCB.Release()
+		s.roCB = js.Func{}
+	}
 }
 
 func newTabSlider(ctx context.Context) *tabSlider {
 	s := &tabSlider{}
 	rx.OnCleanup(ctx, func() {
+		s.disposed = true
 		if s.anim != nil {
 			s.anim.Cancel()
 			s.anim = nil
 		}
+		s.disconnect()
 	})
 	return s
+}
+
+// observe watches the tablist and every tab element for size changes (such as
+// viewport resize, label updates, font loads, or hidden-to-visible transitions)
+// and re-places the mark without animation.
+func (s *tabSlider) observe(list, mark *h.ElRef, active func() int) {
+	s.disconnect()
+	if s.disposed {
+		return
+	}
+	roCtor := js.Global().Get("ResizeObserver")
+	listEl, ok := list.JS()
+	if roCtor.IsUndefined() || !ok {
+		return
+	}
+	s.roCB = js.FuncOf(func(js.Value, []js.Value) any {
+		if s.disposed {
+			return nil
+		}
+		s.place(list, mark, active(), false)
+		return nil
+	})
+	s.ro = roCtor.New(s.roCB)
+	s.ro.Call("observe", listEl)
+	tabs := listEl.Call("querySelectorAll", "[role='tab']")
+	for i := 0; i < tabs.Get("length").Int(); i++ {
+		s.ro.Call("observe", tabs.Index(i))
+	}
 }
 
 // scrollTabIntoStrip scrolls only the tab strip horizontally so the active tab
@@ -66,12 +110,15 @@ func (s *tabSlider) place(list, mark *h.ElRef, index int, animate bool) {
 		return
 	}
 	tab := tabs.Index(index)
+	w := tab.Get("offsetWidth").Float()
+	if w <= 0 {
+		return
+	}
 	baseW := markEl.Get("offsetWidth").Float()
 	if baseW <= 0 {
 		baseW = 1
 	}
 	x := tab.Get("offsetLeft").Float()
-	w := tab.Get("offsetWidth").Float()
 	next := "translateX(" + strconv.FormatFloat(x, 'f', -1, 64) + "px) scaleX(" + strconv.FormatFloat(w/baseW, 'f', -1, 64) + ")"
 	if s.anim != nil {
 		s.anim.Cancel()

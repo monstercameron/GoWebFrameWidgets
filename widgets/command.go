@@ -54,8 +54,9 @@ type CommandOpts struct {
 	// Rank orders matching commands from highest score to lowest; ties preserve
 	// the original order of Commands. It runs for empty queries as well.
 	Rank func(command Command, resolvedText, query string) int
-	// GroupHeadings renders each distinct non-empty Group once as a heading above
-	// its consecutive commands instead of repeating it on each row.
+	// GroupHeadings renders a non-focusable heading above each consecutive run
+	// of commands sharing a non-empty Group instead of repeating it on each row.
+	// When Rank interleaves groups, a heading appears above each run.
 	GroupHeadings bool
 	ListHeight    PopupHeight // token-backed height of the scrollable results
 	Portal        string
@@ -89,6 +90,7 @@ type resolvedCommand struct {
 	label      string
 	group      string
 	searchText string
+	rev        uint64
 }
 
 func commandSearchText(command Command, ctx context.Context) string {
@@ -252,16 +254,22 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 		order.part(ctx)
 		listID := id + "-list"
 		query := rx.New("")
-		source := func(t *rx.Track) []Command {
-			if o.CommandsFn != nil {
-				return o.CommandsFn(t)
-			}
-			return o.Commands
+		var cmdRev uint64
+		type commandSource struct {
+			rev  uint64
+			cmds []Command
 		}
+		source := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) commandSource {
+			cmdRev++
+			if o.CommandsFn != nil {
+				return commandSource{rev: cmdRev, cmds: o.CommandsFn(t)}
+			}
+			return commandSource{rev: cmdRev, cmds: o.Commands}
+		})
 		filtered := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []resolvedCommand {
-			cmds := source(t)
-			entries := make([]resolvedCommand, len(cmds))
-			for i, c := range cmds {
+			src := source.Get(t)
+			entries := make([]resolvedCommand, len(src.cmds))
+			for i, c := range src.cmds {
 				g := ""
 				if !c.Group.Zero() {
 					g = c.Group.Resolve(ctx)
@@ -271,17 +279,20 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 					label:      c.Label.Resolve(ctx),
 					group:      g,
 					searchText: commandSearchText(c, ctx),
+					rev:        src.rev,
 				}
 			}
 			return commandFilterAndRank(entries, query.Get(t), o.Match, o.Rank)
 		})
 		active := rx.New(commandFirstEnabled(filtered.Get(rx.Untracked())))
-		var optionRefs []*h.ElRef
-		refAt := func(i int) *h.ElRef {
-			for len(optionRefs) <= i {
-				optionRefs = append(optionRefs, &h.ElRef{})
+		refsByID := map[string]*h.ElRef{}
+		findCmd := func(cmdID string) (Command, bool) {
+			for _, e := range filtered.Get(rx.Untracked()) {
+				if e.command.ID == cmdID {
+					return e.command, true
+				}
 			}
-			return optionRefs[i]
+			return Command{}, false
 		}
 		run := func(c Command) {
 			dlg.Close()
@@ -301,10 +312,11 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 		})
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			idx := active.Get(t)
-			if idx >= 0 && idx < len(optionRefs) {
-				ref := optionRefs[idx]
+			list := filtered.Get(t)
+			if idx >= 0 && idx < len(list) {
+				cmdID := list[idx].command.ID
 				rx.AfterCommit(ctx, func() {
-					if ref != nil {
+					if ref := refsByID[cmdID]; ref != nil {
 						ref.ScrollIntoView(h.ScrollOpts{Block: "nearest", Inline: "nearest"})
 					}
 				})
@@ -386,10 +398,26 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 				placeholder.Attr(ctx, "placeholder")),
 			h.Ul(paletteUL.Sheet(), h.ID(listID), h.Role("listbox"), h.Attr("data-list-height", string(o.ListHeight)),
 				h.ForSlice(rows, func(r indexedCommand) string { return r.entry.command.ID }, func(a, b indexedCommand) bool {
-					return a.index == b.index && a.entry.label == b.entry.label && a.entry.group == b.entry.group && a.entry.command.Disabled == b.entry.command.Disabled && a.entry.command.Shortcut == b.entry.command.Shortcut
+					return a.index == b.index && a.entry.rev == b.entry.rev && a.entry.label == b.entry.label && a.entry.group == b.entry.group && a.entry.command.Disabled == b.entry.command.Disabled && a.entry.command.Shortcut == b.entry.command.Shortcut
 				}, func(ctx context.Context, row rx.Read[indexedCommand], pos rx.Read[int]) h.Node {
-					initial := row.Peek()
-					c := initial.entry.command
+					cmdID := row.Peek().entry.command.ID
+					ref := &h.ElRef{}
+					refsByID[cmdID] = ref
+					rx.OnCleanup(ctx, func() {
+						if refsByID[cmdID] == ref {
+							delete(refsByID, cmdID)
+						}
+					})
+					type commandLead struct {
+						rev uint64
+						fn  func(context.Context) h.Node
+					}
+					lead := rx.NewMemoEqual(ctx, func(a, b commandLead) bool {
+						return a.rev == b.rev && (a.fn == nil) == (b.fn == nil)
+					}, func(t *rx.Track) commandLead {
+						cur := row.Get(t).entry
+						return commandLead{rev: cur.rev, fn: cur.command.Leading}
+					})
 					showHeading := func(t *rx.Track) bool {
 						if !o.GroupHeadings {
 							return false
@@ -418,23 +446,23 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 							return ""
 						}),
 						h.On("mouseenter", func(h.Event) {
-							cur := row.Peek()
-							if !cur.entry.command.Disabled {
+							if cur, ok := findCmd(cmdID); ok && !cur.Disabled {
 								active.Set(pos.Peek())
 							}
 						}),
 						h.Click(func() {
-							cur := row.Peek()
-							if !cur.entry.command.Disabled {
-								run(cur.entry.command)
+							if cur, ok := findCmd(cmdID); ok && !cur.Disabled {
+								run(cur)
 							}
 						}),
-						h.Ref(refAt(initial.index)),
+						h.Ref(ref),
 						h.If(hasLead, func(ctx context.Context) h.Node {
-							if c.Leading != nil {
-								return h.Span(menuLead.Sheet(), railLeading.Sheet(), h.Aria("hidden", "true"), c.Leading(ctx))
-							}
-							return h.Span(menuLead.Sheet(), h.Aria("hidden", "true"))
+							return redrawn(lead, func(ctx context.Context, l commandLead) h.Node {
+								if l.fn != nil {
+									return h.Span(menuLead.Sheet(), railLeading.Sheet(), h.Aria("hidden", "true"), l.fn(ctx))
+								}
+								return h.Span(menuLead.Sheet(), h.Aria("hidden", "true"))
+							})
 						}),
 						h.Span(grow.Sheet(), h.Text(func(t *rx.Track) string { return row.Get(t).entry.label })),
 					}
@@ -443,9 +471,9 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 							return h.Span(menuHint.Sheet(), h.Text(func(t *rx.Track) string { return row.Get(t).entry.group }))
 						}))
 					}
-					if c.Shortcut != "" {
-						optItems = append(optItems, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(c.Shortcut)))
-					}
+					optItems = append(optItems, h.If(func(t *rx.Track) bool { return row.Get(t).entry.command.Shortcut != "" }, func(context.Context) h.Node {
+						return h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string { return row.Get(t).entry.command.Shortcut }))
+					}))
 					return h.Fragment(
 						h.If(showHeading, func(context.Context) h.Node {
 							return h.Li(menuHeading.Sheet(), h.Role("presentation"), h.Text(func(t *rx.Track) string { return row.Get(t).entry.group }))

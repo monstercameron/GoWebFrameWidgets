@@ -315,6 +315,34 @@ func TestCommandPaletteRankHeadingsAndDynamic(t *testing.T) {
 	if opts := dom.QueryAll(`li[role="option"]`); len(opts) != 4 {
 		t.Fatalf("after CommandsFn update: got %d options, want 4", len(opts))
 	}
+
+	// Update same command ID with new OnRun, Shortcut, and Leading.
+	runs := []string{}
+	iconV := func(id string) func(context.Context) h.Node {
+		return func(context.Context) h.Node { return h.Span(h.Data("lead", id), h.T(id)) }
+	}
+	liveCmds := rx.NewEqual([]Command{
+		{ID: "x", Label: kit.Lit("Execute"), Shortcut: "Ctrl+1", Leading: iconV("v1"), OnRun: func() { runs = append(runs, "v1") }},
+	}, nil)
+	liveOpen := rx.New(true)
+	liveDOM := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return CommandPalette(ctx, CommandOpts{Open: liveOpen, CommandsFn: liveCmds.Get})
+	})
+	if len(liveDOM.QueryAll(`[data-lead="v1"]`)) != 1 || !strings.Contains(liveDOM.Text(), "Ctrl+1") {
+		t.Fatalf("initial command missing v1 lead or Ctrl+1 shortcut: %q", liveDOM.Text())
+	}
+	liveCmds.Set([]Command{
+		{ID: "x", Label: kit.Lit("Execute"), Shortcut: "Ctrl+2", Leading: iconV("v2"), OnRun: func() { runs = append(runs, "v2") }},
+	})
+	liveDOM.Flush()
+	if len(liveDOM.QueryAll(`[data-lead="v2"]`)) != 1 || !strings.Contains(liveDOM.Text(), "Ctrl+2") || strings.Contains(liveDOM.Text(), "Ctrl+1") {
+		t.Fatalf("updated command did not render v2 lead / Ctrl+2 shortcut: %q", liveDOM.Text())
+	}
+	liveDOM.QueryAll(`li[role="option"]`)[0].Click()
+	liveDOM.Flush()
+	if len(runs) != 1 || runs[0] != "v2" {
+		t.Fatalf("click ran %v, want [v2]", runs)
+	}
 }
 
 // #315: PeriodPicker granularity-aware labels and wrapping inline CSS.
@@ -395,6 +423,29 @@ func TestFilterBarOptionsFnAndCustomRender(t *testing.T) {
 	dom.Flush()
 	if !strings.Contains(dom.Text(), "Checking") {
 		t.Errorf("expected loaded option label Checking in DOM, got %q", dom.Text())
+	}
+
+	// FacetButtons with OptionsFn updates button labels on rename, and ChipLabel wins over option Label.
+	btnOpts := rx.NewEqual([]FilterOption{{ID: "a", Label: kit.Lit("Alpha")}}, nil)
+	btnState := NewFilterBarState(FilterBarState{Choices: []FilterChoice{{Facet: "tag", Value: "a"}}})
+	btnDOM := testkit.Mount(t, func(ctx context.Context) h.Node {
+		return FilterBar(ctx, FilterBarOpts{
+			State: btnState,
+			Facets: []FilterFacet{
+				{ID: "tag", Label: kit.Lit("Tag"), OptionsFn: btnOpts.Get, ChipLabel: func(_ context.Context, v string) kit.Text { return kit.Lit("Custom:" + v) }},
+			},
+		})
+	})
+	if !strings.Contains(btnDOM.Text(), "Alpha") {
+		t.Fatalf("expected initial button label Alpha, got %q", btnDOM.Text())
+	}
+	if !strings.Contains(btnDOM.Text(), "Custom:a") {
+		t.Fatalf("expected ChipLabel to take precedence over option label Alpha, got %q", btnDOM.Text())
+	}
+	btnOpts.Set([]FilterOption{{ID: "a", Label: kit.Lit("Renamed")}})
+	btnDOM.Flush()
+	if !strings.Contains(btnDOM.Text(), "Renamed") || strings.Contains(btnDOM.Text(), "Alpha") {
+		t.Fatalf("expected FacetButtons label to update to Renamed, got %q", btnDOM.Text())
 	}
 }
 

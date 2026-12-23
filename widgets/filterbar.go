@@ -493,6 +493,9 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 			choice := row.Peek()
 			removeLabel := kit.Fn(func(t *rx.Track) string {
 				if facet, ok := facetByID[choice.Facet]; ok {
+					if facet.ChipLabel != nil {
+						return kit.Msg("wg.filterbar.remove", i18n.Str("label", facet.ChipLabel(ctx, choice.Value).Getter(ctx)(t))).Getter(ctx)(t)
+					}
 					var opts []FilterOption
 					if facet.OptionsFn != nil {
 						opts = facet.OptionsFn(t)
@@ -506,9 +509,6 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 							}
 							return kit.Msg("wg.filterbar.remove", i18n.Str("label", opt.Label.Getter(ctx)(t))).Getter(ctx)(t)
 						}
-					}
-					if facet.ChipLabel != nil {
-						return kit.Msg("wg.filterbar.remove", i18n.Str("label", facet.ChipLabel(ctx, choice.Value).Getter(ctx)(t))).Getter(ctx)(t)
 					}
 				}
 				return kit.Msg("wg.filterbar.remove", i18n.Str("label", choice.Value)).Getter(ctx)(t)
@@ -619,7 +619,9 @@ func filterBarFacetNode(ctx context.Context, o FilterBarOpts, barID string, face
 		if facet.OptionsFn != nil {
 			group = append(group, h.ForSlice(liveOptions, func(opt FilterOption) string { return opt.ID }, nil,
 				func(ctx context.Context, row rx.Read[FilterOption], _ rx.Read[int]) h.Node {
-					return button(ctx, row.Peek())
+					opt := row.Peek()
+					opt.Label = kit.Fn(func(t *rx.Track) string { return row.Get(t).Label.Getter(ctx)(t) })
+					return button(ctx, opt)
 				}))
 		} else {
 			for _, option := range facet.Options {

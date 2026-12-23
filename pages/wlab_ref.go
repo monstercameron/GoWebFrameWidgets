@@ -156,7 +156,7 @@ var widgetRef = map[string][]refRow{
 		{"CommandsFn", "rx.Getter[[]widgets.Command]", "nil", "Dynamic commands read when the palette opens and reactively while open; takes precedence over Commands.", ""},
 		{"Match", "func(widgets.Command, resolvedText, query string) bool", "nil (case-insensitive contains)", "Custom match rule. resolvedText joins the resolved label, group and keywords; query is trimmed and lowercased.", ""},
 		{"Rank", "func(widgets.Command, resolvedText, query string) int", "nil (source order)", "Scores matching commands; higher scores sort first with ties keeping source order. Runs for empty queries as well.", ""},
-		{"GroupHeadings", "bool", "false", "Draws each distinct non-empty Group once as a heading above its consecutive commands instead of beside each row.", ""},
+		{"GroupHeadings", "bool", "false", "Draws a non-focusable heading above each consecutive run of commands sharing a non-empty Group instead of beside each row; when Rank interleaves groups, each run gets its own heading.", ""},
 		{"ListHeight", "widgets.PopupHeight", "PopupHeightDefault", "PopupHeightDefault, PopupHeightCompact or PopupHeightTall; sizes the scrollable results with design tokens.", ""},
 		{"Portal", "string", `"#modal-root"`, "Where it renders.", ""},
 		{"OnOpenChange", "func(bool)", "nil", "Opened or closed.", ""},

@@ -208,6 +208,32 @@ try {
     })
   }
 
+  await check("GroupsFn folded group stays reachable when rail is collapsed", async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 600 }, reducedMotion: "reduce" })
+    const page = await context.newPage()
+    page.setDefaultTimeout(8000)
+    page.on("pageerror", e => errors.push(e.message))
+    await page.goto(origin + "/#/folded")
+    await page.waitForFunction(() => window.__FW_WASM_READY__)
+    const rail = page.locator("#folded-rail")
+    await rail.waitFor()
+    const head = rail.locator("button[aria-expanded]")
+    assert.equal(await head.getAttribute("aria-expanded"), "false")
+    await rail.locator("button[aria-pressed]").click()
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const first = rail.locator('[data-nav-item="f1"]')
+    const box = await first.boundingBox()
+    assert.ok(box && box.width > 0 && box.height > 0, `item hidden when collapsed: ${JSON.stringify(box)}`)
+    await first.click()
+    assert.equal(await page.locator("#folded-picked").textContent(), "f1")
+    await rail.locator("button[aria-pressed]").focus()
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Tab")
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-expanded")), null, "Tab landed on collapsed group toggle")
+    }
+    await context.close()
+  })
+
   assert.deepEqual(errors, [], "browser errors")
   console.log("Navigation rail checks passed")
 } finally {

@@ -25,6 +25,9 @@ var (
 	railBox     = css.Style(css.Decls("max-height: var(--fw-size-popup)"))
 	markStyle   = css.Style(css.Decls("--w-tab-mark: var(--fw-emerald)"))
 	bleedStyle  = css.Style(css.Decls("background: var(--fw-surface-alt)"))
+	flexRowBox  = css.Style(css.Decls("display: flex; align-items: flex-start; gap: var(--fw-space-md)"))
+	fitBox      = css.Style(css.Decls("width: fit-content"))
+	blockWrap   = css.Style(css.Decls("max-width: 100%"))
 )
 
 func main() {
@@ -110,6 +113,38 @@ func toastAndControlsPage(ctx context.Context, _ *router.Context) h.Node {
 				})
 			},
 		}),
+		// #299 Stacked RadioGroup & CheckboxGroup in flex row and fit-content parents keep natural width
+		h.Div(flexRowBox, h.ID("choice-flex-row"),
+			kit.RadioGroup(ctx, kit.RadioGroupOpts{
+				Common: kit.Common{ID: "radio-in-flex"},
+				Legend: kit.Lit("Sort order"),
+				Value:  rx.New("name"),
+				Options: []kit.Option{
+					{Value: "name", Label: kit.Lit("Alphabetical")},
+					{Value: "date", Label: kit.Lit("Most recent")},
+				},
+			}),
+			kit.CheckboxGroup(ctx, kit.CheckboxGroupOpts{
+				Common: kit.Common{ID: "check-in-flex"},
+				Legend: kit.Lit("Show columns"),
+				Values: kit.NewList("amount"),
+				Options: []kit.Option{
+					{Value: "amount", Label: kit.Lit("Transaction amount")},
+					{Value: "category", Label: kit.Lit("Spending category")},
+				},
+			}),
+		),
+		h.Div(fitBox, h.ID("choice-fit"),
+			kit.RadioGroup(ctx, kit.RadioGroupOpts{
+				Common: kit.Common{ID: "radio-in-fit"},
+				Legend: kit.Lit("Density"),
+				Value:  rx.New("comfy"),
+				Options: []kit.Option{
+					{Value: "comfy", Label: kit.Lit("Comfortable")},
+					{Value: "compact", Label: kit.Lit("Compact")},
+				},
+			}),
+		),
 		// #309 Badge pointer-events
 		h.Div(
 			widgets.Badge(ctx, widgets.BadgeOpts{
@@ -138,11 +173,22 @@ func toastAndControlsPage(ctx context.Context, _ *router.Context) h.Node {
 
 func tabsPage(ctx context.Context, _ *router.Context) h.Node {
 	val := rx.New("history")
+	renamed := rx.New(false)
 	items := []widgets.Tab{
 		{ID: "overview", Label: kit.Lit("Overview"), Body: func(context.Context) h.Node { return h.P(h.T("Overview body")) }},
 		{ID: "accounts", Label: kit.Lit("Accounts"), Body: func(context.Context) h.Node { return h.P(h.T("Accounts body")) }},
 		{ID: "budgets", Label: kit.Lit("Budgets"), Body: func(context.Context) h.Node { return h.P(h.T("Budgets body")) }},
 		{ID: "history", Label: kit.Lit("Transaction history"), Body: func(context.Context) h.Node { return h.P(h.T("History body")) }},
+	}
+	blockItems := []widgets.Tab{
+		{ID: "first", Label: kit.Fn(func(t *rx.Track) string {
+			if renamed.Get(t) {
+				return "A much longer first tab label"
+			}
+			return "First"
+		}), Body: func(context.Context) h.Node { return h.P(h.T("First body")) }},
+		{ID: "second", Label: kit.Lit("Second"), Body: func(context.Context) h.Node { return h.P(h.T("Second body")) }},
+		{ID: "third", Label: kit.Lit("Third"), Body: func(context.Context) h.Node { return h.P(h.T("Third body")) }},
 	}
 	return h.Main(pageStyle, h.H1(h.T("Tabs test")),
 		h.Div(spacerStyle),
@@ -151,6 +197,10 @@ func tabsPage(ctx context.Context, _ *router.Context) h.Node {
 		),
 		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "go-first"}, Label: kit.Lit("Go overview"), OnClick: func() { val.Set("overview") }}),
 		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "go-last"}, Label: kit.Lit("Go history"), OnClick: func() { val.Set("history") }}),
+		h.Div(h.ID("block-wrap"), blockWrap,
+			widgets.Tabs(ctx, widgets.TabsOpts{Common: kit.Common{ID: "block-tabs"}, Label: kit.Lit("Sections"), Block: true, Slide: true, Tabs: blockItems}),
+		),
+		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "rename-tab"}, Label: kit.Lit("Rename tab"), OnClick: func() { renamed.Set(true) }}),
 		h.Div(spacerStyle),
 	)
 }
@@ -164,12 +214,17 @@ func railPage(ctx context.Context, _ *router.Context) h.Node {
 	openA := rx.New(false)
 	openB := rx.New(false)
 	val := rx.New("item-18")
+	collapsed := rx.New(false)
+	picked := rx.New("")
 	return h.Main(pageStyle, h.H1(h.T("Rail test")),
 		h.Div(spacerStyle),
 		h.Div(
 			widgets.NavRail(ctx, widgets.NavRailOpts{
-				Common: kit.Common{ID: "rail", Attrs: []h.Item{railBox}},
-				Value:  val,
+				Common:      kit.Common{ID: "rail", Attrs: []h.Item{railBox}},
+				Value:       val,
+				Collapsible: true,
+				Collapsed:   collapsed,
+				OnSelect:    func(id string) { picked.Set(id) },
 				Groups: []widgets.NavGroup{
 					{ID: "ga", Label: kit.Lit("First group"), Collapsible: true, Open: openA, Items: items[:10]},
 					{ID: "gb", Label: kit.Lit("Second group"), Collapsible: true, Open: openB, Items: items[10:]},
@@ -177,6 +232,8 @@ func railPage(ctx context.Context, _ *router.Context) h.Node {
 			}),
 		),
 		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "pick-a"}, Label: kit.Lit("Pick 2"), OnClick: func() { val.Set("item-2") }}),
+		kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: "collapse-rail"}, Label: kit.Lit("Collapse rail"), OnClick: func() { collapsed.Set(true) }}),
+		h.Span(h.ID("rail-picked"), h.Text(picked.Get)),
 		h.Div(spacerStyle),
 	)
 }

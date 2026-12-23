@@ -12,7 +12,7 @@ import (
 )
 
 var groupCards = ds.Lazy{Build: func() css.Sheet {
-	return css.Style(css.Decls("container-type: inline-size; display: grid; gap: var(--fw-space-2xs); grid-template-columns: repeat(var(--c-card-count), minmax(0, 1fr))"),
+	return css.Style(css.Decls("display: grid; gap: var(--fw-space-2xs); grid-template-columns: repeat(var(--c-card-count), minmax(0, 1fr))"),
 		css.Media(ds.BelowMD, css.AttrSel("[data-columns]", css.Decls("grid-template-columns: minmax(0, 1fr)"))))
 }}
 
@@ -72,7 +72,7 @@ func groupLabel(ctx context.Context, c Common, layout RadioLayout, oid string, o
 			h.Input(in...), h.Span(ds.ColTight, cText.Sheet(), h.Span(opt.Label.Node(ctx)), desc))
 	}
 	return h.Label(cCardRadio.Sheet(), c.SizeAttr(), h.BindAttr("data-disabled", boolStr(disabled)), h.BindAttr("data-checked", boolStr(checked)),
-		h.Input(in...), h.Div(ds.ColTight, cText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc))
+		h.Input(in...), h.Div(ds.ColTight, cCardText.Sheet(), h.Strong(ds.Strong, opt.Label.Node(ctx)), desc))
 }
 
 func hasText(text rx.Getter[string]) rx.Getter[bool] {

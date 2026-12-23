@@ -322,3 +322,48 @@ func TestNavRailCollapsibleGroupProblems(t *testing.T) {
 		}
 	}
 }
+
+func TestNavRailCollapsedIgnoresFolding(t *testing.T) {
+	for _, live := range []bool{false, true} {
+		name := "static"
+		if live {
+			name = "GroupsFn"
+		}
+		t.Run(name, func(t *testing.T) {
+			collapsed := rx.New(true)
+			open := rx.New(false)
+			groups := []NavGroup{
+				{ID: "ga", Label: kit.Lit("Folded"), Collapsible: true, Open: open, Items: railItems("a1", "a2")},
+			}
+			o := NavRailOpts{Common: kit.Common{ID: "rail"}, Collapsible: true, Collapsed: collapsed}
+			if live {
+				o.GroupsFn = rx.Const(groups)
+			} else {
+				o.Groups = groups
+			}
+			dom := testkit.Mount(t, func(ctx context.Context) h.Node { return NavRail(ctx, o) })
+			head := dom.QueryAll("#rail button[aria-expanded]")
+			if len(head) != 1 {
+				t.Fatalf("got %d toggle buttons, want 1", len(head))
+			}
+			ul := dom.QueryAll("#rail ul")
+			if len(ul) != 1 {
+				t.Fatalf("got %d lists, want 1", len(ul))
+			}
+			if _, hidden := head[0].Attr("hidden"); !hidden {
+				t.Errorf("toggle button should be hidden while rail is collapsed")
+			}
+			if _, hidden := ul[0].Attr("hidden"); hidden {
+				t.Errorf("folded group list should be visible while rail is collapsed")
+			}
+			collapsed.Set(false)
+			dom.Flush()
+			if _, hidden := head[0].Attr("hidden"); hidden {
+				t.Errorf("toggle button should be visible while rail is expanded")
+			}
+			if _, hidden := ul[0].Attr("hidden"); !hidden {
+				t.Errorf("closed group list should be hidden again while rail is expanded")
+			}
+		})
+	}
+}

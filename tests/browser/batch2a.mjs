@@ -87,7 +87,7 @@ try {
   await check("#314 CommandPalette ranks prefix matches first, renders headings, updates CommandsFn", async () => {
     const { context, page } = await open("/")
     await page.locator("#add-cmd").click()
-    await page.getByRole("button", { name: "Commands" }).click()
+    await page.getByRole("button", { name: "Commands", exact: true }).click()
     await page.getByRole("combobox").waitFor()
     assert.equal(await page.locator('li[role="presentation"]').count(), 2, "expected 2 group headings")
     assert.equal(await page.locator('li[role="option"]').count(), 4, "expected dynamic command added via CommandsFn")
@@ -96,7 +96,40 @@ try {
     const first = await page.locator('li[role="option"]').first().textContent()
     assert.ok(first.includes("Open document"), `expected ranked prefix match first, got ${first}`)
     await page.keyboard.press("Enter")
-    assert.equal(await page.locator("#cmd-result").textContent(), "open-doc")
+    assert.equal(await page.locator("#cmd-result").textContent(), "open-doc-v1")
+
+    // Reopen, update CommandsFn while open (same ID, new OnRun + Shortcut + Leading), and click row.
+    await page.getByRole("button", { name: "Commands", exact: true }).click()
+    await page.getByRole("combobox").waitFor()
+    assert.equal(await page.locator('[data-lead="v1"]').count(), 1, "initial v1 leading icon")
+    assert.ok((await page.locator('li[role="option"]').filter({ hasText: "Open document" }).textContent()).includes("Ctrl+O"))
+    await page.evaluate(() => document.getElementById("update-cmd").click())
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    assert.equal(await page.locator('[data-lead="v2"]').count(), 1, "updated v2 leading icon")
+    const opt = page.locator('li[role="option"]').filter({ hasText: "Open document" })
+    assert.ok((await opt.textContent()).includes("Ctrl+Shift+O"), "updated shortcut rendered")
+    await opt.click()
+    assert.equal(await page.locator("#cmd-result").textContent(), "open-doc-v2", "click ran updated OnRun")
+
+    // With 80 commands, filter and press ArrowDown 20 times: active row must be scrolled into view.
+    await page.getByRole("button", { name: "Many commands" }).click()
+    await page.getByRole("combobox").waitFor()
+    await page.getByRole("combobox").fill("Match")
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press("ArrowDown")
+    }
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const scrollInfo = await page.locator('[role="listbox"]').evaluate(list => {
+      const lr = list.getBoundingClientRect()
+      const act = list.querySelector('[aria-selected="true"]')
+      const ar = act.getBoundingClientRect()
+      return { text: act.textContent, scrollTop: list.scrollTop, actTop: ar.top, actBottom: ar.bottom, listTop: lr.top, listBottom: lr.bottom }
+    })
+    assert.ok(scrollInfo.scrollTop > 0, `expected listbox scrolled: ${JSON.stringify(scrollInfo)}`)
+    assert.ok(scrollInfo.actTop >= scrollInfo.listTop - 2 && scrollInfo.actBottom <= scrollInfo.listBottom + 2,
+      `active option scrolled into view: ${JSON.stringify(scrollInfo)}`)
+    await page.keyboard.press("Escape")
     await context.close()
   })
 

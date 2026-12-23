@@ -105,7 +105,7 @@ func (r *rail) liveGroup(ctx context.Context, group rx.Read[railRow[NavGroup]], 
 			expanded := func(t *rx.Track) bool { return openFor(t).Get(t) }
 			return h.Button(railHeadBtn.Sheet(), h.Type("button"), h.BindAttr("id", hid),
 				h.BindAttr("aria-controls", lid), h.BindAttr("aria-expanded", flag(expanded)),
-				css.When(r.collapsed.Get, ds.SrOnly),
+				h.HiddenIf(r.collapsed.Get),
 				h.Click(func() {
 					s := openFor(rx.Untracked())
 					s.Set(!s.Peek())
@@ -114,7 +114,7 @@ func (r *rail) liveGroup(ctx context.Context, group rx.Read[railRow[NavGroup]], 
 				chevron(expanded))
 		}),
 		h.Ul(railGroup.Sheet(), h.BindAttr("id", lid), h.BindAttr("aria-labelledby", hid),
-			h.HiddenIf(func(t *rx.Track) bool { return collapsible(t) && !openFor(t).Get(t) }),
+			h.HiddenIf(func(t *rx.Track) bool { return !r.collapsed.Get(t) && collapsible(t) && !openFor(t).Get(t) }),
 			h.ForSlice(func(t *rx.Track) []railRow[NavItem] {
 				return railRows(group.Get(t).v.Items, func(it NavItem) string { return it.ID })
 			}, railRowKey[NavItem], sameItem[railRow[NavItem]], func(_ context.Context, row rx.Read[railRow[NavItem]], _ rx.Read[int]) h.Node {
