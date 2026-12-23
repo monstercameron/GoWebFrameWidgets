@@ -19,12 +19,16 @@ type formOpts struct {
 	Text              kit.Text
 	Fields            []formField
 	Columns           int
+	HeadingLevel      int
 	RowGap, ColumnGap Gap
 	Live              bool
 	ErrorSummary      bool
 	SubmitLabel       kit.Text
+	SubmitLeading     func(context.Context) h.Node
 	ResetLabel        kit.Text
+	ResetLeading      func(context.Context) h.Node
 	CancelLabel       kit.Text
+	CancelLeading     func(context.Context) h.Node
 	Actions           []Action
 	HideSubmit        bool
 	StickyActions     bool
@@ -68,8 +72,8 @@ func plainFields[T any](fields []FormField[T]) []formField {
 // plain is o for the code that all forms share. Model is set.
 func (o FormOpts[T]) plain() formOpts {
 	out := formOpts{
-		Common: o.Common, Title: o.Title, Text: o.Text, Fields: plainFields(o.Fields), Columns: o.Columns, RowGap: o.RowGap, ColumnGap: o.ColumnGap,
-		Live: o.Live, ErrorSummary: o.ErrorSummary, SubmitLabel: o.SubmitLabel, ResetLabel: o.ResetLabel, CancelLabel: o.CancelLabel,
+		Common: o.Common, Title: o.Title, Text: o.Text, Fields: plainFields(o.Fields), Columns: o.Columns, HeadingLevel: o.HeadingLevel, RowGap: o.RowGap, ColumnGap: o.ColumnGap,
+		Live: o.Live, ErrorSummary: o.ErrorSummary, SubmitLabel: o.SubmitLabel, SubmitLeading: o.SubmitLeading, ResetLabel: o.ResetLabel, ResetLeading: o.ResetLeading, CancelLabel: o.CancelLabel, CancelLeading: o.CancelLeading,
 		Actions: o.Actions, HideSubmit: o.HideSubmit, StickyActions: o.StickyActions, BeforeActions: o.BeforeActions, Busy: o.Busy,
 		OnInvalid: o.OnInvalid, OnReset: o.OnReset, OnCancel: o.OnCancel, OnChange: o.OnChange,
 		watch: func(t *rx.Track) { o.Model.Value(t) }, refuse: o.Model.ApplyRPCError, reset: o.Model.Reset,

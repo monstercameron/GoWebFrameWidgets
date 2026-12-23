@@ -79,12 +79,13 @@ func (o formOpts) grid(ctx context.Context, id string, state *formState, set *fi
 		}
 		cell := func(ctx context.Context) h.Node {
 			if f.Kind == FieldHeading {
+				level := headLevel(o.HeadingLevel, 4)
 				if open := set.folds[i]; open != nil {
-					return h.H4(formHeading.Sheet(), h.Button(formFoldButton.Sheet(), h.Type("button"), h.Aria("controls", id+"-fold-"+strconv.Itoa(i)),
+					return heading(level, formHeading.Sheet(), h.Button(formFoldButton.Sheet(), h.Type("button"), h.Aria("controls", id+"-fold-"+strconv.Itoa(i)),
 						h.BindAttr("aria-expanded", func(t *rx.Track) string { return strconv.FormatBool(open.Get(t)) }),
 						h.Click(func() { open.Set(!open.Peek()) }), f.Label.Node(ctx), chevron(open.Get)))
 				}
-				return h.H4(formHeading.Sheet(), f.Label.Node(ctx))
+				return heading(level, formHeading.Sheet(), f.Label.Node(ctx))
 			}
 			if f.Render != nil {
 				value := state.Value(f.Name)

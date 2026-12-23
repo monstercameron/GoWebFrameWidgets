@@ -75,11 +75,11 @@ func conversationForm(ctx context.Context, o ConversationOpts, label kit.Text, c
 	}
 	// Send keeps its place when Stop arrives, so a second press on it never stops
 	// the answer the first one asked for.
-	buttons := []h.Item{kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{feedback.Change(o.Common, o.Busy, "scale")}}, Busy: o.Busy, Label: conversationText(ctx, o.SendLabel, "wg.conversation.send"), OnClick: func() { conversationSend(o) }})}
+	buttons := []h.Item{kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{feedback.Change(o.Common, o.Busy, "scale")}}, Busy: o.Busy, Label: conversationText(ctx, o.SendLabel, "wg.conversation.send"), Leading: o.SendLeading, OnClick: func() { conversationSend(o) }})}
 	if o.OnCancel != nil {
 		running, stop := conversationRunning(o), &h.ElRef{}
 		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: o.Size, Disabled: o.Disabled, Attrs: []h.Item{conversationWhen.Sheet(), h.Ref(stop), h.BindBoolAttr("hidden", func(t *rx.Track) bool { return !running(t) })}},
-			Label: conversationText(ctx, o.CancelLabel, "wg.conversation.cancel"), Variant: kit.Secondary, OnClick: o.OnCancel}))
+			Label: conversationText(ctx, o.CancelLabel, "wg.conversation.cancel"), Leading: o.CancelLeading, Variant: kit.Secondary, OnClick: o.OnCancel}))
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			if !running(t) {
 				handOver(stop) // before the commit: the first layout after it drops the focus

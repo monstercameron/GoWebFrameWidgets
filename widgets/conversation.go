@@ -68,19 +68,21 @@ type ConversationMessage struct {
 // ConversationOpts configures a streaming transcript and composer.
 type ConversationOpts struct {
 	kit.Common
-	Layout      ConversationLayout // ConversationPanel by default; ConversationPage is for a conversation that is the whole page
-	Label       kit.Text
-	Messages    rx.Getter[[]ConversationMessage]
-	Draft       *rx.Signal[string]
-	Attachments rx.Getter[[]ConversationAttachment]
-	Following   *rx.Signal[bool] // nil follows new output until the reader moves away
-	Busy        rx.Getter[bool]
-	Error       kit.Text
-	Placeholder kit.Text
-	SendLabel   kit.Text
-	CancelLabel kit.Text
-	RetryLabel  kit.Text
-	LatestLabel kit.Text
+	Layout        ConversationLayout // ConversationPanel by default; ConversationPage is for a conversation that is the whole page
+	Label         kit.Text
+	Messages      rx.Getter[[]ConversationMessage]
+	Draft         *rx.Signal[string]
+	Attachments   rx.Getter[[]ConversationAttachment]
+	Following     *rx.Signal[bool] // nil follows new output until the reader moves away
+	Busy          rx.Getter[bool]
+	Error         kit.Text
+	Placeholder   kit.Text
+	SendLabel     kit.Text
+	SendLeading   func(context.Context) h.Node // icon before SendLabel, hidden from assistive tech
+	CancelLabel   kit.Text
+	CancelLeading func(context.Context) h.Node // icon before CancelLabel, hidden from assistive tech
+	RetryLabel    kit.Text
+	LatestLabel   kit.Text
 	// EnterSends decides what Enter does in the draft; Shift+Enter always makes a
 	// new line, and Ctrl or Command with Enter always sends. Nil sends with a mouse
 	// and makes a new line on a touch screen, whose keyboard has no Shift+Enter.

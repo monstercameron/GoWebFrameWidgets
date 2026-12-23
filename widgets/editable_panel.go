@@ -25,8 +25,11 @@ type EditablePanelOpts struct {
 	Compact             rx.Getter[bool] // puts the editor in a drawer when true
 	Error               kit.Text
 	EditLabel           kit.Text
+	EditLeading         func(context.Context) h.Node // icon before EditLabel, hidden from assistive tech
 	SaveLabel           kit.Text
+	SaveLeading         func(context.Context) h.Node // icon before SaveLabel, hidden from assistive tech
 	CancelLabel         kit.Text
+	CancelLeading       func(context.Context) h.Node // icon before CancelLabel, hidden from assistive tech
 	ConfirmDiscard      bool
 	ConfirmDiscardLabel kit.Text
 	KeepEditingLabel    kit.Text
@@ -140,8 +143,8 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 				}}))
 		}))
 		items = append(items,
-			kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, isPending, h.ID(id+"-cancel")), Label: cancelText, Variant: kit.Secondary, OnClick: cancel}),
-			kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, isPending, h.ID(id+"-save")), Label: saveText, Busy: isPending, OnClick: save}),
+			kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, isPending, h.ID(id+"-cancel")), Label: cancelText, Leading: o.CancelLeading, Variant: kit.Secondary, OnClick: cancel}),
+			kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, isPending, h.ID(id+"-save")), Label: saveText, Leading: o.SaveLeading, Busy: isPending, OnClick: save}),
 		)
 		return h.Div(items...)
 	}
@@ -158,7 +161,7 @@ func EditablePanel(ctx context.Context, o EditablePanelOpts) h.Node {
 				el.Focus()
 			}
 		})
-		trigger := kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, nil, h.ID(id+"-trigger"), focus), Label: editText, Variant: kit.Secondary, OnClick: openEditor})
+		trigger := kit.Button(ctx, kit.ButtonOpts{Common: editableButtonCommon(o.Common, nil, h.ID(id+"-trigger"), focus), Label: editText, Leading: o.EditLeading, Variant: kit.Secondary, OnClick: openEditor})
 		return h.Fragment(h.Div(editableBody.Sheet(), content(ctx, o.Summary)), trigger)
 	}))
 	items = append(items, anim.If(func(t *rx.Track) bool { return editing.Get(t) && (o.Compact == nil || !o.Compact(t)) }, o.Transition(ds.FadeTrans), editorBody))

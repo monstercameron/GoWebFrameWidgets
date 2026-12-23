@@ -105,12 +105,16 @@ type FormOpts[T any] struct {
 	Model             *validate.TypedForm[T]
 	Fields            []FormField[T]
 	Columns           int // 1 to 3; phones always use one
+	HeadingLevel      int // heading level of FieldHeading rows, 4 when unset
 	RowGap, ColumnGap Gap
-	Live              bool     // check each field as it changes, not only on submit
-	ErrorSummary      bool     // list what is wrong above the fields
-	SubmitLabel       kit.Text // "Submit" when unset
-	ResetLabel        kit.Text // set it to show a reset button
-	CancelLabel       kit.Text // set it to show a cancel button
+	Live              bool                         // check each field as it changes, not only on submit
+	ErrorSummary      bool                         // list what is wrong above the fields
+	SubmitLabel       kit.Text                     // "Submit" when unset
+	SubmitLeading     func(context.Context) h.Node // icon before SubmitLabel, hidden from assistive tech
+	ResetLabel        kit.Text                     // set it to show a reset button
+	ResetLeading      func(context.Context) h.Node // icon before ResetLabel, hidden from assistive tech
+	CancelLabel       kit.Text                     // set it to show a cancel button
+	CancelLeading     func(context.Context) h.Node // icon before CancelLabel, hidden from assistive tech
 	// Actions are more buttons, before Cancel, Reset and Submit in the row. They
 	// never submit the form, and like the fields they are off while it is busy;
 	// Cancel stays on. Give each a Variant: kit.Primary, the zero value, competes
@@ -492,10 +496,10 @@ func form(ctx context.Context, o formOpts) h.Node {
 	}
 	buttons := append([]h.Item{row()}, o.extraActions(ctx, busy)...)
 	if !o.CancelLabel.Zero() {
-		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.CancelLabel, Variant: kit.Ghost, OnClick: o.OnCancel}))
+		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.CancelLabel, Leading: o.CancelLeading, Variant: kit.Ghost, OnClick: o.OnCancel}))
 	}
 	if !o.ResetLabel.Zero() {
-		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.ResetLabel, Variant: kit.Secondary, OnClick: func() {
+		buttons = append(buttons, kit.Button(ctx, kit.ButtonOpts{Common: inner(o.Common), Label: o.ResetLabel, Leading: o.ResetLeading, Variant: kit.Secondary, OnClick: func() {
 			state.Reset(ctx)
 			o.reset()
 			if o.OnReset != nil {
@@ -506,7 +510,7 @@ func form(ctx context.Context, o formOpts) h.Node {
 	if !o.HideSubmit {
 		submitCommon := inner(o.Common)
 		submitCommon.Attrs = []h.Item{h.Ref(&submitRef)}
-		submitOpts := kit.ButtonOpts{Common: submitCommon, Label: submitLabel, Type: kit.TypeSubmit, Busy: busy}
+		submitOpts := kit.ButtonOpts{Common: submitCommon, Label: submitLabel, Leading: o.SubmitLeading, Type: kit.TypeSubmit, Busy: busy}
 		if busy != nil {
 			submitOpts.Spinner = kit.SpinnerRing
 		}

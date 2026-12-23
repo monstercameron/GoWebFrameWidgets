@@ -14,9 +14,10 @@ import (
 // FieldsOpts parameterises Fields. Set AriaLabel to name the group.
 type FieldsOpts[T any] struct {
 	kit.Common
-	Model   *validate.TypedForm[T]
-	Fields  []FormField[T]
-	Columns int // 1 to 3; phones always use one
+	Model        *validate.TypedForm[T]
+	Fields       []FormField[T]
+	Columns      int // 1 to 3; phones always use one
+	HeadingLevel int // heading level of FieldHeading rows, 4 when unset
 	// Checked shows what is wrong while it reports true, and follows each edit.
 	// Nil shows nothing; rx.Const(true) checks from the start.
 	Checked rx.Getter[bool]
@@ -39,7 +40,7 @@ func Fields[T any](ctx context.Context, o FieldsOpts[T]) h.Node {
 
 // plain is o for the code that every Fields shares. watch is nil without a Model.
 func (o FieldsOpts[T]) plain() formOpts {
-	out := formOpts{Common: o.Common, Fields: plainFields(o.Fields), Columns: o.Columns, OnChange: o.OnChange}
+	out := formOpts{Common: o.Common, Fields: plainFields(o.Fields), Columns: o.Columns, HeadingLevel: o.HeadingLevel, OnChange: o.OnChange}
 	if o.Model != nil {
 		out.watch = func(t *rx.Track) { o.Model.Value(t) }
 	}

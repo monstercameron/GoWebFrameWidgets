@@ -449,6 +449,9 @@ func (o formOpts) problems() []string {
 		return []string{"Fields is empty"}
 	}
 	p := fieldProblems(o.Fields)
+	if o.HeadingLevel != 0 && (o.HeadingLevel < 1 || o.HeadingLevel > 6) {
+		p = append(p, "HeadingLevel must be between 1 and 6")
+	}
 	for i, act := range o.Actions {
 		at := "Actions[" + strconv.Itoa(i) + "]"
 		if act.Label.Zero() {
@@ -472,6 +475,9 @@ func (o formOpts) fieldsProblems() []string {
 	var p []string
 	if o.watch == nil {
 		p = append(p, "Model is nil, so nothing is drawn; pass the form that the fields are registered on")
+	}
+	if o.HeadingLevel != 0 && (o.HeadingLevel < 1 || o.HeadingLevel > 6) {
+		p = append(p, "HeadingLevel must be between 1 and 6")
 	}
 	if len(o.Fields) == 0 {
 		return append(p, "Fields is empty")

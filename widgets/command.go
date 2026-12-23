@@ -2,6 +2,8 @@ package widgets
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
@@ -18,8 +20,9 @@ import (
 type Command struct {
 	ID       string
 	Label    kit.Text
-	Group    kit.Text // shown beside the label
-	Keywords string   // extra words that find it
+	Leading  func(context.Context) h.Node // an icon drawn by the caller, such as an SVG; hidden from assistive tech
+	Group    kit.Text                     // shown beside the label, or as a heading when GroupHeadings is set
+	Keywords string                       // extra words that find it
 	Shortcut string
 	Disabled bool
 	OnRun    func()
@@ -44,11 +47,20 @@ type CommandOpts struct {
 	Placeholder  kit.Text
 	Empty        kit.Text // shown when nothing matches
 	Commands     []Command
-	Match        func(command Command, resolvedText, query string) bool // nil uses case-insensitive substring matching
-	ListHeight   PopupHeight                                            // token-backed height of the scrollable results
-	Portal       string
-	OnOpenChange func(open bool)
-	OnRun        func(id string)
+	// CommandsFn supplies commands dynamically and takes precedence over Commands
+	// when non-nil. It is read when the palette opens and reactively while open.
+	CommandsFn rx.Getter[[]Command]
+	Match      func(command Command, resolvedText, query string) bool // nil uses case-insensitive substring matching
+	// Rank orders matching commands from highest score to lowest; ties preserve
+	// the original order of Commands. It runs for empty queries as well.
+	Rank func(command Command, resolvedText, query string) int
+	// GroupHeadings renders each distinct non-empty Group once as a heading above
+	// its consecutive commands instead of repeating it on each row.
+	GroupHeadings bool
+	ListHeight    PopupHeight // token-backed height of the scrollable results
+	Portal        string
+	OnOpenChange  func(open bool)
+	OnRun         func(id string)
 }
 
 var (
@@ -72,6 +84,13 @@ var (
 	}}
 )
 
+type resolvedCommand struct {
+	command    Command
+	label      string
+	group      string
+	searchText string
+}
+
 func commandSearchText(command Command, ctx context.Context) string {
 	text := command.Label.Resolve(ctx)
 	if !command.Group.Zero() {
@@ -87,21 +106,100 @@ func commandDefaultMatch(resolvedText, query string) bool {
 	return strings.Contains(strings.ToLower(resolvedText), strings.ToLower(strings.TrimSpace(query)))
 }
 
+// commandFilterAndRank filters commands with match (or default substring match)
+// and stably sorts them from highest rank score to lowest when rank is non-nil.
+func commandFilterAndRank(entries []resolvedCommand, rawQuery string, match func(Command, string, string) bool, rank func(Command, string, string) int) []resolvedCommand {
+	query := strings.ToLower(strings.TrimSpace(rawQuery))
+	var out []resolvedCommand
+	for _, entry := range entries {
+		ok := false
+		if match != nil {
+			ok = match(entry.command, entry.searchText, query)
+		} else {
+			ok = commandDefaultMatch(entry.searchText, query)
+		}
+		if ok {
+			out = append(out, entry)
+		}
+	}
+	if rank != nil && len(out) > 1 {
+		scores := make(map[string]int, len(out))
+		for _, entry := range out {
+			scores[entry.command.ID] = rank(entry.command, entry.searchText, query)
+		}
+		slices.SortStableFunc(out, func(a, b resolvedCommand) int {
+			sa, sb := scores[a.command.ID], scores[b.command.ID]
+			if sa > sb {
+				return -1
+			}
+			if sa < sb {
+				return 1
+			}
+			return 0
+		})
+	}
+	return out
+}
+
+func commandFirstEnabled(list []resolvedCommand) int {
+	for i, e := range list {
+		if !e.command.Disabled {
+			return i
+		}
+	}
+	return -1
+}
+
+func commandStepEnabled(list []resolvedCommand, current, step int) int {
+	n := len(list)
+	if n == 0 {
+		return -1
+	}
+	if current < 0 || current >= n {
+		if step >= 0 {
+			return commandFirstEnabled(list)
+		}
+		for i := n - 1; i >= 0; i-- {
+			if !list[i].command.Disabled {
+				return i
+			}
+		}
+		return -1
+	}
+	for off := 1; off <= n; off++ {
+		i := (current + step*off + n) % n
+		if !list[i].command.Disabled {
+			return i
+		}
+	}
+	return -1
+}
+
+// commandHasLead reports whether any command in list supplies a Leading icon.
+func commandHasLead(list []resolvedCommand) bool {
+	return slices.ContainsFunc(list, func(e resolvedCommand) bool { return e.command.Leading != nil })
+}
+
 // CommandPalette is a searchable list of everything the page can do, opened by a
 // button or a keyboard shortcut.
 func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 	if ds.Dev {
 		var p []string
-		seen := map[string]bool{}
-		for _, c := range o.Commands {
-			if c.ID == "" || seen[c.ID] {
-				p = append(p, "every Command needs its own ID")
-				break
-			}
-			seen[c.ID] = true
+		if o.CommandsFn != nil && len(o.Commands) > 0 {
+			p = append(p, "Commands and CommandsFn are both set; CommandsFn wins")
 		}
-		if len(o.Commands) == 0 {
-			p = append(p, "Commands is empty")
+		if o.CommandsFn == nil {
+			seen := map[string]bool{}
+			for _, c := range o.Commands {
+				if c.ID == "" || seen[c.ID] {
+					p = append(p, "every Command needs its own ID")
+					break
+				}
+				seen[c.ID] = true
+			}
+			if len(o.Commands) == 0 {
+				p = append(p, "Commands is empty")
+			}
 		}
 		p = append(p, unknownValue("ListHeight", o.ListHeight, PopupHeightDefault, PopupHeightCompact, PopupHeightTall)...)
 		if o.TriggerLabel.Zero() && o.Hotkey == "" && o.Open == nil {
@@ -152,77 +250,217 @@ func CommandPalette(ctx context.Context, o CommandOpts) h.Node {
 
 	palette := func(ctx context.Context) h.Node {
 		order.part(ctx)
-		byID := map[string]Command{}
-		keywords := map[string]string{}
-		opts := make([]a11y.ComboboxOption, len(o.Commands))
-		for i, c := range o.Commands {
-			opts[i] = a11y.ComboboxOption{Value: c.ID, Label: c.Label.Resolve(ctx), Disabled: c.Disabled}
-			byID[c.ID] = c
-			keywords[c.ID] = commandSearchText(c, ctx)
+		listID := id + "-list"
+		query := rx.New("")
+		source := func(t *rx.Track) []Command {
+			if o.CommandsFn != nil {
+				return o.CommandsFn(t)
+			}
+			return o.Commands
 		}
-		optionRefs := make([]h.ElRef, len(o.Commands))
-		cb := a11y.NewCombobox(ctx, a11y.ComboboxOptions{Options: opts,
-			Filter: func(opt a11y.ComboboxOption, q string) bool {
-				c := byID[opt.Value]
-				query := strings.ToLower(strings.TrimSpace(q))
-				if o.Match != nil {
-					return o.Match(c, keywords[opt.Value], query)
+		filtered := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []resolvedCommand {
+			cmds := source(t)
+			entries := make([]resolvedCommand, len(cmds))
+			for i, c := range cmds {
+				g := ""
+				if !c.Group.Zero() {
+					g = c.Group.Resolve(ctx)
 				}
-				return commandDefaultMatch(keywords[opt.Value], query)
-			},
-			OnSelect: func(opt a11y.ComboboxOption) {
-				c := byID[opt.Value]
-				dlg.Close()
-				if c.OnRun != nil {
-					c.OnRun()
+				entries[i] = resolvedCommand{
+					command:    c,
+					label:      c.Label.Resolve(ctx),
+					group:      g,
+					searchText: commandSearchText(c, ctx),
 				}
-				if o.OnRun != nil {
-					o.OnRun(c.ID)
-				}
-			}})
-		cb.Show()
+			}
+			return commandFilterAndRank(entries, query.Get(t), o.Match, o.Rank)
+		})
+		active := rx.New(commandFirstEnabled(filtered.Get(rx.Untracked())))
+		var optionRefs []*h.ElRef
+		refAt := func(i int) *h.ElRef {
+			for len(optionRefs) <= i {
+				optionRefs = append(optionRefs, &h.ElRef{})
+			}
+			return optionRefs[i]
+		}
+		run := func(c Command) {
+			dlg.Close()
+			if c.OnRun != nil {
+				c.OnRun()
+			}
+			if o.OnRun != nil {
+				o.OnRun(c.ID)
+			}
+		}
 		rx.WatchSync(ctx, func(t *rx.Track) {
-			index := cb.ActiveIndex(t)
-			if index >= 0 && index < len(optionRefs) {
+			list := filtered.Get(t)
+			idx := active.Peek()
+			if idx < 0 || idx >= len(list) || list[idx].command.Disabled {
+				active.Set(commandFirstEnabled(list))
+			}
+		})
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			idx := active.Get(t)
+			if idx >= 0 && idx < len(optionRefs) {
+				ref := optionRefs[idx]
 				rx.AfterCommit(ctx, func() {
-					optionRefs[index].ScrollIntoView(h.ScrollOpts{Block: "nearest", Inline: "nearest"})
+					if ref != nil {
+						ref.ScrollIntoView(h.ScrollOpts{Block: "nearest", Inline: "nearest"})
+					}
 				})
 			}
 		})
-		// The list is always showing, so closing it closes the palette.
-		rx.WatchSync(ctx, func(t *rx.Track) {
-			if !cb.OpenSignal().Get(t) {
-				rx.After(ctx, 0, dlg.Close)
+		type indexedCommand struct {
+			entry resolvedCommand
+			index int
+		}
+		rows := func(t *rx.Track) []indexedCommand {
+			list := filtered.Get(t)
+			out := make([]indexedCommand, len(list))
+			for i, e := range list {
+				out[i] = indexedCommand{entry: e, index: i}
 			}
-		})
+			return out
+		}
+		hasLead := func(t *rx.Track) bool { return commandHasLead(filtered.Get(t)) }
+		inputID := id + "-input"
+		inputRef := &h.ElRef{}
 		box := []h.Item{paletteBox.Sheet(), dlg.Dialog(), o.SizeAttr(), label.Attr(ctx, "aria-label"),
 			h.H2(ds.SrOnly, dlg.Title(), label.Node(ctx)),
 			h.P(ds.SrOnly, dlg.Desc(), placeholder.Node(ctx)),
-			h.Input(paletteIn.Sheet(), h.Type("text"), cb.Input(), placeholder.Attr(ctx, "placeholder"), placeholder.Attr(ctx, "aria-label")),
-			cb.Panel(func(i int, opt a11y.ComboboxOption) h.Node {
-				c := byID[opt.Value]
-				row := []h.Item{paletteRow.Sheet(), cb.Option(i), h.Ref(&optionRefs[i]), o.SizeAttr(),
-					h.BindAttr("data-active", flag(func(t *rx.Track) bool { return cb.ActiveIndex(t) == i }))}
-				if opt.Disabled {
-					row = append(row, h.Aria("disabled", "true"))
-				}
-				row = append(row, h.Span(grow.Sheet(), h.T(opt.Label)))
-				if !c.Group.Zero() {
-					row = append(row, h.Span(menuHint.Sheet(), c.Group.Node(ctx)))
-				}
-				if c.Shortcut != "" {
-					row = append(row, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(c.Shortcut)))
-				}
-				return h.Li(row...)
-			}, paletteUL.Sheet(), h.Attr("data-list-height", string(o.ListHeight))),
-			anim.IfInOut(func(t *rx.Track) bool { return len(cb.Filtered(t)) == 0 }, o.Transition(ds.FadeTrans), anim.Transition{}, func(context.Context) h.Node {
+			h.Label(ds.SrOnly, h.HtmlFor(inputID), placeholder.Node(ctx)),
+			h.Input(paletteIn.Sheet(), h.ID(inputID), h.Type("text"), h.Ref(inputRef),
+				h.Role("combobox"), h.Aria("expanded", "true"), h.Aria("autocomplete", "list"), h.Aria("controls", listID),
+				h.BindAttr("aria-activedescendant", func(t *rx.Track) string {
+					idx := active.Get(t)
+					list := filtered.Get(t)
+					if idx < 0 || idx >= len(list) {
+						return ""
+					}
+					return listID + "-opt-" + strconv.Itoa(idx)
+				}),
+				h.BindValueFn(query.Get, nil),
+				h.OnInput(func(e h.Event) {
+					query.Set(e.Value())
+					active.Set(commandFirstEnabled(filtered.Get(rx.Untracked())))
+				}),
+				h.OnKeyDown(func(e h.Event) {
+					if e.IsComposing() {
+						return
+					}
+					list := filtered.Get(rx.Untracked())
+					switch e.Key() {
+					case "ArrowDown":
+						e.PreventDefault()
+						if next := commandStepEnabled(list, active.Peek(), 1); next >= 0 {
+							active.Set(next)
+						}
+					case "ArrowUp":
+						e.PreventDefault()
+						if next := commandStepEnabled(list, active.Peek(), -1); next >= 0 {
+							active.Set(next)
+						}
+					case "Home":
+						if len(list) > 0 {
+							e.PreventDefault()
+							if next := commandFirstEnabled(list); next >= 0 {
+								active.Set(next)
+							}
+						}
+					case "End":
+						if len(list) > 0 {
+							e.PreventDefault()
+							if next := commandStepEnabled(list, 0, -1); next >= 0 {
+								active.Set(next)
+							}
+						}
+					case "Enter":
+						idx := active.Peek()
+						if idx >= 0 && idx < len(list) && !list[idx].command.Disabled {
+							e.PreventDefault()
+							run(list[idx].command)
+						}
+					}
+				}),
+				h.OnMount(func(context.Context, *h.ElRef) { inputRef.Focus() }),
+				placeholder.Attr(ctx, "placeholder")),
+			h.Ul(paletteUL.Sheet(), h.ID(listID), h.Role("listbox"), h.Attr("data-list-height", string(o.ListHeight)),
+				h.ForSlice(rows, func(r indexedCommand) string { return r.entry.command.ID }, func(a, b indexedCommand) bool {
+					return a.index == b.index && a.entry.label == b.entry.label && a.entry.group == b.entry.group && a.entry.command.Disabled == b.entry.command.Disabled && a.entry.command.Shortcut == b.entry.command.Shortcut
+				}, func(ctx context.Context, row rx.Read[indexedCommand], pos rx.Read[int]) h.Node {
+					initial := row.Peek()
+					c := initial.entry.command
+					showHeading := func(t *rx.Track) bool {
+						if !o.GroupHeadings {
+							return false
+						}
+						cur := row.Get(t)
+						if cur.entry.group == "" {
+							return false
+						}
+						i := pos.Get(t)
+						list := filtered.Get(t)
+						if i <= 0 || i >= len(list) {
+							return cur.entry.group != ""
+						}
+						return list[i-1].group != cur.entry.group
+					}
+					isActive := func(t *rx.Track) bool { return active.Get(t) == pos.Get(t) }
+					optItems := []h.Item{paletteRow.Sheet(),
+						h.BindAttr("id", func(t *rx.Track) string { return listID + "-opt-" + strconv.Itoa(pos.Get(t)) }),
+						h.Role("option"), o.SizeAttr(),
+						h.BindAttr("aria-selected", flag(isActive)),
+						h.BindAttr("data-active", flag(isActive)),
+						h.BindAttr("aria-disabled", func(t *rx.Track) string {
+							if row.Get(t).entry.command.Disabled {
+								return "true"
+							}
+							return ""
+						}),
+						h.On("mouseenter", func(h.Event) {
+							cur := row.Peek()
+							if !cur.entry.command.Disabled {
+								active.Set(pos.Peek())
+							}
+						}),
+						h.Click(func() {
+							cur := row.Peek()
+							if !cur.entry.command.Disabled {
+								run(cur.entry.command)
+							}
+						}),
+						h.Ref(refAt(initial.index)),
+						h.If(hasLead, func(ctx context.Context) h.Node {
+							if c.Leading != nil {
+								return h.Span(menuLead.Sheet(), railLeading.Sheet(), h.Aria("hidden", "true"), c.Leading(ctx))
+							}
+							return h.Span(menuLead.Sheet(), h.Aria("hidden", "true"))
+						}),
+						h.Span(grow.Sheet(), h.Text(func(t *rx.Track) string { return row.Get(t).entry.label })),
+					}
+					if !o.GroupHeadings {
+						optItems = append(optItems, h.If(func(t *rx.Track) bool { return row.Get(t).entry.group != "" }, func(context.Context) h.Node {
+							return h.Span(menuHint.Sheet(), h.Text(func(t *rx.Track) string { return row.Get(t).entry.group }))
+						}))
+					}
+					if c.Shortcut != "" {
+						optItems = append(optItems, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(c.Shortcut)))
+					}
+					return h.Fragment(
+						h.If(showHeading, func(context.Context) h.Node {
+							return h.Li(menuHeading.Sheet(), h.Role("presentation"), h.Text(func(t *rx.Track) string { return row.Get(t).entry.group }))
+						}),
+						h.Li(optItems...),
+					)
+				})),
+			anim.IfInOut(func(t *rx.Track) bool { return len(filtered.Get(t)) == 0 }, o.Transition(ds.FadeTrans), anim.Transition{}, func(context.Context) h.Node {
 				return h.P(subStyle.Sheet(), h.Role("status"), empty.Node(ctx))
 			}),
 		}
 		return h.Div(box...)
 	}
 
-	// The combobox copies its labels, so it is built afresh each time it opens,
+	// Commands and labels are resolved afresh each time the palette opens,
 	// in the language of the moment.
 	overlay := h.Portal(portal, func(context.Context) h.Node {
 		var mode h.Item = h.Fragment()
