@@ -345,6 +345,14 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 		if state.busy.Peek() || o.IsDisabled(rx.Untracked()) || o.Busy != nil && o.Busy(rx.Untracked()) {
 			return
 		}
+		// What OnSubmit said about a field was true of the last submit only. The model
+		// keeps it while the value is the same, until the value is set again.
+		refused := state.takeRefused()
+		for _, f := range o.Fields {
+			if f.Binding.Set != nil && slices.Contains(refused, f.Name) {
+				f.Binding.Set(state.Get(f.Name))
+			}
+		}
 		var wrong []string
 		for _, f := range o.Fields {
 			if !f.named() {
@@ -413,6 +421,7 @@ func Form[T any](ctx context.Context, o FormOpts[T]) h.Node {
 							names = append(names, field.Name)
 						}
 					}
+					state.refuse(names)
 					if o.OnInvalid != nil {
 						o.OnInvalid(names)
 					}

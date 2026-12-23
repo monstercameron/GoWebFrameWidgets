@@ -17,6 +17,7 @@ type formState struct {
 	defaults   map[string]string
 	errorsMu   sync.Mutex // guards errors; never held while a signal is set
 	errors     map[string]kit.Text
+	refused    []string        // the fields the last answer refused, guarded by errorsMu
 	revision   *rx.Signal[int] // bumps when errors change
 	taskMu     sync.Mutex
 	taskCancel context.CancelFunc
@@ -87,6 +88,22 @@ func (s *formState) Error(t *rx.Track, name string) kit.Text {
 	s.errorsMu.Lock()
 	defer s.errorsMu.Unlock()
 	return s.errors[name]
+}
+
+// refuse remembers the fields that OnSubmit refused.
+func (s *formState) refuse(names []string) {
+	s.errorsMu.Lock()
+	defer s.errorsMu.Unlock()
+	s.refused = names
+}
+
+// takeRefused gives those fields, once.
+func (s *formState) takeRefused() []string {
+	s.errorsMu.Lock()
+	defer s.errorsMu.Unlock()
+	names := s.refused
+	s.refused = nil
+	return names
 }
 
 // Reset puts every field back and clears the errors.
