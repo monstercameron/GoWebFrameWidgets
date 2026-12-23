@@ -131,16 +131,33 @@ const (
 	FacetCombobox FacetControl = "combobox"
 )
 
+// FilterFacetControl is the contract passed to a custom FilterFacet.Render callback.
+type FilterFacetControl struct {
+	ID     string
+	Label  kit.Text
+	Values rx.Getter[[]string]
+	Set    func([]string)
+}
+
 // FilterFacet groups related values, such as owner or date range.
 type FilterFacet struct {
 	ID      string
 	Label   kit.Text
 	Options []FilterOption
+	// OptionsFn supplies options that load or change and takes precedence over
+	// Options. Existing state choices are kept even before their option arrives.
+	OptionsFn rx.Getter[[]FilterOption]
 	// Single allows at most one value. Choosing another replaces it, and every
 	// control has a way back to no value.
 	Single bool
 	// Control is how the facet is edited; the zero value is a row of buttons.
 	Control FacetControl
+	// Render replaces the built-in control with a custom one (such as a range),
+	// keeping the facet connected to state, drawer counts, chips and reset.
+	Render func(context.Context, FilterFacetControl) h.Node
+	// ChipLabel formats the chip label for a selected value in this facet.
+	// When nil, the matching option's label is used, falling back to the raw value.
+	ChipLabel func(context.Context, string) kit.Text
 }
 
 // FilterSavedView stores a typed filter snapshot under a stable caller ID.
@@ -245,6 +262,9 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		for _, facet := range o.Facets {
 			ids = append(ids, facet.ID)
 			p = append(p, unknownValue("Control", facet.Control, FacetButtons, FacetSelect, FacetCombobox)...)
+			if facet.OptionsFn != nil && len(facet.Options) > 0 {
+				p = append(p, "facet "+strconv.Quote(facet.ID)+" sets both Options and OptionsFn; OptionsFn wins")
+			}
 		}
 		p = append(p, duplicated("facet ID", ids)...)
 		if o.Live && o.Preset != FilterBarFolded {
@@ -349,7 +369,7 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		var out []h.Item
 		for _, facet := range o.Facets {
 			if facet.ID != "" {
-				out = append(out, filterBarFacetNode(ctx, o, facet, stateGet, statePeek, change))
+				out = append(out, filterBarFacetNode(ctx, o, id, facet, stateGet, statePeek, change))
 			}
 		}
 		return out
@@ -460,26 +480,46 @@ func FilterBar(ctx context.Context, o FilterBarOpts) h.Node {
 		}
 		return kit.Msg(key, i18n.Str("n", strconv.Itoa(n))).Getter(ctx)(t)
 	}))))
+	facetByID := make(map[string]FilterFacet, len(o.Facets))
 	for _, facet := range o.Facets {
-		for _, option := range facet.Options {
-			facet, option := facet, option
-			root = append(root, h.If(func(t *rx.Track) bool { return filterBarHas(stateGet(t).Choices, facet.ID, option.ID) }, func(ctx context.Context) h.Node {
-				removeLabel := option.RemoveLabel
-				if removeLabel.Zero() {
-					optionLabel := option.Label.Getter(ctx)
-					removeLabel = kit.Fn(func(t *rx.Track) string {
-						return kit.Msg("wg.filterbar.remove", i18n.Str("label", optionLabel(t))).Getter(ctx)(t)
-					})
-				}
-				return kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: removeLabel, Variant: kit.Secondary, OnClick: func() {
-					next := statePeek()
-					next.Choices = filterBarWithout(next.Choices, facet.ID, option.ID)
-					change(next)
-					focusSearch()
-				}})
-			}))
+		if facet.ID != "" {
+			facetByID[facet.ID] = facet
 		}
 	}
+	root = append(root, h.ForSlice(func(t *rx.Track) []FilterChoice { return stateGet(t).Choices },
+		func(c FilterChoice) string { return c.Facet + "\x00" + c.Value },
+		func(a, b FilterChoice) bool { return a == b },
+		func(ctx context.Context, row rx.Read[FilterChoice], _ rx.Read[int]) h.Node {
+			choice := row.Peek()
+			removeLabel := kit.Fn(func(t *rx.Track) string {
+				if facet, ok := facetByID[choice.Facet]; ok {
+					var opts []FilterOption
+					if facet.OptionsFn != nil {
+						opts = facet.OptionsFn(t)
+					} else {
+						opts = facet.Options
+					}
+					for _, opt := range opts {
+						if opt.ID == choice.Value {
+							if !opt.RemoveLabel.Zero() {
+								return opt.RemoveLabel.Getter(ctx)(t)
+							}
+							return kit.Msg("wg.filterbar.remove", i18n.Str("label", opt.Label.Getter(ctx)(t))).Getter(ctx)(t)
+						}
+					}
+					if facet.ChipLabel != nil {
+						return kit.Msg("wg.filterbar.remove", i18n.Str("label", facet.ChipLabel(ctx, choice.Value).Getter(ctx)(t))).Getter(ctx)(t)
+					}
+				}
+				return kit.Msg("wg.filterbar.remove", i18n.Str("label", choice.Value)).Getter(ctx)(t)
+			})
+			return kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Label: removeLabel, Variant: kit.Secondary, OnClick: func() {
+				next := statePeek()
+				next.Choices = filterBarWithout(next.Choices, choice.Facet, choice.Value)
+				change(next)
+				focusSearch()
+			}})
+		}))
 	reset := o.ResetLabel
 	if reset.Zero() {
 		reset = kit.Msg("wg.filterbar.reset")
@@ -530,7 +570,7 @@ func filterBarFoldedLabel(ctx context.Context, state *rx.Signal[FilterBarState])
 
 // filterBarFacetNode renders one facet with its control. Every edit becomes a
 // new state handed to change, so the drafting and live paths share one route.
-func filterBarFacetNode(ctx context.Context, o FilterBarOpts, facet FilterFacet, stateGet func(*rx.Track) FilterBarState, statePeek func() FilterBarState, change func(FilterBarState)) h.Node {
+func filterBarFacetNode(ctx context.Context, o FilterBarOpts, barID string, facet FilterFacet, stateGet func(*rx.Track) FilterBarState, statePeek func() FilterBarState, change func(FilterBarState)) h.Node {
 	set := func(values []string) {
 		next := statePeek()
 		if slices.Equal(filterBarValues(next.Choices, facet.ID), values) {
@@ -539,10 +579,22 @@ func filterBarFacetNode(ctx context.Context, o FilterBarOpts, facet FilterFacet,
 		next.Choices = filterBarWith(next.Choices, facet.ID, values)
 		change(next)
 	}
+	if facet.Render != nil {
+		return h.Div(filterBarField.Sheet(), h.Role("group"), facet.Label.Attr(ctx, "aria-label"), facet.Render(ctx, FilterFacetControl{
+			ID:     barID + "-facet-" + facet.ID,
+			Label:  facet.Label,
+			Values: func(t *rx.Track) []string { return filterBarValues(stateGet(t).Choices, facet.ID) },
+			Set:    set,
+		}))
+	}
+	liveOptions := func(t *rx.Track) []FilterOption {
+		if facet.OptionsFn != nil {
+			return facet.OptionsFn(t)
+		}
+		return facet.Options
+	}
 	if facet.Control == FacetButtons {
-		group := []h.Item{filterBarFacet.Sheet(), h.Role("group"), facet.Label.Attr(ctx, "aria-label")}
-		for _, option := range facet.Options {
-			option := option
+		button := func(ctx context.Context, option FilterOption) h.Node {
 			common := smaller(o.Common)
 			common.Attrs = []h.Item{h.BindAttr("aria-pressed", func(t *rx.Track) string {
 				if filterBarHas(stateGet(t).Choices, facet.ID, option.ID) {
@@ -550,7 +602,7 @@ func filterBarFacetNode(ctx context.Context, o FilterBarOpts, facet FilterFacet,
 				}
 				return "false"
 			})}
-			group = append(group, kit.Button(ctx, kit.ButtonOpts{Common: common, Label: option.Label, Variant: kit.Ghost, OnClick: func() {
+			return kit.Button(ctx, kit.ButtonOpts{Common: common, Label: option.Label, Variant: kit.Ghost, OnClick: func() {
 				next := statePeek()
 				switch {
 				case filterBarHas(next.Choices, facet.ID, option.ID):
@@ -561,13 +613,27 @@ func filterBarFacetNode(ctx context.Context, o FilterBarOpts, facet FilterFacet,
 					next.Choices = append(next.Choices, FilterChoice{Facet: facet.ID, Value: option.ID})
 				}
 				change(next)
-			}}))
+			}})
+		}
+		group := []h.Item{filterBarFacet.Sheet(), h.Role("group"), facet.Label.Attr(ctx, "aria-label")}
+		if facet.OptionsFn != nil {
+			group = append(group, h.ForSlice(liveOptions, func(opt FilterOption) string { return opt.ID }, nil,
+				func(ctx context.Context, row rx.Read[FilterOption], _ rx.Read[int]) h.Node {
+					return button(ctx, row.Peek())
+				}))
+		} else {
+			for _, option := range facet.Options {
+				group = append(group, button(ctx, option))
+			}
 		}
 		return h.Div(group...)
 	}
-	options := make([]kit.Option, 0, len(facet.Options))
-	for _, option := range facet.Options {
-		options = append(options, kit.Option{Value: option.ID, Label: option.Label})
+	toKitOptions := func(src []FilterOption) []kit.Option {
+		out := make([]kit.Option, 0, len(src))
+		for _, option := range src {
+			out = append(out, kit.Option{Value: option.ID, Label: option.Label})
+		}
+		return out
 	}
 	common := smaller(o.Common)
 	if facet.Single {
@@ -577,7 +643,7 @@ func filterBarFacetNode(ctx context.Context, o FilterBarOpts, facet FilterFacet,
 				one.Set(v)
 			}
 		})
-		return h.Div(filterBarField.Sheet(), kit.Select(ctx, kit.SelectOpts{Common: common, Label: facet.Label, Value: one, Options: options,
+		sel := kit.SelectOpts{Common: common, Label: facet.Label, Value: one,
 			Searchable: facet.Control == FacetCombobox, Clearable: true, Placeholder: kit.Msg("wg.filterbar.any"),
 			OnChange: func(v string) {
 				if v == "" {
@@ -585,7 +651,13 @@ func filterBarFacetNode(ctx context.Context, o FilterBarOpts, facet FilterFacet,
 					return
 				}
 				set([]string{v})
-			}}))
+			}}
+		if facet.OptionsFn != nil {
+			sel.OptionsFn = func(t *rx.Track) []kit.Option { return toKitOptions(facet.OptionsFn(t)) }
+		} else {
+			sel.Options = toKitOptions(facet.Options)
+		}
+		return h.Div(filterBarField.Sheet(), kit.Select(ctx, sel))
 	}
 	values := kit.NewList(filterBarValues(statePeek().Choices, facet.ID)...)
 	rx.WatchSync(ctx, func(t *rx.Track) {
@@ -593,7 +665,13 @@ func filterBarFacetNode(ctx context.Context, o FilterBarOpts, facet FilterFacet,
 			values.Set(v)
 		}
 	})
-	return h.Div(filterBarField.Sheet(), kit.MultiSelect(ctx, kit.MultiSelectOpts{Common: common, Label: facet.Label, Values: values, Options: options, OnChange: set}))
+	ms := kit.MultiSelectOpts{Common: common, Label: facet.Label, Values: values, OnChange: set}
+	if facet.OptionsFn != nil {
+		ms.OptionsFn = func(t *rx.Track) []kit.Option { return toKitOptions(facet.OptionsFn(t)) }
+	} else {
+		ms.Options = toKitOptions(facet.Options)
+	}
+	return h.Div(filterBarField.Sheet(), kit.MultiSelect(ctx, ms))
 }
 
 // filterBarViews renders the saved views, each with an optional forget button,

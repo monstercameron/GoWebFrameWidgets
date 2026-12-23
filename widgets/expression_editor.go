@@ -113,6 +113,15 @@ var expressionDiag = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("display: block; padding-inline-start: var(--fw-space-sm); border: 0; border-inline-start: var(--fw-border-width-strong) solid var(--fw-amber); color: var(--fw-fg); background: transparent; text-align: start; font: inherit"), ds.FocusRing, ds.Touch())
 }}
 
+var expressionDiagExcerptStyle = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("display: block; font-family: var(--fw-font-code); font-size: var(--fw-text-sm); white-space: pre-wrap; overflow-wrap: anywhere"))
+}}
+
+var expressionDiagMark = ds.Lazy{Build: func() css.Sheet {
+	return css.Style(css.Decls("background: var(--fw-amber-tint); color: var(--fw-fg); text-decoration: underline; text-decoration-color: var(--fw-amber); text-decoration-thickness: var(--fw-border-width-strong); border-radius: var(--fw-radius-sm); white-space: pre-wrap"),
+		css.Media("(forced-colors: active)", css.Decls("forced-color-adjust: none; background: Mark; color: MarkText")))
+}}
+
 // ExpressionEditor provides a multiline draft, identifier insertion, diagnostics
 // and an application-supplied preview. A new edit or disposal cancels the
 // previous preview context. The callback runs outside browser dispatch and
@@ -277,6 +286,27 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 			return out
 		}
 		items = append(items, h.Div(feedback.Enter(o.Common, func(t *rx.Track) bool { return len(o.Diagnostics(t)) > 0 }, "fade"), h.Role("group"), diagnosticsLabel.Attr(ctx, "aria-label"), h.ForSlice(rows, func(d diagnosticRow) int { return d.index }, func(a, b diagnosticRow) bool { return false }, func(ctx context.Context, row rx.Read[diagnosticRow], _ rx.Read[int]) h.Node {
+			hasExcerpt := func(t *rx.Track) bool {
+				_, _, _, ok := expressionDiagExcerpt(o.Draft.Get(t), row.Get(t).diagnostic)
+				return ok
+			}
+			excerpt := func(ctx context.Context) h.Node {
+				return h.Code(expressionDiagExcerptStyle.Sheet(),
+					h.Text(func(t *rx.Track) string {
+						before, _, _, _ := expressionDiagExcerpt(o.Draft.Get(t), row.Get(t).diagnostic)
+						return before
+					}),
+					h.Mark(expressionDiagMark.Sheet(), h.Text(func(t *rx.Track) string {
+						_, mark, _, _ := expressionDiagExcerpt(o.Draft.Get(t), row.Get(t).diagnostic)
+						return mark
+					})),
+					h.Text(func(t *rx.Track) string {
+						_, _, after, _ := expressionDiagExcerpt(o.Draft.Get(t), row.Get(t).diagnostic)
+						return after
+					}),
+					h.T(" "),
+				)
+			}
 			return h.Button(expressionDiag.Sheet(), h.Type("button"), h.DisabledIf(o.IsDisabled), h.Click(func() {
 				if o.IsDisabled(rx.Untracked()) {
 					return
@@ -287,7 +317,7 @@ func ExpressionEditor(ctx context.Context, o ExpressionEditorOpts) h.Node {
 				end := max(start, expressionByteToUTF16(source, d.End))
 				fieldRef.Focus()
 				fieldRef.SetSelection(h.TextSelection{Start: start, End: end})
-			}), h.Text(func(t *rx.Track) string { return row.Get(t).diagnostic.Message.Getter(ctx)(t) }))
+			}), h.If(hasExcerpt, excerpt), h.Span(h.Text(func(t *rx.Track) string { return row.Get(t).diagnostic.Message.Getter(ctx)(t) })))
 		})))
 	}
 	if o.Preview != nil {
@@ -350,6 +380,20 @@ func CurrentExpressionDiagnostic(items []ExpressionDiagnostic, offset int) (Expr
 		}
 	}
 	return ExpressionDiagnostic{}, false
+}
+
+// expressionDiagExcerpt splits source into before, marked, and after segments
+// for a diagnostic with a valid non-empty UTF-8 range.
+func expressionDiagExcerpt(source string, d ExpressionDiagnostic) (before, mark, after string, ok bool) {
+	if d.Start < 0 || d.End <= d.Start || d.Start >= len(source) {
+		return "", "", "", false
+	}
+	start := expressionClampBoundary(source, d.Start)
+	end := expressionClampBoundary(source, d.End)
+	if end <= start {
+		return "", "", "", false
+	}
+	return source[:start], source[start:end], source[end:], true
 }
 
 func expressionClampBoundary(s string, offset int) int {

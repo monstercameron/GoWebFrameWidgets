@@ -77,6 +77,8 @@ type PeriodPickerOpts struct {
 	// WeekStart is the first day of the week in the custom range's calendar. Nil is
 	// Sunday. PeriodWeek steps move by seven days whatever it is.
 	WeekStart   *time.Weekday
+	PrevLabel   kit.Text // overrides the granularity-aware previous button label
+	NextLabel   kit.Text // overrides the granularity-aware next button label
 	CancelLabel kit.Text
 	OnChange    func(Period)
 	OnCancel    func()
@@ -92,17 +94,18 @@ var (
 	periodInlineStyle = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("position: relative; display: flex; align-items: center; gap: var(--fw-space-xs); flex-wrap: nowrap; min-width: 0; max-width: 100%"))
 	}}
-	// periodInlineLabel lets the period take the room left between the steps.
+	// periodInlineLabel reserves a stable slot so previous and next stay under
+	// the pointer as the month length changes, while shrinking on narrow screens.
 	periodInlineLabel = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; max-width: 100%"))
+		return css.Style(css.Decls("flex: 0 1 var(--fw-size-review-list); display: flex; justify-content: center; min-width: 0; max-width: 100%"))
 	}}
-	// periodPlainLabel is the period as text, cut short with an ellipsis rather than wrapped.
+	// periodPlainLabel wraps long periods instead of cutting off the year on narrow screens.
 	periodPlainLabel = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("display: block; flex: 1 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center"))
+		return css.Style(css.Decls("display: block; flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-wrap: break-word; white-space: normal; text-align: center"))
 	}}
-	// periodTrigger keeps the period button on one line too.
+	// periodTrigger wraps long period labels instead of truncating with an ellipsis.
 	periodTrigger = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"))
+		return css.Style(css.Decls("min-width: 0; max-width: 100%; overflow-wrap: break-word; white-space: normal; text-align: center"))
 	}}
 )
 
@@ -291,6 +294,7 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 			dismiss()
 		}}))
 	}
+	prevLabel, nextLabel := periodStepLabels(o)
 	noop := func() {}
 	parts := append(box(ctx, o.Common, id, periodPickerStyle.Sheet()), h.Role("group"))
 	if !o.Label.Zero() {
@@ -298,8 +302,8 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 	}
 	if o.Layout == PeriodInline {
 		closeChoices := func() { open.Set(false) }
-		prev := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, IconOnly: true, Icon: "\u2039", Label: kit.Msg("wg.period.previous"), OnClick: func() { step(-1) }})
-		next := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, IconOnly: true, Icon: "\u203a", Label: kit.Msg("wg.period.next"), OnClick: func() { step(1) }})
+		prev := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, IconOnly: true, Icon: "\u2039", Label: prevLabel, OnClick: func() { step(-1) }})
+		next := kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, IconOnly: true, Icon: "\u203a", Label: nextLabel, OnClick: func() { step(1) }})
 		var period h.Node
 		if len(o.Presets) > 1 || o.Custom {
 			trigger := smaller(o.Common)
@@ -317,7 +321,7 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 				}}))
 		} else {
 			// With nothing to choose, the period is only text.
-			period = h.Span(periodPlainLabel.Sheet(), h.Text(periodLabel))
+			period = h.Span(periodInlineLabel.Sheet(), h.Span(periodPlainLabel.Sheet(), h.Text(periodLabel)))
 		}
 		// The one polite live region: it speaks the period after a step or a choice.
 		parts = append(parts, h.Div(periodInlineStyle.Sheet(), prev, period, next, h.Span(ds.SrOnly, h.Aria("live", "polite"), h.Text(periodLabel))))
@@ -326,9 +330,34 @@ func PeriodPicker(ctx context.Context, o PeriodPickerOpts) h.Node {
 	if !o.Label.Zero() {
 		parts = append(parts, h.Span(ds.Strong, o.Label.Node(ctx)))
 	}
-	parts = append(parts, h.Div(append([]h.Item{ds.RowWrap}, presetButtons(noop)...)...), h.Div(ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.period.previous"), OnClick: func() { step(-1) }}), kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.period.next"), OnClick: func() { step(1) }})), h.P(ds.Muted, h.Role("status"), h.Text(periodLabel), feedback.Change(o.Common, func(t *rx.Track) string { p := value.Get(t); return p.Start + ":" + p.End }, "scale")))
+	parts = append(parts, h.Div(append([]h.Item{ds.RowWrap}, presetButtons(noop)...)...), h.Div(ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: prevLabel, OnClick: func() { step(-1) }}), kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: nextLabel, OnClick: func() { step(1) }})), h.P(ds.Muted, h.Role("status"), h.Text(periodLabel), feedback.Change(o.Common, func(t *rx.Track) string { p := value.Get(t); return p.Start + ":" + p.End }, "scale")))
 	if o.Custom {
 		parts = append(parts, customParts(noop)...)
 	}
 	return o.Themed(h.Div(parts...), false)
+}
+
+func periodStepLabels(o PeriodPickerOpts) (prev, next kit.Text) {
+	suffix := ""
+	switch o.Granularity {
+	case PeriodDay:
+		suffix = ".day"
+	case PeriodWeek:
+		suffix = ".week"
+	case PeriodMonth:
+		suffix = ".month"
+	case PeriodQuarter:
+		suffix = ".quarter"
+	case PeriodYear:
+		suffix = ".year"
+	}
+	prev = o.PrevLabel
+	if prev.Zero() {
+		prev = kit.Msg("wg.period.previous" + suffix)
+	}
+	next = o.NextLabel
+	if next.Zero() {
+		next = kit.Msg("wg.period.next" + suffix)
+	}
+	return prev, next
 }
