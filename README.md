@@ -10,7 +10,7 @@ Build forms, dashboards and interactive charts in Go with [GoWebFrameWerks](http
 The same components render on the server and run in WebAssembly. Set colours, spacing,
 density and motion through Go options without writing CSS.
 
-**[Explore the live showcase](https://monstercameron.github.io/GoWebFrameWidgets/) · [Install](#use-it-in-your-app) · [Component guide](docs/components.md) · [Upgrade from v0.19](docs/migrations/v0.20.0.md)**
+**[Explore the live showcase](https://monstercameron.github.io/GoWebFrameWidgets/) · [Install](#use-it-in-your-app) · [Component guide](docs/components.md) · [Upgrade from v0.21](docs/migrations/v0.22.0.md)**
 
 | Open a lab | Try it |
 | --- | --- |
@@ -21,10 +21,10 @@ density and motion through Go options without writing CSS.
 
 ## Use it in your app
 
-Requires **Go 1.25+** and **GoWebFrameWerks v1.16.0+**. Run this in your Go module.
+Requires **Go 1.25+** and **GoWebFrameWerks v1.24.0+**. Run this in your Go module.
 
 ```sh
-go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.21.0
+go get github.com/monstercameron/GoWebFrameWidgets/kit@v0.22.0
 ```
 
 ### A balance that updates on click
