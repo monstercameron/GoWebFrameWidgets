@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,12 +21,17 @@ import (
 type NavItem struct {
 	ID    string // unique in the rail; with NavRailOpts.GroupsFn, what an item is kept by
 	Label kit.Text
-	Icon  string
+	Icon  string // a glyph, drawn as text; for a drawn icon use Leading with Icon
 	Href  string // a path in this app, current while the router is exactly there, or a full URL
 	// Command marks an entry that starts something instead of naming a place, such
 	// as "New page" at "/pages?open=new". It is never the current one: pressing it
 	// runs OnClick and OnSelect, and leaves NavRailOpts.Value as it was.
-	Command  bool
+	Command bool
+	// Within marks the item on pages that belong to it but have no item, such as
+	// "/duplicates" for the item at "/transactions". It gets the path of the page.
+	// While it is true and no item is the current one, the item looks current and
+	// has aria-current="true". The first such item wins.
+	Within   func(path string) bool
 	Badge    kit.Text
 	Disabled bool
 	OnClick  func()
@@ -121,6 +127,7 @@ var (
 			motion(css.Transition("var(--fw-transition-fill)")),
 			pointerHover(css.Decls("background: var(--fw-subtle-hover); color: var(--fw-fg)")),
 			css.AttrSel(`[aria-current="page"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-bar-accent); background: var(--fw-surface)")),
+			css.AttrSel(`[aria-current="true"]`, css.Decls("color: var(--fw-fg); font-weight: var(--fw-weight-semibold); border-inline-start-color: var(--fw-bar-accent); background: var(--fw-surface)")),
 			css.AttrSel(`[data-slim="true"]`, css.Decls("justify-content: center; gap: var(--fw-space-2xs); padding-inline: 0")),
 			css.AttrSel(`[aria-disabled="true"]`, css.Decls(disabledLook)), ds.FocusRing, ds.Touch())
 	}}
@@ -180,6 +187,7 @@ func NavRail(ctx context.Context, o NavRailOpts) h.Node {
 			}}))
 	}
 	r := &rail{o: o, id: id, value: value, collapsed: collapsed}
+	r.holder = r.within(ctx)
 	if o.GroupsFn != nil {
 		items = append(items, h.Ref(&r.root), r.liveGroups(ctx))
 	} else {
@@ -199,6 +207,7 @@ type rail struct {
 	id        string
 	value     *rx.Signal[string]
 	collapsed *rx.Signal[bool]
+	holder    rx.Getter[railPlace] // the item the page is Within while none is current
 
 	// The rest is used only with GroupsFn.
 	root  h.ElRef
@@ -206,11 +215,69 @@ type rail struct {
 	links map[string]*h.ElRef // the items that can have the focus, by ID
 }
 
+// railPlace names an item: its group and its place there, from 1, so that the
+// zero value is none, and its ID, by which a rail with GroupsFn keeps it.
+type railPlace struct {
+	group, item int
+	id          string
+}
+
+// within finds the item that stands for a page without an item of its own.
+func (r *rail) within(ctx context.Context) rx.Getter[railPlace] {
+	rc := router.From(ctx)
+	groups := func(t *rx.Track) []NavGroup {
+		if r.o.GroupsFn != nil {
+			return r.o.GroupsFn(t)
+		}
+		return r.o.Groups
+	}
+	asks := func(g NavGroup) bool {
+		return slices.ContainsFunc(g.Items, func(it NavItem) bool { return it.Within != nil })
+	}
+	if rc == nil || r.o.GroupsFn == nil && !slices.ContainsFunc(r.o.Groups, asks) {
+		return func(*rx.Track) railPlace { return railPlace{} }
+	}
+	return rx.NewMemo(ctx, func(t *rx.Track) railPlace {
+		list := groups(t)
+		if !slices.ContainsFunc(list, asks) {
+			return railPlace{}
+		}
+		found := railPlace{}
+		for gi, g := range list {
+			for i, it := range g.Items {
+				if r.current(ctx, it)(t) {
+					return railPlace{}
+				}
+				if found == (railPlace{}) && it.Within != nil && !it.Command && it.Within(rc.Path(t)) {
+					found = railPlace{gi + 1, i + 1, it.ID}
+				}
+			}
+		}
+		return found
+	}).Get
+}
+
+// current reports whether the page is the item's own: for a path in this app the
+// router says so, and otherwise NavRailOpts.Value.
+func (r *rail) current(ctx context.Context, it NavItem) rx.Getter[bool] {
+	active := router.Active(ctx, it.Href, true)
+	return func(t *rx.Track) bool {
+		switch {
+		case it.Command:
+			return false
+		case strings.HasPrefix(it.Href, "/"):
+			return !strings.HasPrefix(it.Href, "//") && active(t)
+		}
+		return it.ID != "" && r.value.Get(t) == it.ID
+	}
+}
+
 // group draws a group that does not change.
 func (r *rail) group(ctx context.Context, at int, g NavGroup) h.Node {
 	section, list := []h.Item{colTight.Sheet()}, []h.Item{railGroup.Sheet()}
-	for _, it := range g.Items {
-		list = append(list, h.Li(r.item(ctx, it, nil)))
+	for i, it := range g.Items {
+		here := railPlace{at + 1, i + 1, it.ID}
+		list = append(list, h.Li(r.item(ctx, it, nil, func(p railPlace) bool { return p == here })))
 	}
 	if !g.Label.Zero() {
 		hid := r.id + "-g" + strconv.Itoa(at)
@@ -221,8 +288,9 @@ func (r *rail) group(ctx context.Context, at int, g NavGroup) h.Node {
 }
 
 // item draws one destination. With GroupsFn, live is the item as it is now, and
-// everything but the kind of element and its address follows it in place.
-func (r *rail) item(ctx context.Context, it NavItem, live rx.Read[NavItem]) h.Node {
+// everything but the kind of element and its address follows it in place. named
+// reports whether a place is the item's.
+func (r *rail) item(ctx context.Context, it NavItem, live rx.Read[NavItem], named func(railPlace) bool) h.Node {
 	o := r.o
 	now := func(t *rx.Track) NavItem {
 		if live == nil {
@@ -232,19 +300,17 @@ func (r *rail) item(ctx context.Context, it NavItem, live rx.Read[NavItem]) h.No
 	}
 	row := []h.Item{railItem.Sheet(), o.SizeAttr()}
 	// A path in this app is a router link, which marks its own current page.
-	if path := strings.HasPrefix(it.Href, "/"); !path || it.Command || live != nil {
+	if !strings.HasPrefix(it.Href, "/") || it.Command || it.Within != nil || live != nil {
 		rc := router.From(ctx)
-		active := router.Active(ctx, it.Href, true)
 		row = append(row, h.BindAttr("aria-current", func(t *rx.Track) string {
 			if rc != nil {
 				rc.Path(t) // runs this again after the router's own mark, to have the last word
 			}
-			on := r.value.Get(t) == it.ID && it.ID != ""
-			if path {
-				on = active(t) && !strings.HasPrefix(it.Href, "//")
-			}
-			if on && !now(t).Command {
+			switch {
+			case r.current(ctx, now(t))(t):
 				return "page"
+			case named(r.holder(t)):
+				return "true"
 			}
 			return ""
 		}))

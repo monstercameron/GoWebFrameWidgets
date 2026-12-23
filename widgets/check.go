@@ -389,11 +389,11 @@ func (o CalendarOpts) problems() []string {
 	if o.WeekContent == nil && !o.WeekLabel.Zero() {
 		p = append(p, "WeekLabel is set but WeekContent is nil, so there is no week column")
 	}
-	if o.DayMeta != nil && o.DayMetaFn != nil {
-		p = append(p, "DayMeta and DayMetaFn are both set; DayMetaFn is used, so remove DayMeta")
-	}
 	if o.Fluid && o.Popup {
 		p = append(p, "Fluid has no effect with Popup, whose panel has a width of its own; leave one of them out")
+	}
+	if o.DayMeta != nil && o.DayMetaFn != nil {
+		p = append(p, "DayMeta and DayMetaFn are both set; DayMetaFn is used, so remove DayMeta")
 	}
 	if o.View != nil && o.View.Peek() > CalendarAgenda {
 		p = append(p, "View is not CalendarGrid or CalendarAgenda")
@@ -611,6 +611,9 @@ func (o NavRailOpts) groupProblems(field string, groups []NavGroup) []string {
 			ids = append(ids, it.ID)
 			if it.Label.Zero() {
 				p = append(p, at+" has no Label")
+			}
+			if it.Command && it.Within != nil {
+				p = append(p, at+" has Within, which a Command ignores")
 			}
 			if o.Collapsible && it.Icon == "" && it.Leading == nil && o.CollapsedLabelMode != CollapsedLabelFallback && o.CollapsedLabelMode != CollapsedLabelCompact {
 				p = append(p, at+" needs a supported CollapsedLabelMode for its iconless fallback")
