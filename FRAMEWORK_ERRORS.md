@@ -648,3 +648,14 @@ reads the rail container and current item through `ElRef.JS()` to scroll only th
 rail vertically on mount without moving the page. Remove both once `ElRef` and
 `web/graphics` expose container-scoped scrolling and reduced-motion animation
 helpers.
+
+## FW-069 Overflow measurement for keyboard-scrollable dialog bodies
+
+A dialog or drawer body that overflows vertically and contains no focusable
+descendant needs `tabindex="0"` and a landmark name so keyboard users can scroll
+it, and must drop `tabindex` otherwise (WCAG 2.1.1 / `scrollable-region-focusable`).
+`h.ElRef` cannot observe vertical overflow (`scrollHeight > clientHeight`) or
+query visible focusable descendants. `widgets/dialog_wasm.go` uses `ElRef.JS()`
+with `ResizeObserver` and `MutationObserver` to toggle `tabindex="0"`,
+`role="region"` and `aria-labelledby`/`aria-label` on `surfaceBody` dynamically.
+Remove it once the framework exposes overflow and focusable-descendant helpers.

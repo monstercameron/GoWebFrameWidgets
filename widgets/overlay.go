@@ -41,14 +41,72 @@ func place(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef, at a
 	return placeOffset(ctx, phase, anchor, at, matchWidth, "--fw-space-2xs", anim.Transition{})
 }
 
+// overlayRect is a viewport-relative bounding box in CSS pixels.
+type overlayRect struct{ left, top, right, bottom, w, h float64 }
+
+// fitSubmenuOffsets keeps a nested menu inside the viewport. When neither the
+// start nor the end side fits horizontally, it opens below its parent entry
+// (or above when there is not enough vertical room) clamped within padding.
+func fitSubmenuOffsets(anchor, popup overlayRect, vw, vh, posX, posY, gap, pad float64, isRTL bool) (float64, float64) {
+	rightX := anchor.right + gap
+	leftX := anchor.left - gap - popup.w
+	fitsRight := rightX >= pad && rightX+popup.w <= vw-pad
+	fitsLeft := leftX >= pad && leftX+popup.w <= vw-pad
+	if fitsRight || fitsLeft {
+		if posX >= pad && posX+popup.w <= vw-pad {
+			return posX, posY
+		}
+		if (!isRTL && fitsRight) || (isRTL && !fitsLeft) {
+			return rightX, posY
+		}
+		return leftX, posY
+	}
+	x := anchor.right - popup.w
+	if isRTL {
+		x = anchor.left
+	}
+	if x+popup.w > vw-pad {
+		x = vw - pad - popup.w
+	}
+	if x < pad {
+		x = pad
+	}
+	y := anchor.bottom + gap
+	if y+popup.h > vh-pad {
+		above := anchor.top - gap - popup.h
+		if above >= pad {
+			y = above
+		} else {
+			y = max(pad, vh-pad-popup.h)
+		}
+	}
+	if y < pad {
+		y = pad
+	}
+	return x, y
+}
+
 func placeOffset(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string, entrance anim.Transition) []h.Item {
+	return placeOffsetWith(ctx, phase, anchor, at, matchWidth, offset, entrance, false)
+}
+
+func placeOffsetWith(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef, at a11y.Placement, matchWidth bool, offset string, entrance anim.Transition, fitSubmenu bool) []h.Item {
 	if !validOverlayOffset(offset) {
 		offset = "--fw-space-2xs"
 	}
 	popup := &h.ElRef{}
+	gap := ds.Pixels(offset)
+	pad := ds.Pixels("--fw-space-sm")
+	isRTL := rtl(ctx)
 	pos := a11y.PositionOverlay(ctx, anchor, popup, a11y.PositionOptions{
-		Placement: mirrored(ctx, at), Offset: ds.Pixels(offset), Padding: ds.Pixels("--fw-space-sm"), Flip: true, Shift: true,
+		Placement: mirrored(ctx, at), Offset: gap, Padding: pad, Flip: true, Shift: true,
 	})
+	xGet, yGet := pos.X, pos.Y
+	var subX, subY *rx.Signal[float64]
+	if fitSubmenu {
+		subX, subY = rx.New(pos.X(rx.Untracked())), rx.New(pos.Y(rx.Untracked()))
+		xGet, yGet = subX.Get, subY.Get
+	}
 	// Update takes the popup's rect to be at the offsets of pos, but those reach
 	// the page a moment after they are set. Two updates in a row would measure
 	// the popup at its old place and move it off the screen, so the offsets are
@@ -56,6 +114,12 @@ func placeOffset(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef
 	update := func(el *h.ElRef) {
 		applyPopupOffsets(el, pos.X(rx.Untracked()), pos.Y(rx.Untracked()))
 		pos.Update()
+		if fitSubmenu {
+			x, y := computeSubmenuOffsets(anchor, el, pos.X(rx.Untracked()), pos.Y(rx.Untracked()), gap, pad, isRTL)
+			subX.Set(x)
+			subY.Set(y)
+			applyPopupOffsets(el, x, y)
+		}
 	}
 	width := rx.New(0.0)
 	// The framework's positioning transform competes with scale and slide
@@ -67,12 +131,20 @@ func placeOffset(ctx context.Context, phase rx.Read[anim.Phase], anchor *h.ElRef
 	settled := func(t *rx.Track) bool { return phase.Get(t) == anim.PhaseEntered && (moving == nil || !moving.Get(t)) }
 	items := []h.Item{h.Ref(popup), popupPosition.Sheet(),
 		h.BindAttr("data-popup-settled", flag(settled)),
-		css.BindPx("--w-popup-x", pos.X), css.BindPx("--w-popup-y", pos.Y),
+		css.BindPx("--w-popup-x", xGet), css.BindPx("--w-popup-y", yGet),
 		h.OnMount(func(ctx context.Context, el *h.ElRef) {
 			if matchWidth {
 				width.Set(anchor.BoundingRect().Width)
 			}
 			update(el)
+			if fitSubmenu {
+				rx.WatchSync(ctx, func(t *rx.Track) {
+					px, py := pos.X(t), pos.Y(t)
+					x, y := computeSubmenuOffsets(anchor, el, px, py, gap, pad, isRTL)
+					subX.Set(x)
+					subY.Set(y)
+				})
+			}
 			if moving != nil {
 				reduced := anim.MotionPreference(ctx)
 				if reduced(rx.Untracked()) {

@@ -189,7 +189,12 @@ func currentItem(ctx context.Context, items []BottomBarItem) func(*rx.Track) (at
 				continue
 			}
 			path = strings.TrimRight(path, "/")
-			if !router.Active(ctx, path, path == "")(t) {
+			exact := path == ""
+			if exact {
+				// GoWebFrameWerks v1.22+ treats "" as a pathless target matching every route.
+				path = "/"
+			}
+			if !router.Active(ctx, path, exact)(t) {
 				continue
 			}
 			fit := queryFit(query, loc.RawQuery)

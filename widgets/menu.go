@@ -23,8 +23,9 @@ import (
 type MenuEntry struct {
 	ID        string // stable callback identifier, not a DOM ID
 	Label     kit.Text
-	Icon      string // a glyph, drawn as text, such as "✓"; not an IconName
-	Shortcut  string // shown as a hint; bind the key yourself
+	Icon      string                       // a glyph, drawn as text, such as "✓"; not an IconName
+	Leading   func(context.Context) h.Node // an icon drawn by the caller, such as an SVG, in place of Icon; hidden from assistive tech
+	Shortcut  string                       // shown as a hint; bind the key yourself
 	Disabled  rx.Getter[bool]
 	Checked   rx.Getter[bool] // non-nil makes it a checkable item
 	Radio     bool            // with Checked: one choice of an exclusive group
@@ -71,7 +72,7 @@ const (
 
 var (
 	menuStyle = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(floating.Sheet(), css.Decls("min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-height: var(--fw-size-sheet); overflow-y: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none"))
+		return css.Style(floating.Sheet(), css.Decls("min-width: max(var(--fw-size-menu), var(--c-pop-w, 0)); max-width: calc(100vw - 2 * var(--fw-space-sm)); max-height: var(--fw-size-sheet); overflow-y: auto; overflow-x: auto; margin: 0; padding: var(--fw-space-2xs); list-style: none"))
 	}}
 	menuRow = ds.Lazy{Build: func() css.Sheet {
 		return kit.SizedSheet(css.Decls("display: flex; align-items: center; gap: var(--fw-space-sm); min-height: var(--c-icon); padding: var(--fw-space-2xs) var(--fw-space-sm); border-radius: var(--fw-radius-sm); cursor: pointer; white-space: nowrap"),
@@ -129,7 +130,7 @@ func menuModel(ctx context.Context, entries []MenuEntry, report func(id string),
 // or a check, so that their labels line up. Each nested panel is judged by its
 // own commands.
 func menuHasLead(commands []MenuEntry) bool {
-	return slices.ContainsFunc(commands, func(e MenuEntry) bool { return e.Icon != "" || e.Checked != nil })
+	return slices.ContainsFunc(commands, func(e MenuEntry) bool { return e.Icon != "" || e.Leading != nil || e.Checked != nil })
 }
 
 // menuRows draws the items of an open menu. item gives the framework's
@@ -152,6 +153,14 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 			row = append(row, e.Tone.attr())
 		}
 		switch {
+		case e.Checked != nil && e.Leading != nil:
+			mark := "\u2713"
+			if e.Radio {
+				mark = "\u25cf"
+			}
+			row = append(row, h.Span(menuLead.Sheet(), h.Aria("hidden", "true"), h.IfElse(e.Checked,
+				func(context.Context) h.Node { return h.T(mark) },
+				func(ctx context.Context) h.Node { return h.Span(railLeading.Sheet(), e.Leading(ctx)) })))
 		case e.Checked != nil:
 			mark := "\u2713" // a dot, not a tick, marks the one choice of a radio group
 			if e.Radio {
@@ -163,6 +172,8 @@ func menuRows(ctx context.Context, commands []MenuEntry, before [][]MenuEntry, i
 				}
 				return e.Icon
 			})))
+		case e.Leading != nil:
+			row = append(row, h.Span(menuLead.Sheet(), railLeading.Sheet(), h.Aria("hidden", "true"), e.Leading(ctx)))
 		case lead:
 			row = append(row, glyph(e.Icon, menuLead.Sheet()))
 		}
@@ -210,7 +221,7 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 		if mode != nil {
 			attrs = append(attrs, h.BindAttr("data-theme", mode))
 		}
-		attrs = append(attrs, placeOffset(ctx, phase, anchor, at, match, offset, entrance)...)
+		attrs = append(attrs, placeOffsetWith(ctx, phase, anchor, at, match, offset, entrance, parent != nil)...)
 		if parent != nil {
 			// Handle Escape before the framework menu and keep navigation
 			// from bubbling to ancestor menus.
@@ -245,12 +256,16 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 				shortcut = h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(e.Shortcut))
 			}
 			icon := h.Fragment()
-			if lead {
+			if e.Leading != nil {
+				icon = h.Span(menuLead.Sheet(), railLeading.Sheet(), h.Aria("hidden", "true"), e.Leading(ctx))
+			} else if lead {
 				icon = glyph(e.Icon, menuLead.Sheet())
 			}
 			// Keep the popup outside its trigger's event path. Selecting a
 			// leaf can synchronously unmount the popup before bubbling ends.
-			rows[rowIndex] = h.Li(h.Role("presentation"), h.Div(menuRow.Sheet(), h.ID(child.TriggerID()), h.Role("menuitem"), h.Ref(ref), h.OnMount(func(_ context.Context, el *h.ElRef) {
+			triggerItems := []h.Item{menuRow.Sheet(), h.ID(child.TriggerID()), h.Role("menuitem"), h.Ref(ref)}
+			triggerItems = append(triggerItems, e.Attrs...)
+			triggerItems = append(triggerItems, h.OnMount(func(_ context.Context, el *h.ElRef) {
 				if menu.OpenSignal().Peek() && menu.ActiveIndexSignal().Peek() == i {
 					el.Focus()
 				}
@@ -297,7 +312,8 @@ func menuPanelAt(menu *a11y.Menu, commands []MenuEntry, before [][]MenuEntry, an
 						ref.Focus()
 					}
 				}),
-				icon, h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow))), submenuPanel(ctx, child, e.Children, ref, mode, gap, report, func() {
+				icon, h.Span(grow.Sheet(), e.Label.Node(ctx)), shortcut, h.Span(menuHint.Sheet(), h.Aria("hidden", "true"), h.T(arrow)))
+			rows[rowIndex] = h.Li(h.Role("presentation"), h.Div(triggerItems...), submenuPanel(ctx, child, e.Children, ref, mode, gap, report, func() {
 				child.Close()
 				done()
 			}, common))

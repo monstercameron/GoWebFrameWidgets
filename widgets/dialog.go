@@ -173,7 +173,8 @@ var (
 	// The body clips what it scrolls. The padding is room for a focus ring at its
 	// edge, and the margin takes it back, so the content stays where it was.
 	surfaceBody = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(css.Decls("--w-ring: calc(var(--fw-focus-width) + var(--fw-focus-offset)); display: flex; flex-direction: column; gap: var(--fw-space-sm); flex: 1; min-height: 0; margin: calc(-1 * var(--w-ring)); padding: var(--w-ring); overflow-y: auto; overflow-x: hidden"))
+		return css.Style(css.Decls("--w-ring: calc(var(--fw-focus-width) + var(--fw-focus-offset)); display: flex; flex-direction: column; gap: var(--fw-space-sm); flex: 1; min-height: 0; margin: calc(-1 * var(--w-ring)); padding: var(--w-ring); overflow-y: auto; overflow-x: hidden"),
+			ds.FocusRing, css.FocusVisible(css.Decls("outline-offset: calc(-1 * var(--fw-focus-width))")))
 	}}
 )
 
@@ -370,14 +371,16 @@ func (o SurfaceOpts) render(ctx context.Context, prefix, initialFocusActionID st
 		body := func(ctx context.Context) []h.Item {
 			order.part(ctx)
 			ctx, shown := within(ctx)
-			head := []h.Item{rowSplit.Sheet(), h.H2(titleStyle.Sheet(), grow.Sheet(), dlg.Title(), o.Title.Node(ctx))}
+			titleRef, bodyRef := &h.ElRef{}, &h.ElRef{}
+			head := []h.Item{rowSplit.Sheet(), h.H2(titleStyle.Sheet(), grow.Sheet(), h.Ref(titleRef), dlg.Title(), o.Title.Node(ctx))}
 			if o.Dismissible {
 				head = append(head, kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{Size: kit.SizeSm}, Variant: kit.Ghost, IconOnly: true, Icon: "\u00d7", Label: kit.Msg("wg.close"), OnClick: closeFor(CloseByButton)}))
 			}
-			parts := []h.Item{shown, h.Div(head...), h.Div(surfaceBody.Sheet(),
+			bodyAttrs := []h.Item{surfaceBody.Sheet(), h.Ref(bodyRef), watchScrollableBody(ctx, bodyRef, titleRef, o.Title.Resolve(ctx)),
 				h.P(bodyStyle.Sheet(), dlg.Desc(), o.Text.Node(ctx)),
 				hint(ctx, o.Common, id),
-				content(ctx, o.Body))}
+				content(ctx, o.Body)}
+			parts := []h.Item{shown, h.Div(head...), h.Div(bodyAttrs...)}
 			if len(o.Actions) > 0 {
 				list := append([]Action(nil), o.Actions...)
 				if initialFocusSet {
