@@ -96,6 +96,7 @@ try {
     const first = await page.locator('li[role="option"]').first().textContent()
     assert.ok(first.includes("Open document"), `expected ranked prefix match first, got ${first}`)
     await page.keyboard.press("Enter")
+    await page.waitForFunction(() => document.getElementById("cmd-result")?.textContent === "open-doc-v1")
     assert.equal(await page.locator("#cmd-result").textContent(), "open-doc-v1")
 
     // Reopen, update CommandsFn while open (same ID, new OnRun + Shortcut + Leading), and click row.
@@ -109,6 +110,7 @@ try {
     const opt = page.locator('li[role="option"]').filter({ hasText: "Open document" })
     assert.ok((await opt.textContent()).includes("Ctrl+Shift+O"), "updated shortcut rendered")
     await opt.click()
+    await page.waitForFunction(() => document.getElementById("cmd-result")?.textContent === "open-doc-v2")
     assert.equal(await page.locator("#cmd-result").textContent(), "open-doc-v2", "click ran updated OnRun")
 
     // With 80 commands, filter and press ArrowDown 20 times: active row must be scrolled into view.
