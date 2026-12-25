@@ -278,7 +278,7 @@ var (
 
 // segBtn is a segmented button with the given borders.
 func segBtn(borders css.Rule, extra ...css.Rule) css.Sheet {
-	return touchSheet(css.Decls("padding: var(--c-pad); font: inherit; font-size: var(--c-text); flex: none; background: var(--fw-surface-elev); color: var(--fw-fg); cursor: pointer"),
+	return touchSheet(css.Decls("display: inline-flex; align-items: center; justify-content: center; padding: var(--c-pad); font: inherit; font-size: var(--c-text); flex: none; background: var(--fw-surface-elev); color: var(--fw-fg); cursor: pointer"),
 		append([]css.Rule{borders, motion(css.Transition("var(--fw-transition-fill), var(--fw-transition-shadow)")),
 			pointerHover(css.Decls("background: var(--fw-surface-hover)")), css.Active(css.Decls("box-shadow: var(--fw-shadow-inset)")),
 			ds.FocusRing, css.Disabled(css.Decls(ctlDisabled + "; box-shadow: none")),

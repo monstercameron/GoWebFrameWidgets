@@ -2,12 +2,14 @@ package widgets
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/monstercameron/GoWebFrameWerks/a11y"
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -175,16 +177,31 @@ func HoverCard(ctx context.Context, o HoverCardOpts) h.Node {
 	var link h.Node
 	if o.Href != "" {
 		if o.Disabled != nil {
+			rc := router.From(ctx)
+			isLocal := strings.HasPrefix(o.Href, "/") && !strings.HasPrefix(o.Href, "//")
 			trigger = append(trigger, h.BindAttr("aria-disabled", flag(o.Disabled)), h.BindAttr("href", func(t *rx.Track) string {
 				if o.Disabled(t) {
 					return ""
 				}
 				return o.Href
 			}))
+			if rc != nil && isLocal {
+				trigger = append(trigger, h.On("click", func(ev h.Event) {
+					if o.Disabled(rx.Untracked()) {
+						ev.PreventDefault()
+						return
+					}
+					if ev.DefaultPrevented() || ev.CtrlKey() || ev.MetaKey() || ev.ShiftKey() || ev.AltKey() || ev.Button() != 0 {
+						return
+					}
+					ev.PreventDefault()
+					rc.Navigate(o.Href)
+				}))
+			}
+			link = h.A(trigger...)
 		} else {
-			trigger = append(trigger, h.Href(o.Href))
+			link = router.Link(o.Href, trigger...)
 		}
-		link = h.A(trigger...)
 	} else {
 		if o.Disabled != nil {
 			trigger = append(trigger, h.DisabledIf(o.Disabled))

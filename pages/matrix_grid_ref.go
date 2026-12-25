@@ -14,6 +14,9 @@ func MatrixTableRef() []refRow {
 		{"ActivePeriod", "*rx.Signal[string]", "first period", "On narrow screens, selects the single visible period, or the summary by its ID.", ""},
 		{"Numeric", "bool", "false", "Tabular figures, aligned to the end, so that amounts can be compared down a column.", "numeric"},
 		{"PrintPeriods", "int", "0 (side by side)", "On paper every period and row prints, side by side on the width of the sheet. A number prints them in pieces of so many periods, one below the other, each with the row labels.", "printPeriods"},
+		{"FullHeight", "bool", "false", "Removes the inner max-height and vertical scrollbar so all rows and totals stay visible while horizontal scrolling stays enabled.", ""},
+		{"Compact", "bool", "false", "Narrows period columns to --fw-size-col-cell-compact so more periods fit side by side.", ""},
+		{"ScrollToCurrent", "bool", "false", "Centers the period marked Current horizontally inside the table scroll box on mount without scrolling ancestor containers.", ""},
 		{"Align", "widgets.Align", "AlignStart (AlignEnd when Numeric)", "Where the period headings and their cells sit: AlignStart, AlignCenter or AlignEnd. Row labels stay at the start.", "align"},
 		{"OnActivate", "func(rowID, periodID string)", "nil", "Called when a value cell is activated.", "onActivate"},
 	}

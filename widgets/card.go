@@ -7,6 +7,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 	"github.com/monstercameron/GoWebFrameWerks/web/storage"
 
@@ -150,7 +151,7 @@ func Card(ctx context.Context, o CardOpts) h.Node {
 	}
 	title := o.Title.Node(ctx)
 	if o.Href != "" {
-		title = h.A(cardLink.Sheet(), h.Href(o.Href), title)
+		title = router.Link(o.Href, cardLink.Sheet(), title)
 	}
 	main := []h.Item{cardMain.Sheet(), h.Attr("data-horizontal", strconv.FormatBool(o.Horizontal)), h.Attr("data-media-side", mediaSideAttr(o)), text(ctx, o.Eyebrow, "p", cardKick.Sheet())}
 	if !o.Title.Zero() {

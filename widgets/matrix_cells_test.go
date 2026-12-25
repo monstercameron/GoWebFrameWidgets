@@ -73,7 +73,7 @@ func TestMatrixCellToneDrawsGlyphAndDataTone(t *testing.T) {
 	if got, _ := cells[1].Attr("data-tone"); got != "neutral" {
 		t.Fatalf("plain cell data-tone = %q, want neutral", got)
 	}
-	if text := cells[0].Text(); !strings.Contains(text, "\u00d7") {
+	if text := cells[0].Text(); !strings.Contains(text, "\u25b2") {
 		t.Fatalf("toned cell text = %q, want the danger glyph", text)
 	}
 	if got := cells[1].Text(); got != "$980" {

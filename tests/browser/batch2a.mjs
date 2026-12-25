@@ -91,11 +91,24 @@ try {
     await page.getByRole("combobox").waitFor()
     assert.equal(await page.locator('li[role="presentation"]').count(), 2, "expected 2 group headings")
     assert.equal(await page.locator('li[role="option"]').count(), 4, "expected dynamic command added via CommandsFn")
-    await page.getByRole("combobox").fill("open")
+    const input = page.getByRole("combobox")
+    await page.mouse.move(0, 0)
+    await input.fill("open")
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
     const first = await page.locator('li[role="option"]').first().textContent()
     assert.ok(first.includes("Open document"), `expected ranked prefix match first, got ${first}`)
-    await page.keyboard.press("Enter")
+    await input.press("Enter")
+    try {
+      await page.waitForFunction(() => document.getElementById("cmd-result")?.textContent === "open-doc-v1")
+    } catch (e) {
+      const state = await page.evaluate(() => ({
+        active: document.activeElement?.outerHTML?.slice(0, 160),
+        result: document.getElementById("cmd-result")?.textContent,
+        dialogOpen: !!document.querySelector('[role="dialog"]'),
+        firstOpt: document.querySelector('li[role="option"]')?.outerHTML?.slice(0, 200),
+      }))
+      throw new Error(`#cmd-result stayed empty after Enter: ${JSON.stringify(state)}`, { cause: e })
+    }
     assert.equal(await page.locator("#cmd-result").textContent(), "open-doc-v1")
 
     // Reopen, update CommandsFn while open (same ID, new OnRun + Shortcut + Leading), and click row.
@@ -109,6 +122,7 @@ try {
     const opt = page.locator('li[role="option"]').filter({ hasText: "Open document" })
     assert.ok((await opt.textContent()).includes("Ctrl+Shift+O"), "updated shortcut rendered")
     await opt.click()
+    await page.waitForFunction(() => document.getElementById("cmd-result")?.textContent === "open-doc-v2")
     assert.equal(await page.locator("#cmd-result").textContent(), "open-doc-v2", "click ran updated OnRun")
 
     // With 80 commands, filter and press ArrowDown 20 times: active row must be scrolled into view.

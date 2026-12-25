@@ -65,6 +65,7 @@ const widgetsFixedTable = `--fw-text-body|1rem
 --fw-pad-narrow|5%
 --fw-pad-side-max|28px
 --fw-size-col-cell|9.375rem
+--fw-size-col-cell-compact|6.25rem
 --fw-size-page-site|80rem
 --fw-size-nav-rail|14rem
 --fw-size-nav-rail-slim|3.5rem

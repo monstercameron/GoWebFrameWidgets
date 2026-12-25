@@ -7,6 +7,25 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ## [Unreleased]
 
+### Added
+
+- `kit.LinkOpts.Leading` and `kit.LinkOpts.Trailing` render caller-drawn decorative icons (hidden from assistive tech, outside the underlined label span) and compose with `External: true, NoMark: true`. ([#330](https://github.com/monstercameron/GoWebFrameWidgets/issues/330))
+- `kit.ButtonOpts.External` adds parity with `kit.LinkOpts.External` for link-mode buttons (`target="_blank"`, `rel="noopener noreferrer"`, and the localized spoken new-tab hint). ([#329](https://github.com/monstercameron/GoWebFrameWidgets/issues/329))
+- `CalendarOpts.Selected`, `CalendarOpts.OnPress`, and `CalendarPress` support multi-day selection (`aria-selected` and `aria-multiselectable="true"`), report Ctrl/Meta and Shift modifiers on pointer/keyboard activation, and prevent text selection on Shift+mousedown. ([#326](https://github.com/monstercameron/GoWebFrameWidgets/issues/326))
+- `MatrixTableOpts.FullHeight`, `MatrixTableOpts.Compact` (with `--fw-size-col-cell-compact`), and `MatrixTableOpts.ScrollToCurrent` let tables display all rows without vertical clipping, fit more periods side by side, and center the current period horizontally on mount without scrolling ancestor containers. ([#327](https://github.com/monstercameron/GoWebFrameWidgets/issues/327))
+
+### Changed
+
+- `MatrixTable` uses a triangle glyph instead of `×` for `ToneDanger` cells and colors the `Detail` line with the cell's tone instead of grey. ([#327](https://github.com/monstercameron/GoWebFrameWidgets/issues/327))
+
+### Fixed
+
+- `Toaster` captures an immutable set of active IDs under `t.mu` before calling `t.clock.keep`, eliminating the data race with concurrent `Toaster.Show`. ([#324](https://github.com/monstercameron/GoWebFrameWidgets/issues/324))
+- `kit.Segmented` buttons use `display: inline-flex; align-items: center; justify-content: center` so options with `Leading` icons stay vertically centered. ([#325](https://github.com/monstercameron/GoWebFrameWidgets/issues/325))
+- `widgets.Card` (and `FeatureGrid`), `widgets.HoverCard`, and `widgets.Breadcrumbs` route internal paths through `router.Link` (and `rc.Navigate` on disabled-aware `HoverCard`), fixing hash-mode subpath deployments such as GitHub Pages. ([#328](https://github.com/monstercameron/GoWebFrameWidgets/issues/328))
+- `kit.Button` emits `rel="noopener noreferrer"` only when opening in a new browsing context (`_blank`) instead of any non-empty `Target`, and exposes the localized new-tab hint for `Target: "_blank"` (using `aria-describedby` when `AriaLabel` is set). ([#329](https://github.com/monstercameron/GoWebFrameWidgets/issues/329))
+- `kit.Link` (`boundHref`) dispatches `rc.Navigate` asynchronously on `js/wasm` (matching `router.Link`), avoiding `FW-APP-BLOCKING-HANDLER` when navigating to `router.Loaded` RPC routes in `fw dev`. ([#331](https://github.com/monstercameron/GoWebFrameWidgets/issues/331))
+
 ## [0.22.0] - 2026-12-23
 
 See the [migration guide](docs/migrations/v0.22.0.md). Minimum framework
