@@ -9,6 +9,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `kit.TextFieldOpts.HideLabel`, `kit.SelectOpts.HideLabel`, and `kit.TextFieldOpts.Plain` support visually hidden accessible labels (`ds.SrOnly`) and borderless/transparent embedded text fields. ([#343](https://github.com/monstercameron/GoWebFrameWidgets/issues/343))
 - `kit.ButtonOpts.Expanded` and `kit.ButtonOpts.Controls` bind `aria-expanded` and `aria-controls` on disclosure toggle buttons. ([#339](https://github.com/monstercameron/GoWebFrameWidgets/issues/339))
 - `kit.ChipOpts.NoMark` suppresses automatic status prefix marks on non-neutral chips, and `kit.ChipInfo` adds a neutral-accent tag tone without a status mark. ([#338](https://github.com/monstercameron/GoWebFrameWidgets/issues/338))
 - `widgets.Column[T].Leading` and `widgets.Column[T].HeaderCell` add decorative header icon and custom header cell slots. ([#337](https://github.com/monstercameron/GoWebFrameWidgets/issues/337))
@@ -25,6 +26,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- `kit.Select` now uses `fieldLabelHidden`, omitting the `<label>` element when `Label` is empty to match `kit.TextField`. ([#343](https://github.com/monstercameron/GoWebFrameWidgets/issues/343))
 - `kit.Segmented` non-wrapping strips use fade enter feedback and drop the trailing `:last-child` divider via `ds.Globals` so clicking an option never triggers a horizontal overflow scrollbar. ([#333](https://github.com/monstercameron/GoWebFrameWidgets/issues/333))
 - `kit.Button` applies `btnSlot.Sheet()` to `Leading` and `Icon` wrappers so buttons with leading glyphs match text-only sibling heights. ([#334](https://github.com/monstercameron/GoWebFrameWidgets/issues/334))
 - `ds.Globals` hides native WebKit search cancel/decoration buttons when `kit.TextField` combines `KindSearch` with `Clearable`. ([#336](https://github.com/monstercameron/GoWebFrameWidgets/issues/336))

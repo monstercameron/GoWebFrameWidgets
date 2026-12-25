@@ -31,6 +31,8 @@ const (
 type TextFieldOpts struct {
 	Common
 	Label           Text
+	HideLabel       bool   // visually hides Label (sr-only) while keeping it accessible
+	Plain           bool   // borderless, transparent input without focus halo for embedded containers
 	Name            string // submitted form name; adornments are never part of the value
 	Prefix          Text
 	Suffix          Text
@@ -94,6 +96,9 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 		kind = KindText
 	}
 	in := []h.Item{cInput.Sheet(), h.ID(id), o.SizeAttr(), h.BindValue(o.Value)}
+	if o.Plain {
+		in = append(in, h.Attr("data-plain", "true"))
+	}
 	if sel != nil {
 		sel.bind(selectionField{ctx: ctx, value: o.Value, onInput: o.OnInput, maxLength: o.MaxLength, readOnly: o.ReadOnly, disabled: o.Disabled})
 		in = append(in, sel.attach()...)
@@ -224,7 +229,7 @@ func TextField(ctx context.Context, o TextFieldOpts) h.Node {
 	for _, a := range o.TrailingActions {
 		wrap = append(wrap, textFieldAction(ctx, o, a))
 	}
-	parts := []h.Item{cField.Sheet(), fieldLabel(ctx, id, o.Label, o.Required), h.Div(wrap...), descNode(ctx, id, o.Common)}
+	parts := []h.Item{cField.Sheet(), fieldLabelHidden(ctx, id, o.Label, o.Required, o.HideLabel), h.Div(wrap...), descNode(ctx, id, o.Common)}
 	if tab {
 		parts = append(parts, h.Span(ds.SrOnly, h.ID(tabID), Msg("kit.tabindents").Node(ctx)))
 	}
