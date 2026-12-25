@@ -17,12 +17,14 @@ import (
 type LinkOpts struct {
 	Common
 	Label    Text
-	Href     string            // a path in this app, or a full URL (set External, or Target: LinkSelf to keep it in this tab)
-	HrefFn   rx.Getter[string] // a destination that follows state; overrides Href, and empty renders a disabled link
-	External bool              // opens in a new tab, with a spoken and a drawn hint
-	Inherit  bool              // takes the type size of the text around it
-	NoMark   bool              // External without the drawn arrow; the spoken hint stays
-	Quiet    bool              // underlined only on hover and focus, for links inside a menu or a list
+	Leading  func(context.Context) h.Node // optional decorative content before the label, hidden from assistive tech
+	Trailing func(context.Context) h.Node // optional decorative content after the label, hidden from assistive tech
+	Href     string                       // a path in this app, or a full URL (set External, or Target: LinkSelf to keep it in this tab)
+	HrefFn   rx.Getter[string]            // a destination that follows state; overrides Href, and empty renders a disabled link
+	External bool                         // opens in a new tab, with a spoken and a drawn hint
+	Inherit  bool                         // takes the type size of the text around it
+	NoMark   bool                         // External without the drawn arrow; the spoken hint stays
+	Quiet    bool                         // underlined only on hover and focus, for links inside a menu or a list
 	// Standalone is for a link on its own line or in a row of controls: a finger
 	// gets the full touch target. Leave it off inside a sentence, where the link
 	// has to wrap with the text.
@@ -99,13 +101,25 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	// delegated click handler. Remove the anchor while it has no destination.
 	passive := func(ctx context.Context) h.Node {
 		attrs := append(items[:len(items):len(items)], h.Role("link"), h.Aria("disabled", "true"), h.Data("disabled", "true"), describedBy(id, o.Common, false))
-		return h.Span(append(attrs, h.Span(cText.Sheet(), o.Label.Node(ctx)))...)
+		parts := make([]h.Item, 0, 3)
+		if o.Leading != nil {
+			parts = append(parts, h.Span(cLinkSlotLead.Sheet(), h.Aria("hidden", "true"), o.Leading(ctx)))
+		}
+		parts = append(parts, h.Span(cText.Sheet(), o.Label.Node(ctx)))
+		if o.Trailing != nil {
+			parts = append(parts, h.Span(cLinkSlotTrail.Sheet(), h.Aria("hidden", "true"), o.Trailing(ctx)))
+		}
+		return h.Span(append(attrs, parts...)...)
 	}
 	live := items[:len(items):len(items)]
 	if o.OnClick != nil {
 		live = append(live, h.OnClick(func(h.Event) { o.OnClick() }))
 	}
-	body := []h.Item{h.Span(cText.Sheet(), o.Label.Node(ctx))}
+	body := make([]h.Item, 0, 5)
+	if o.Leading != nil {
+		body = append(body, h.Span(cLinkSlotLead.Sheet(), h.Aria("hidden", "true"), o.Leading(ctx)))
+	}
+	body = append(body, h.Span(cText.Sheet(), o.Label.Node(ctx)))
 	if target != "" {
 		live = append(live, h.Target(string(target)))
 	}
@@ -114,6 +128,9 @@ func Link(ctx context.Context, o LinkOpts) h.Node {
 	}
 	if o.External && !o.NoMark {
 		body = append(body, NewTabMark())
+	}
+	if o.Trailing != nil {
+		body = append(body, h.Span(cLinkSlotTrail.Sheet(), h.Aria("hidden", "true"), o.Trailing(ctx)))
 	}
 	// aria-label replaces the accessible text of an anchor. In that case,
 	// expose the hint through the description only while navigation is live.
@@ -257,5 +274,11 @@ var (
 	}}
 	cLinkMark = ds.Lazy{Build: func() css.Sheet {
 		return css.Style(css.Decls("display: inline-block; padding-inline-start: var(--fw-space-2xs); font-size: var(--fw-text-sm); text-decoration: none"))
+	}}
+	cLinkSlotLead = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: inline-flex; align-items: center; vertical-align: middle; padding-inline-end: var(--fw-space-2xs); text-decoration: none"))
+	}}
+	cLinkSlotTrail = ds.Lazy{Build: func() css.Sheet {
+		return css.Style(css.Decls("display: inline-flex; align-items: center; vertical-align: middle; padding-inline-start: var(--fw-space-2xs); text-decoration: none"))
 	}}
 )

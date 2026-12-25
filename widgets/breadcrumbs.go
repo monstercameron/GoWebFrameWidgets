@@ -8,6 +8,7 @@ import (
 	"github.com/monstercameron/GoWebFrameWerks/anim"
 	"github.com/monstercameron/GoWebFrameWerks/css"
 	"github.com/monstercameron/GoWebFrameWerks/h"
+	"github.com/monstercameron/GoWebFrameWerks/router"
 	"github.com/monstercameron/GoWebFrameWerks/rx"
 
 	"github.com/monstercameron/GoWebFrameWidgets/ds"
@@ -120,12 +121,13 @@ func crumbMenuPanel(ctx context.Context, menu *a11y.Menu, indexes []int, crumbs 
 		for i, index := range indexes {
 			crumb := crumbs[index]
 			if crumb.Href != "" && crumb.OnClick == nil {
-				rows = append(rows, h.Li(h.Role("none"), h.A(menuRow.Sheet(), menu.Item(i), h.Attr("data-size", "md"), h.Href(crumb.Href), h.On("click", func(e h.Event) {
+				rowItems := []h.Item{menuRow.Sheet(), menu.Item(i), h.Attr("data-size", "md"), h.On("click", func(e h.Event) {
 					if disabled != nil && disabled(rx.Untracked()) {
 						e.PreventDefault()
 						e.StopPropagation()
 					}
-				}), crumb.Label.Node(ctx))))
+				}), crumb.Label.Node(ctx)}
+				rows = append(rows, h.Li(h.Role("none"), router.Link(crumb.Href, rowItems...)))
 				continue
 			}
 			rows = append(rows, h.Li(menuRow.Sheet(), menu.Item(i), h.Attr("data-size", "md"), crumb.Label.Node(ctx)))
@@ -219,10 +221,7 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 				return h.Li(append(item, h.Span(crumbHere.Sheet(), h.Aria("current", "page"), c.Label.Node(ctx)))...)
 			}
 			href := c.Href
-			if href == "" {
-				href = "#"
-			}
-			return h.Li(append(item, h.A(crumbLink.Sheet(), h.Href(href), o.SizeAttr(), h.BindAttr("aria-disabled", func(t *rx.Track) string {
+			linkItems := []h.Item{crumbLink.Sheet(), o.SizeAttr(), h.BindAttr("aria-disabled", func(t *rx.Track) string {
 				if o.IsDisabled(t) {
 					return "true"
 				}
@@ -239,7 +238,14 @@ func Breadcrumbs(ctx context.Context, o BreadcrumbsOpts) h.Node {
 				if o.OnNavigate != nil {
 					o.OnNavigate(i)
 				}
-			}), c.Label.Node(ctx)))...)
+			}), c.Label.Node(ctx)}
+			if href != "" && c.OnClick == nil {
+				return h.Li(append(item, router.Link(href, linkItems...))...)
+			}
+			if href == "" {
+				href = "#"
+			}
+			return h.Li(append(item, h.A(append([]h.Item{h.Href(href)}, linkItems...)...))...)
 		})
 	nav := append([]h.Item{root.Sheet(), h.ID(id), o.SizeAttr(), name.Attr(ctx, "aria-label")}, o.MotionItems()...)
 	nav = append(nav, o.Attrs...)

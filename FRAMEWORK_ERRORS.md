@@ -645,9 +645,11 @@ tab strip and active tab through `ElRef.JS()` to scroll only the strip
 horizontally and glide the `TabsOpts.Slide` underline mark via `translate` and
 `scale` (resting immediately under reduced motion). `widgets/navrail_wasm.go`
 reads the rail container and current item through `ElRef.JS()` to scroll only the
-rail vertically on mount without moving the page. Remove both once `ElRef` and
-`web/graphics` expose container-scoped scrolling and reduced-motion animation
-helpers.
+rail vertically on mount without moving the page. `widgets/matrix_scroll_wasm.go`
+reads the matrix table scroll container and current period header through
+`ElRef.JS()` to center the current period horizontally on mount without moving
+ancestor scrollers. Remove these once `ElRef` and `web/graphics` expose
+container-scoped scrolling and reduced-motion animation helpers.
 
 ## FW-069 Overflow measurement for keyboard-scrollable dialog bodies
 

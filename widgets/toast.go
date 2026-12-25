@@ -243,6 +243,10 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 				leaving = append(leaving, old)
 			}
 		}
+		keepIDs := make(map[string]struct{}, len(active))
+		for id := range active {
+			keepIDs[id] = struct{}{}
+		}
 		t.toasts = active
 		t.mu.Unlock()
 		// Release each departing card's DOM id before reconciliation so a new
@@ -250,7 +254,10 @@ func NewToaster(ctx context.Context, o ToasterOpts) *Toaster {
 		for _, old := range leaving {
 			old.leaving.Set(true)
 		}
-		t.clock.keep(func(id string) bool { return active[id] != nil })
+		t.clock.keep(func(id string) bool {
+			_, ok := keepIDs[id]
+			return ok
+		})
 		rx.Reconcile(ctx, t.list, rows)
 	})
 	return t

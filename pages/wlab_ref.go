@@ -330,6 +330,8 @@ var widgetRef = map[string][]refRow{
 		{"DayMeta", "func(a11y.CalendarDate) widgets.CalendarDayMeta", "nil", "Adds a localized day label and compact item count, read once when a month is drawn.", ""},
 		{"DayMetaFn", "func(*rx.Track, a11y.CalendarDate) widgets.CalendarDayMeta", "nil", "DayMeta for data that changes or arrives late: the count and the accessible name of a day follow what it tracks, in place, without moving the focus. It replaces DayMeta.", "dayMetaFn"},
 		{"DayContent", "func(context.Context, a11y.CalendarDate) h.Node", "nil", "Renders application-owned content inside a date cell.", ""},
+		{"Selected", "func(*rx.Track, a11y.CalendarDate) bool", "nil", "Reports whether a day is selected when multiple days can be chosen; sets aria-selected and aria-multiselectable=\"true\".", ""},
+		{"OnPress", "func(CalendarPress)", "nil", "Called on pointer or keyboard activation with the ISO date and Ctrl/Meta and Shift modifiers.", ""},
 		{"Events", "[]widgets.CalendarEvent", "none", "Keyed dated items shown in the agenda and counted in the grid.", ""},
 		{"View", "*rx.Signal[widgets.CalendarView]", "nil (month grid)", "Selects CalendarGrid or CalendarAgenda while preserving the selection and month.", ""},
 		{"Min", "string", `""`, "First day that can be picked.", "range"},

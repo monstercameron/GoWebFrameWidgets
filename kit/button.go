@@ -138,6 +138,7 @@ type ButtonOpts struct {
 	Href          string            // renders a link that looks like a button; a path in this app (starting with /) goes through the router
 	HrefFn        rx.Getter[string] // a destination that follows state; overrides Href, and empty renders a disabled link
 	Target        string            // link target, for example _blank
+	External      bool              // opens link-mode button in a new tab with rel="noopener noreferrer" and a spoken new-tab hint
 	ConfirmLabel  Text              // first click shows this; a second click within ConfirmWindow activates
 	ConfirmWindow time.Duration     // default 2.5s
 	Debounce      time.Duration     // ignore activations closer together than this
@@ -168,10 +169,17 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	reduced := anim.MotionPreference(ctx)
 	confirming := rx.New(false)
 
+	isLink := o.Href != "" || o.HrefFn != nil
+	target := o.Target
+	if isLink && o.External && target == "" {
+		target = string(LinkBlank)
+	}
+	blank := isLink && strings.EqualFold(target, string(LinkBlank))
+
 	items := []h.Item{btnSheet(o.Variant), o.SizeAttr(), h.Ref(&ref)}
 	id := o.ID
-	if id == "" && !o.Description.Zero() {
-		id = o.ElementID(ctx, "btn") // the description has to be referenced by id
+	if id == "" && (!o.Description.Zero() || blank && (!o.AriaLabel.Zero() || o.IconOnly)) {
+		id = o.ElementID(ctx, "btn") // the description or new-tab hint has to be referenced by id
 	}
 	if id != "" {
 		items = append(items, h.ID(id))
@@ -220,7 +228,7 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 
 	if o.HrefFn != nil {
 		// A link has no disabled attribute: a disabled link has no destination.
-		href, target := o.HrefFn, o.Target
+		href := o.HrefFn
 		items = append(items, boundHref(ctx, func(t *rx.Track) string {
 			if isDisabled(t) {
 				return ""
@@ -228,11 +236,14 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			return href(t)
 		}, target != "")...)
 		if target != "" {
-			items = append(items, h.Target(target), h.Rel("noopener noreferrer"))
+			items = append(items, h.Target(target))
+			if blank {
+				items = append(items, h.Rel("noopener noreferrer"))
+			}
 		}
 	} else if o.Href != "" {
 		// A link has no disabled attribute: drop the href and say so with aria.
-		href, target := o.Href, o.Target
+		href := o.Href
 		if !localPath(href) || target != "" {
 			items = append(items, h.BindAttr("href", func(t *rx.Track) string {
 				if isDisabled(t) {
@@ -249,7 +260,10 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 				return ""
 			}))
 		if target != "" {
-			items = append(items, h.Target(target), h.Rel("noopener noreferrer"))
+			items = append(items, h.Target(target))
+			if blank {
+				items = append(items, h.Rel("noopener noreferrer"))
+			}
 		}
 	} else {
 		typ := o.Type
@@ -273,7 +287,9 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if o.Pressed != nil {
 		items = append(items, h.BindAttr("aria-pressed", boolStr(o.Pressed)))
 	}
-	if !o.Description.Zero() {
+	if blank && !aria.Zero() {
+		items = append(items, describedBy(id, o.Common, false, id+"-newtab"))
+	} else if !o.Description.Zero() {
 		items = append(items, h.Aria("describedby", descID(id)))
 	}
 
@@ -445,12 +461,19 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 		}
 	}
 	items = append(items, trail...)
+	if blank {
+		if !aria.Zero() {
+			items = append(items, h.Span(h.ID(id+"-newtab"), h.Hidden(true), Msg("kit.newtab").Node(ctx)))
+		} else {
+			items = append(items, NewTabHint(ctx))
+		}
+	}
 	items = append(items, o.Attrs...)
 	items = append(items, o.MotionItems()...)
 
 	var node h.Node
 	switch {
-	case localPath(o.Href) && o.Target == "":
+	case localPath(o.Href) && target == "":
 		// A path in this app goes through the router: no reload, the right href
 		// in hash mode, aria-current on the page it names.
 		if dis == nil {

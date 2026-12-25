@@ -56,6 +56,22 @@ type CalendarOpts struct {
 	// room they are compact.
 	Fluid    bool
 	OnChange func(date string)
+	// Selected reports whether a day is selected when multiple days can be
+	// chosen. When non-nil, it sets aria-selected on every day and
+	// aria-multiselectable="true" on the grid; otherwise Value alone controls
+	// aria-selected.
+	Selected func(t *rx.Track, day a11y.CalendarDate) bool
+	// OnPress is called when a day cell is activated by pointer or keyboard,
+	// reporting the ISO date and whether Ctrl/Meta or Shift was held.
+	// OnChange continues to fire as before.
+	OnPress func(CalendarPress)
+}
+
+// CalendarPress describes a day press along with modifier keys held at the time.
+type CalendarPress struct {
+	Date  string
+	Ctrl  bool // Ctrl or Meta (Cmd)
+	Shift bool
 }
 
 // CalendarDayMeta adds a short accessible label and a compact count to a day.
@@ -354,7 +370,20 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 							}
 							return text
 						}
+						emitPress := func(e h.Event) {
+							if o.OnPress == nil || o.ReadOnly || o.IsDisabled(rx.Untracked()) || (o.Off != nil && o.Off(c.Date)) {
+								return
+							}
+							o.OnPress(CalendarPress{
+								Date:  c.Date.ISO(),
+								Ctrl:  e.CtrlKey() || e.MetaKey(),
+								Shift: e.ShiftKey(),
+							})
+						}
 						children := []h.Item{picker.Cell(c.Date), h.BindAttr("aria-selected", func(t *rx.Track) string {
+							if o.Selected != nil {
+								return strconv.FormatBool(o.Selected(t, c.Date))
+							}
 							return strconv.FormatBool(value.Get(t) == c.Date.ISO())
 						}), h.BindAttr("aria-current", func(_ *rx.Track) string {
 							if o.Today != nil {
@@ -367,10 +396,17 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 								return "date"
 							}
 							return ""
+						}), h.On("mousedown", func(e h.Event) {
+							if e.ShiftKey() {
+								e.PreventDefault()
+							}
+						}), h.On("click", func(e h.Event) {
+							emitPress(e)
 						}), h.OnKeyDown(func(e h.Event) {
 							if e.Key() == "Enter" || e.Key() == " " {
 								e.PreventDefault()
 								picker.Select(c.Date)
+								emitPress(e)
 							}
 						}), h.Span(calNumber.Sheet(), h.T(strconv.Itoa(c.Date.Day)))}
 						if o.DayContent != nil && !o.Fluid {
@@ -410,11 +446,15 @@ func Calendar(ctx context.Context, o CalendarOpts) h.Node {
 				return h.Tbody(rows...)
 			})
 		// The grid handles navigation after the key leaves its cell.
-		grid := h.Div(calScroll.Sheet(), h.Table(calGrid.Sheet(), fluid, picker.Grid(), h.OnKeyDown(func(h.Event) {
+		gridAttrs := []h.Item{calGrid.Sheet(), fluid, picker.Grid(), h.OnKeyDown(func(h.Event) {
 			if o.Month != nil {
 				o.Month.Set(picker.ViewMonth(rx.Untracked()).ISO())
 			}
-		}), h.Aria("labelledby", id+"-month"), h.Aria("readonly", strconv.FormatBool(o.ReadOnly)), h.Thead(h.Tr(days...)), weeks))
+		}), h.Aria("labelledby", id+"-month"), h.Aria("readonly", strconv.FormatBool(o.ReadOnly))}
+		if o.Selected != nil {
+			gridAttrs = append(gridAttrs, h.Aria("multiselectable", "true"))
+		}
+		grid := h.Div(calScroll.Sheet(), h.Table(append(gridAttrs, h.Thead(h.Tr(days...)), weeks)...))
 		content := []h.Item{head}
 		if o.View != nil {
 			viewButtons := h.Div(ds.RowWrap, kit.Button(ctx, kit.ButtonOpts{Common: smaller(o.Common), Variant: kit.Ghost, Label: kit.Msg("wg.calendar.grid"), OnClick: func() { o.View.Set(CalendarGrid) }}),
