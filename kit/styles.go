@@ -236,6 +236,12 @@ var (
 			// Room for the button that sits over the end of the field.
 			css.AttrSel(`[data-trail="clear"]`, css.Decls("padding-inline-end: calc(var(--fw-control-icon-sm) + var(--fw-space-md))")),
 			css.AttrSel(`[readonly]`, css.Decls("background: var(--fw-surface-alt)")),
+			css.AttrSel(`[data-plain="true"]`, css.Decls("background: transparent; border: none; box-shadow: none")),
+			css.AttrSel(`[data-plain="true"]`, pointerHover(css.Decls("border: none"))),
+			css.AttrSel(`[data-plain="true"]`, css.Focus(css.Decls("border: none; box-shadow: none"))),
+			css.AttrSel(`[data-plain="true"]`, css.AttrSel(`[aria-invalid="true"]`, css.Decls("border: none"))),
+			css.AttrSel(`[data-plain="true"]`, css.Disabled(css.Decls("border: none"))),
+			css.AttrSel(`[data-plain="true"]`, css.AttrSel(`[readonly]`, css.Decls("background: transparent"))),
 			// Phones zoom the page when a focused field's text is under 16px.
 			css.Media(ds.Coarse, css.Decls("font-size: var(--fw-text-lg)")))
 	}}

@@ -172,6 +172,7 @@ var controlRef = map[string][]refRow{
 	},
 	"select": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
+		{"HideLabel", "bool", "false", "Visually hides Label with ds.SrOnly while keeping the accessible <label> association.", ""},
 		{"Value", "*rx.Signal[string]", "required", "Selected option value.", ""},
 		{"OptionsFn", "rx.Getter[[]kit.Option]", "nil", "The grouped choices when they change while the select is on screen. Can be combined with Searchable and Clearable.", ""},
 		{"Options", "[]kit.Option", "required", "Value, Label, Disabled and an optional Group heading for each choice; consecutive options with the same Group share an optgroup.", ""},
@@ -189,6 +190,8 @@ var controlRef = map[string][]refRow{
 	},
 	"textfield": {
 		{"Label", "kit.Text", "none", "Visible label.", ""},
+		{"HideLabel", "bool", "false", "Visually hides Label with ds.SrOnly while keeping the accessible <label> association.", ""},
+		{"Plain", "bool", "false", "Borderless, transparent field without a focus halo for embedded containers.", ""},
 		{"Value", "*rx.Signal[string]", "required", "Field value, two-way bound.", ""},
 		{"Name", "string", `""`, "Native form name; only the field value is submitted.", ""},
 		{"Prefix", "kit.Text", "none", "Decorative text before the control; it is not part of Value.", ""},

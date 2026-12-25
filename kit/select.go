@@ -16,9 +16,10 @@ import (
 // SelectOpts parameterises Select.
 type SelectOpts struct {
 	Common
-	Label   Text
-	Value   *rx.Signal[string]
-	Options []Option
+	Label     Text
+	HideLabel bool // visually hides Label (sr-only) while keeping it accessible
+	Value     *rx.Signal[string]
+	Options   []Option
 	// OptionsFn is the list when it changes while the select is on screen, such
 	// as the items still available. It is read reactively and takes the place of
 	// Options. Native selects retain option groups; searchable selects retain
@@ -53,10 +54,6 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		o.Options = nil
 	}
 	id := o.ElementID(ctx, "sel")
-	label := []h.Item{cLabel.Sheet(), h.HtmlFor(id), o.Label.Node(ctx)}
-	if o.Required {
-		label = append(label, h.Span(cReq.Sheet(), h.Aria("hidden", "true"), h.T(" *")), h.Span(ds.SrOnly, Msg("kit.required").Node(ctx)))
-	}
 	common := []h.Item{h.ID(id), o.SizeAttr()}
 	if !o.AriaLabel.Zero() {
 		common = append(common, o.AriaLabel.Attr(ctx, "aria-label"))
@@ -102,7 +99,7 @@ func Select(ctx context.Context, o SelectOpts) h.Node {
 		})
 		control = h.Div(fieldRow.Sheet(), h.Div(fieldInput.Sheet(), control), clear)
 	}
-	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), h.Label(label...), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
+	return o.Themed(h.Div(append([]h.Item{cField.Sheet(), fieldLabelHidden(ctx, id, o.Label, o.Required, o.HideLabel), control, descNode(ctx, id, o.Common), errorRegion(ctx, id, o.Invalid, o.Error, o.Common)}, o.MotionItems()...)...), true)
 }
 
 // dynamicOptions keeps the select mounted when its options change. An option
