@@ -151,7 +151,7 @@ var (
 	// row and the mark, action and close button share the row beneath them, so no
 	// tall empty row sits above the words and no word breaks.
 	toastCard = ds.Lazy{Build: func() css.Sheet {
-		return css.Style(append([]css.Rule{css.Container(toastNarrow, css.Decls("flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); padding: var(--fw-space-xs)")), css.Decls("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)")}, toneRules()...)...)
+		return css.Style(append([]css.Rule{css.Container(toastNarrow, css.Decls("flex-wrap: wrap; align-items: center; gap: var(--fw-space-2xs); padding: var(--fw-space-xs) var(--fw-space-2xs)")), css.Decls("pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fw-space-sm); min-width: 0; overflow-wrap: break-word; padding: var(--fw-space-sm) var(--fw-space-md); background: var(--fw-bg); color: var(--fw-fg); border: var(--fw-line-default); border-inline-start: var(--fw-border-width-accent) solid var(--w-tone); border-radius: var(--fw-radius-md); box-shadow: var(--fw-shadow-float)")}, toneRules()...)...)
 	}}
 	// The words wrap beside the action while they keep a readable width; the action
 	// drops below only when that width is not there.
