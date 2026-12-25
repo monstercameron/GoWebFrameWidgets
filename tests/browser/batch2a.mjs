@@ -91,12 +91,23 @@ try {
     await page.getByRole("combobox").waitFor()
     assert.equal(await page.locator('li[role="presentation"]').count(), 2, "expected 2 group headings")
     assert.equal(await page.locator('li[role="option"]').count(), 4, "expected dynamic command added via CommandsFn")
-    await page.getByRole("combobox").fill("open")
+    const input = page.getByRole("combobox")
+    await input.fill("open")
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
     const first = await page.locator('li[role="option"]').first().textContent()
     assert.ok(first.includes("Open document"), `expected ranked prefix match first, got ${first}`)
-    await page.keyboard.press("Enter")
-    await page.waitForFunction(() => document.getElementById("cmd-result")?.textContent === "open-doc-v1")
+    await input.press("Enter")
+    try {
+      await page.waitForFunction(() => document.getElementById("cmd-result")?.textContent === "open-doc-v1")
+    } catch (e) {
+      const state = await page.evaluate(() => ({
+        active: document.activeElement?.outerHTML?.slice(0, 160),
+        result: document.getElementById("cmd-result")?.textContent,
+        dialogOpen: !!document.querySelector('[role="dialog"]'),
+        firstOpt: document.querySelector('li[role="option"]')?.outerHTML?.slice(0, 200),
+      }))
+      throw new Error(`#cmd-result stayed empty after Enter: ${JSON.stringify(state)}`, { cause: e })
+    }
     assert.equal(await page.locator("#cmd-result").textContent(), "open-doc-v1")
 
     // Reopen, update CommandsFn while open (same ID, new OnRun + Shortcut + Leading), and click row.
