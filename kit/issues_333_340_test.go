@@ -71,8 +71,8 @@ func TestIssues333To340Kit(t *testing.T) {
 	if got := attrOf(t, domBtn.QueryAll("#icon")[0], "data-icon"); got != "true" {
 		t.Fatalf("expected data-icon=true on IconOnly button, got %q", got)
 	}
-	if !strings.Contains(iconBtn, "line-height: 1") || !strings.Contains(iconBtn, "var(--c-text)") {
-		t.Fatalf("iconBtn should scale with --c-text and line-height: 1: %q", iconBtn)
+	if !strings.Contains(iconBtn, "var(--fw-leading-none)") || !strings.Contains(iconBtn, "var(--c-text)") {
+		t.Fatalf("iconBtn should scale with --c-text and --fw-leading-none: %q", iconBtn)
 	}
 
 	// #336 Search + Clearable field renders cleanly.
