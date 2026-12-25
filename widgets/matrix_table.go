@@ -208,10 +208,10 @@ var matrixValueSheet = ds.Lazy{Build: func() css.Sheet {
 }}
 var matrixDetailSheet = ds.Lazy{Build: func() css.Sheet {
 	return css.Style(css.Decls("color: var(--fw-fg-soft)"),
-		css.AttrSel(`[data-tone="danger"]`, css.Decls("color: var(--w-solid)")),
-		css.AttrSel(`[data-tone="warning"]`, css.Decls("color: var(--w-solid)")),
-		css.AttrSel(`[data-tone="success"]`, css.Decls("color: var(--w-solid)")),
-		css.AttrSel(`[data-tone="info"]`, css.Decls("color: var(--w-solid)")))
+		css.AttrSel(`[data-tone="danger"]`, css.Decls("color: var(--fw-rose-hi)")),
+		css.AttrSel(`[data-tone="warning"]`, css.Decls("color: var(--fw-amber-hi)")),
+		css.AttrSel(`[data-tone="success"]`, css.Decls("color: var(--fw-emerald-hi)")),
+		css.AttrSel(`[data-tone="info"]`, css.Decls("color: var(--fw-blue)")))
 }}
 
 // matrixPeriodLimit is the most periods a MatrixTable draws: a year of months.

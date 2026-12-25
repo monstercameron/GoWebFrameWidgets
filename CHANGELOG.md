@@ -24,6 +24,7 @@ breaking change is a minor bump and is listed under **Breaking**.
 - `kit.Segmented` buttons use `display: inline-flex; align-items: center; justify-content: center` so options with `Leading` icons stay vertically centered. ([#325](https://github.com/monstercameron/GoWebFrameWidgets/issues/325))
 - `widgets.Card` (and `FeatureGrid`), `widgets.HoverCard`, and `widgets.Breadcrumbs` route internal paths through `router.Link` (and `rc.Navigate` on disabled-aware `HoverCard`), fixing hash-mode subpath deployments such as GitHub Pages. ([#328](https://github.com/monstercameron/GoWebFrameWidgets/issues/328))
 - `kit.Button` emits `rel="noopener noreferrer"` only when opening in a new browsing context (`_blank`) instead of any non-empty `Target`, and exposes the localized new-tab hint for `Target: "_blank"` (using `aria-describedby` when `AriaLabel` is set). ([#329](https://github.com/monstercameron/GoWebFrameWidgets/issues/329))
+- `kit.Link` (`boundHref`) dispatches `rc.Navigate` asynchronously on `js/wasm` (matching `router.Link`), avoiding `FW-APP-BLOCKING-HANDLER` when navigating to `router.Loaded` RPC routes in `fw dev`. ([#331](https://github.com/monstercameron/GoWebFrameWidgets/issues/331))
 
 ## [0.22.0] - 2026-12-23
 

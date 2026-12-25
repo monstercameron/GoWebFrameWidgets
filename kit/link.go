@@ -221,7 +221,9 @@ func boundHref(ctx context.Context, href rx.Getter[string], native bool) []h.Ite
 				return
 			}
 			ev.PreventDefault()
-			rc.Navigate(to)
+			dispatchNav(func() {
+				rc.Navigate(to)
+			})
 		}),
 	}
 }
