@@ -89,6 +89,9 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 	}
 	group, button := segmentedSheets(o.Wrap, o.Joined)
 	items := []h.Item{group, h.Role("group"), h.Data("orientation", orientationName(o.Orientation))}
+	if !o.Wrap {
+		items = append(items, h.Data("seg-group", "true"))
+	}
 	if o.RightToLeft {
 		items = append(items, h.Attr("dir", "rtl"))
 	}
@@ -122,7 +125,11 @@ func Segmented(ctx context.Context, o SegmentedOpts) h.Node {
 			h.BindAttr("aria-pressed", func(t *rx.Track) string { return cbState(o.Value.Get(t) == opt.Value) }),
 			optionContent(ctx, opt)}
 		if len(o.Options) <= 12 {
-			b = append(b, feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }, "scale"))
+			fx := "scale"
+			if !o.Wrap {
+				fx = "fade"
+			}
+			b = append(b, feedback.Enter(o.Common, func(t *rx.Track) bool { return o.Value.Get(t) == opt.Value }, fx))
 		}
 		if !opt.Description.Zero() {
 			b = append(b, opt.Description.Attr(ctx, "aria-description"))

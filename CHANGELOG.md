@@ -9,6 +9,11 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Added
 
+- `kit.ButtonOpts.Expanded` and `kit.ButtonOpts.Controls` bind `aria-expanded` and `aria-controls` on disclosure toggle buttons. ([#339](https://github.com/monstercameron/GoWebFrameWidgets/issues/339))
+- `kit.ChipOpts.NoMark` suppresses automatic status prefix marks on non-neutral chips, and `kit.ChipInfo` adds a neutral-accent tag tone without a status mark. ([#338](https://github.com/monstercameron/GoWebFrameWidgets/issues/338))
+- `widgets.Column[T].Leading` and `widgets.Column[T].HeaderCell` add decorative header icon and custom header cell slots. ([#337](https://github.com/monstercameron/GoWebFrameWidgets/issues/337))
+- `widgets.TableOpts` adds reactive `RowsFn`, `PageSizeFn`, controlled `Page`, and `Column.TabularStart`; `widgets.DataTableOpts` adds `RowsFn`, `PageSizeSignal`, `Page`, and `NoAllOption` to omit `"Every row"`. ([#335](https://github.com/monstercameron/GoWebFrameWidgets/issues/335))
+- `widgets.PopoverOpts` and `widgets.TooltipOpts` add `Leading` and `Trailing` icon slots forwarded to the default trigger button. ([#341](https://github.com/monstercameron/GoWebFrameWidgets/issues/341))
 - `kit.LinkOpts.Leading` and `kit.LinkOpts.Trailing` render caller-drawn decorative icons (hidden from assistive tech, outside the underlined label span) and compose with `External: true, NoMark: true`. ([#330](https://github.com/monstercameron/GoWebFrameWidgets/issues/330))
 - `kit.ButtonOpts.External` adds parity with `kit.LinkOpts.External` for link-mode buttons (`target="_blank"`, `rel="noopener noreferrer"`, and the localized spoken new-tab hint). ([#329](https://github.com/monstercameron/GoWebFrameWidgets/issues/329))
 - `CalendarOpts.Selected`, `CalendarOpts.OnPress`, and `CalendarPress` support multi-day selection (`aria-selected` and `aria-multiselectable="true"`), report Ctrl/Meta and Shift modifiers on pointer/keyboard activation, and prevent text selection on Shift+mousedown. ([#326](https://github.com/monstercameron/GoWebFrameWidgets/issues/326))
@@ -20,6 +25,10 @@ breaking change is a minor bump and is listed under **Breaking**.
 
 ### Fixed
 
+- `kit.Segmented` non-wrapping strips use fade enter feedback and drop the trailing `:last-child` divider via `ds.Globals` so clicking an option never triggers a horizontal overflow scrollbar. ([#333](https://github.com/monstercameron/GoWebFrameWidgets/issues/333))
+- `kit.Button` applies `btnSlot.Sheet()` to `Leading` and `Icon` wrappers so buttons with leading glyphs match text-only sibling heights. ([#334](https://github.com/monstercameron/GoWebFrameWidgets/issues/334))
+- `ds.Globals` hides native WebKit search cancel/decoration buttons when `kit.TextField` combines `KindSearch` with `Clearable`. ([#336](https://github.com/monstercameron/GoWebFrameWidgets/issues/336))
+- `kit.Button` `iconBtn` scales font size with `--c-text` and sets `line-height: 1` so `SizeSm` `IconOnly` buttons stay centered across custom typography scales. ([#340](https://github.com/monstercameron/GoWebFrameWidgets/issues/340))
 - `Toaster` captures an immutable set of active IDs under `t.mu` before calling `t.clock.keep`, eliminating the data race with concurrent `Toaster.Show`. ([#324](https://github.com/monstercameron/GoWebFrameWidgets/issues/324))
 - `kit.Segmented` buttons use `display: inline-flex; align-items: center; justify-content: center` so options with `Leading` icons stay vertically centered. ([#325](https://github.com/monstercameron/GoWebFrameWidgets/issues/325))
 - `widgets.Card` (and `FeatureGrid`), `widgets.HoverCard`, and `widgets.Breadcrumbs` route internal paths through `router.Link` (and `rc.Navigate` on disabled-aware `HoverCard`), fixing hash-mode subpath deployments such as GitHub Pages. ([#328](https://github.com/monstercameron/GoWebFrameWidgets/issues/328))

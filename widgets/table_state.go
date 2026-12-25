@@ -72,12 +72,25 @@ type tablePager struct {
 }
 
 func newTablePager[T any](ctx context.Context, o TableOpts[T], size *rx.Signal[string], count rx.Getter[int]) tablePager {
-	if o.PageSize <= 0 && size == nil {
+	initSize := o.PageSize
+	if o.PageSizeFn != nil {
+		initSize = o.PageSizeFn(rx.Untracked())
+	}
+	if initSize <= 0 && o.PageSizeFn == nil && size == nil {
 		return tablePager{nav: h.Fragment()}
 	}
-	pager := virtual.NewPaginator(ctx, virtual.PaginatorOptions{PageSize: o.PageSize, TotalItems: count})
-	paging := rx.New(o.PageSize > 0)
-	if size != nil {
+	pager := virtual.NewPaginator(ctx, virtual.PaginatorOptions{PageSize: initSize, TotalItems: count})
+	paging := rx.New(initSize > 0)
+	if o.PageSizeFn != nil {
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			n := o.PageSizeFn(t)
+			rx.Batch(ctx, func() {
+				pager.First()
+				pager.SetPageSize(n)
+				paging.Set(n > 0)
+			})
+		})
+	} else if size != nil {
 		rx.WatchSync(ctx, func(t *rx.Track) {
 			n, err := strconv.Atoi(size.Get(t))
 			if err != nil {
@@ -90,7 +103,21 @@ func newTablePager[T any](ctx context.Context, o TableOpts[T], size *rx.Signal[s
 			})
 		})
 	}
-	page := rx.New(1)
+	page := signal(o.Page, 1)
+	if o.Page != nil {
+		if init := o.Page.Peek(); init > 1 {
+			pager.GoTo(init - 1)
+		}
+		rx.WatchSync(ctx, func(t *rx.Track) {
+			p := o.Page.Get(t)
+			if p < 1 {
+				p = 1
+			}
+			if pager.Page(rx.Untracked()) != p-1 {
+				pager.GoTo(p - 1)
+			}
+		})
+	}
 	rx.WatchSync(ctx, func(t *rx.Track) { page.Set(pager.Page(t) + 1) })
 	nav := h.If(paging.Get, func(ctx context.Context) h.Node {
 		return Pagination(ctx, PaginationOpts{Common: inner(o.Common), Page: page, PagesFn: pager.TotalPages, OnChange: func(n int) {
@@ -119,9 +146,17 @@ func (p tablePager) span(t *rx.Track, total int) (from, to int) {
 
 // tableView shares one filtered and sorted result between the count, the
 // paginator and the body. Only the current page needs keyed records.
+func tableRowsGetter[T any](o TableOpts[T]) rx.Getter[[]T] {
+	if o.RowsFn != nil {
+		return o.RowsFn
+	}
+	return o.Rows.Get
+}
+
 func tableView[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]tableRecord[T]], facets []tableFacet[T], size *rx.Signal[string], order *virtual.TableSort) tableResult[T] {
+	rowsGet := tableRowsGetter(o)
 	source := rx.NewMemo(ctx, func(t *rx.Track) *tableSnapshot[T] {
-		return &tableSnapshot[T]{rows: o.Rows.Get(t)}
+		return &tableSnapshot[T]{rows: rowsGet(t)}
 	})
 	keyed := keyedMatches(ctx, records, o, facets, order)
 	matching := rx.NewMemoEqual(ctx, nil, func(t *rx.Track) []T {
@@ -171,7 +206,7 @@ func tableView[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]t
 		if records != nil {
 			footer.records = records
 		} else {
-			footer.values = o.Rows.Get
+			footer.values = rowsGet
 		}
 	}
 	return tableResult[T]{visible: visible.Get, count: count.Get, offset: offset, nav: page.nav, footer: footer}
@@ -194,7 +229,7 @@ func reconcileTableSelection[T any](ctx context.Context, o TableOpts[T], records
 				current[row.key] = true
 			}
 		} else {
-			rows := o.Rows.Get(t)
+			rows := tableRowsGetter(o)(t)
 			current = make(map[string]bool, len(rows))
 			for _, row := range rows {
 				current[o.Key(row)] = true

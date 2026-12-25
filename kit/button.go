@@ -127,6 +127,8 @@ type ButtonOpts struct {
 
 	// States.
 	Pressed   rx.Getter[bool] // non-nil makes it a toggle button (aria-pressed)
+	Expanded  rx.Getter[bool] // non-nil binds aria-expanded for disclosure toggles
+	Controls  string          // optional aria-controls target id
 	Busy      rx.Getter[bool] // disables the button and sets aria-busy
 	BusyLabel Text            // label shown while Busy
 
@@ -287,6 +289,12 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 	if o.Pressed != nil {
 		items = append(items, h.BindAttr("aria-pressed", boolStr(o.Pressed)))
 	}
+	if o.Expanded != nil {
+		items = append(items, h.BindAttr("aria-expanded", boolStr(o.Expanded)))
+	}
+	if o.Controls != "" {
+		items = append(items, h.Aria("controls", o.Controls))
+	}
 	if blank && !aria.Zero() {
 		items = append(items, describedBy(id, o.Common, false, id+"-newtab"))
 	} else if !o.Description.Zero() {
@@ -400,9 +408,9 @@ func Button(ctx context.Context, o ButtonOpts) h.Node {
 			iconEffect = actionEffect
 		}
 		if o.Leading != nil {
-			return h.Span(iconEffect, h.Aria("hidden", "true"), o.Leading(ctx))
+			return h.Span(btnSlot.Sheet(), iconEffect, h.Aria("hidden", "true"), o.Leading(ctx))
 		}
-		return h.Span(iconEffect, h.Aria("hidden", "true"), h.T(o.Icon))
+		return h.Span(btnSlot.Sheet(), iconEffect, h.Aria("hidden", "true"), h.T(o.Icon))
 	}
 	busy := o.Busy
 	if busy != nil && o.Spinner != SpinnerNone {
