@@ -26,6 +26,16 @@ func disclosureRules() []css.GlobalRule {
 	}
 }
 
+// controlRules handle pseudo-elements and child :last-child selectors that
+// css.AttrSel cannot express on a single sheet.
+func controlRules() []css.GlobalRule {
+	return []css.GlobalRule{
+		css.Global(css.LayerBase, `[data-seg-group="true"] > button:last-child`, css.Decls("border-inline-end: none")),
+		css.Global(css.LayerBase, `input[type="search"][data-trail="clear"]::-webkit-search-cancel-button`, css.Decls("-webkit-appearance: none; appearance: none; display: none")),
+		css.Global(css.LayerBase, `input[type="search"][data-trail="clear"]::-webkit-search-decoration`, css.Decls("-webkit-appearance: none; appearance: none; display: none")),
+	}
+}
+
 // stackRules let a narrow Stack row fill the width. A kit control sets its own
 // width on its one class (ownSize), and css.AttrSel cannot express a child
 // combinator, so the rule is global. Two attribute tests make it outrank that

@@ -20,32 +20,36 @@ import (
 // and buttons for the chosen rows.
 type DataTableOpts[T any] struct {
 	kit.Common
-	Title        kit.Text // the table's name, drawn as its caption
-	Columns      []Column[T]
-	Rows         *rx.Signal[[]T]
-	Source       TableRowSource[T]  // optional keyed rows; takes precedence over Rows
-	WindowRows   int                // mounted row count; pagination still limits the current page
-	RowHeight    float64            // fixed CSS pixel height; 0 uses the touch-target token
-	Overscan     int                // extra mounted rows on each side
-	Key          func(row T) string // unique for each slice row; Source supplies its own encoded keys
-	Selection    SelectMode
-	Selected     *rx.Signal[[]string] // keys of the chosen rows
-	Searchable   bool                 // shows a search field
-	Query        *rx.Signal[string]
-	OnSearch     func(string)
-	FacetValues  map[string]*rx.Signal[string]
-	ToolbarGap   *Gap
-	PageSize     int    // 0 shows every row
-	PageSizes    []int  // adds a choice of rows per page
-	SortBy       string // column ID sorted at first
-	Descending   bool
-	Dense        bool
-	Striped      bool
-	Sticky       bool // cap the height and keep the headings in view
-	StickyHeight StickyHeight
-	NoStack      bool // keep the columns on phones instead of stacking each row
-	Actions      []Action
-	Empty        kit.Text
+	Title          kit.Text // the table's name, drawn as its caption
+	Columns        []Column[T]
+	Rows           *rx.Signal[[]T]
+	RowsFn         rx.Getter[[]T]     // reactive row source; takes precedence over Rows when Source is nil
+	Source         TableRowSource[T]  // optional keyed rows; takes precedence over Rows
+	WindowRows     int                // mounted row count; pagination still limits the current page
+	RowHeight      float64            // fixed CSS pixel height; 0 uses the touch-target token
+	Overscan       int                // extra mounted rows on each side
+	Key            func(row T) string // unique for each slice row; Source supplies its own encoded keys
+	Selection      SelectMode
+	Selected       *rx.Signal[[]string] // keys of the chosen rows
+	Searchable     bool                 // shows a search field
+	Query          *rx.Signal[string]
+	OnSearch       func(string)
+	FacetValues    map[string]*rx.Signal[string]
+	ToolbarGap     *Gap
+	PageSize       int             // 0 shows every row
+	PageSizeSignal *rx.Signal[int] // optional controlled rows-per-page signal
+	Page           *rx.Signal[int] // optional controlled 1-based page number
+	PageSizes      []int           // adds a choice of rows per page
+	NoAllOption    bool            // omits the "Every row" (0) option from PageSizes
+	SortBy         string          // column ID sorted at first
+	Descending     bool
+	Dense          bool
+	Striped        bool
+	Sticky         bool // cap the height and keep the headings in view
+	StickyHeight   StickyHeight
+	NoStack        bool // keep the columns on phones instead of stacking each row
+	Actions        []Action
+	Empty          kit.Text
 
 	// SubRows returns the rows below a row, to any depth. A parent gets a button
 	// that shows them, in the column marked RowHeader or else the first. It is
@@ -207,9 +211,29 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 		})))
 	}
 	if len(o.PageSizes) > 0 {
-		size = rx.New(strconv.Itoa(o.PageSize))
+		initPageSize := o.PageSize
+		if o.PageSizeSignal != nil && o.PageSizeSignal.Peek() > 0 {
+			initPageSize = o.PageSizeSignal.Peek()
+		} else if o.NoAllOption && initPageSize <= 0 {
+			initPageSize = o.PageSizes[0]
+		}
+		size = rx.New(strconv.Itoa(initPageSize))
+		if o.PageSizeSignal != nil {
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				if n, err := strconv.Atoi(size.Get(t)); err == nil && o.PageSizeSignal.Peek() != n {
+					o.PageSizeSignal.Set(n)
+				}
+			})
+			rx.WatchSync(ctx, func(t *rx.Track) {
+				if s := strconv.Itoa(o.PageSizeSignal.Get(t)); size.Peek() != s {
+					size.Set(s)
+				}
+			})
+		}
 		opts := make([]kit.Option, 0, len(o.PageSizes)+1)
-		opts = append(opts, kit.Option{Value: "0", Label: kit.Msg("wg.dt.everyrow")})
+		if !o.NoAllOption {
+			opts = append(opts, kit.Option{Value: "0", Label: kit.Msg("wg.dt.everyrow")})
+		}
 		for _, n := range o.PageSizes {
 			opts = append(opts, kit.Option{Value: strconv.Itoa(n), Label: kit.Lit(strconv.Itoa(n))})
 		}
@@ -218,7 +242,7 @@ func DataTable[T any](ctx context.Context, o DataTableOpts[T]) h.Node {
 	}
 
 	body, matching := table(ctx, TableOpts[T]{Common: kit.Common{ID: id + "-table", Size: o.Size, SizeFn: o.SizeFn, Disabled: busyDisabled}, Title: o.Title, Columns: o.Columns,
-		Rows: rows, Source: o.Source, WindowRows: o.WindowRows, RowHeight: o.RowHeight, Overscan: o.Overscan, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: o.PageSize, SortBy: o.SortBy, Descending: o.Descending,
+		Rows: rows, RowsFn: o.RowsFn, Source: o.Source, WindowRows: o.WindowRows, RowHeight: o.RowHeight, Overscan: o.Overscan, Key: o.Key, Selection: o.Selection, Selected: selected, Query: query, PageSize: o.PageSize, Page: o.Page, SortBy: o.SortBy, Descending: o.Descending,
 		Dense: o.Dense, Striped: o.Striped, Sticky: o.Sticky, Stack: !o.NoStack, Empty: o.Empty, Loading: o.Loading,
 		StickyHeight: o.StickyHeight, Busy: o.Busy, Widths: o.Widths, OnWidthsChange: o.OnWidthsChange, Sort: o.Sort, TotalsScope: o.TotalsScope,
 		OnSort: o.OnSort, OnSelect: o.OnSelect, OnRowClick: o.OnRowClick, OnPage: o.OnPage}, records, facets, size, nest)

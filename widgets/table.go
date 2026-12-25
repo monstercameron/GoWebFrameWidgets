@@ -29,15 +29,18 @@ const (
 
 // Column is one column of a Table.
 type Column[T any] struct {
-	ID       string
-	Title    kit.Text
-	Value    func(row T) string                      // the cell's text; also what sorting and searching read
-	Cell     func(ctx context.Context, row T) h.Node // draws the cell instead of Value
-	Sortable bool
-	Less     func(a, b T) int // negative when a comes first; by Value when nil
-	Numeric  bool             // tabular figures, aligned to the end
-	Align    Align
-	Facet    bool // DataTable offers a filter of this column's values
+	ID           string
+	Title        kit.Text
+	Leading      func(context.Context) h.Node // decorative glyph shown before the column title, hidden from assistive tech
+	HeaderCell   func(context.Context) h.Node // custom column header content in place of Title and Leading
+	Value        func(row T) string           // the cell's text; also what sorting and searching read
+	Cell         func(ctx context.Context, row T) h.Node
+	Sortable     bool
+	Less         func(a, b T) int // negative when a comes first; by Value when nil
+	Numeric      bool             // tabular figures, aligned to the end
+	TabularStart bool             // tabular figures without forcing end alignment
+	Align        Align
+	Facet        bool // DataTable offers a filter of this column's values
 
 	RowHeader  bool // the cells are row headings (th scope="row")
 	Look       Look // how a ruled table draws the cells
@@ -98,6 +101,7 @@ type TableOpts[T any] struct {
 	Title          kit.Text // the table's name, drawn as its caption
 	Columns        []Column[T]
 	Rows           *rx.Signal[[]T]
+	RowsFn         rx.Getter[[]T]     // reactive row source; takes precedence over Rows when Source is nil
 	Source         TableRowSource[T]  // optional keyed rows; takes precedence over Rows
 	WindowRows     int                // mounted row count; 0 keeps the complete page mounted
 	RowHeight      float64            // fixed row height in CSS pixels; 0 uses the touch-target token
@@ -108,6 +112,8 @@ type TableOpts[T any] struct {
 	Searchable     bool                 // shows a search field
 	Query          *rx.Signal[string]   // the search text, if you keep it yourself
 	PageSize       int                  // 0 shows every row
+	PageSizeFn     rx.Getter[int]       // reactive page size; takes precedence over PageSize when non-nil
+	Page           *rx.Signal[int]      // optional controlled 1-based page number
 	SortBy         string               // column ID sorted at first
 	Descending     bool
 	Dense          bool
@@ -458,8 +464,17 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 		}
 		th := []h.Item{tableTh.Sheet(), as("columnheader"), h.Attr("scope", "col"), h.Attr("data-align", string(align)), h.Attr("data-sticky", sticky), h.Attr("data-stack", stack), h.Attr("data-ruled", ruled)}
 		th = append(th, columnSizingItems(c, o.Widths)...)
+		headerContent := func() h.Node {
+			if c.HeaderCell != nil {
+				return c.HeaderCell(ctx)
+			}
+			if c.Leading != nil {
+				return h.Span(rowWrap.Sheet(), h.Span(h.Aria("hidden", "true"), c.Leading(ctx)), c.Title.Node(ctx))
+			}
+			return c.Title.Node(ctx)
+		}
 		if !c.Sortable {
-			th = append(th, c.Title.Node(ctx), columnResizeHandle(ctx, c, o.Widths, o.OnWidthsChange, o.IsDisabled))
+			th = append(th, headerContent(), columnResizeHandle(ctx, c, o.Widths, o.OnWidthsChange, o.IsDisabled))
 			head = append(head, h.Th(th...))
 			continue
 		}
@@ -482,7 +497,7 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 				st := order.State(rx.Untracked())
 				o.OnSort(st.Column, st.Dir == virtual.SortDesc)
 			}
-		}), c.Title.Node(ctx), h.Span(sortMark.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return order.State(t).Column == c.ID }, "fade"), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
+		}), headerContent(), h.Span(sortMark.Sheet(), feedback.Enter(o.Common, func(t *rx.Track) bool { return order.State(t).Column == c.ID }, "fade"), h.Aria("hidden", "true"), h.Text(func(t *rx.Track) string {
 			if order.State(t).Column != c.ID {
 				return "\u2195"
 			}
@@ -594,9 +609,9 @@ func table[T any](ctx context.Context, o TableOpts[T], records rx.Getter[[]table
 			if c.RowHeader {
 				td = append(td, h.Attr("scope", "row"), h.Attr("data-rowhead", "true"))
 			}
-			if c.Numeric {
+			if c.Numeric || c.TabularStart {
 				td = append(td, h.Attr("data-numeric", "true"))
-				if align == AlignStart {
+				if c.Numeric && align == AlignStart {
 					align = AlignEnd
 				}
 			}

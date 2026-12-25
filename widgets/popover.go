@@ -21,7 +21,9 @@ type PopoverOpts struct {
 	Label kit.Text         // the trigger button
 	// Trigger builds the trigger with the supplied ID, state, relationship, click, and disabled attributes.
 	Trigger       func(context.Context, []h.Item) h.Node
-	Icon          string // a glyph, drawn as text, such as "✓"; not an IconName
+	Icon          string                       // a glyph, drawn as text, such as "✓"; not an IconName
+	Leading       func(context.Context) h.Node // leading icon slot on the default trigger button
+	Trailing      func(context.Context) h.Node // trailing icon slot on the default trigger button
 	Variant       kit.Variant
 	Title         kit.Text
 	Body          func(context.Context) h.Node
@@ -96,7 +98,7 @@ func Popover(ctx context.Context, o PopoverOpts) h.Node {
 		trigger = o.Trigger(ctx, append(triggerAttrs, o.MotionItems()...))
 	} else {
 		trigger = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: o.Motion,
-			Attrs: triggerAttrs[1:]}, Label: o.Label, Icon: o.Icon, Variant: o.Variant})
+			Attrs: triggerAttrs[1:]}, Label: o.Label, Icon: o.Icon, Leading: o.Leading, Trailing: o.Trailing, Variant: o.Variant})
 	}
 	panel := anim.Presence(open.Get, o.Transition(ds.FadeTrans), func(ctx context.Context, phase rx.Read[anim.Phase]) h.Node {
 		items := []h.Item{popoverStyle.Sheet(), h.ID(id + "-panel"), h.Role("dialog"), h.TabIndex(-1), h.Attr("data-panel-width", string(o.PanelWidth)), o.SizeAttr()}
@@ -129,10 +131,12 @@ func Popover(ctx context.Context, o PopoverOpts) h.Node {
 // TooltipOpts parameterises Tooltip.
 type TooltipOpts struct {
 	kit.Common
-	Text    kit.Text // what the tooltip says
-	Label   kit.Text // the trigger button, when For is nil
-	Icon    string   // a glyph, drawn as text, such as "✓"; not an IconName
-	Variant kit.Variant
+	Text     kit.Text                     // what the tooltip says
+	Label    kit.Text                     // the trigger button, when For is nil
+	Icon     string                       // a glyph, drawn as text, such as "✓"; not an IconName
+	Leading  func(context.Context) h.Node // leading icon slot on the default trigger button
+	Trailing func(context.Context) h.Node // trailing icon slot on the default trigger button
+	Variant  kit.Variant
 	// For wraps your own control: put attrs in its kit.Common.Attrs.
 	For          func(ctx context.Context, attrs []h.Item) h.Node
 	Placement    a11y.Placement // a11y.Top by default
@@ -260,7 +264,7 @@ func Tooltip(ctx context.Context, o TooltipOpts) h.Node {
 		trigger = o.For(ctx, append(append(attrs, o.MotionItems()...), o.Attrs...))
 	} else {
 		trigger = kit.Button(ctx, kit.ButtonOpts{Common: kit.Common{ID: id, Size: o.Size, SizeFn: o.SizeFn, Disabled: o.Disabled, AriaLabel: o.AriaLabel, Motion: o.Motion, Attrs: append(attrs, o.Attrs...)},
-			Label: o.Label, Icon: o.Icon, Variant: o.Variant, IconOnly: o.Label.Zero() && o.Icon != ""})
+			Label: o.Label, Icon: o.Icon, Leading: o.Leading, Trailing: o.Trailing, Variant: o.Variant, IconOnly: o.Label.Zero() && (o.Icon != "" || o.Leading != nil)})
 	}
 	// The description has to exist for aria-describedby even while hidden.
 	said := h.Span(ds.SrOnly, h.ID(id+"-tip"), h.Role("tooltip"), o.Text.Node(ctx))

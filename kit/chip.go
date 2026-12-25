@@ -23,6 +23,7 @@ type ChipOpts struct {
 	OnChange    func(bool)       // a toggle chip was switched
 	Tone        ChipTone
 	Emphasis    ChipEmphasis
+	NoMark      bool // suppresses the automatic status prefix mark (✓, !, ×) on non-neutral tones
 	Leading     func(context.Context) h.Node
 	Trailing    func(context.Context) h.Node
 	RemoveLabel Text
@@ -34,6 +35,7 @@ type ChipTone string
 
 const (
 	ChipNeutral ChipTone = "neutral"
+	ChipInfo    ChipTone = "info"
 	ChipSuccess ChipTone = "success"
 	ChipWarning ChipTone = "warning"
 	ChipError   ChipTone = "error"
@@ -56,7 +58,7 @@ func Chip(ctx context.Context, o ChipOpts) h.Node {
 	}
 	id := o.ElementID(ctx, "ch")
 	body := []h.Item{cText.Sheet()}
-	if o.Tone != "" {
+	if o.Tone != "" && !o.NoMark {
 		mark := map[ChipTone]string{ChipSuccess: "✓", ChipWarning: "!", ChipError: "×"}[o.Tone]
 		if mark != "" {
 			body = append(body, h.Span(cChipIcon.Sheet(), h.Aria("hidden", "true"), h.T(mark)))
@@ -143,6 +145,7 @@ func emit0(fn func()) {
 var (
 	cChip = ds.Lazy{Build: func() css.Sheet {
 		return SizedSheet(css.Decls(ownSize+"display: inline-flex; align-items: stretch; min-height: var(--fw-control-icon-sm); font-size: var(--fw-text-sm); color: var(--fw-fg); background: var(--fw-surface-elev); border: var(--fw-line-default); border-radius: var(--fw-radius-full); overflow-wrap: break-word"),
+			css.AttrSel(`[data-tone="info"]`, css.Decls("color: var(--fw-blue); border-color: var(--fw-blue); background: var(--fw-surface-alt)")),
 			css.AttrSel(`[data-tone="success"]`, css.Decls("color: var(--fw-emerald-hi); border-color: var(--fw-emerald); background: var(--fw-emerald-tint)")), css.AttrSel(`[data-tone="warning"]`, css.Decls("color: var(--fw-amber-hi); border-color: var(--fw-amber); background: var(--fw-amber-tint)")), css.AttrSel(`[data-tone="error"]`, css.Decls("color: var(--fw-rose-hi); border-color: var(--fw-rose); background: var(--fw-rose-tint)")),
 			css.AttrSel(`[data-emphasis="solid"]`, css.Decls("font-weight: var(--fw-weight-bold)")),
 			motion(css.Transition("var(--fw-transition-fill)")),

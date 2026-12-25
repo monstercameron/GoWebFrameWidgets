@@ -71,7 +71,7 @@ const ctlDisabled = "opacity: var(--fw-opacity-disabled); cursor: not-allowed; f
 // button. The signal colour would make an ordinary value read as a warning.
 const rangeAccent = "accent-color: var(--fw-cyan)"
 
-const iconBtn = "flex: none; width: var(--c-icon); height: var(--c-icon); padding: 0; font-size: var(--fw-text-xl)"
+const iconBtn = "flex: none; width: var(--c-icon); height: var(--c-icon); padding: 0; font-size: var(--c-text); line-height: var(--fw-leading-none)"
 
 var (
 	pressedRule = css.AttrSel(`[aria-pressed="true"]`, css.Decls("background: var(--fw-fg); color: var(--fw-bg); border-color: var(--fw-fg)"))
