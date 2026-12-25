@@ -92,6 +92,7 @@ try {
     assert.equal(await page.locator('li[role="presentation"]').count(), 2, "expected 2 group headings")
     assert.equal(await page.locator('li[role="option"]').count(), 4, "expected dynamic command added via CommandsFn")
     const input = page.getByRole("combobox")
+    await page.mouse.move(0, 0)
     await input.fill("open")
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
     const first = await page.locator('li[role="option"]').first().textContent()
